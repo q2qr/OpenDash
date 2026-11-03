@@ -75,6 +75,7 @@ bool LevelInfoLayer::init(GJGameLevel* level)
     CCSprite* m_backgroundSprite;
     
     m_level = level;
+    m_level->retain();
     m_backgroundSprite = CCSprite::create("GJ_gradientBG.png");
     m_backgroundSprite->setAnchorPoint(CCPoint(0.0f, 0.0f));
     this->addChild(m_backgroundSprite, -2);
