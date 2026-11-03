@@ -1,0 +1,165 @@
+diff --git a/cocos2dx/platform/third_party/win32/pthread/pthread.h b/cocos2dx/platform/third_party/win32/pthread/pthread.h
+index f3d2dac..e623324 100644
+--- a/cocos2dx/platform/third_party/win32/pthread/pthread.h
++++ b/cocos2dx/platform/third_party/win32/pthread/pthread.h
+@@ -302,7 +302,7 @@ enum {
+ #endif
+ #endif
+ 
+-#ifndef HAVE_STRUCT_TIMESPEC
++#if !defined(HAVE_STRUCT_TIMESPEC) && !(defined(_MSC_VER) && _MSC_VER >= 1900) // VS2015+ UCRT defines timespec
+ #define HAVE_STRUCT_TIMESPEC 1
+ struct timespec {
+         long tv_sec;
+diff --git a/cocos2dx/platform/win32/CCStdC.cpp b/cocos2dx/platform/win32/CCStdC.cpp
+index 8368194..1909907 100644
+--- a/cocos2dx/platform/win32/CCStdC.cpp
++++ b/cocos2dx/platform/win32/CCStdC.cpp
+@@ -44,3 +44,17 @@ int gettimeofday(struct timeval * val, struct timezone *)
+ NS_CC_END
+ 
+ #endif // __MINGW32__
++
++#if defined(_MSC_VER) && _MSC_VER >= 1900
++// The prebuilt libpng/libjpeg in platform/third_party/win32 were built with VS2012's CRT.
++// VS2015+ moved printf-family functions inline and dropped __iob_func.
++#pragma comment(lib, "legacy_stdio_definitions.lib")
++#include <stdio.h>
++// ponytail: only libpng/libjpeg's stderr error printing goes through this, and old code indexes it with
++// the VS2012 FILE size, so that output may be garbled. Rebuild those libs with the current toolset to drop this.
++extern "C" FILE* __cdecl __iob_func(void)
++{
++    static FILE iob[3] = { *stdin, *stdout, *stderr };
++    return iob;
++}
++#endif
+diff --git a/cocos2dx/platform/win32/CCStdC.h b/cocos2dx/platform/win32/CCStdC.h
+index 28e574a..da813cd 100644
+--- a/cocos2dx/platform/win32/CCStdC.h
++++ b/cocos2dx/platform/win32/CCStdC.h
+@@ -39,7 +39,7 @@ THE SOFTWARE.
+     #define isnan   _isnan
+ #endif
+ 
+-#ifndef snprintf
++#if !defined(snprintf) && _MSC_VER < 1900 // VS2015+ has snprintf
+ #define snprintf _snprintf
+ #endif
+ 
+diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
+index 5764c12..7e73c4b 100644
+--- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
++++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
+@@ -1,4 +1,5 @@
+ #include "DS_Dictionary.h"
++#include <sstream>
+ 
+ // source: https://forum.cocosengine.org/t/c-c-plist-reader-parser/1256/4
+ // other source: https://github.com/matcool/cocos2d-x-gd/blob/main/cocos2dx/robtop/xml/DS_Dictionary.cpp
+@@ -118,3 +119,93 @@ void DS_Dictionary::setBoolForKey(char const* key, bool value)
+ {
+ 
+ }
++
++// --- decompiled from GD 1.71 (x86 libcocos2dcpp.so) ---
++
++void DS_Dictionary::removeKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0)
++		{
++			dictTree.back().remove_child(node.next_sibling());
++			dictTree.back().remove_child(node);
++			return;
++		}
++	}
++}
++
++int DS_Dictionary::getIntegerForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling("integer") == node.next_sibling())
++			return strtol(node.next_sibling().child_value(), NULL, 10);
++	}
++	return 0;
++}
++
++bool DS_Dictionary::getBoolForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0)
++		{
++			if (node.next_sibling("false") == node.next_sibling())
++				return false;
++			return node.next_sibling("true") == node.next_sibling();
++		}
++	}
++	return false;
++}
++
++float DS_Dictionary::getFloatForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling("real") == node.next_sibling())
++			return strtod(node.next_sibling().child_value(), NULL);
++	}
++	return 0.0f;
++}
++
++string DS_Dictionary::getStringForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling("string") == node.next_sibling())
++			return string(node.next_sibling().child_value());
++	}
++	return string("");
++}
++
++void DS_Dictionary::setFloatForKey(const char* key, float value)
++{
++	setFloatForKey(key, value, false);
++}
++
++void DS_Dictionary::setFloatForKey(const char* key, float value, bool alphaNumericallySorted)
++{
++	stringstream stream;
++	stream << value;
++
++	removeKey(key);
++
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				break;
++			}
++		}
++	}
++	if (!keyNode)
++		keyNode = dictTree.back().append_child("key");
++
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after("real", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++}
+diff --git a/external/chipmunk/src/chipmunk.c b/external/chipmunk/src/chipmunk.c
+index 8487dd0..942772d 100644
+--- a/external/chipmunk/src/chipmunk.c
++++ b/external/chipmunk/src/chipmunk.c
+@@ -45,7 +45,7 @@ cpMessage(const char *condition, const char *file, int line, cpBool isError, cpB
+ #define STR(s) #s
+ #define XSTR(s) STR(s)
+ 
+-const char *cpVersionString = XSTR(CP_VERSION_MAJOR)"."XSTR(CP_VERSION_MINOR)"."XSTR(CP_VERSION_RELEASE);
++const char *cpVersionString = XSTR(CP_VERSION_MAJOR) "." XSTR(CP_VERSION_MINOR) "." XSTR(CP_VERSION_RELEASE);
+ 
+ void
+ cpInitChipmunk(void)

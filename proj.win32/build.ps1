@@ -5,6 +5,7 @@
 #   .\proj.win32\build.ps1 -Apk path\to\gd1.710.apk   # also extract the game assets into Resources\ first
 #
 # Expects this repo at cocos2d-x\projects\GD (the README's recursive clone); a junction to it works too.
+# Engine fixes in engine.patch (next to this script) are applied to the engine checkout automatically.
 param(
     [switch]$Release,
     [switch]$Run,
@@ -18,6 +19,18 @@ $engine = Resolve-Path "$gd\..\.." -ErrorAction SilentlyContinue
 if (-not $engine -or -not (Test-Path "$engine\cocos2dx\proj.win32")) {
     throw "cocos2d-x engine not found two levels above $gd. Clone https://github.com/aloaf812/cocos2d-x recursively (see README)."
 }
+
+# engine.patch: fixes the engine needs for modern MSVC, plus engine functions the decomp relies on
+# (decompiled DS_Dictionary methods). Applied once; skipped if already applied.
+$patch = "$PSScriptRoot\engine.patch"
+$ErrorActionPreference = 'Continue'  # git writes to stderr on a failed --check; PS 5.1 would throw on it
+git -C $engine apply --check --reverse $patch 2>$null
+if ($LASTEXITCODE) {
+    git -C $engine apply $patch
+    if ($LASTEXITCODE) { throw "engine.patch does not apply to $engine (engine fork changed?)" }
+    Write-Host "Applied engine.patch to $engine"
+}
+$ErrorActionPreference = 'Stop'
 
 if ($Apk) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
