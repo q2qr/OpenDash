@@ -47,8 +47,8 @@ bool GJGroundLayer::init(int gID)
 
 	CCRect gTexRect = m_groundSprite->getTextureRect();
 	m_groundWidth = gTexRect.size.width * m_groundSprite->getScale();
-	int gBalancer = ceil(winSize.width / gTexRect.size.height) + 1;
-	gTexRect.size.width = gTexRect.size.height * gBalancer;
+	int gBalancer = ceil(winSize.width / gTexRect.size.width) + 1.0;
+	gTexRect.size.width = gBalancer * gTexRect.size.width;
 	m_groundSprite->setTextureRect(gTexRect);
     m_groundSprite->setPosition(ccp(0.0f, 90.0f));
 
@@ -59,7 +59,7 @@ bool GJGroundLayer::init(int gID)
 	ccBlendFunc lBlendFunc = { GL_SRC_ALPHA, GL_ONE };
 	m_line->setBlendFunc(lBlendFunc);
 	m_line->setTag(1);
-	m_line->setColor(ccWHITE);
+	m_line->setColor(ccGREEN);
     
     CCSprite* leftShadow = CCSprite::createWithSpriteFrameName("groundSquareShadow_001.png");
     leftShadow->setAnchorPoint(ccp(0.0f, 1.0f));
@@ -91,7 +91,27 @@ bool GJGroundLayer::init(int gID)
 
 void GJGroundLayer::fadeInGround(float duration)
 {
+	this->stopActionByTag(2);
 
+	CCArray* children = getChildren();
+	for (unsigned int i = 0; i < children->count(); ++i)
+	{
+		CCSprite* child = (CCSprite*)children->objectAtIndex(i);
+		child->setOpacity(0);
+		GLubyte opacity = child->getTag() == 0 ? 100 : 255;
+		child->stopActionByTag(999);
+		CCAction* fade = CCFadeTo::create(duration, opacity);
+		fade->setTag(999);
+		child->runAction(fade);
+	}
+
+	CCAction* seq = CCSequence::create(
+		CCDelayTime::create(duration),
+		CCCallFunc::create(this, callfunc_selector(GJGroundLayer::fadeInFinished)),
+		NULL
+	);
+	seq->setTag(2);
+	this->runAction(seq);
 }
 
 void GJGroundLayer::fadeInFinished()
@@ -99,9 +119,19 @@ void GJGroundLayer::fadeInFinished()
 	m_isActive = true;
 }
 
+// the duration argument is unused in the original, it always fades over 0.2s
 void GJGroundLayer::fadeOutGround(float duration)
 {
-
+	CCArray* children = getChildren();
+	for (unsigned int i = 0; i < children->count(); ++i)
+	{
+		CCSprite* child = (CCSprite*)children->objectAtIndex(i);
+		child->stopActionByTag(999);
+		CCAction* fade = CCFadeTo::create(0.2f, 0);
+		fade->setTag(999);
+		child->runAction(fade);
+	}
+	m_isActive = false;
 }
 
 
@@ -112,6 +142,12 @@ void GJGroundLayer::draw()
 
 void GJGroundLayer::showGround()
 {
+	CCArray* children = getChildren();
+	for (unsigned int i = 0; i < children->count(); ++i)
+	{
+		CCSprite* child = (CCSprite*)children->objectAtIndex(i);
+		child->setOpacity(child->getTag() ? 255 : 100);
+	}
 	m_isActive = true;
 }
 
@@ -119,7 +155,8 @@ void GJGroundLayer::deactivateGround()
 {
 	this->stopAllActions();
 	CCArray* children = getChildren();
-	for (int i = 0, count = children->count(); i < count; ++i) {
+	for (unsigned int i = 0; i < children->count(); ++i)
+	{
 		((CCNode*)children->objectAtIndex(i))->stopActionByTag(999);
 	}
 	m_isActive = false;
@@ -148,6 +185,6 @@ bool GJFlyGroundLayer::init()
 	if (!CCLayer::init())
 		return false;
 
-	// unk_0x118 = 0;
+	m_isActive = false;
 	return true;
 }

@@ -191,13 +191,13 @@ void MenuGameLayer::update(float delta)
 
 	m_backgroundPosition = ccp(m_backgroundPosition.x + (step * 5.77f) * 0.9f, 0.0f);
 	CCPoint newBGPos = ccp(-m_backgroundPosition.x * 0.1f, -m_backgroundPosition.y * 0.1f);
-	float i;
-	for (i = newBGPos.x; i < -m_bgSpeed; i = i + m_bgSpeed);
+	while (newBGPos.x < -m_bgSpeed)
+		newBGPos.x += m_bgSpeed;
 	m_bgSprite->setPosition(newBGPos);
 
-	CCPoint groundPos = ccp(m_backgroundPosition.x, CCDirector::sharedDirector()->getScreenBottom() + 90.0f);
-	// was another variable defined here or does it reuse i that is the question
-	for (i = groundPos.x; i < -m_groundSpeed; i = i + m_groundSpeed);
+	CCPoint groundPos = ccp(-m_backgroundPosition.x, CCDirector::sharedDirector()->getScreenBottom() + 90.0f);
+	while (groundPos.x < -m_groundSpeed)
+		groundPos.x += m_groundSpeed;
 	m_groundSprite->setPosition(groundPos);
 
 }
