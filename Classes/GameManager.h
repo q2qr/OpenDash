@@ -23,7 +23,8 @@ enum class UnlockType {
     Col2 = 3,
     Ship = 4,
     Ball = 5,
-    Bird = 6
+    Bird = 6,
+    Special = 7 // GJGarageLayer::checkSpecial / GaragePage (streaks)
 };
 
 // i'll figure these values out when i can
@@ -44,7 +45,11 @@ enum class LastGameScene {
 
 // unused boomlings class
 class PremiumPopup;
-class GameRateDelegate;
+
+class GameRateDelegate {
+public:
+	virtual void updateRate();
+};
 
 class GameManager: public GManager {
 public:
@@ -69,11 +74,21 @@ public:
     */
     void reportAchievementWithID(char const* ach_ID, int percentage, bool param_3);
     void completedAchievement(char const* ach_ID);
+    void verifyAchievementUnlocks();
+    void verifyStarUnlocks();
+    void verifyCoinUnlocks();
+    int getValidationNumber();
     /**
     @param fileName The file of the music which will be faded in.
     */
     void fadeInMusic(char const* fileName);
-    // char const* iconKey(int id, IconType type);
+    char const* iconKey(int id, IconType type);
+    bool isIconUnlocked(int id, IconType type);
+    void unlockIcon(int id, IconType type);
+    void lockIcon(int id, IconType type);
+    bool isColorUnlocked(int col, bool first);
+    void unlockColor(int col, bool first);
+    void lockColor(int col, bool first);
     void loadBackground(int param_1);
     void loadGround(int gID);
     void syncPlatformAchievements();
@@ -84,7 +99,7 @@ public:
     void toggleMusic();
 	void resetMusic();
     int colorForPos(int color);
-    std::string colorKey(int param_1, bool param_2);
+    char const* colorKey(int col, bool first);
 	void returnToLastScene(GJGameLevel* level);
 	void reportPercentageForLevel(int levelID, int percent, bool practiceMode);
 	bool showInterstitial();
@@ -172,7 +187,6 @@ public:
 	CC_SYNTHESIZE_READONLY(bool, m_fullUnlocked, FullUnlocked); // 0x194
 protected:
     bool m_enableTutorial;
-    bool m_hasRatedGame;
 };
 
 #endif /* defined(__GeometryDash__GameManager__) */

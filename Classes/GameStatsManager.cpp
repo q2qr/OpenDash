@@ -1,4 +1,7 @@
 #include "GameStatsManager.h"
+#include "GameManager.h"
+#include "AchievementManager.h"
+#include "GJGameLevel.h"
 USING_NS_CC;
 
 
@@ -32,8 +35,19 @@ void GameStatsManager::firstSetup()
 
 int GameStatsManager::getStat(const char *stat)
 {
-    // this is just a temporary value while i actually decompile this class
-    return 21739;
+	return m_valueDict->valueForKey(stat)->intValue();
+}
+
+void GameStatsManager::setStat(char const* stat, int value)
+{
+	m_valueDict->setObject(CCString::createWithFormat("%i", value), stat);
+	checkAchievement(stat);
+}
+
+void GameStatsManager::setStatIfHigher(char const* stat, int value)
+{
+	if (getStat(stat) < value)
+		setStat(stat, value);
 }
 
 void GameStatsManager::incrementStat(char const* stat)
@@ -41,9 +55,19 @@ void GameStatsManager::incrementStat(char const* stat)
 	incrementStat(stat, 1);
 }
 
-void GameStatsManager::incrementStat(char const* stat, int unk1)
+void GameStatsManager::incrementStat(char const* stat, int amount)
 {
-	// todo
+	m_valueDict->setObject(CCString::createWithFormat("%i", getStat(stat) + amount), stat);
+	checkAchievement(stat);
+
+	int statID = atoi(stat);
+	if (statID == 5 || statID == 6)
+		GameManager::sharedState()->setPlayerScoreValid(false);
+}
+
+void GameStatsManager::checkAchievement(char const* stat)
+{
+	// TODO: 4836-byte function (0x223ca0) not decompiled yet
 }
 
 void GameStatsManager::dataLoaded(DS_Dictionary* dict)
@@ -62,13 +86,115 @@ void GameStatsManager::encodeDataTo(DS_Dictionary* dict)
 	dict->setDictForKey("GS_completed", m_completedLevels);
 }
 
-std::string GameStatsManager::getUniqueItemKey(char const* itemKey)
+char const* GameStatsManager::getUniqueItemKey(char const* itemKey)
 {
-	return CCString::createWithFormat("unique_%s")->getCString();
+	return CCString::createWithFormat("unique_%s", itemKey)->getCString();
 }
 
 bool GameStatsManager::hasUniqueItem(char const* itemKey)
 {
-	CCObject* item = m_valueDict->objectForKey(getUniqueItemKey(itemKey));
-	return item != nullptr;
+	return m_valueDict->objectForKey(getUniqueItemKey(itemKey)) != NULL;
+}
+
+void GameStatsManager::storeUniqueItem(char const* itemKey)
+{
+	m_valueDict->setObject(CCString::createWithFormat("%i", 1), getUniqueItemKey(itemKey));
+}
+
+char const* GameStatsManager::getLevelKey(int levelID, bool notMainLevel)
+{
+	if (notMainLevel)
+		return CCString::createWithFormat("c_%i", levelID)->getCString();
+	return CCString::createWithFormat("n_%i", levelID)->getCString();
+}
+
+char const* GameStatsManager::getLevelKey(GJGameLevel* level)
+{
+	return getLevelKey(level->getLevelID(), level->getLevelType() != GJLevelType::MainLevel);
+}
+
+char const* GameStatsManager::getDemonLevelKey(int levelID)
+{
+	return CCString::createWithFormat("demon_%i", levelID)->getCString();
+}
+
+char const* GameStatsManager::getStarLevelKey(int levelID)
+{
+	return CCString::createWithFormat("star_%i", levelID)->getCString();
+}
+
+char const* GameStatsManager::getMapPackKey(int packID)
+{
+	return CCString::createWithFormat("pack_%i", packID)->getCString();
+}
+
+bool GameStatsManager::hasCompletedLevel(GJGameLevel* level)
+{
+	return m_completedLevels->objectForKey(getLevelKey(level)) != NULL;
+}
+
+void GameStatsManager::completedLevel(GJGameLevel* level)
+{
+	const char* key = getLevelKey(level);
+	if (!hasCompletedLevel(level)) {
+		m_completedLevels->setObject(CCString::createWithFormat("%i", 1), key);
+		if (level->getLevelType() == GJLevelType::MainLevel)
+			incrementStat("3");
+		else
+			incrementStat("4");
+	}
+
+	if (level->getDemon())
+		completedDemonLevel(level);
+
+	if (level->getStars() > 0)
+		completedStarLevel(level);
+}
+
+bool GameStatsManager::hasCompletedDemonLevel(GJGameLevel* level)
+{
+	return m_completedLevels->objectForKey(getDemonLevelKey(level->getLevelID())) != NULL;
+}
+
+void GameStatsManager::completedDemonLevel(GJGameLevel* level)
+{
+	if (hasCompletedDemonLevel(level))
+		return;
+	if (!level->getDemon())
+		return;
+
+	m_completedLevels->setObject(CCString::createWithFormat("%i", 1), getDemonLevelKey(level->getLevelID()));
+	incrementStat("5");
+}
+
+bool GameStatsManager::hasCompletedStarLevel(GJGameLevel* level)
+{
+	return m_completedLevels->objectForKey(getStarLevelKey(level->getLevelID())) != NULL;
+}
+
+void GameStatsManager::completedStarLevel(GJGameLevel* level)
+{
+	if (hasCompletedStarLevel(level))
+		return;
+	if (level->getStars() <= 0)
+		return;
+
+	m_completedLevels->setObject(CCString::createWithFormat("%i", 1), getStarLevelKey(level->getLevelID()));
+	incrementStat("6", level->getStars());
+}
+
+bool GameStatsManager::isLiteUnlockable(std::string achID)
+{
+	return m_liteAchievementsDict->valueForKey(achID)->boolValue();
+}
+
+CCArray* GameStatsManager::getLiteAchievements()
+{
+	CCArray* achievements = CCArray::create();
+	CCArray* keys = m_liteAchievementsDict->allKeys();
+	for (unsigned int i = 0; i < keys->count(); i++) {
+		std::string key = ((CCString*)keys->objectAtIndex(i))->getCString();
+		achievements->addObject(AchievementManager::sharedState()->getAchievementsWithID(key.c_str()));
+	}
+	return achievements;
 }

@@ -7,40 +7,57 @@
 #include "ColoredSection.h"
 #include <string>
 
-class FontObject {
+class FontObject : public cocos2d::CCObject {
 public:
-	float getFontWidth(int charId);
+	virtual ~FontObject();
+
+	static FontObject* createWithConfigFile(const char* fontFile, float scale);
+	bool initWithConfigFile(const char* fontFile, float scale);
+	void parseConfigFile(const char* fontFile, float scale);
+	int getFontWidth(int charId);
+
+	int m_fontWidths[300]; // 0x18
 };
 
-class BitmapFontCache {
+class BitmapFontCache : public cocos2d::CCObject {
 public:
+	// inlined into sharedFontCache
+	BitmapFontCache() : m_fontObjects(NULL) {}
+	virtual ~BitmapFontCache();
+
 	static BitmapFontCache* sharedFontCache();
+	static void purgeSharedFontCache();
+	bool init();
 	FontObject* fontWithConfigFile(const char* fontFile, float scale);
+
+	cocos2d::CCDictionary* m_fontObjects; // 0x18
 };
 
 class MultilineBitmapFont : public cocos2d::CCSprite {
 public:
 	MultilineBitmapFont();
+	virtual ~MultilineBitmapFont();
 
-	static MultilineBitmapFont* createWithFont(const char* fontFile, const char* text, float scale, float width, cocos2d::CCPoint* align, float lineSpace);
-	bool initWithFont(const char* fontFile, const char* text, float scale, float width, cocos2d::CCPoint* align, float lineSpace);
+	static MultilineBitmapFont* createWithFont(const char* fontFile, std::string text, float scale, float width, cocos2d::CCPoint align, int lineSpace);
+	bool initWithFont(const char* fontFile, std::string text, float scale, float width, cocos2d::CCPoint align, int lineSpace);
 
-	void readColorInfo(std::string* outStr, MultilineBitmapFont* font, std::string text);
-	void stringWithMaxWidth(std::string* outStr, MultilineBitmapFont* font, std::string text, float maxWidth, float scale);
+	std::string readColorInfo(std::string text);
+	std::string stringWithMaxWidth(std::string text, float maxWidth, float scale);
 
-	cocos2d::CCArray* m_lines;         // 0x668
-	cocos2d::CCArray* m_characters;    // 0x66C
-	cocos2d::CCArray* m_unkArray;      // 0x670
+	virtual void setOpacity(GLubyte opacity);
 
-	float m_fontWidths[300];           // 0x1B8
+	unsigned int m_fontWidths[300];      // 0x1B8
+	cocos2d::CCArray* m_colorSections;   // 0x668 ColoredSection objects from readColorInfo
+	cocos2d::CCArray* m_characters;      // 0x66C created/released in initWithFont, otherwise unused
+	cocos2d::CCArray* m_unkArray;        // 0x670 every letter sprite of every line
+	int m_unk674;                        // 0x674 written by stringWithMaxWidth, never read elsewhere
+	bool m_unk678;                       // 0x678 set by stringWithMaxWidth after the first line
+	int m_unk67c;                        // 0x67C only zeroed in the ctor
 
-	int m_order;                       // 0x674
-	bool m_fadeInFinished;             // 0x678
-
-	CC_SYNTHESIZE_READONLY(float, m_textHeight, TextHeight); // 0x680
-	CC_SYNTHESIZE_READONLY(float, m_textWidth, TextWidth); // 0x684
+	CC_SYNTHESIZE_READONLY(int, m_textHeight, TextHeight); // 0x680
+	CC_SYNTHESIZE_READONLY(int, m_textWidth, TextWidth); // 0x684
 	CC_SYNTHESIZE_READONLY(cocos2d::CCPoint, m_textPos, TextPos); // 0x688
-	CC_SYNTHESIZE_READONLY(float, m_sizeHeight, SizeHeight); // 0x690
+	CC_SYNTHESIZE_READONLY(float, m_sizeWidth, SizeWidth); // 0x690
 };
 
 #endif

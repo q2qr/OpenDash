@@ -3,11 +3,57 @@
 
 #include "cocos2d.h"
 
+class Slider;
+
+// size 0x114, no members of its own
+class SliderThumb : public cocos2d::CCMenuItemImage {
+public:
+	static SliderThumb* create(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* normal, const char* selected);
+	bool init(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* normal, const char* selected);
+
+	float getValue();
+	void setValue(float value);
+};
+
+// size 0x130
+class SliderTouchLogic : public cocos2d::CCMenu {
+public:
+	static SliderTouchLogic* create(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* thumb, const char* thumbSelected);
+	bool init(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* thumb, const char* thumbSelected);
+
+	bool ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
+	void ccTouchMoved(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
+	void ccTouchEnded(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
+
+	CC_SYNTHESIZE_READONLY(SliderThumb*, m_thumb, Thumb); // 0x124
+	CC_SYNTHESIZE(Slider*, m_sliderDelegate, SliderDelegate); // 0x128
+	CC_SYNTHESIZE(bool, m_liveDragging, LiveDragging); // 0x12c
+};
+
+// size 0x11c
 class Slider : public cocos2d::CCLayer {
 public:
-	// static Slider* create(cocos2d::CCNode* normalSprite, cocos2d::SEL_MenuHandler selector, char const* spriteFrame, char const*, char const*);
+	Slider();
+	static Slider* create(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector);
+	static Slider* create(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* bar, const char* groove, const char* thumb, const char* thumbSelected);
+	bool init(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* bar, const char* groove, const char* thumb, const char* thumbSelected);
 
-	cocos2d::CCSprite* unk_0x110; // 0x110
+	bool ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
+	void ccTouchMoved(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
+	void ccTouchEnded(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
+
+	SliderThumb* getThumb();
+	float getValue();
+	void setValue(float value);
+	void updateBar();
+	void setBarVisibility(bool visible);
+	bool getLiveDragging();
+	void setLiveDragging(bool liveDragging);
+
+	SliderTouchLogic* m_touchLogic; // 0x10c
+	cocos2d::CCSprite* m_sliderBar; // 0x110
+	float m_width; // 0x114
+	float m_height; // 0x118
 };
 
 #endif

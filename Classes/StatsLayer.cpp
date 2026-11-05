@@ -1,23 +1,36 @@
 #include "StatsLayer.h"
+#include "GameStatsManager.h"
+#include "StatsObject.h"
+#include "CustomListView.h"
 USING_NS_CC;
 
 StatsLayer* StatsLayer::create()
 {
 	StatsLayer* pRet = new StatsLayer();
-	if (pRet && pRet->init("Stats"))
-	{
+	if (pRet->init("Stats")) {
 		pRet->autorelease();
 		return pRet;
 	}
-	else
-	{
-		delete pRet;
-		pRet = NULL;
-		return NULL;
-	}
+	CC_SAFE_DELETE(pRet);
+	return NULL;
 }
 
 void StatsLayer::customSetup()
 {
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
+	CCArray* stats = CCArray::create();
+	stats->addObject(StatsObject::create("1", GameStatsManager::sharedState()->getStat("1")));
+	stats->addObject(StatsObject::create("2", GameStatsManager::sharedState()->getStat("2")));
+	stats->addObject(StatsObject::create("6", GameStatsManager::sharedState()->getStat("6")));
+	stats->addObject(StatsObject::create("3", GameStatsManager::sharedState()->getStat("3")));
+	stats->addObject(StatsObject::create("4", GameStatsManager::sharedState()->getStat("4")));
+	stats->addObject(StatsObject::create("5", GameStatsManager::sharedState()->getStat("5")));
+	stats->addObject(StatsObject::create("8", GameStatsManager::sharedState()->getStat("8")));
+	stats->addObject(StatsObject::create("7", GameStatsManager::sharedState()->getStat("7")));
+
+	CustomListView* listView = CustomListView::create(stats, 220.0f, 356.0f, 0, kBoomListTypeStats);
+	m_listLayer->addChild(listView, 6);
+	m_listLayer->setColor(ccc3(191, 114, 62));
+	m_listLayer->setOpacity(255);
 }

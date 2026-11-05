@@ -1,24 +1,25 @@
 #include "BoomScrollLayer.h"
 #include "ExtendedLayer.h"
+#include <sys/timeb.h>
 USING_NS_CC;
 
-// now for the real BoomScrollLayer code
 // from what i can tell robtop just took CCScrollLayer's code and added more features to it
 BoomScrollLayer::BoomScrollLayer()
 {
 	m_dotsArray = nullptr;
 	m_animatingToPage = 0;
-	unk_0x114 = 0.0f;
-	unk_0x118 = 0.0f;
+	m_touchStartX = 0.0f;
+	m_touchSpeed = 0.0f;
 	m_looped = false;
-	unk_0x120 = nullptr;
-	unk_0x124 = false;
-	unk_0x128 = 0;
-	unk_0x12c = false;
-	unk_0x130 = nullptr;
+	m_pageSetup = nullptr;
+	m_dynamicPages = false;
+	m_scrollState = 0;
+	m_stealingTouch = false;
+	m_scrollTouch = nullptr;
 	m_actualPages = nullptr;
-	unk_0x138 = 0.0f;
+	m_touchStartTime = 0.0f;
 	m_internalLayer = nullptr;
+	m_scrollArea = CCRectZero;
 	m_minTouchSpeed = 0.0f;
 	m_touchSpeedFast = 0.0f;
 	m_touchSpeedMid = 0.0f;
@@ -31,38 +32,42 @@ BoomScrollLayer::BoomScrollLayer()
 	m_showPagesIndicator = false;
 	m_currentScreen = 0;
 	m_pagesWidthOffset = 0.0f;
-	m_pages = 0;
+	m_pages = nullptr;
+}
+
+BoomScrollLayer::~BoomScrollLayer()
+{
+	CC_SAFE_RELEASE(m_pageSetup);
+	CC_SAFE_RELEASE(m_actualPages);
+	CC_SAFE_RELEASE(m_dotsArray);
+	m_actualPages = nullptr;
 }
 
 BoomScrollLayer* BoomScrollLayer::create(cocos2d::CCArray* pages, int offset, bool looped)
 {
-    BoomScrollLayer* ret = new BoomScrollLayer();
-    if (ret) {
-		if (ret->init(pages, offset, looped)) {
-            ret->autorelease();
-            return ret;
-        }
+	BoomScrollLayer* ret = new BoomScrollLayer();
+	if (ret && ret->init(pages, offset, looped)) {
+		ret->autorelease();
+		return ret;
+	}
 
-        delete ret;
-    }
-
-    return NULL;
+	CC_SAFE_DELETE(ret);
+	return nullptr;
 }
 
 bool BoomScrollLayer::init(cocos2d::CCArray* pages, int offset, bool looped)
 {
-    if (!CCLayer::init())
-        return false;
+	if (!CCLayer::init())
+		return false;
 
 	m_internalLayer = ExtendedLayer::create();
 	this->addChild(m_internalLayer);
 
 	setObjType(CCObjectType::BoomScrollLayer);
-    setTouchEnabled(true);
+	setTouchEnabled(true);
 	setStealTouches(true);
 	setMinimumTouchLengthToSlide(40.0f);
 	setMinimumTouchLengthToChangePage(100.0f);
-
 	setMarginOffset(WIN_SIZE.width);
 	setShowPagesIndicator(true);
 	setPagesIndicatorPosition(ccp(getContentSize().width * 0.5f, 60.0f));
@@ -70,80 +75,215 @@ bool BoomScrollLayer::init(cocos2d::CCArray* pages, int offset, bool looped)
 	setPagesIndicatorSelectedColor(ccc4(255, 255, 255, 255));
 	setScrollArea(CCRectMake(0.0f, 0.0f, WIN_SIZE.width, WIN_SIZE.height));
 
-	// variables
 	m_actualPages = pages;
 	m_currentScreen = 0;
-	m_pagesWidthOffset = offset;
+	m_pagesWidthOffset = (float)offset;
 	m_minTouchSpeed = 0.3f;
 	m_touchSpeedMid = 0.4f;
 	m_touchSpeedFast = 0.6f;
-
 	pages->retain();
+
 	CCSpriteBatchNode* dots = CCSpriteBatchNode::create("smallDot.png", 29);
-    this->addChild(dots, 5);
-    m_dotsArray = CCArray::create();
+	this->addChild(dots, 5);
+	m_dotsArray = CCArray::create();
 	m_dotsArray->retain();
-    
-    for (int i = 0; i < getTotalPages(); ++i)
-	{
-        CCSprite* dot = CCSprite::create("smallDot.png");
-        dots->addChild(dot);
+
+	for (int i = 0; i < getTotalPages(); ++i) {
+		CCSprite* dot = CCSprite::create("smallDot.png");
+		dots->addChild(dot);
 		m_dotsArray->addObject(dot);
-    }
-    
-    this->updatePages();
+	}
+
+	this->updatePages();
 
 	m_looped = looped;
 	if (looped)
 		repositionPagesLooped();
 
 	this->schedule(schedule_selector(BoomScrollLayer::updateDots), 0.1f);
-    
+
 	return true;
+}
+
+void BoomScrollLayer::visit()
+{
+	CCNode::visit();
+}
+
+void BoomScrollLayer::registerWithTouchDispatcher()
+{
+	int prio = -138;
+	if (CCDirector::sharedDirector()->getTouchDispatcher()->getForcePrio())
+		prio = CCDirector::sharedDirector()->getTouchDispatcher()->getTargetPrio() - 1;
+
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, prio, false);
+}
+
+// seconds (wrapped), from ftime
+static float getTouchTime()
+{
+	timeb t;
+	ftime(&t);
+	return (float)((int)(t.time & 0xfffff) * 1000 + t.millitm) / 1000.0f;
+}
+
+bool BoomScrollLayer::ccTouchBegan(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* pEvent)
+{
+	CCPoint touchPoint = pTouch->getLocationInView();
+	touchPoint = CCDirector::sharedDirector()->convertToGL(touchPoint);
+
+	if (!m_scrollArea.containsPoint(touchPoint) || m_scrollTouch)
+		return false;
+
+	m_scrollTouch = pTouch;
+	float time = getTouchTime();
+	m_scrollState = 0;
+	m_touchStartX = touchPoint.x;
+	m_touchStartTime = time;
+	return true;
+}
+
+void BoomScrollLayer::ccTouchMoved(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* pEvent)
+{
+	if (m_scrollTouch != pTouch)
+		return;
+
+	CCPoint touchPoint = pTouch->getLocationInView();
+	touchPoint = CCDirector::sharedDirector()->convertToGL(touchPoint);
+
+	if (m_scrollState != 1 && fabsf(touchPoint.x - m_touchStartX) >= m_minimumTouchLengthToSlide) {
+		m_internalLayer->stopActionByTag(2);
+		m_movingToPage = false;
+		m_scrollState = 1;
+		m_touchStartX = touchPoint.x;
+
+		if (m_stealTouches)
+			cancelAndStoleTouch(pTouch, pEvent);
+
+		if (m_delegate)
+			m_delegate->scrollLayerScrollingStarted(this);
+	}
+
+	if (m_scrollState == 1) {
+		float desiredX = (-m_currentScreen * (getContentSize().width - m_pagesWidthOffset)) + touchPoint.x - m_touchStartX;
+		int page = pageNumberForPosition(ccp(desiredX, 0.0f));
+		float offset = desiredX - positionForPageWithNumber(page).x;
+
+		if ((page == 0 && offset > 0.0f) || (page == getTotalPages() - 1 && offset < 0.0f))
+			offset -= m_marginOffset * offset / WIN_SIZE.width;
+		else
+			offset = 0.0f;
+
+		m_internalLayer->setPosition(ccp(desiredX - offset, 0.0f));
+	}
+}
+
+void BoomScrollLayer::ccTouchEnded(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* pEvent)
+{
+	if (m_scrollTouch != pTouch)
+		return;
+
+	m_scrollTouch = nullptr;
+
+	CCPoint touchPoint = pTouch->getLocationInView();
+	touchPoint = CCDirector::sharedDirector()->convertToGL(touchPoint);
+
+	int selectedPage = m_currentScreen;
+	float delta = touchPoint.x - m_touchStartX;
+	float time = getTouchTime() - m_touchStartTime;
+
+	if (time == 0.0f)
+		m_touchSpeed = 1.0f + m_touchSpeedFast;
+	else
+		m_touchSpeed = fabsf(delta) / time;
+
+	if (fabsf(delta) >= m_minimumTouchLengthToChangePage
+		|| (m_touchSpeed > m_minTouchSpeed && fabsf(delta) >= m_minimumTouchLengthToChangePage * 0.25f)) {
+		selectedPage = pageNumberForPosition(m_internalLayer->getPosition());
+		if (selectedPage == m_currentScreen) {
+			if (delta < 0.0f && (m_looped || selectedPage < getTotalPages() - 1))
+				selectedPage++;
+			else if (delta > 0.0f && (m_looped || selectedPage > 0))
+				selectedPage--;
+		}
+	}
+
+	moveToPage(selectedPage);
+}
+
+void BoomScrollLayer::ccTouchCancelled(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* pEvent)
+{
+	if (!m_stealingTouch && m_scrollTouch == pTouch) {
+		m_scrollTouch = nullptr;
+		selectPage(m_currentScreen);
+	}
+}
+
+void BoomScrollLayer::claimTouch(cocos2d::CCTouch* pTouch)
+{
+	CCTargetedTouchHandler* handler = (CCTargetedTouchHandler*)CCDirector::sharedDirector()->getTouchDispatcher()->findHandler(this);
+	if (!handler->getClaimedTouches()->containsObject(pTouch))
+		handler->getClaimedTouches()->addObject(pTouch);
+}
+
+void BoomScrollLayer::cancelAndStoleTouch(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* pEvent)
+{
+	CCSet* set = new CCSet();
+	set->addObject(pTouch);
+	set->autorelease();
+
+	m_stealingTouch = true;
+	CCDirector::sharedDirector()->getTouchDispatcher()->touchesCancelled(set, pEvent);
+	m_stealingTouch = false;
+
+	claimTouch(pTouch);
 }
 
 void BoomScrollLayer::updateDots(float dt)
 {
-	if (m_dotsArray) {
-		int pageNum = pageNumberForPosition(m_internalLayer->getPosition());
-		
-		if (m_looped)
-			pageNum = getRelativePageForNum(pageNum);
+	if (!m_dotsArray)
+		return;
 
-		for (int i = 0; i < getTotalPages(); ++i) {
-			if (i < m_dotsArray->count()) {
-				CCSprite* dot = ((CCSprite*)m_dotsArray->objectAtIndex(i));
-				ccColor3B dotColor = ccWHITE;
-				
-				if (i != pageNum)
-					dotColor = ccGRAY;
-				
-				dot->setColor(dotColor);
-			}
+	int totalPages = getTotalPages();
+	float indicatorX = m_pagesIndicatorPosition.x;
+	int pageNum = pageNumberForPosition(m_internalLayer->getPosition());
+
+	if (m_looped)
+		pageNum = getRelativePageForNum(pageNum);
+
+	for (int i = 0; i < totalPages; ++i) {
+		if ((unsigned int)i < m_dotsArray->count()) {
+			CCSprite* dot = (CCSprite*)m_dotsArray->objectAtIndex(i);
+			dot->setPosition(ccp(indicatorX + (i - (totalPages - 1.0f) * 0.5f) * 16.0f, m_pagesIndicatorPosition.y));
+
+			if (i == pageNum)
+				dot->setColor(ccWHITE);
+			else
+				dot->setColor(ccGRAY);
 		}
 	}
 }
 
 void BoomScrollLayer::updatePages()
 {
-	for (int i = 0; i < m_actualPages->count(); ++i) {
-		CCNode* page = (CCNode*)m_actualPages->objectAtIndex(i);
-		page->setAnchorPoint(ccp(0,0));
+	for (unsigned int i = 0; i < m_actualPages->count(); ++i) {
+		CCLayer* page = (CCLayer*)m_actualPages->objectAtIndex(i);
+		page->setAnchorPoint(ccp(0.0f, 0.0f));
 		page->setContentSize(WIN_SIZE);
-		page->setPosition(ccp(getContentSize().width - getPagesWidthOffset(), 0));
-		
+		page->setPosition(ccp(i * (getContentSize().width - getPagesWidthOffset()), 0.0f));
+
 		if (!page->getParent())
 			m_internalLayer->addChild(page);
 	}
 }
 
-bool BoomScrollLayer::ccTouchBegan(cocos2d::CCTouch *pTouch, cocos2d::CCEvent *pEvent)
+void BoomScrollLayer::togglePageIndicators(bool visible)
 {
-    CCPoint touchLocation = pTouch->getLocation();
-    
-    // CCLOG("x: %f, y: %f", touchLocation.x, touchLocation.y);
-    
-    return true;
+	if (!m_dotsArray)
+		return;
+
+	for (unsigned int i = 0; i < m_dotsArray->count(); ++i)
+		((CCNode*)m_dotsArray->objectAtIndex(i))->setVisible(visible);
 }
 
 void BoomScrollLayer::quickUpdate()
@@ -158,104 +298,143 @@ void BoomScrollLayer::quickUpdate()
 
 void BoomScrollLayer::moveToPage(int page)
 {
-	if (m_looped || (-1 < page && (page < getTotalPages()))) {
-		m_movingToPage = true;
-		m_targetPos = positionForPageWithNumber(page);
-		m_internalLayer->stopActionByTag(2);
+	if (!m_looped && (page < 0 || page >= getTotalPages()))
+		return;
 
-		float speed;
-		if (unk_0x118 > m_touchSpeedFast)
-			speed = 0.4f;
-		else if (unk_0x118 > m_touchSpeedMid)
-			speed = 0.6f;
-		else
-			speed = 0.8f;
+	m_movingToPage = true;
+	m_targetPos = positionForPageWithNumber(page);
+	m_internalLayer->stopActionByTag(2);
 
-		unk_0x118 = 0.0f;
-		CCMoveTo* moveAction = CCMoveTo::create((speed * 1.2f), m_targetPos);
-		CCEaseElasticOut* elasticMove = CCEaseElasticOut::create(moveAction, 0.5f);
-		CCCallFunc* callback = CCCallFunc::create(this, callfunc_selector(BoomScrollLayer::moveToPageEnded));
-		CCSequence* sequence = CCSequence::create(elasticMove, callback, nullptr);
-		m_internalLayer->runAction(sequence);
-		sequence->setTag(2);
+	float speed;
+	if (m_touchSpeed > m_touchSpeedFast)
+		speed = 0.4f;
+	else if (m_touchSpeed > m_touchSpeedMid)
+		speed = 0.6f;
+	else
+		speed = 0.8f;
 
-		m_currentScreen = page;
+	m_touchSpeed = 0.0f;
 
-		if (m_looped)
-			repositionPagesLooped();
+	CCSequence* sequence = CCSequence::create(
+		CCEaseElasticOut::create(CCMoveTo::create(speed * 1.2f, m_targetPos), 0.5f),
+		CCCallFunc::create(this, callfunc_selector(BoomScrollLayer::moveToPageEnded)),
+		nullptr);
+	m_internalLayer->runAction(sequence);
+	sequence->setTag(2);
 
-	}
+	m_currentScreen = page;
+
+	if (m_looped)
+		repositionPagesLooped();
 }
 
 void BoomScrollLayer::instantMoveToPage(int page)
 {
-	if (m_looped || ((-1 < page && (page < getTotalPages())))) {
-		m_internalLayer->stopActionByTag(2);
-		m_movingToPage = false;
-		m_internalLayer->setPosition(positionForPageWithNumber(page));
-		m_currentScreen = page;
+	if (!m_looped && (page < 0 || page >= getTotalPages()))
+		return;
 
-		if (m_looped)
-			repositionPagesLooped();
+	m_internalLayer->stopActionByTag(2);
+	m_movingToPage = false;
+	m_internalLayer->setPosition(positionForPageWithNumber(page));
+	m_currentScreen = page;
 
-		moveToPageEnded();
-	}
+	if (m_looped)
+		repositionPagesLooped();
+
+	moveToPageEnded();
 }
 
 void BoomScrollLayer::moveToPageEnded()
 {
 	if (m_animatingToPage != m_currentScreen && m_delegate)
-		m_delegate->scrollLayerScrollingStarted(this);
+		m_delegate->scrollLayerScrolledToPage(this, m_currentScreen);
 
 	m_internalLayer->stopActionByTag(2);
-	int pageNum = pageNumberForPosition(m_internalLayer->getPosition());
-	m_currentScreen = pageNum;
-	m_animatingToPage = pageNum;
-	this->updateDots(0.0f);
+	int page = pageNumberForPosition(m_internalLayer->getPosition());
+	m_currentScreen = page;
+	m_animatingToPage = page;
+	updateDots(0.0f);
 }
 
-// https://github.com/geode-sdk/bindings/blob/main/bindings/2.208/inline/BoomScrollLayer.cpp#L21
+void BoomScrollLayer::selectPage(int page)
+{
+	if (page < 0 || page >= getTotalPages())
+		return;
+
+	m_internalLayer->setPosition(positionForPageWithNumber(page));
+	m_animatingToPage = m_currentScreen;
+	m_currentScreen = page;
+}
+
+void BoomScrollLayer::setPageSetup(cocos2d::CCArray* setup)
+{
+	if (m_pageSetup)
+		m_pageSetup->release();
+
+	m_pageSetup = setup;
+	setup->retain();
+	m_dynamicPages = true;
+
+	((CCNode*)m_actualPages->lastObject())->setPosition(getRelativePosForPage(-1));
+	((CCNode*)m_actualPages->objectAtIndex(0))->setPosition(getRelativePosForPage(0));
+	((CCNode*)m_actualPages->objectAtIndex(1))->setPosition(getRelativePosForPage(1));
+
+	// TODO: here the binary calls the first vtable slot of m_actualPages->lastObject(), objectAtIndex(0) and
+	// objectAtIndex(1) with setup->lastObject(), setup->objectAtIndex(0) and setup->objectAtIndex(1) (a per-page
+	// "update page with object" interface). Nothing in 1.71 calls setPageSetup and no page class has such a
+	// method, so the interface type is unknown.
+
+	if (setup->count() <= 2) {
+		m_dynamicPages = false;
+		m_looped = false;
+
+		while (m_actualPages->count() > setup->count()) {
+			CCNode* last = (CCNode*)m_actualPages->lastObject();
+			m_actualPages->removeLastObject(true);
+			last->removeMeAndCleanup();
+		}
+	}
+}
+
 CCPoint BoomScrollLayer::positionForPageWithNumber(int page)
 {
-	return ccp((getContentSize().width + m_pagesWidthOffset) * -page, 0.f);
+	return ccp((float)-page * (getContentSize().width - m_pagesWidthOffset), 0.0f);
 }
 
 CCPoint BoomScrollLayer::getRelativePosForPage(int page)
 {
-	return ccp((getContentSize().width - m_pagesWidthOffset) * page, 0.f);
+	return ccp((float)page * (getContentSize().width - m_pagesWidthOffset), 0.0f);
 }
 
 void BoomScrollLayer::repositionPagesLooped()
 {
-	int page1 = getRelativePageForNum(m_currentScreen);
-	int page2 = getRelativePageForNum(m_currentScreen - 1);
-	int page3 = getRelativePageForNum(m_currentScreen + 1);
+	int curPage = getRelativePageForNum(m_currentScreen);
+	int prevPage = getRelativePageForNum(m_currentScreen - 1);
+	int nextPage = getRelativePageForNum(m_currentScreen + 1);
 
-	int actualPage3 = page3;
-	int actualPage2 = page2;
+	int prevIdx = prevPage;
+	int nextIdx = nextPage;
 
-	if (unk_0x124) {
+	if (m_dynamicPages) {
 		getPage(m_currentScreen)->setPosition(getRelativePosForPage(m_currentScreen));
-		actualPage2 = m_currentScreen - 1;
-		actualPage3 = m_currentScreen + 1;
+		prevIdx = m_currentScreen - 1;
+		nextIdx = m_currentScreen + 1;
 	}
 
-	getPage(actualPage2)->setPosition(getRelativePosForPage(actualPage2));
-	getPage(actualPage3)->setPosition(getRelativePosForPage(actualPage3));
-	
-	for (int i = 0; i < (int)m_actualPages->count(); ++i)
-		((CCLayer*)m_actualPages->objectAtIndex(i))->setVisible(false);	
+	getPage(prevIdx)->setPosition(getRelativePosForPage(m_currentScreen - 1));
+	getPage(nextIdx)->setPosition(getRelativePosForPage(m_currentScreen + 1));
 
-	getPage(page1)->setVisible(true);
-	getPage(actualPage2)->setVisible(true);
-	getPage(actualPage3)->setVisible(true);
-	if (unk_0x124) {
-		/*getPage(m_currentScreen);
-		unk_0x120->objectAtIndex(page1);
-		getPage(m_currentScreen + -1);
-		unk_0x120->objectAtIndex(page2);
-		getPage(m_currentScreen + 1);
-		unk_0x120->objectAtIndex(page3);*/
+	for (unsigned int i = 0; i < m_actualPages->count(); ++i)
+		((CCNode*)m_actualPages->objectAtIndex(i))->setVisible(false);
+
+	getPage(curPage)->setVisible(true);
+	getPage(prevIdx)->setVisible(true);
+	getPage(nextIdx)->setVisible(true);
+
+	if (m_dynamicPages) {
+		// TODO: the binary calls the first vtable slot of getPage(m_currentScreen), getPage(m_currentScreen - 1) and
+		// getPage(m_currentScreen + 1) with m_pageSetup->objectAtIndex(curPage / prevPage / nextPage). Same unknown
+		// page interface as in setPageSetup.
 	}
 }
 
@@ -265,17 +444,20 @@ void BoomScrollLayer::setPagesIndicatorPosition(CCPoint position)
 	updateDots(0.0f);
 }
 
-unsigned int BoomScrollLayer::getTotalPages()
+int BoomScrollLayer::getTotalPages()
 {
-	CCArray* pagesArray = unk_0x124 ? unk_0x120 : m_actualPages;
-	return (int)pagesArray->count();
+	if (m_dynamicPages)
+		return m_pageSetup->count();
+
+	return m_actualPages->count();
 }
 
+// the binary ignores pos and always reads the internal layer's position
 int BoomScrollLayer::pageNumberForPosition(CCPoint pos)
 {
-	float pageFloat = pos.x / (getContentSize().width - m_pagesWidthOffset);
+	float pageFloat = -m_internalLayer->getPosition().x / (getContentSize().width - m_pagesWidthOffset);
 	int pageNumber = (int)ceilf(pageFloat);
-	if (pageNumber - pageFloat >= 0.5f)
+	if ((float)pageNumber - pageFloat >= 0.5f)
 		pageNumber--;
 
 	if (!m_looped) {
@@ -283,27 +465,30 @@ int BoomScrollLayer::pageNumberForPosition(CCPoint pos)
 		pageNumber = MIN(getTotalPages() - 1, pageNumber);
 	}
 
-	return (unsigned int)pageNumber;
+	return pageNumber;
 }
 
-// https://github.com/geode-sdk/bindings/blob/main/bindings/2.208/inline/BoomScrollLayer.cpp#L111
 int BoomScrollLayer::getRelativePageForNum(int page)
 {
-	int pages = this->getTotalPages();
-	if (page > 0) return page % pages;
-	while (page < 0) page += pages;
+	int pages = getTotalPages();
+	if (page > 0)
+		return page % pages;
+
+	while (page < 0)
+		page += pages;
+
 	return page;
 }
 
 CCLayer* BoomScrollLayer::getPage(int page)
 {
-	// somehow this isn't 100% accurate :/
-	if (unk_0x124) {
+	if (m_dynamicPages) {
 		int totalPgs = m_actualPages->count();
-		if (page < 1)
-			for (; page < 0; page += totalPgs) {}
-		else
+		if (page > 0)
 			page %= totalPgs;
+		else
+			while (page < 0)
+				page += totalPgs;
 	}
 
 	return (CCLayer*)m_actualPages->objectAtIndex(page);
@@ -318,11 +503,32 @@ void BoomScrollLayer::addPage(CCLayer* aPage)
 
 void BoomScrollLayer::addPage(CCLayer* aPage, int pageNumber)
 {
-	pageNumber = MIN(pageNumber, m_actualPages->count());
+	if ((unsigned int)pageNumber > m_actualPages->count())
+		pageNumber = m_actualPages->count();
 	pageNumber = MAX(pageNumber, 0);
 
 	m_actualPages->insertObject(aPage, pageNumber);
 
 	updatePages();
 	moveToPage(m_currentScreen);
+}
+
+void BoomScrollLayer::removePage(CCLayer* aPage)
+{
+	m_actualPages->removeObject(aPage, true);
+	this->removeChild(aPage, true);
+
+	updatePages();
+
+	m_animatingToPage = m_currentScreen;
+	if ((unsigned int)m_currentScreen > m_actualPages->count() - 1)
+		m_currentScreen = m_actualPages->count() - 1;
+
+	moveToPage(m_currentScreen);
+}
+
+void BoomScrollLayer::removePageWithNumber(int page)
+{
+	if (page >= 0 && (unsigned int)page < m_actualPages->count())
+		removePage((CCLayer*)m_actualPages->objectAtIndex(page));
 }

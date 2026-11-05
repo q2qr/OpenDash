@@ -1,196 +1,116 @@
-// decompiled by ProjectReversio: https://github.com/ProjectReversio/GeometryDash/blob/master/GeometryDash/Classes/CCMenuItemSpriteExtra.cpp
 #include "CCMenuItemSpriteExtra.h"
+#include "../GameSoundManager.h"
 
 USING_NS_CC;
 
 CCMenuItemSpriteExtra::CCMenuItemSpriteExtra()
 {
-	m_originalScale = 0.0f;
 	m_scaleVar = 0.0f;
-    mUseAnimation = false;
-    mDarken = false;
-    mUnknownSFXValue = 1.0f;
-    mSelectSound = "";
-    mHoverSound = "";
-    mDarkenAmount = 0.78431f;
-    mOffsetPositionSelected = CCPoint();
-    mSelectDuration = 0.3f;
-    mUnselectDuration = 0.4f;
-    mAnimationType = MENU_ANIM_TYPE_SCALE;
-    mOffsetPosition = CCPoint();
+	m_originalScale = 0.0f;
+	m_shouldAnimate = false;
+	m_darkenClick = false;
+	m_volume = 0.0f;
 }
 
 CCMenuItemSpriteExtra::~CCMenuItemSpriteExtra()
 {
-    
 }
 
-CCMenuItemSpriteExtra* CCMenuItemSpriteExtra::create(cocos2d::CCNode* normalSprite, cocos2d::CCNode* selectedSprite, cocos2d::CCObject* target, cocos2d::SEL_MenuHandler selector)
+CCMenuItemSpriteExtra* CCMenuItemSpriteExtra::create(CCNode* normalSprite, CCNode* selectedSprite, CCObject* target, SEL_MenuHandler selector)
 {
-    CCMenuItemSpriteExtra* pRet = new CCMenuItemSpriteExtra();
-    if (pRet && pRet->init(normalSprite, selectedSprite, target, selector))
-    {
-        pRet->autorelease();
-        return pRet;
-    }
-    else
-    {
-        delete pRet;
-        pRet = NULL;
-        return NULL;
-    }
+	CCMenuItemSpriteExtra* pRet = new CCMenuItemSpriteExtra();
+	if (pRet->init(normalSprite, selectedSprite, target, selector))
+	{
+		pRet->autorelease();
+		return pRet;
+	}
+	delete pRet;
+	return NULL;
 }
 
-bool CCMenuItemSpriteExtra::init(cocos2d::CCNode* normalSprite, cocos2d::CCNode* selectedSprite, cocos2d::CCObject* target, cocos2d::SEL_MenuHandler selector)
+bool CCMenuItemSpriteExtra::init(CCNode* normalSprite, CCNode* selectedSprite, CCObject* target, SEL_MenuHandler selector)
 {
-    if (!CCMenuItemSprite::initWithNormalSprite(normalSprite, selectedSprite, NULL, target, selector))
-        return false;
+	if (!CCMenuItemSprite::initWithNormalSprite(normalSprite, selectedSprite, NULL, target, selector))
+		return false;
 
-    m_originalScale = 1.0f;
-    normalSprite->setAnchorPoint(CCPoint(0.5f, 0.5f));
+	m_originalScale = 1.0f;
+	normalSprite->setAnchorPoint(ccp(0.5f, 0.5f));
+	this->setContentSize(CCSize(normalSprite->getContentSize().width * normalSprite->getScaleX(),
+		normalSprite->getContentSize().height * normalSprite->getScaleY()));
+	normalSprite->setPosition(normalSprite->getParent()->convertToNodeSpace(CCPointZero));
 
-    CCSize size = normalSprite->getContentSize();
-    this->setContentSize(CCSize(size.width * normalSprite->getScaleX(), size.height));
-
-    normalSprite->setPosition(normalSprite->getParent()->convertToNodeSpace(CCPoint(0.0f, 0.0f)));
-
-    //this->mDarken = true;
-    this->mUseAnimation = true;
+	m_shouldAnimate = true;
+	this->setClickSound("");
+	m_volume = 0.6f;
 	m_scaleVar = 1.26f;
-
-    return true;
+	return true;
 }
 
 void CCMenuItemSpriteExtra::activate()
 {
-    if (!this->isEnabled())
-        return;
+	if (!m_bEnabled)
+		return;
 
-    this->stopAllActions();
-    if (this->mAnimationType == MENU_ANIM_TYPE_SCALE)
-		this->setScale(m_originalScale);
+	this->stopAllActions();
+	this->setScale(m_originalScale);
 
-    if (!this->mSelectSound.empty())
-    {
-        // TODO: Missing GameSoundManager
-        //GameSoundManager* pSoundManager = GameSoundManager::sharedManager();
-        //pSoundManager->playEffect(this->mSelectSound, 1.0f, 0.0f, this->mUnknownSFXValue);
-    }
+	if (!m_clickSound.empty())
+		GameSoundManager::sharedManager()->playEffect(m_clickSound.c_str(), 1.0f, 0.0f, m_volume);
 
-    CCMenuItem::activate();
+	CCMenuItem::activate();
 }
 
 void CCMenuItemSpriteExtra::selected()
 {
-    if (!this->isEnabled())
-        return;
+	if (!m_bEnabled)
+		return;
 
-    CCMenuItemSprite::selected();
+	CCMenuItemSprite::selected();
 
-    if (!mHoverSound.empty())
-    {
-        // TODO: Missing GameSoundManager
-        //GameSoundManager* pSoundManager = GameSoundManager::sharedManager();
-        //pSoundManager->playEffect(this->mHoverSound, 1.0f, 0.0f, this->mUnknownSFXValue);
-    }
-
-    if (mDarken)
-    {
-        unsigned char color = this->mDarkenAmount * 255.0f;
-        CCSprite* sprite = (CCSprite*)this->getNormalImage();
-        ccColor3B c = {color, color, color};
-        sprite->setColor(c);
-    }
-
-    if (mUseAnimation)
-    {
-        switch (mAnimationType)
-        {
-            case MENU_ANIM_TYPE_MOVE:
-            {
-                CCNode* node = this->getNormalImage();
-                node->stopActionByTag(0);
-                CCMoveTo* moveTo = CCMoveTo::create(mSelectDuration, mOffsetPosition + mOffsetPositionSelected);
-                CCEaseInOut* ease = CCEaseInOut::create(moveTo, 1.5f);
-                ease->setTag(0);
-                node->runAction(ease);
-                break;
-            }
-            case MENU_ANIM_TYPE_SCALE:
-            {
-                this->stopActionByTag(0);
-				CCScaleTo* scaleTo = CCScaleTo::create(mSelectDuration, m_originalScale * m_scaleVar);
-                CCEaseBounceOut* ease = CCEaseBounceOut::create(scaleTo);
-                ease->setTag(0);
-                this->runAction(ease);
-                break;
-            }
-        }
-    }
+	if (m_shouldAnimate)
+	{
+		this->stopActionByTag(0);
+		CCAction* action = CCEaseBounceOut::create(CCScaleTo::create(0.3f, m_originalScale * m_scaleVar));
+		action->setTag(0);
+		this->runAction(action);
+	}
+	else if (m_darkenClick)
+	{
+		static_cast<CCSprite*>(this->getNormalImage())->setColor(ccc3(200, 200, 200));
+	}
 }
 
 void CCMenuItemSpriteExtra::unselected()
 {
-    if (!this->isEnabled())
-        return;
+	if (!m_bEnabled)
+		return;
 
-    CCMenuItemSprite::unselected();
+	CCMenuItemSprite::unselected();
 
-    if (mDarken)
-    {
-        CCSprite* sprite = (CCSprite*)this->getNormalImage();
-        sprite->setColor(ccWHITE);
-    }
-
-    if (mUseAnimation)
-    {
-        switch (mAnimationType)
-        {
-            case MENU_ANIM_TYPE_MOVE:
-            {
-                CCNode* node = this->getNormalImage();
-                node->stopActionByTag(0);
-                CCMoveTo* moveTo = CCMoveTo::create(mUnselectDuration, mOffsetPosition);
-                CCEaseInOut* ease = CCEaseInOut::create(moveTo, 2.0f);
-                ease->setTag(0);
-                node->runAction(ease);
-                break;
-            }
-            case MENU_ANIM_TYPE_SCALE:
-            {
-                this->stopActionByTag(0);
-				CCScaleTo* scaleTo = CCScaleTo::create(mUnselectDuration, m_originalScale);
-                CCEaseBounceOut* ease = CCEaseBounceOut::create(scaleTo);
-                ease->setTag(0);
-                this->runAction(ease);
-                break;
-            }
-        }
-    }
+	if (m_shouldAnimate)
+	{
+		this->stopActionByTag(0);
+		CCAction* action = CCEaseBounceOut::create(CCScaleTo::create(0.4f, m_originalScale));
+		action->setTag(0);
+		this->runAction(action);
+	}
+	else if (m_darkenClick)
+	{
+		static_cast<CCSprite*>(this->getNormalImage())->setColor(ccc3(255, 255, 255));
+	}
 }
 
 void CCMenuItemSpriteExtra::setSizeMult(float size)
 {
-    CCNode* normalImage = this->getNormalImage();
-    if (!normalImage)
-        return;
+	CCNode* normalImage = this->getNormalImage();
+	if (!normalImage)
+		return;
 
-    CCSize oldSize = this->getContentSize();
-    CCSize imgSize = normalImage->getContentSize();
+	CCSize oldSize = this->getContentSize();
+	CCSize newSize(normalImage->getContentSize().width * normalImage->getScaleX() * size,
+		normalImage->getContentSize().height * normalImage->getScaleY() * size);
+	this->setContentSize(newSize);
 
-    float sizeX = imgSize.width * normalImage->getScaleX() * size;
-    float sizeY = imgSize.height * normalImage->getScaleY() * size;
-
-    CCSize newSize(sizeX, sizeY);
-
-    this->setContentSize(newSize);
-
-    CCSize sz(newSize.width - oldSize.width, newSize.height - oldSize.height);
-    normalImage->setPosition(normalImage->getPosition() + CCPoint(sz.width * 0.5f, sz.height * 0.5f));
-}
-
-void CCMenuItemSpriteExtra::useAnimationType(MenuAnimationType type)
-{
-    this->mOffsetPosition = this->getNormalImage()->getPosition();
-    this->mAnimationType = type;
+	CCSize diff(newSize.width - oldSize.width, newSize.height - oldSize.height);
+	normalImage->setPosition(normalImage->getPosition() + ccp(diff.width * 0.5f, diff.height * 0.5f));
 }

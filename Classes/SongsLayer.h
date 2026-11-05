@@ -7,7 +7,7 @@
 class SongsLayer : public GJDropDownLayer {
 public:
 	static SongsLayer* create();
-	void customSetup();
+	virtual void customSetup();
 };
 
 #endif /* __SONGS_LAYER_H__ */

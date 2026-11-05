@@ -4,9 +4,17 @@
 #include "cocos2d.h"
 #include <stdio.h>
 
-// https://github.com/geode-sdk/bindings/blob/main/bindings/include/Geode/Enums.hpp#L10
+// values seen in the 1.71 binary (LevelSearchLayer / CreatorLayer), names from geode's SearchType
 enum class SearchType {
+	Search = 0,
+	MostDownloaded = 1,
+	MostLiked = 2,
+	Trending = 3,
+	Recent = 4,
 	Featured = 6,
+	Magic = 7,
+	StarAward = 8, // LevelSearchLayer::onStarAward
+	MapPack = 9,
 	MyLevels = 98,
 	SavedLevels = 99
 };
@@ -14,9 +22,18 @@ enum class SearchType {
 
 class GJSearchObject : public cocos2d::CCNode {
 public:
+	GJSearchObject();
 	static GJSearchObject* create(SearchType type);
+	static GJSearchObject* create(SearchType type, std::string string);
 	static GJSearchObject* create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	static GJSearchObject* createFromKey(char const* key);
 	bool init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+
+	static char const* getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	char const* getKey();
+	char const* getNextPageKey();
+	GJSearchObject* getNextPageObject();
+	GJSearchObject* getPrevPageObject();
 
 	CC_SYNTHESIZE(SearchType, m_type, Type); // 0xe8
 	CC_SYNTHESIZE(std::string, m_string, String); // 0xec

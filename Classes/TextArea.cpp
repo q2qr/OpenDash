@@ -5,46 +5,21 @@ USING_NS_CC;
 TextArea::TextArea()
 	: m_label(NULL)
 	, m_width(0.0f)
+	, m_unk1c0(0)
 	, m_order(0)
 	, m_lineSpace(0.0f)
 	, m_onTimer(false)
-	, m_align(ccp(0.0f, 0.0f))
 	, m_fadeInFinished(false)
-	, m_textHeight(0.0f)
-	, m_textWidth(0.0f)
+	, m_textHeight(0)
+	, m_textWidth(0)
 	, m_sizeWidth(0.0f)
-	, m_textPosition(ccp(0.0f, 0.0f))
 {
 }
 
-void TextArea::onExit()
-{
-	if (m_label) {
-		m_label->stopAllActions();
-		m_label->removeFromParentAndCleanup(true);
-		m_label = nullptr;
-	}
-	CCSprite::onExit();
-}
-
-bool TextArea::init(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile, float height)
-{
-	if (!CCSprite::init()) return false;
-
-	m_order = order;
-	m_width = width;
-	m_align = align;
-	m_fontFileName = fontFile;
-	m_lineSpace = height;
-
-	this->setString(text);
-	return true;
-}
-
-TextArea* TextArea::create(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile, float height)
+TextArea* TextArea::create(char const* text, float width, int order, CCPoint align, char const* fontFile, float lineSpace)
 {
 	TextArea* pRet = new TextArea();
-	if (pRet && pRet->init(text, width, order, align, fontFile, height)) {
+	if (pRet->init(text, width, order, align, fontFile, lineSpace)) {
 		pRet->autorelease();
 		return pRet;
 	}
@@ -52,41 +27,64 @@ TextArea* TextArea::create(char const* text, float width, int order, cocos2d::CC
 	return NULL;
 }
 
-TextArea* TextArea::create(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile)
+TextArea* TextArea::create(char const* text, float width, int order, CCPoint align, char const* fontFile)
 {
 	return TextArea::create(text, width, order, align, fontFile, 20.0f);
 }
 
+bool TextArea::init(char const* text, float width, int order, CCPoint align, char const* fontFile, float lineSpace)
+{
+	// binary ignores the result of CCSprite::init
+	CCSprite::init();
+	m_order = order;
+	m_width = width;
+	m_align = align;
+	m_fontFile = fontFile;
+	m_lineSpace = lineSpace;
+	this->setString(text);
+	return true;
+}
+
+void TextArea::draw()
+{
+}
+
+void TextArea::setOpacity(GLubyte opacity)
+{
+	CCSprite::setOpacity(opacity);
+	m_label->setOpacity(opacity);
+}
+
 void TextArea::setString(char const* text)
 {
+	if (std::string(text) == std::string("") || !text)
+		text = " ";
+
 	if (m_label) {
 		this->hideAll();
+		m_label->removeAllChildrenWithCleanup(true);
 		m_label->removeFromParentAndCleanup(true);
-		m_label = nullptr;
+		m_label = NULL;
 	}
 
-	std::string processedText = (text && *text) ? text : " ";
+	std::string from = "\n";
+	std::string to = "\n";
+	std::string str = text;
 	size_t pos = 0;
-	while ((pos = processedText.find("\\n", pos)) != std::string::npos) {
-		processedText.replace(pos, 2, "\n");
-		pos += 1;
+	while ((pos = str.find(from, pos)) != std::string::npos) {
+		str.replace(pos, from.length(), to);
+		pos += to.length();
 	}
 
-	m_label = MultilineBitmapFont::createWithFont(
-		m_fontFileName.c_str(),
-		processedText.c_str(),
-		1.0f,
-		m_width,
-		&m_align,
-		m_lineSpace
-		);
+	m_label = MultilineBitmapFont::createWithFont(m_fontFile.c_str(), str, 1.0f, m_width, m_align, (int)m_lineSpace);
+	m_textWidth = m_label->getTextWidth();
+	m_textHeight = m_label->getTextHeight();
+	m_textPosition = m_label->getTextPos();
+	m_sizeWidth = m_label->getSizeWidth();
 
-	// FIX: MultilineBitmapFont lines are laid out starting at y=0 going downward,
-	// so offset the label up by m_textHeight to align top of text with TextArea origin.
-	// Also set content size from actual text dimensions instead of the sprite default (0,0).
-	this->setContentSize(CCSize(m_width, m_label->getTextHeight() + m_label->getSizeHeight()));
+	this->setTextureRect(CCRect(0.0f, 0.0f, (float)m_textWidth, (float)m_textHeight));
 	this->addChild(m_label, 1);
-	m_label->setPosition(ccp(m_width * 0.5f, m_label->getTextHeight()));
+	m_label->setPosition(ccp(roundf((float)m_textWidth * m_align.x), roundf((float)m_textHeight) * m_align.y));
 }
 
 void TextArea::hideAll()
@@ -104,37 +102,60 @@ void TextArea::showAll()
 
 void TextArea::stopAllCharacterActions()
 {
-	if (!m_label) return;
+	if (!m_label->getChildren()) return;
 
 	CCArray* lines = m_label->getChildren();
-	if (!lines) return;
-
-	for (int i = 0; i < lines->count(); ++i) {
-		CCNode* line = static_cast<CCNode*>(lines->objectAtIndex(i));
-		CCArray* chars = line->getChildren();
-		if (chars) {
-			for (int j = 0; j < chars->count(); ++j) {
-				static_cast<CCNode*>(chars->objectAtIndex(j))->stopAllActions();
-			}
+	for (unsigned int i = 0; i < lines->count(); ++i) {
+		CCArray* chars = static_cast<CCNode*>(lines->objectAtIndex(i))->getChildren();
+		CCObject* obj;
+		CCARRAY_FOREACH(chars, obj) {
+			static_cast<CCNode*>(obj)->stopAllActions();
 		}
 	}
 }
 
 void TextArea::colorAllCharactersTo(ccColor3B color)
 {
-	if (!m_label) return;
-
 	CCArray* lines = m_label->getChildren();
-	if (!lines) return;
-
-	for (int i = 0; i < lines->count(); ++i) {
-		CCNode* line = static_cast<CCNode*>(lines->objectAtIndex(i));
-		CCArray* chars = line->getChildren();
-		if (chars) {
-			for (int j = 0; j < chars->count(); ++j) {
-				CCRGBAProtocol* charNode = dynamic_cast<CCRGBAProtocol*>(chars->objectAtIndex(j));
-				if (charNode) charNode->setColor(color);
-			}
+	for (unsigned int i = 0; i < lines->count(); ++i) {
+		CCArray* chars = static_cast<CCNode*>(lines->objectAtIndex(i))->getChildren();
+		for (unsigned int j = 0; j < chars->count(); ++j) {
+			static_cast<CCSprite*>(chars->objectAtIndex(j))->setColor(color);
 		}
 	}
+}
+
+float TextArea::fadeIn(float duration, bool unused)
+{
+	this->stopAllActions();
+	this->stopAllCharacterActions();
+	this->setOpacity(0);
+	m_fadeInFinished = false;
+	this->runAction(CCSequence::create(
+		CCFadeIn::create(duration),
+		CCDelayTime::create(duration),
+		CCCallFunc::create(this, callfunc_selector(TextArea::finishFade)),
+		NULL));
+	return duration;
+}
+
+void TextArea::fadeOut(float duration)
+{
+	this->stopAllActions();
+	this->stopAllCharacterActions();
+	this->runAction(CCActionTween::create(duration, "opacity", (float)this->getOpacity(), 0.0f));
+}
+
+void TextArea::fadeOutAndRemove()
+{
+	this->fadeOut(0.3f);
+	this->runAction(CCSequence::create(
+		CCDelayTime::create(0.3f),
+		CCCallFunc::create(this, callfunc_selector(CCNode::removeMeAndCleanup)),
+		NULL));
+}
+
+void TextArea::finishFade()
+{
+	m_fadeInFinished = true;
 }

@@ -7,7 +7,7 @@
 class StatsLayer : public GJDropDownLayer {
 public:
 	static StatsLayer* create();
-	void customSetup();
+	virtual void customSetup();
 };
 
 #endif /* __STATS_LAYER_H__ */

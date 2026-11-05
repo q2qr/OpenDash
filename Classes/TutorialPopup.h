@@ -7,12 +7,23 @@
 
 class TutorialPopup : public FLAlertLayer {
 public:
-	bool init(std::string fileStr);
+	TutorialPopup();
+	virtual ~TutorialPopup();
+
+	static TutorialPopup* create(std::string file);
+	bool init(std::string file);
+
+	virtual void keyBackClicked();
+	virtual void show();
+
+	void registerForCallback(cocos2d::SEL_MenuHandler callback, cocos2d::CCNode* target);
+	void closeTutorial(cocos2d::CCObject* sender);
 	void animateMenu();
 
-	cocos2d::CCLayer* unk_0x1a0; // 0x1a0
-	std::string unk_0x1a4; // 0x1a4
-	CCMenuItemSpriteExtra* unk_0x1b4; // 0x1b4
+	std::string m_fileName; // 0x1a4
+	bool m_hasCallback; // 0x1a8
+	cocos2d::SEL_MenuHandler m_callback; // 0x1ac
+	CCMenuItemSpriteExtra* m_nextBtn; // 0x1b4
 };
 
 #endif

@@ -16,9 +16,11 @@ USING_NS_CC;
 
 LevelSelectLayer::LevelSelectLayer()
 {
-    // mUnknown1 = 0.0f;
+    m_windowWidth = 0.0f;
     m_background = NULL;
-    // mGroundLayer = NULL;
+    m_ground = NULL;
+    m_scrollLayer = NULL;
+    unk_0x120 = 0;
 }
 
 CCScene* LevelSelectLayer::scene(int page)
@@ -90,9 +92,8 @@ bool LevelSelectLayer::init(int page)
 	m_ground->setTextureRect(groundRect);
 
 	float refYPos = (winSize.height * 0.5f) - 110.0f;
-	float groundH = m_ground->getContentSize().height;
-	if (refYPos > groundH)
-		refYPos = groundH;
+	if (refYPos > groundRect.size.height)
+		refYPos = groundRect.size.height;
 
 	m_ground->setPosition(ccp(0.0f, refYPos));
 
@@ -158,15 +159,15 @@ bool LevelSelectLayer::init(int page)
 	m_scrollLayer = BoomScrollLayer::create(pages, 0, pages->count() > 3);
 	this->addChild(m_scrollLayer);
 	m_scrollLayer->setPagesIndicatorPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 15.0f));
-	m_scrollLayer->getInternalLayer()->setDelegate(m_bslDelegate);
+	m_windowWidth = winSize.width;
+	m_scrollLayer->getInternalLayer()->setDelegate(this);
 
 	if (page == 0) {
 		this->scrollLayerMoved(CCPointZero);
 	}
 	else {
-		if (page == 15) {
+		if (page == 15)
 			m_scrollLayer->instantMoveToPage(14);
-		}
 		m_scrollLayer->instantMoveToPage(page);
 	}
 
@@ -227,6 +228,11 @@ void LevelSelectLayer::onBack(CCObject* sender)
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene()));
 }
 
+void LevelSelectLayer::keyBackClicked()
+{
+	onBack(nullptr);
+}
+
 void LevelSelectLayer::onInfo(CCObject* sender)
 {
 	int pageNum = m_scrollLayer->getRelativePageForNum(m_scrollLayer->getCurrentScreen());
@@ -250,7 +256,55 @@ void LevelSelectLayer::onNext(CCObject* sender)
     m_scrollLayer->moveToPage(currentPage + 1);
 }
 
+ccColor3B LevelSelectLayer::colorForPage(int page)
+{
+	if (page > 8)
+		return colorForPage(page % 9);
+
+	switch (page) {
+	default:
+	case 0: return GameManager::sharedState()->colorForIdx(5);
+	case 1: return GameManager::sharedState()->colorForIdx(7);
+	case 2: return GameManager::sharedState()->colorForIdx(8);
+	case 3: return GameManager::sharedState()->colorForIdx(9);
+	case 4: return GameManager::sharedState()->colorForIdx(10);
+	case 5: return GameManager::sharedState()->colorForIdx(11);
+	case 6: return GameManager::sharedState()->colorForIdx(1);
+	case 7: return GameManager::sharedState()->colorForIdx(3);
+	case 8: return GameManager::sharedState()->colorForIdx(4);
+	}
+}
+
+ccColor3B LevelSelectLayer::getColorValue(int page1, int page2, float progress)
+{
+	float t = progress / 0.6666667f - 0.2f;
+	if (t >= 1.0f)
+		t = 1.0f;
+	t = MAX(t, 0.0f);
+
+	ccColor3B col1 = colorForPage(page1);
+	ccColor3B col2 = colorForPage(page2);
+
+	ccColor3B ret;
+	ret.r = (int)(col1.r * (1.0f - t) + col2.r * t);
+	ret.g = (int)(col1.g * (1.0f - t) + col2.g * t);
+	ret.b = (int)(col1.b * (1.0f - t) + col2.b * t);
+	return ret;
+}
+
 void LevelSelectLayer::scrollLayerMoved(CCPoint pos)
 {
-	// todo
+	float pageFloat = -pos.x / m_windowWidth;
+	while (pageFloat < 0.0f)
+		pageFloat += 16.0f;
+
+	int page = (int)floor(pageFloat);
+	int page1 = page % 16;
+	int page2 = page1 + 1;
+	if (page2 == 16)
+		page2 = 0;
+
+	ccColor3B col = getColorValue(page1, page2, pageFloat - page);
+	m_background->setColor(col);
+	m_ground->setColor(ccc3(col.r * 0.8f, col.g * 0.8f, col.b * 0.8f));
 }

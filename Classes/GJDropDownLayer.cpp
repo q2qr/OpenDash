@@ -8,9 +8,12 @@ GJDropDownLayer::GJDropDownLayer() {
 	m_uiMenu = NULL;
     m_listLayer = NULL;
     m_internalLayer = NULL;
-    m_hidden = false;
-    m_delegate = NULL;
+    m_removeOnExit = false;
 }
+
+void GJDropDownLayer::customSetup() {}
+
+void GJDropDownLayer::enterAnimFinished() {}
 
 void GJDropDownLayer::disableUI() {
     m_uiMenu->setTouchEnabled(false);
@@ -54,7 +57,7 @@ void GJDropDownLayer::hideLayer(bool instantHide) {
 }
 
 void GJDropDownLayer::registerWithTouchDispatcher() {
-	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, 2147483651, true);
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, (int)0x80000003, true);
 }
 
 void GJDropDownLayer::keyBackClicked() {
@@ -120,7 +123,7 @@ bool GJDropDownLayer::init(const char* title) {
 
 bool GJDropDownLayer::init(const char* title, float height) {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(true);
-	CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio(2147483650);
+	CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio((int)0x80000002);
 
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 125)))
         return false;
@@ -173,9 +176,4 @@ bool GJDropDownLayer::init(const char* title, float height) {
     this->customSetup();
     
     return true;
-}
-
-void GJDropDownLayerDelegate::dropDownLayerWillClose(GJDropDownLayer *p0)
-{
-    
 }

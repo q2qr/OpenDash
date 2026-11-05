@@ -16,6 +16,11 @@
 USING_NS_CC;
 using namespace CocosDenshion;
 
+void GameRateDelegate::updateRate()
+{
+
+}
+
 GameManager::GameManager()
 {
 	// todo
@@ -24,7 +29,7 @@ GameManager::GameManager()
     m_playerScoreValid = false;
     m_musicEnabled = false;
     m_fxEnabled = false;
-    m_hasRatedGame = false;
+    m_didRateGame = false;
 	m_performanceMode = false;
 	m_didLikeFacebook = false;
 	m_didFollowTwitter = false;
@@ -54,7 +59,7 @@ GameManager::GameManager()
     m_showedRateDiffDialog = false;
     m_showedRateStarDialog = false;
     m_showedLowDetailDialog = false;
-    // m_gameRateDelegate = 0;
+    m_rateDelegate = NULL;
     m_lastLevelID = 0;
     m_loadedBGIdx = 0;
     m_loadedGIdx = 0;
@@ -83,7 +88,7 @@ void GameManager::applicationDidEnterBackground()
 
 void GameManager::applicationWillEnterForeground()
 {
-    if (m_hasRatedGame != false) {
+    if (m_didRateGame != false) {
         GameManager* pGameManager = sharedState();
         pGameManager->reportAchievementWithID("geometry.ach.rate", 100, false);
     }
@@ -91,17 +96,14 @@ void GameManager::applicationWillEnterForeground()
         GameManager* pGameManager = sharedState();
         pGameManager->reportAchievementWithID("geometry.ach.facebook", 100, false);
     }
-    /* TODO: IMPLEMENT GameRateDelegate
-    GameRateDelegate* rateDelegate = m_gameRateDelegate;
-    if (rateDelegate != nullptr) {
-        rateDelegate->updateRate();
-    }*/
+    if (m_rateDelegate != NULL) {
+        m_rateDelegate->updateRate();
+    }
 }
 
 void GameManager::setup()
 {
-	unk_0xec = 1;
-	GManager::load();
+	GManager::setup();
 }
 
 void GameManager::encodeDataTo(DS_Dictionary* dict)
@@ -149,53 +151,141 @@ void GameManager::encodeDataTo(DS_Dictionary* dict)
 	dict->setBoolForKey("kEnableTutorial", m_fullUnlocked);
 	dict->setIntegerForKey("binaryVersion", 11);
 
-	// dict->setIntegerForKey("timeCounter", getValidationNumber());
+	dict->setIntegerForKey("timeCounter", getValidationNumber());
 	dict->setBoolForKey("playerScoreValid", m_playerScoreValid);
 }
 
 void GameManager::dataLoaded(DS_Dictionary* dict)
-{   // robtop why
+{
+	GameStatsManager::sharedState()->dataLoaded(dict);
 
-    // dicionaries
-    // what?: m_valueKeeper =
+	int binaryVersion = dict->getIntegerForKey("binaryVersion");
+	if (binaryVersion > 9) {
+		if (dict->getIntegerForKey("timeCounter") != getValidationNumber()) {
+			GameStatsManager::sharedState()->setStat("6", 0);
+			GameStatsManager::sharedState()->setStat("5", 0);
+		}
+	}
 
-    // bools
-    /*m_gameCenterEnabled = dict->getBoolForKey("gameCenterEnabled");
-    m_firstSetup = dict->getBoolForKey("firstSetup");
-    m_showedFirstTutorial = dict->getBoolForKey("showedFirstTutorial");
-    m_musicEnabled = dict->getBoolForKey("musicEnabled");
-    m_fxEnabled = dict->getBoolForKey("fxEnabled");
+	m_scoreKeeper = dict->getDictForKey("scoreKeeper");
+	m_scoreKeeper->retain();
+	m_valueKeeper = dict->getDictForKey("valueKeeper");
+	m_valueKeeper->retain();
 
-    // intergers
-    m_playerUserID = dict->getIntegerForKey("playerUserID");
-    m_playerFrame = dict->getIntegerForKey("playerFrame");
-    m_playerColor = dict->getIntegerForKey("playerColor");
-    m_playerColor2 = dict->getIntegerForKey("playerColor2");
+	CCDictionary* reported = dict->getDictForKey("reportedAchievements");
+	if (reported)
+		AchievementManager::sharedState()->setReportedAchievements(reported);
 
-    // iVar9 = dict->getIntegerForKey("playerShip");
+	m_gameCenterEnabled = dict->getBoolForKey("gameCenterEnabled");
+	m_firstSetup = dict->getBoolForKey("firstSetup");
+	m_showedFirstTutorial = dict->getBoolForKey("showedFirstTutorial");
+	m_musicEnabled = dict->getBoolForKey("musicEnabled");
+	m_fxEnabled = dict->getBoolForKey("fxEnabled");
 
-    // more bools
-    m_autoCheckpoints = dict->getBoolForKey("autoCheckpoints");
-    m_showSongMarkers = dict->getBoolForKey("showSongMarkers");
-    m_showBPMMarkers = dict->getBoolForKey("showBPMMarkers");
-    m_recordGameplay = dict->getBoolForKey("recordGameplay");
-    m_autoRetryLevel = dict->getBoolForKey("autoRetryLevel");
-    m_showProgressBar = dict->getBoolForKey("showProgressBar");
-    m_commentSortRecent = dict->getBoolForKey("commentSortRecent");
-    m_performanceMode = dict->getBoolForKey("performanceMode");
-    m_clickedEditor = dict->getBoolForKey("clickedEditor");
-    m_clickedGarage = dict->getBoolForKey("clickedGarage");
-    m_clickedName = dict->getBoolForKey("clickedName");
-    m_clickedPractice = dict->getBoolForKey("clickedPractice");
-    m_showedEditorGuide = dict->getBoolForKey("showedEditorGuide");
-    m_playerScoreValid = dict->getBoolForKey("playerScoreValid");
-    m_enableTutorial = dict->getBoolForKey("kEnableTutorial");
-    m_showedRateDiffDialog = dict->getBoolForKey("showedRateDiffDialog");
-    m_showedRateStarDialog = dict->getBoolForKey("showedRateStarDialog");
-    m_showedLowDetailDialog = dict->getBoolForKey("showedLowDetailDialog");*/
+	if (m_musicEnabled)
+		GameSoundManager::sharedManager()->setBGMusicVolume(1.0f);
+	else
+		GameSoundManager::sharedManager()->setBGMusicVolume(0.0f);
 
+	if (m_fxEnabled)
+		SimpleAudioEngine::sharedEngine()->setEffectsVolume(1.0f);
+	else
+		SimpleAudioEngine::sharedEngine()->setEffectsVolume(0.0f);
+
+	m_playerUDID = dict->getStringForKey("playerUDID");
+	m_playerName = dict->getStringForKey("playerName");
+	m_playerUserID = dict->getIntegerForKey("playerUserID");
+	m_playerFrame = dict->getIntegerForKey("playerFrame");
+	m_playerColor = dict->getIntegerForKey("playerColor");
+	m_playerColor2 = dict->getIntegerForKey("playerColor2");
+	m_playerShip = dict->getIntegerForKey("playerShip") > 1 ? dict->getIntegerForKey("playerShip") : 1;
+	m_playerBall = dict->getIntegerForKey("playerBall") > 1 ? dict->getIntegerForKey("playerBall") : 1;
+	m_playerBird = dict->getIntegerForKey("playerBird") > 1 ? dict->getIntegerForKey("playerBird") : 1;
+	m_playerIconType = (IconType)dict->getIntegerForKey("playerIconType");
+	m_playerStreak = dict->getIntegerForKey("playerStreak") > 1 ? dict->getIntegerForKey("playerStreak") : 1;
+
+	// TODO(MoreGamesManager::dataLoaded): needed here
+	// MoreGamesManager::sharedState()->dataLoaded(dict);
 	GameLevelManager::sharedState()->dataLoaded(dict);
 
+	m_autoCheckpoints = dict->getBoolForKey("autoCheckpoints");
+	m_showSongMarkers = dict->getBoolForKey("showSongMarkers");
+	m_showBPMMarkers = dict->getBoolForKey("showBPMMarkers");
+	m_recordGameplay = dict->getBoolForKey("recordGameplay");
+	m_autoRetryLevel = dict->getBoolForKey("autoRetryLevel");
+	m_showProgressBar = dict->getBoolForKey("showProgressBar");
+	m_commentSortRecent = dict->getBoolForKey("commentSortRecent");
+	m_performanceMode = dict->getBoolForKey("performanceMode");
+	m_clickedEditor = dict->getBoolForKey("clickedEditor");
+	m_clickedGarage = dict->getBoolForKey("clickedGarage");
+	m_clickedName = dict->getBoolForKey("clickedName");
+	m_clickedPractice = dict->getBoolForKey("clickedPractice");
+	m_showedEditorGuide = dict->getBoolForKey("showedEditorGuide");
+	m_playerScoreValid = dict->getBoolForKey("playerScoreValid");
+	m_fullUnlocked = dict->getBoolForKey("kEnableTutorial"); // 0x194
+	m_showedRateDiffDialog = dict->getBoolForKey("showedRateDiffDialog");
+	m_showedRateStarDialog = dict->getBoolForKey("showedRateStarDialog");
+	m_showedLowDetailDialog = dict->getBoolForKey("showedLowDetailDialog");
+
+	if (binaryVersion <= 0)
+		m_autoRetryLevel = true;
+
+	verifyAchievementUnlocks();
+	AchievementManager::sharedState()->setDontNotifyAch(true);
+
+	if (binaryVersion <= 10) {
+		if (binaryVersion <= 3)
+			verifyStarUnlocks();
+		if (binaryVersion <= 9)
+			verifyCoinUnlocks();
+
+		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(14);
+		if (GameStatsManager::sharedState()->hasCompletedLevel(level))
+			GameStatsManager::sharedState()->completedDemonLevel(level);
+
+		GameStatsManager::sharedState()->incrementStat("3", 0);
+		GameStatsManager::sharedState()->incrementStat("6", 0);
+		GameStatsManager::sharedState()->incrementStat("5", 0);
+		GameStatsManager::sharedState()->incrementStat("4", 0);
+		GameStatsManager::sharedState()->incrementStat("8", 0);
+		GameStatsManager::sharedState()->incrementStat("2", 0);
+		GameStatsManager::sharedState()->incrementStat("1", 0);
+		GameStatsManager::sharedState()->incrementStat("7", 0);
+	}
+
+	AchievementManager::sharedState()->setDontNotifyAch(false);
+}
+
+int GameManager::getValidationNumber()
+{
+	int stars = GameStatsManager::sharedState()->getStat("6");
+	int demons = GameStatsManager::sharedState()->getStat("5");
+	return (int)floorf((float)(stars + demons) * 0.5346f);
+}
+
+void GameManager::verifyAchievementUnlocks()
+{
+	CCArray* achievements = AchievementManager::sharedState()->getAllAchievements();
+	for (unsigned int i = 0; i < achievements->count(); i++) {
+		CCDictionary* ach = (CCDictionary*)achievements->objectAtIndex(i);
+		const char* identifier = ((CCString*)ach->objectForKey("identifier"))->getCString();
+		if (AchievementManager::sharedState()->isAchievementEarned(identifier))
+			completedAchievement(identifier);
+	}
+}
+
+void GameManager::verifyStarUnlocks()
+{
+	for (int i = 1; i != 16; i++) {
+		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
+		if (GameStatsManager::sharedState()->hasCompletedLevel(level))
+			GameStatsManager::sharedState()->completedStarLevel(level);
+	}
+}
+
+void GameManager::verifyCoinUnlocks()
+{
+	// TODO: 9781-byte function (0x1acfe0) not decompiled yet
 }
 
 void GameManager::loadBackground(int backID)
@@ -272,23 +362,60 @@ char const* GameManager::getGTexture(int gID)
     return CCString::createWithFormat("groundSquare_%02d_001.png", m_id)->getCString();
 }
 
-/* char const* GameManager::iconKey(int id, IconType type){
-    switch (type) {
-        case IconType::Cube:
-        default:
-            return cocos2d::CCString::createWithFormat("i_%i", id)->getCString();
-        case IconType::Ship:
-            return cocos2d::CCString::createWithFormat("ship_%i", id)->getCString();
-        case IconType::Ball:
-            return cocos2d::CCString::createWithFormat("ball_%i", id)->getCString();
-        case IconType::Ufo:
-            return cocos2d::CCString::createWithFormat("bird_%i", id)->getCString();
-        case IconType::Special:
-            return cocos2d::CCString::createWithFormat("special_%i", id)->getCString();
-        }
-    }
+char const* GameManager::iconKey(int id, IconType type)
+{
+	switch (type) {
+	default:
+		return CCString::createWithFormat("i_%i", id)->getCString();
+	case IconType::Ship:
+		return CCString::createWithFormat("ship_%i", id)->getCString();
+	case IconType::Ball:
+		return CCString::createWithFormat("ball_%i", id)->getCString();
+	case IconType::UFO:
+		return CCString::createWithFormat("bird_%i", id)->getCString();
+	case IconType::Special:
+		return CCString::createWithFormat("special_%i", id)->getCString();
+	}
 }
-*/
+
+bool GameManager::isIconUnlocked(int id, IconType type)
+{
+	if (type == IconType::Cube) {
+		if (id <= 4)
+			return true;
+	}
+	else if (id <= 1) {
+		return true;
+	}
+	return m_valueKeeper->valueForKey(iconKey(id, type))->boolValue();
+}
+
+void GameManager::unlockIcon(int id, IconType type)
+{
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", 1), iconKey(id, type));
+}
+
+void GameManager::lockIcon(int id, IconType type)
+{
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", 0), iconKey(id, type));
+}
+
+bool GameManager::isColorUnlocked(int col, bool first)
+{
+	if (col <= 3)
+		return true;
+	return m_valueKeeper->valueForKey(colorKey(col, first))->boolValue();
+}
+
+void GameManager::unlockColor(int col, bool first)
+{
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", 1), colorKey(col, first));
+}
+
+void GameManager::lockColor(int col, bool first)
+{
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", 0), colorKey(col, first));
+}
 
 void GameManager::fadeInMusic(char const *fileName){
     // shhh: GameSoundManager* GSM = GameSoundManager::sharedManager();
@@ -333,7 +460,47 @@ void GameManager::reportAchievementWithID(char const* ach_ID, int percentage, bo
 
 void GameManager::completedAchievement(char const* ach_ID)
 {
+	CCDictionary* ach = AchievementManager::sharedState()->getAchievementsWithID(ach_ID);
+	PlatformToolbox::logEvent(ach_ID);
+	if (!ach || !ach->objectForKey("icon"))
+		return;
 
+	std::string icon = ((CCString*)ach->objectForKey("icon"))->getCString();
+
+	// split icon on "_" (inlined local helper in the binary, 0x1aabb0)
+	CCArray* parts = CCArray::create();
+	size_t start = 0;
+	size_t pos = icon.find("_", 0, 1);
+	while (true) {
+		std::string part = icon.substr(start, pos - start);
+		if (part.length() != 0 || start != icon.length())
+			parts->addObject(CCString::create(part));
+		if (pos == std::string::npos)
+			break;
+		start = pos + 1;
+		pos = icon.find("_", start, 1);
+	}
+
+	if (parts->count() < 2)
+		return;
+
+	const char* kind = ((CCString*)parts->objectAtIndex(0))->getCString();
+	int num = ((CCString*)parts->objectAtIndex(1))->intValue();
+
+	if (std::string(kind) == std::string("icon"))
+		unlockIcon(num, IconType::Cube);
+	else if (std::string(kind) == std::string("ship"))
+		unlockIcon(num, IconType::Ship);
+	else if (std::string(kind) == std::string("ball"))
+		unlockIcon(num, IconType::Ball);
+	else if (std::string(kind) == std::string("bird"))
+		unlockIcon(num, IconType::UFO);
+	else if (std::string(kind) == std::string("special"))
+		unlockIcon(num, IconType::Special);
+	else if (std::string(kind) == std::string("color"))
+		unlockColor(num - 1, true);
+	else if (std::string(kind) == std::string("color2"))
+		unlockColor(num - 1, false);
 }
 
 void GameManager::likeFacebook()
@@ -372,9 +539,9 @@ void GameManager::toggleMusic()
 		GameSoundManager::sharedManager()->setBGMusicVolume(0.0f);
 }
 
-std::string GameManager::colorKey(int param_1, bool param_2)
+char const* GameManager::colorKey(int col, bool first)
 {
-    return CCString::createWithFormat("c%i_%d", param_1, param_2)->getCString();
+	return CCString::createWithFormat("c%i_%i", (int)first, col)->getCString();
 }
 
 int GameManager::colorForPos(int color)
@@ -401,35 +568,34 @@ int GameManager::colorForPos(int color)
 
 ccColor3B GameManager::colorForIdx(int col)
 {
-    switch (col) {
-        case 0: return ccc3(125, 255, 0);
-        case 1: return ccc3(0, 255, 0);
-        case 2: return ccc3(0, 255, 128);
-        case 3: return ccc3(0, 255, 255);
-        case 4: return ccc3(0, 200, 255);
-        case 5: return ccc3(0, 125, 255);
-        case 6: return ccc3(0, 0, 255);
-        case 7: return ccc3(125, 0, 255);
-        case 8: return ccc3(185, 0, 255);
-        case 9: return ccc3(255, 0, 255);
-        case 10: return ccc3(255, 0, 125);
-        case 11: return ccc3(255, 0, 0);
-        case 12: return ccc3(255, 125, 125);
-        case 13: return ccc3(255, 125, 0);
-        case 14: return ccc3(255, 185, 0);
-		case 15: return ccc3(255, 255, 0);
-		case 16: return ccc3(240, 211, 247);
-        case 17: return ccc3(255, 255, 255);
-        case 18: return ccc3(125, 225, 0);
-        default: return ccc3(255, 225, 255);
-    }
+	switch (col) {
+	case 0: return ccc3(125, 255, 0);
+	case 1: return ccc3(0, 255, 0);
+	case 2: return ccc3(0, 255, 125);
+	case 3: return ccc3(0, 255, 255);
+	case 4: return ccc3(0, 125, 255);
+	case 5: return ccc3(0, 0, 255);
+	case 6: return ccc3(125, 0, 255);
+	case 7: return ccc3(255, 0, 255);
+	case 8: return ccc3(255, 0, 125);
+	case 9: return ccc3(255, 0, 0);
+	case 10: return ccc3(255, 125, 0);
+	case 11: return ccc3(255, 255, 0);
+	case 12: return ccc3(255, 255, 255);
+	case 13: return ccc3(185, 0, 255);
+	case 14: return ccc3(255, 185, 0);
+	case 15: return ccc3(0, 0, 0);
+	case 16: return ccc3(0, 200, 255);
+	case 17: return ccc3(175, 175, 175);
+	default: return ccc3(255, 255, 255);
+	}
 }
 
 void GameManager::rateGame()
 {
     if (GameToolbox::doWeHaveInternet()) {
         PlatformToolbox::openAppPage();
-        m_hasRatedGame = true;
+        m_didRateGame = true;
     }
 }
 

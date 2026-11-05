@@ -1,35 +1,30 @@
 #include "SongsLayer.h"
 #include "SongObject.h"
+#include "CustomListView.h"
 USING_NS_CC;
-	
+
 SongsLayer* SongsLayer::create()
 {
-	SongsLayer *pRet = new SongsLayer();
-	if (pRet && pRet->init("Soundtracks"))
-	{
+	SongsLayer* pRet = new SongsLayer();
+	if (pRet->init("Soundtracks")) {
 		pRet->autorelease();
 		return pRet;
 	}
-	else
-	{
-		delete pRet;
-		pRet = NULL;
-		return NULL;
-	}
+	CC_SAFE_DELETE(pRet);
+	return NULL;
 }
 
 void SongsLayer::customSetup()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	CCArray* songArray = CCArray::create();
+	CCArray* songs = CCArray::create();
 	int i = 0;
 	do {
-		songArray->addObject(SongObject::create(i++));
+		songs->addObject(SongObject::create(i++));
 	} while (i != 15);
+	songs->addObject(SongObject::create(-1));
 
-	songArray->addObject(SongObject::create(-1));
-	// CustomListView and its parent classes are unimplemented
-	// CustomListView* listView = CustomListView::create(this_00, 220, 356, 0, 9);
-	// m_listLayer->addChild(listView, 6);
+	CustomListView* listView = CustomListView::create(songs, 220.0f, 356.0f, 0, kBoomListTypeSong);
+	m_listLayer->addChild(listView, 6);
 }

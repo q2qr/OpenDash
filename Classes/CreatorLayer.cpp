@@ -1,163 +1,154 @@
+#include "CreatorLayer.h"
 #include "AppDelegate.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 #include "MenuLayer.h"
 #include "GameLevelManager.h"
-#include "LevelEditorLayer.h"
 #include "GJSearchObject.h"
 #include "LevelBrowserLayer.h"
+#include "LevelSearchLayer.h"
 #include "GameManager.h"
-
-#include "CreatorLayer.h"
 USING_NS_CC;
-
-CreatorLayer::CreatorLayer()
-{
-    
-}
 
 CCScene* CreatorLayer::scene()
 {
-    // 'scene' is an autorelease object
-    CCScene* scene = CCScene::create();
-    
-    AppDelegate* pApp = AppDelegate::get();
-    pApp->setScenePointer(scene);
-    
-    // 'layer' is an autorelease object
-    CreatorLayer* layer = CreatorLayer::create();
-    
-    // add layer as a child to scene
-    scene->addChild(layer);
-    
-    // return the scene
-    return scene;
-}
-
-void CreatorLayer::onBack(CCObject* sender)
-{
-    CCDirector* pDirector = CCDirector::sharedDirector();
-    CCScene* scene = MenuLayer::scene();
-    CCTransitionFade* fade = CCTransitionFade::create(0.5f, scene);
-    pDirector->replaceScene(fade);
-}
-
-void CreatorLayer::onMyLevels(CCObject* sender)
-{
-	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
-	CCTransitionFade* fade = CCTransitionFade::create(0.5f, scene);
-	CCDirector::sharedDirector()->replaceScene(fade);
-}
-
-void CreatorLayer::onSearch(CCObject* sender)
-{
-    GameLevelManager* GLM = GameLevelManager::sharedState();
-    GLM->downloadLevel(108);
-    /*CCDirector* pDirector = CCDirector::sharedDirector();
-    CCScene* scene = LevelInfoLayer::scene();
-    CCTransitionFade* fade = CCTransitionFade::create(0.5f, scene);
-    pDirector->replaceScene(fade);*/
-}
-
-void CreatorLayer::onLeaderboards(cocos2d::CCObject *sender)
-{
-    GameLevelManager* GLM = GameLevelManager::sharedState();
-    GLM->getLeaderboardScores("leaderboards_top");
-}
-
-void CreatorLayer::onFeaturedLevels(cocos2d::CCObject *sender)
-{
-	this->setKeypadEnabled(false);
-	CCDirector* pDirector = CCDirector::sharedDirector();
-	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::Featured));
-	CCTransitionFade* fade = CCTransitionFade::create(0.5f, scene);
-	pDirector->replaceScene(fade);
-	GameManager::sharedState()->setLastScene(LastGameScene::SearchScene);
-
+	CCScene* scene = CCScene::create();
+	AppDelegate::get()->setScenePointer(scene);
+	scene->addChild(CreatorLayer::create());
+	return scene;
 }
 
 bool CreatorLayer::init()
 {
-    if (!CCLayer::init())
-        return false;
-    
-    CCDirector* pDirector = CCDirector::sharedDirector();
-    CCSize winSize = pDirector->getWinSize();
-    
-    CCSprite* m_backgroundSprite;
-    
-    m_backgroundSprite = CCSprite::create("GJ_gradientBG.png");
-    m_backgroundSprite->setAnchorPoint(CCPoint(0.0f, 0.0f));
-    this->addChild(m_backgroundSprite, -2);
-    m_backgroundSprite->setScaleX((winSize.width + 10.0f) / m_backgroundSprite->getTextureRect().size.width);
-    m_backgroundSprite->setScaleY((winSize.height + 10.0f) / m_backgroundSprite->getTextureRect().size.height);
-    m_backgroundSprite->setPosition(CCPoint(-5.0f, -5.0f));
-    m_backgroundSprite->setColor(ccc3(0, 102, 255));
-    
-    CCSprite* sideArtTL = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
-    sideArtTL->setAnchorPoint(CCPoint(0.0f, 0.0f));
-    sideArtTL->setPosition(CCPoint(pDirector->getScreenLeft() - 1.0f, pDirector->getScreenTop() - 71.0f));
-    sideArtTL->setFlipY(true);
-    this->addChild(sideArtTL, 1);
-    
-    CCSprite* sideArtTR = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
-    sideArtTR->setAnchorPoint(CCPoint(1.0f, 0.0f));
-    sideArtTR->setPosition(CCPoint(pDirector->getScreenRight() + 1.0f, pDirector->getScreenTop() - 71.0f));
-    sideArtTR->setFlipY(true);
-    sideArtTR->setFlipX(true);
-    this->addChild(sideArtTR, 1);
-    
-    CCSprite* sideArtBL = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
-    sideArtBL->setAnchorPoint(CCPoint(0.0f, 0.0f));
-    sideArtBL->setPosition(CCPoint(pDirector->getScreenLeft() - 1.0f, pDirector->getScreenBottom() - 1.0f));
-    this->addChild(sideArtBL, 1);
-    
-    CCSprite* sideArtBR = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
-    sideArtBR->setAnchorPoint(CCPoint(1.0f, 0.0f));
-    sideArtBR->setPosition(CCPoint(pDirector->getScreenRight() + 1.0f, pDirector->getScreenBottom() - 1.0f));
-    sideArtBR->setFlipX(true);
-    this->addChild(sideArtBR, 1);
-    
-    CCSprite* backBtnSprite = CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
-    CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(backBtnSprite, NULL, this, menu_selector(CreatorLayer::onBack));
-    backBtn->setSizeMult(1.6f);
-    CCMenu* backMenu = CCMenu::create(backBtn, NULL);
-    this->addChild(backMenu, 1);
-    backMenu->setPosition(CCPoint(pDirector->getScreenLeft() + 25.0f, pDirector->getScreenTop() - 22.0f));
-    
-    CCMenu* creatorMenu = CCMenu::create();
-    
-    
-    CCSprite* createBtn = CCSprite::createWithSpriteFrameName("GJ_createBtn_001.png");
-	CCMenuItemSpriteExtra* createExtra = CCMenuItemSpriteExtra::create(createBtn, NULL, this, menu_selector(CreatorLayer::onMyLevels));
-    creatorMenu->addChild(createExtra);
-    this->addChild(creatorMenu);
-    creatorMenu->setPosition(CCPoint(winSize.width * 0.5f, (winSize.height * 0.5f) + 10.0f));
-    createExtra->setPosition(m_backgroundSprite->getPosition() + CCPoint(-110.0f, 55.0f));
-    
-    CCSprite* savedBtn = CCSprite::createWithSpriteFrameName("GJ_savedBtn_001.png");
-    CCMenuItemSpriteExtra* savedExtra = CCMenuItemSpriteExtra::create(savedBtn, NULL, this, menu_selector(CreatorLayer::onBack));
-    creatorMenu->addChild(savedExtra);
-    savedExtra->setPosition(m_backgroundSprite->getPosition() + CCPoint(0.0f, 55.0f));
-    
-    CCSprite* scoreBtn = CCSprite::createWithSpriteFrameName("GJ_highscoreBtn_001.png");
-    CCMenuItemSpriteExtra* scoreExtra = CCMenuItemSpriteExtra::create(scoreBtn, NULL, this, menu_selector(CreatorLayer::onLeaderboards));
-    creatorMenu->addChild(scoreExtra);
-    scoreExtra->setPosition(m_backgroundSprite->getPosition() + CCPoint(110.0f, 55.0f));
-    
-    CCSprite* featuredBtn = CCSprite::createWithSpriteFrameName("GJ_featuredBtn_001.png");
-    CCMenuItemSpriteExtra* featuredExtra = CCMenuItemSpriteExtra::create(featuredBtn, NULL, this, menu_selector(CreatorLayer::onFeaturedLevels));
-    creatorMenu->addChild(featuredExtra);
-    featuredExtra->setPosition(m_backgroundSprite->getPosition() + CCPoint(-110.0f, -55.0f));
-    
-    CCSprite* mapPacksBtn = CCSprite::createWithSpriteFrameName("GJ_mapPacksBtn_001.png");
-    CCMenuItemSpriteExtra* mapPacksExtra = CCMenuItemSpriteExtra::create(mapPacksBtn, NULL, this, menu_selector(CreatorLayer::onBack));
-    creatorMenu->addChild(mapPacksExtra);
-    mapPacksExtra->setPosition(m_backgroundSprite->getPosition() + CCPoint(0.0f, -55.0f));
-    
-    CCSprite* searchBtn = CCSprite::createWithSpriteFrameName("GJ_searchBtn_001.png");
-    CCMenuItemSpriteExtra* searchExtra = CCMenuItemSpriteExtra::create(searchBtn, NULL, this, menu_selector(CreatorLayer::onSearch));
-    creatorMenu->addChild(searchExtra);
-    searchExtra->setPosition(m_backgroundSprite->getPosition() + CCPoint(110.0f, -55.0f));
-    
-    return true;
+	if (!CCLayer::init())
+		return false;
+
+	setKeypadEnabled(true);
+
+	CCDirector* director = CCDirector::sharedDirector();
+	CCSize winSize = director->getWinSize();
+
+	CCSprite* background = CCSprite::create("GJ_gradientBG.png");
+	background->setAnchorPoint(ccp(0.0f, 0.0f));
+	addChild(background, -2);
+	background->setScaleX((winSize.width + 10.0f) / background->getTextureRect().size.width);
+	background->setScaleY((winSize.height + 10.0f) / background->getTextureRect().size.height);
+	background->setPosition(ccp(-5.0f, -5.0f));
+	background->setColor(ccc3(0, 102, 255));
+
+	CCMenu* menu = CCMenu::create();
+	addChild(menu);
+
+	CCMenuItemSpriteExtra* createBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_createBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onMyLevels));
+	menu->addChild(createBtn);
+
+	CCMenuItemSpriteExtra* savedBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_savedBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onSavedLevels));
+	menu->addChild(savedBtn);
+
+	CCMenuItemSpriteExtra* scoresBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_highscoreBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onLeaderboards));
+	menu->addChild(scoresBtn);
+
+	CCMenuItemSpriteExtra* featuredBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_featuredBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onFeaturedLevels));
+	menu->addChild(featuredBtn);
+
+	CCMenuItemSpriteExtra* mapPacksBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_mapPacksBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onMapPacks));
+	menu->addChild(mapPacksBtn);
+
+	CCMenuItemSpriteExtra* searchBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_searchBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onOnlineLevels));
+	menu->addChild(searchBtn);
+
+	CCPoint center = menu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
+	createBtn->setPosition(center + ccp(-120.0f, 65.0f));
+	savedBtn->setPosition(center + ccp(0.0f, 65.0f));
+	scoresBtn->setPosition(center + ccp(120.0f, 65.0f));
+	featuredBtn->setPosition(center + ccp(-120.0f, -65.0f));
+	mapPacksBtn->setPosition(center + ccp(0.0f, -65.0f));
+	searchBtn->setPosition(center + ccp(120.0f, -65.0f));
+
+	CCSprite* sideArtBL = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
+	sideArtBL->setAnchorPoint(ccp(0.0f, 0.0f));
+	sideArtBL->setPosition(ccp(director->getScreenLeft() - 1.0f, director->getScreenBottom() - 1.0f));
+	addChild(sideArtBL, 1);
+
+	CCSprite* sideArtBR = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
+	sideArtBR->setAnchorPoint(ccp(1.0f, 0.0f));
+	sideArtBR->setPosition(ccp(director->getScreenRight() + 1.0f, director->getScreenBottom() - 1.0f));
+	sideArtBR->setFlipX(true);
+	addChild(sideArtBR, 1);
+
+	CCSprite* sideArtTL = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
+	sideArtTL->setAnchorPoint(ccp(0.0f, 1.0f));
+	sideArtTL->setPosition(ccp(director->getScreenLeft() - 1.0f, director->getScreenTop() + 1.0f));
+	sideArtTL->setFlipY(true);
+	addChild(sideArtTL, -1);
+
+	CCSprite* sideArtTR = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
+	sideArtTR->setAnchorPoint(ccp(1.0f, 1.0f));
+	sideArtTR->setPosition(ccp(director->getScreenRight() + 1.0f, director->getScreenTop() + 1.0f));
+	sideArtTR->setFlipY(true);
+	sideArtTR->setFlipX(true);
+	addChild(sideArtTR, -1);
+
+	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png"), nullptr, this, menu_selector(CreatorLayer::onBack));
+	backBtn->setSizeMult(2.0f);
+	CCMenu* backMenu = CCMenu::create(backBtn, nullptr);
+	addChild(backMenu, 1);
+	backMenu->setPosition(ccp(director->getScreenLeft() + 24.0f, director->getScreenTop() - 23.0f));
+
+	GameManager::sharedState()->setLastLevelID(0);
+	return true;
+}
+
+void CreatorLayer::keyBackClicked()
+{
+	onBack(nullptr);
+}
+
+void CreatorLayer::onBack(CCObject* sender)
+{
+	setKeypadEnabled(false);
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene()));
+}
+
+void CreatorLayer::onMyLevels(CCObject* sender)
+{
+	setKeypadEnabled(false);
+	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+}
+
+void CreatorLayer::onSavedLevels(CCObject* sender)
+{
+	setKeypadEnabled(false);
+	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::SavedLevels));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+}
+
+void CreatorLayer::onLeaderboards(CCObject* sender)
+{
+	setKeypadEnabled(false);
+	// TODO(LeaderboardsLayer::scene): needed here
+	// CCScene* scene = LeaderboardsLayer::scene(GameLevelManager::sharedState()->getLastLeaderboard());
+	// CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+}
+
+void CreatorLayer::onFeaturedLevels(CCObject* sender)
+{
+	setKeypadEnabled(false);
+	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::Featured));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	GameManager::sharedState()->setLastScene(LastGameScene::SearchScene);
+}
+
+void CreatorLayer::onMapPacks(CCObject* sender)
+{
+	setKeypadEnabled(false);
+	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MapPack));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	GameManager::sharedState()->setLastScene(LastGameScene::SearchScene);
+}
+
+void CreatorLayer::onOnlineLevels(CCObject* sender)
+{
+	setKeypadEnabled(false);
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelSearchLayer::scene()));
 }

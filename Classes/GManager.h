@@ -7,9 +7,14 @@ class GManager : public cocos2d::CCNode {
 public:
     virtual bool init();
     virtual void setup();
+	virtual void encodeDataTo(DS_Dictionary* dict);
+	virtual void dataLoaded(DS_Dictionary* dict);
+	virtual void firstLoad();
     void save();
 	void load();
 	void saveData(DS_Dictionary* dict, std::string file);
+	void saveGMTo(std::string file);
+	void loadDataFromFile(std::string file);
 
 	std::string m_saveFile; // 0xe8
 	

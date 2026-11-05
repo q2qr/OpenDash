@@ -7,16 +7,22 @@
 
 class TutorialLayer : public FLAlertLayer {
 public:
+	TutorialLayer();
+
 	static TutorialLayer* create();
 	bool init();
-	void removeTutorialTexture();
 
-	cocos2d::CCMenu* unk_0x188; // 0x188
-	cocos2d::CCLayer* unk_0x1a0; // 0x1a0
-	cocos2d::CCLayer* unk_0x1a4; // 0x1a4
-	int unk_0x1a8; // 0x1a8
-	CCMenuItemSpriteExtra* unk_0x1ac; // 0x1ac
-	CCMenuItemSpriteExtra* unk_0x1b0; // 0x1b0
+	virtual void keyBackClicked();
+
+	void loadPage(int page);
+	void removeTutorialTexture();
+	void onNext(cocos2d::CCObject* sender);
+	void onClose(cocos2d::CCObject* sender);
+
+	cocos2d::CCLayer* m_pageLayer; // 0x1a4
+	int m_currentPage; // 0x1a8
+	CCMenuItemSpriteExtra* m_nextBtn; // 0x1ac
+	CCMenuItemSpriteExtra* m_exitBtn; // 0x1b0
 };
 
 #endif /* defined(__TUTORIAL_LAYER_H__) */

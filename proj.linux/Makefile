@@ -13,6 +13,37 @@ SOURCES = main.cpp \
         ../Classes/AchievementManager.cpp \
         ../Classes/AchievementNotifier.cpp \
         ../Classes/AchievementsLayer.cpp \
+        ../Classes/AchievementCell.cpp \
+        ../Classes/BoomListLayer.cpp \
+        ../Classes/CCAlertCircle.cpp \
+        ../Classes/CCCircleAlert.cpp \
+        ../Classes/CCCircleWave.cpp \
+        ../Classes/CCContentLayer.cpp \
+        ../Classes/CCCountdown.cpp \
+        ../Classes/CCCounterLabel.cpp \
+        ../Classes/CCIndexPath.cpp \
+        ../Classes/CCScrollLayerExt.cpp \
+        ../Classes/CCTableView.cpp \
+        ../Classes/CCTableViewCell.cpp \
+        ../Classes/CustomListView.cpp \
+        ../Classes/EditLevelLayer.cpp \
+        ../Classes/GJComment.cpp \
+        ../Classes/GJMapPack.cpp \
+        ../Classes/GameCell.cpp \
+        ../Classes/GooglePlayManager.cpp \
+        ../Classes/LevelFeatureLayer.cpp \
+        ../Classes/LevelSearchLayer.cpp \
+        ../Classes/ListCell.cpp \
+        ../Classes/LoadingCircle.cpp \
+        ../Classes/MoreGamesLayer.cpp \
+        ../Classes/MoreSearchLayer.cpp \
+        ../Classes/SearchButton.cpp \
+        ../Classes/SlideInLayer.cpp \
+        ../Classes/SongCell.cpp \
+        ../Classes/StatsCell.cpp \
+        ../Classes/StatsObject.cpp \
+        ../Classes/SupportLayer.cpp \
+        ../Classes/TutorialPopup.cpp \
         ../Classes/AppDelegate.cpp \
         ../Classes/BoomListView.cpp \
         ../Classes/BoomScrollLayer.cpp \

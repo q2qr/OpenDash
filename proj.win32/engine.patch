@@ -1,3 +1,105 @@
+diff --git a/CocosDenshion/win32/MciPlayer.cpp b/CocosDenshion/win32/MciPlayer.cpp
+index 753edc1..ce9d11e 100644
+--- a/CocosDenshion/win32/MciPlayer.cpp
++++ b/CocosDenshion/win32/MciPlayer.cpp
+@@ -1,4 +1,5 @@
+ #include "MciPlayer.h"
++#include <digitalv.h>
+ 
+ #define WIN_CLASS_NAME        "CocosDenshionCallbackWnd"
+ #define BREAK_IF(cond)      if (cond) break;
+@@ -167,6 +168,18 @@ UINT MciPlayer::GetSoundID()
+ // private member
+ //////////////////////////////////////////////////////////////////////////
+ 
++void MciPlayer::SetVolume(UINT uVolume)
++{
++    if (! m_hDev)
++    {
++        return;
++    }
++    MCI_DGV_SETAUDIO_PARMS mciParams = {0};
++    mciParams.dwItem = MCI_DGV_SETAUDIO_VOLUME;
++    mciParams.dwValue = uVolume;
++    mciSendCommand(m_hDev, MCI_SETAUDIO, MCI_DGV_SETAUDIO_ITEM | MCI_DGV_SETAUDIO_VALUE, (DWORD)&mciParams);
++}
++
+ void MciPlayer::_SendGenericCommand(int nCommand)
+ {
+     if (! m_hDev)
+diff --git a/CocosDenshion/win32/MciPlayer.h b/CocosDenshion/win32/MciPlayer.h
+index 730faf1..7a099a9 100644
+--- a/CocosDenshion/win32/MciPlayer.h
++++ b/CocosDenshion/win32/MciPlayer.h
+@@ -54,6 +54,9 @@ public:
+     */
+     UINT GetSoundID();
+ 
++    // 0..1000 (MCI scale); the stock win32 port had no volume control
++    void SetVolume(UINT uVolume);
++
+ private:
+     friend LRESULT WINAPI _SoundPlayProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
+ 
+diff --git a/CocosDenshion/win32/SimpleAudioEngine.cpp b/CocosDenshion/win32/SimpleAudioEngine.cpp
+index 870bd15..084c6af 100644
+--- a/CocosDenshion/win32/SimpleAudioEngine.cpp
++++ b/CocosDenshion/win32/SimpleAudioEngine.cpp
+@@ -14,6 +14,8 @@ namespace CocosDenshion {
+ typedef map<unsigned int, MciPlayer *> EffectList;
+ typedef pair<unsigned int, MciPlayer *> Effect;
+ 
++static float    s_fMusicVolume = 1.0f;
++static float    s_fEffectsVolume = 1.0f;
+ static char     s_szRootPath[MAX_PATH];
+ static DWORD    s_dwRootLen;
+ static char     s_szFullPath[MAX_PATH];
+@@ -76,6 +78,7 @@ void SimpleAudioEngine::playBackgroundMusic(const char* pszFilePath, bool bLoop)
+     }
+ 
+     sharedMusic().Open(_FullPath(pszFilePath).c_str(), _Hash(pszFilePath));
++    sharedMusic().SetVolume((UINT)(s_fMusicVolume * 1000));
+     sharedMusic().Play((bLoop) ? -1 : 1);
+ }
+ 
+@@ -158,6 +161,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
+         sharedList().insert(Effect(nRet, new MciPlayer()));
+         MciPlayer * pPlayer = sharedList()[nRet];
+         pPlayer->Open(_FullPath(pszFilePath).c_str(), nRet);
++        pPlayer->SetVolume((UINT)(s_fEffectsVolume * 1000));
+ 
+         BREAK_IF(nRet == pPlayer->GetSoundID());
+ 
+@@ -236,20 +240,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+ 
+ float SimpleAudioEngine::getBackgroundMusicVolume()
+ {
+-    return 1.0;
++    return s_fMusicVolume;
+ }
+ 
+ void SimpleAudioEngine::setBackgroundMusicVolume(float volume)
+ {
++    s_fMusicVolume = volume;
++    sharedMusic().SetVolume((UINT)(volume * 1000));
+ }
+ 
+ float SimpleAudioEngine::getEffectsVolume()
+ {
+-    return 1.0;
++    return s_fEffectsVolume;
+ }
+ 
+ void SimpleAudioEngine::setEffectsVolume(float volume)
+ {
++    s_fEffectsVolume = volume;
++    for (EffectList::iterator it = sharedList().begin(); it != sharedList().end(); ++it)
++    {
++        it->second->SetVolume((UINT)(volume * 1000));
++    }
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////
 diff --git a/cocos2dx/platform/third_party/win32/pthread/pthread.h b/cocos2dx/platform/third_party/win32/pthread/pthread.h
 index f3d2dac..e623324 100644
 --- a/cocos2dx/platform/third_party/win32/pthread/pthread.h
@@ -47,7 +149,7 @@ index 28e574a..da813cd 100644
  #endif
  
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-index 5764c12..7e73c4b 100644
+index 5764c12..3ed65bd 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
 @@ -1,4 +1,5 @@
@@ -56,7 +158,20 @@ index 5764c12..7e73c4b 100644
  
  // source: https://forum.cocosengine.org/t/c-c-plist-reader-parser/1256/4
  // other source: https://github.com/matcool/cocos2d-x-gd/blob/main/cocos2dx/robtop/xml/DS_Dictionary.cpp
-@@ -118,3 +119,93 @@ void DS_Dictionary::setBoolForKey(char const* key, bool value)
+@@ -104,6 +105,12 @@ bool DS_Dictionary::saveRootSubDictToFile(char const* file)
+ 	return true;
+ }
+ 
++// TODO: decompile from the binary; a stub like the fork's other setters (saving is a no-op in the fork)
++void DS_Dictionary::setArrayForKey(char const* key, CCArray* array)
++{
++
++}
++
+ void DS_Dictionary::setIntegerForKey(char const* key, int value)
+ {
+ 
+@@ -118,3 +125,133 @@ void DS_Dictionary::setBoolForKey(char const* key, bool value)
  {
  
  }
@@ -150,6 +265,76 @@ index 5764c12..7e73c4b 100644
 +	keyNode.append_child(node_pcdata).set_value(key);
 +	dictTree.back().insert_child_after("real", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
 +}
++
++// GD 1.71 FileOperation (cocos2d-x sample helper RobTop kept); only getFilePath is needed by the engine side.
++class FileOperation
++{
++public:
++	static std::string getFilePath();
++};
++
++std::string FileOperation::getFilePath()
++{
++	std::string path("");
++	path.append("/data/data/com.robtopx.geometryjump/");
++	return path;
++}
++
++bool DS_Dictionary::loadRootSubDictFromFile(const char* fileName)
++{
++	dictTree.clear();
++	dictTree.push_back(xml_node());
++
++	std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(fileName);
++	unsigned long size = 0;
++	unsigned char* data = CCFileUtils::sharedFileUtils()->getFileData(fullPath.c_str(), "r", &size);
++	xml_parse_result result = doc.load_buffer(data, size, parse_default, encoding_auto);
++
++	if (!result || !data)
++	{
++		std::string path = FileOperation::getFilePath().append(fileName, strlen(fileName));
++		size = 0;
++		data = CCFileUtils::sharedFileUtils()->getFileData(path.c_str(), "r", &size);
++		result = doc.load_buffer(data, size, parse_default, encoding_auto);
++	}
++
++	// the binary never frees data
++	if (!result || !data)
++		return false;
++
++	dictTree.back() = doc.child("plist").child("dict");
++	return true;
++}
+diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
+index 9af2566..32d66a4 100644
+--- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
++++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
+@@ -152,6 +152,10 @@ void CCTouchDispatcher::addStandardDelegate(CCTouchDelegate *pDelegate, int nPri
+ 
+ void CCTouchDispatcher::addTargetedDelegate(CCTouchDelegate *pDelegate, int nPriority, bool bSwallowsTouches)
+ {    
++    // GD 1.71 (@0x307170): clamp priority while forcePrio is set (GJDropDownLayer, CCBlockLayer)
++    if (m_forcePrio && nPriority > m_targetPrio)
++        nPriority = m_targetPrio;
++
+     CCTouchHandler *pHandler = CCTargetedTouchHandler::handlerWithDelegate(pDelegate, nPriority, bSwallowsTouches);
+     if (! m_bLocked)
+     {
+diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
+index 5909115..5800bf3 100644
+--- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
++++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
+@@ -132,7 +132,9 @@ public:
+         , m_pStandardHandlers(NULL)
+         , m_pHandlersToAdd(NULL)
+         , m_pHandlersToRemove(NULL)
+-        
++        // RobTop's inlined ctor leaves these unset (Android heap is zeroed); MSVC debug heap is not
++        , m_forcePrio(false)
++        , m_targetPrio(0)
+     {}
+ 
+ public:
 diff --git a/external/chipmunk/src/chipmunk.c b/external/chipmunk/src/chipmunk.c
 index 8487dd0..942772d 100644
 --- a/external/chipmunk/src/chipmunk.c

@@ -1,11 +1,28 @@
 #include "GJSearchObject.h"
+#include "GameLevelManager.h"
 USING_NS_CC;
+
+// inlined into create in the binary
+GJSearchObject::GJSearchObject()
+{
+	m_type = SearchType::Search;
+	m_page = 0;
+	m_star = false;
+	m_total = 0;
+	m_uncompleted = false;
+	m_featured = false;
+	m_song = 0;
+}
 
 GJSearchObject* GJSearchObject::create(SearchType type)
 {
-	return GJSearchObject::create(type, "", "", "", 0, false, false, false, 0);
+	return GJSearchObject::create(type, "", "-", "-", 0, false, false, false, 0);
 }
 
+GJSearchObject* GJSearchObject::create(SearchType type, std::string string)
+{
+	return GJSearchObject::create(type, string, "-", "-", 0, false, false, false, 0);
+}
 
 GJSearchObject* GJSearchObject::create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song)
 {
@@ -23,6 +40,22 @@ GJSearchObject* GJSearchObject::create(SearchType type, std::string string, std:
 	}
 }
 
+GJSearchObject* GJSearchObject::createFromKey(char const* key)
+{
+	CCArray* parts = splitToCCArray(key, "_");
+	SearchType type = (SearchType)static_cast<CCString*>(parts->objectAtIndex(0))->intValue();
+	std::string string = static_cast<CCString*>(parts->objectAtIndex(1))->getCString();
+	std::string difficultyStr = static_cast<CCString*>(parts->objectAtIndex(2))->getCString();
+	std::string lengthStr = static_cast<CCString*>(parts->objectAtIndex(3))->getCString();
+	int page = static_cast<CCString*>(parts->objectAtIndex(4))->intValue();
+	bool star = static_cast<CCString*>(parts->objectAtIndex(5))->boolValue();
+	bool uncompleted = static_cast<CCString*>(parts->objectAtIndex(6))->boolValue();
+	bool featured = static_cast<CCString*>(parts->objectAtIndex(7))->boolValue();
+	int song = static_cast<CCString*>(parts->objectAtIndex(8))->intValue();
+
+	return GJSearchObject::create(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song);
+}
+
 bool GJSearchObject::init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song)
 {
 	m_type = type;
@@ -35,4 +68,35 @@ bool GJSearchObject::init(SearchType type, std::string string, std::string diffi
 	m_featured = featured;
 	m_song = song;
 	return true;
+}
+
+char const* GJSearchObject::getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song)
+{
+	return CCString::createWithFormat("%i_%s_%s_%s_%i_%i_%i_%i_%i",
+		(int)type, string.c_str(), difficultyStr.c_str(), lengthStr.c_str(), page, star, uncompleted, featured, song)->getCString();
+}
+
+char const* GJSearchObject::getKey()
+{
+	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page, m_star, m_uncompleted, m_featured, m_song);
+}
+
+char const* GJSearchObject::getNextPageKey()
+{
+	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song);
+}
+
+GJSearchObject* GJSearchObject::getNextPageObject()
+{
+	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song);
+	obj->setTotal(m_total);
+	return obj;
+}
+
+GJSearchObject* GJSearchObject::getPrevPageObject()
+{
+	int page = m_page > 0 ? m_page - 1 : 0;
+	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, page, m_star, m_uncompleted, m_featured, m_song);
+	obj->setTotal(m_total);
+	return obj;
 }

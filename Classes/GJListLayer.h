@@ -6,9 +6,9 @@
 
 class GJListLayer : public cocos2d::CCLayerColor {
 public:
-    GJListLayer();
-	static GJListLayer* create(BoomListView* listView, char const* title, cocos2d::ccColor4B color, float width, float height);
-	bool init(BoomListView* listView, char const* title, cocos2d::ccColor4B color, float width, float height);
+	GJListLayer();
+	static GJListLayer* create(BoomListView* listView, const char* title, cocos2d::ccColor4B color, float width, float height);
+	bool init(BoomListView* listView, const char* title, cocos2d::ccColor4B color, float width, float height);
 };
 
 #endif

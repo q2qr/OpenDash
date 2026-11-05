@@ -4,13 +4,21 @@
 #include "cocos2d.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 #include "GJDropDownLayer.h"
+#include "FLAlertLayer.h"
 #include "GooglePlayManager.h"
 
-class OptionsLayer : public GJDropDownLayer {
+// TODO(GooglePlayDelegate): the binary also derives from GooglePlayDelegate (subobject at 0x1ac,
+// googlePlaySignedIn() override); that class isn't defined in GooglePlayManager.h yet.
+class OptionsLayer : public GJDropDownLayer, public FLAlertLayerProtocol {
 public:
-    static OptionsLayer* create();
+	static OptionsLayer* create();
+
+	virtual void customSetup();
+	virtual void layerHidden();
+	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
+	virtual void googlePlaySignedIn();
+
 	void createToggleButton(std::string text, cocos2d::SEL_MenuHandler callback, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint position);
-	void customSetup();
 	void exitLayer();
 	void toggleGP();
 
@@ -28,12 +36,11 @@ public:
 	void onProgressBar(CCObject* sender);
 	void onRecordReplays(CCObject* sender);
 
-	GooglePlayDelegate* m_gpDelegate; // 0x1ac
 	cocos2d::CCMenu* m_optionsMenu; // 0x1b0
-	bool unk_0x1bd; // 0x1bd
-	bool unk_0x1bc; // 0x1bc
 	CCMenuItemSpriteExtra* m_gpSignIn; // 0x1b4
 	CCMenuItemSpriteExtra* m_gpSignOut; // 0x1b8
+	bool m_openSupport; // 0x1bc
+	bool m_openSongs; // 0x1bd
 };
 
 #endif

@@ -4,349 +4,376 @@
 
 USING_NS_CC;
 
-MultilineBitmapFont* MultilineBitmapFont::createWithFont(
-	const char* fontFile,
-	const char* text,
-	float scale,
-	float width,
-	cocos2d::CCPoint* align,
-	float lineSpace)
+MultilineBitmapFont::MultilineBitmapFont()
+{
+	m_colorSections = NULL;
+	m_characters = NULL;
+	m_unkArray = NULL;
+	m_unk674 = 0;
+	m_unk678 = false;
+	m_unk67c = 0;
+	m_textHeight = 0;
+	m_textWidth = 0;
+	m_sizeWidth = 0.0f;
+}
+
+MultilineBitmapFont::~MultilineBitmapFont()
+{
+	CC_SAFE_RELEASE(m_unkArray);
+}
+
+MultilineBitmapFont* MultilineBitmapFont::createWithFont(const char* fontFile, std::string text, float scale, float width, CCPoint align, int lineSpace)
 {
 	MultilineBitmapFont* pRet = new MultilineBitmapFont();
-
-	if (pRet && pRet->initWithFont(fontFile, text, scale, width, align, lineSpace))
+	if (pRet->initWithFont(fontFile, text, scale, width, align, lineSpace))
 	{
 		pRet->autorelease();
 		return pRet;
 	}
-
 	delete pRet;
 	return NULL;
 }
 
-bool MultilineBitmapFont::initWithFont(
-	const char* fontFile,
-	const char* text,
-	float scale,
-	float width,
-	cocos2d::CCPoint* align,
-	float lineSpace)
+bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, float scale, float width, CCPoint align, int lineSpace)
 {
-	if (!cocos2d::CCSprite::init())
-	{
+	if (!init())
 		return false;
-	}
 
-	float scaleFactor = cocos2d::CCDirector::sharedDirector()->getContentScaleFactor();
-	float maxWidth = width * scaleFactor;
+	float maxWidth = CCDirector::sharedDirector()->getContentScaleFactor() * width;
 
-	m_lines = cocos2d::CCArray::create();
-	m_lines->retain();
-
-	m_characters = cocos2d::CCArray::create();
+	m_colorSections = CCArray::create();
+	m_colorSections->retain();
+	m_characters = CCArray::create();
 	m_characters->retain();
-
-	m_unkArray = cocos2d::CCArray::create();
+	m_unkArray = CCArray::create();
 	m_unkArray->retain();
 
-	BitmapFontCache* fontCache = BitmapFontCache::sharedFontCache();
-	FontObject* fontObject = fontCache->fontWithConfigFile(fontFile, scale);
-
-	for (int i = 0; i < 300; ++i)
+	FontObject* font = BitmapFontCache::sharedFontCache()->fontWithConfigFile(fontFile, scale);
+	for (int i = 0; i < 300; i++)
 	{
-		m_fontWidths[i] = fontObject->getFontWidth(i);
+		// NOTE: the binary's getFontWidth returns an integer (eax), the repo stub returns float
+		m_fontWidths[i] = font->getFontWidth(i);
 	}
 
-	std::string coloredText;
-	this->readColorInfo(&coloredText, this, text);
+	text = readColorInfo(text);
 
-	int currentYOffset = 0;
-	int totalProcessedChars = 0;
+	int posY = 0;
+	int charIndex = 0;
 	int lineCount = 0;
 
-	while (coloredText.length() > 0)
+	while (text.length() != 0)
 	{
-		std::string lineStr;
-		this->stringWithMaxWidth(&lineStr, this, coloredText, maxWidth, scale);
+		std::string line = stringWithMaxWidth(text, maxWidth, scale);
 
-		cocos2d::CCLabelBMFont* labelLine = cocos2d::CCLabelBMFont::create(lineStr.c_str(), fontFile);
-		labelLine->setPosition(cocos2d::CCPointMake(0.0f, (float)currentYOffset));
-		labelLine->setScale(scale);
+		CCLabelBMFont* label = CCLabelBMFont::create(line.c_str(), fontFile);
+		label->setPosition(CCPoint(0, (float)posY));
+		label->setScale(scale);
 
-		float currentHeight = m_sizeHeight;
-		float labelHeight = labelLine->getContentSize().height;
-		if (currentHeight < (labelHeight * labelLine->getScaleY()))
+		m_sizeWidth = MAX(m_sizeWidth, label->getContentSize().width * label->getScale());
+
+		label->setAnchorPoint(align);
+
+		if (label->getAnchorPoint().x == 0.5f)
 		{
-			m_sizeHeight = labelHeight * labelLine->getScaleY();
+			label->setAnchorPoint(CCPoint(0, label->getAnchorPoint().y));
+			label->setPosition(CCPoint(roundf(label->getPosition().x - label->getContentSize().width * 0.5f), label->getPosition().y));
 		}
 
-		labelLine->setAnchorPoint(*align);
-
-		if (labelLine->getAnchorPoint().x == 0.5f)
+		if (label->getAnchorPoint().y == 0.5f)
 		{
-			labelLine->setAnchorPoint(cocos2d::CCPointMake(0.0f, labelLine->getAnchorPoint().y));
-			float posX = roundf(labelLine->getPosition().x - (labelLine->getContentSize().width * 0.5f));
-			labelLine->setPosition(cocos2d::CCPointMake(posX, labelLine->getPosition().y));
+			label->setAnchorPoint(CCPoint(label->getAnchorPoint().x, 0));
+			label->setPosition(CCPoint(label->getPosition().x, roundf(label->getPosition().y - label->getContentSize().height * 0.5f)));
 		}
 
-		if (labelLine->getAnchorPoint().y == 0.5f)
+		int lineLength = line.length();
+		int lineEnd = charIndex + lineLength;
+
+		while (m_colorSections->count() != 0)
 		{
-			labelLine->setAnchorPoint(cocos2d::CCPointMake(labelLine->getAnchorPoint().x, 0.0f));
-			float posY = roundf(labelLine->getPosition().y - (labelLine->getContentSize().height * 0.5f));
-			labelLine->setPosition(cocos2d::CCPointMake(labelLine->getPosition().x, posY));
-		}
+			ColoredSection* section = static_cast<ColoredSection*>(m_colorSections->objectAtIndex(0));
 
-		int lineStrLen = lineStr.length();
-		int endCharIdx = totalProcessedChars + lineStrLen;
-
-		// FIX: cast to ColoredSection* (not CustomColoredSection*) so getStartIndex/
-		// getEndIndex/getColor read the actual m_startPos/m_endPos/m_col fields that
-		// ColoredSection::init() set. CustomColoredSection had its own shadow fields
-		// that were never initialized, so colors were always garbage.
-		// Also fixed loop to iterate all blocks (not just index 0) and corrected
-		// the start index calculation to not break on the first line.
-		int blockIdx = 0;
-		while (blockIdx < (int)m_lines->count())
-		{
-			ColoredSection* colorBlock = static_cast<ColoredSection*>(m_lines->objectAtIndex(blockIdx));
-
-			if (colorBlock->getEndPos() < totalProcessedChars)
-			{
-				m_lines->removeObjectAtIndex(blockIdx, true);
-				continue;
-			}
-
-			if (colorBlock->getStartPos() >= endCharIdx)
-			{
+			if (section->getStartPos() < charIndex)
 				break;
-			}
+			if (section->getStartPos() > lineEnd)
+				break;
 
-			int blockStart = colorBlock->getStartPos();
-			int blockEnd = colorBlock->getEndPos();
+			int startPos = section->getStartPos();
+			int endPos = section->getEndPos();
 
-			int applyStart = blockStart - totalProcessedChars;
-			int applyEnd = (blockEnd < endCharIdx ? blockEnd : endCharIdx - 1) - totalProcessedChars;
-
-			for (int ci = applyStart; ci <= applyEnd; ++ci)
-			{
-				cocos2d::CCSprite* fontChar = static_cast<cocos2d::CCSprite*>(labelLine->getChildByTag(ci));
-				if (fontChar)
-				{
-					fontChar->setColor(colorBlock->getCol());
-				}
-			}
-
-			if (blockEnd < endCharIdx)
-			{
-				m_lines->removeObjectAtIndex(blockIdx, true);
-			}
+			if (section->getEndPos() > lineEnd)
+				section->setStartPos(lineEnd + 1);
 			else
+				m_colorSections->removeObjectAtIndex(0, true);
+
+			int start = startPos - charIndex;
+			int end = endPos - charIndex;
+			if (start == 1)
+				start = 0;
+
+			for (int i = start; i <= end; i++)
 			{
-				colorBlock->setStartPos(endCharIdx);
-				++blockIdx;
+				CCSprite* letter = static_cast<CCSprite*>(label->getChildByTag(i));
+				if (letter)
+					letter->setColor(section->getCol());
 			}
 		}
+		charIndex += lineLength;
 
-		this->addChild(labelLine);
+		addChild(label);
 
-		for (unsigned int j = 0; j < labelLine->getChildren()->count(); ++j)
+		for (unsigned int i = 0; i < label->getChildrenCount(); i++)
 		{
-			cocos2d::CCObject* childChar = labelLine->getChildren()->objectAtIndex(j);
-			m_unkArray->addObject(childChar);
+			m_unkArray->addObject(label->getChildren()->objectAtIndex(i));
 		}
 
-		coloredText.erase(0, lineStrLen);
-		totalProcessedChars += lineStrLen;
-		++lineCount;
-		currentYOffset -= lineSpace;
+		text.erase(0, lineLength);
+		lineCount++;
+		posY -= lineSpace;
 	}
 
-	m_lines->release();
+	m_colorSections->release();
 	m_characters->release();
 
-	float targetX = 0.0f;
-	int computedHeight = (lineCount - 1) * lineSpace;
-	m_textHeight = (float)computedHeight;
+	m_textHeight = (lineCount - 1) * lineSpace;
+	// TODO: binary computes (int)(maxWidth + 0.0f); the +0.0f addend's origin is unclear
+	m_textWidth = (int)(maxWidth + 0.0f);
 
-	int computedWidth = (int)maxWidth;
-	m_textWidth = (float)computedWidth;
-
-	if (align->x != 0.0f)
+	float offsetX = 0;
+	if (align.x != 0)
 	{
-		if (align->x != 1.0f)
-		{
-			computedWidth /= 2;
-		}
-		targetX = (float)-computedWidth;
+		int w = m_textWidth;
+		if (align.x != 1)
+			w = w / 2;
+		offsetX = -w;
 	}
-
-	m_textPos = cocos2d::CCPointMake(-targetX, (float)computedHeight);
+	m_textPos = CCPoint(-offsetX, (float)m_textHeight);
 
 	return true;
 }
 
-void MultilineBitmapFont::readColorInfo(std::string* outStr, MultilineBitmapFont* font, std::string text)
+std::string MultilineBitmapFont::readColorInfo(std::string text)
 {
 	while (true)
 	{
-		size_t startTagPos = text.find("<c");
-		if (startTagPos == std::string::npos)
-		{
-			break;
-		}
+		size_t startPos = text.find("<c");
+		if (startPos == std::string::npos)
+			return text;
 
-		char colorChar = text[startTagPos + 2];
-		text.replace(startTagPos, 4, "");
+		char colorChar = text.at(startPos + 2);
+		text = text.replace(startPos, 4, "");
 
-		size_t endTagPos = text.find("</c>");
-		text.replace(endTagPos, 4, "");
+		size_t endPos = text.find("</c>");
+		text = text.replace(endPos, 4, "");
 
-		cocos2d::ccColor3B color = cocos2d::ccc3(255, 0, 0);
+		ccColor3B col;
+		if (colorChar == 'b')
+			col = ccc3(74, 82, 225);
+		else if (colorChar == 'g')
+			col = ccc3(64, 227, 72);
+		else if (colorChar == 'l')
+			col = ccc3(96, 171, 239);
+		else if (colorChar == 'y')
+			col = ccc3(255, 255, 0);
+		else if (colorChar == 'o')
+			col = ccc3(255, 165, 75);
+		else if (colorChar == 'r')
+			col = ccc3(255, 90, 90);
+		else if (colorChar == 'p')
+			col = ccc3(255, 0, 255);
+		else
+			col = ccc3(255, 0, 0);
 
-		switch (colorChar)
-		{
-		case 'b':
-			color = cocos2d::ccc3(74, 82, 225);
-			break;
-		case 'g':
-			color = cocos2d::ccc3(64, 227, 72);
-			break;
-		case 'l':
-			color = cocos2d::ccc3(96, 172, 239);
-			break;
-		case 'y':
-			color = cocos2d::ccc3(255, 255, 0);
-			break;
-		case 'o':
-			color = cocos2d::ccc3(255, 165, 75);
-			break;
-		case 'r':
-			color = cocos2d::ccc3(255, 90, 90);
-			break;
-		case 'p':
-			color = cocos2d::ccc3(255, 0, 255);
-			break;
-		default:
-			color = cocos2d::ccc3(255, 0, 0);
-			break;
-		}
-
-		ColoredSection* block = ColoredSection::create(color, startTagPos, endTagPos - 1);
-		font->m_lines->addObject(block);
+		m_colorSections->addObject(ColoredSection::create(col, startPos, endPos - 1));
 	}
-
-	*outStr = text;
 }
 
-void MultilineBitmapFont::stringWithMaxWidth(std::string* outStr, MultilineBitmapFont* font, std::string text, float maxWidth, float scale)
+std::string MultilineBitmapFont::stringWithMaxWidth(std::string text, float maxWidth, float scale)
 {
-	size_t length = text.length();
-	std::string lineBuffer = "";
+	int length = text.length();
+	std::string line = "";
 
-	int currentLineWidth = 0;
+	int i = 0;
+	int width = 0;
 	int lastSpaceWidth = 0;
-	int index = 0;
-	unsigned int spaceCharWidth = 0;
+	unsigned int spaceWidth = 0;
 
-	while (index < length && (float)currentLineWidth < (maxWidth * 2.0f))
+	while (i < length && width < maxWidth * 2)
 	{
-		char currentChar = text[index];
-		unsigned int charWidth = font->m_fontWidths[static_cast<unsigned char>(currentChar)];
-		std::string singleCharStr(1, currentChar);
+		std::string str = text;
+		unsigned int charWidth = m_fontWidths[str.at(i)];
+		std::string ch = str.substr(i, 1);
 
-		if (singleCharStr == "\n")
+		if (ch == "\n")
 		{
-			lineBuffer += " ";
-			currentLineWidth += static_cast<int>(scale * static_cast<float>(charWidth));
-			index = 1000;
+			line = line.append(" ");
+			width += charWidth * scale;
+			i = 1000;
 			break;
 		}
 
-		if (currentChar == ' ')
+		// "\xE2\x80\x99" is U+2019 (right single quotation mark)
+		if (ch != "\xE2\x80\x99" && ch.at(0) == ' ')
 		{
-			lastSpaceWidth = currentLineWidth;
-			spaceCharWidth = static_cast<unsigned int>(scale * static_cast<float>(font->m_fontWidths[32]));
+			lastSpaceWidth = width;
+			spaceWidth = m_fontWidths[str.at(i)] * scale;
 		}
 
-		lineBuffer += singleCharStr;
-		++index;
-		currentLineWidth += static_cast<int>(scale * static_cast<float>(charWidth));
+		line = line.append(ch.c_str());
+		width += charWidth * scale;
+		i++;
 	}
 
-	int halfSpacePos = lastSpaceWidth / 2;
-	if (!font->m_fadeInFinished && (float)currentLineWidth < (maxWidth * 2.0f))
-	{
-		font->m_order = currentLineWidth / 2 - spaceCharWidth;
-	}
-	font->m_fadeInFinished = true;
+	if (!m_unk678 && width < maxWidth * 2)
+		m_unk674 = width / 2 - spaceWidth;
+	m_unk678 = true;
 
-	if (halfSpacePos > font->m_order)
-	{
-		font->m_order = halfSpacePos;
-	}
+	if (lastSpaceWidth / 2 > m_unk674)
+		m_unk674 = lastSpaceWidth / 2;
 
-	if (length > index)
+	if (i < length)
 	{
-		int backtrackCount = 0;
-		int backtrackIdx = index;
-
-		while (backtrackIdx > 0)
+		int back = 0;
+		int j = i;
+		while (j > 0)
 		{
-			if (lineBuffer[backtrackIdx - 1] == ' ')
-			{
+			if (line.at(j - 1) == ' ')
 				break;
-			}
-			++backtrackCount;
-			--backtrackIdx;
-			if (backtrackCount > index)
-			{
+			back++;
+			j--;
+			if (back > i)
 				break;
-			}
 		}
 
-		if (index - backtrackCount > 1)
-		{
-			lineBuffer = lineBuffer.substr(0, lineBuffer.length() - backtrackCount);
-		}
+		if (i - back > 1)
+			line = line.substr(0, line.length() - back);
 	}
 
-	cocos2d::CCString* ccStr = cocos2d::CCString::create(lineBuffer);
-	*outStr = ccStr->getCString();
+	return CCString::create(line)->getCString();
 }
 
-MultilineBitmapFont::MultilineBitmapFont()
+void MultilineBitmapFont::setOpacity(GLubyte opacity)
 {
-	m_lines = NULL;
-	m_characters = NULL;
-	m_unkArray = NULL;
-	m_order = 0;
-	m_fadeInFinished = false;
-	m_textHeight = 0.0f;
-	m_textWidth = 0.0f;
-
-	m_textPos = cocos2d::CCPointMake(0.0f, 0.0f);
-	m_sizeHeight = 0.0f;
+	for (unsigned int i = 0; i < m_unkArray->count(); i++)
+	{
+		static_cast<CCSprite*>(m_unkArray->objectAtIndex(i))->setOpacity(opacity);
+	}
+	CCSprite::setOpacity(opacity);
 }
+
+static BitmapFontCache* s_sharedFontCache = NULL;
+
+BitmapFontCache::~BitmapFontCache()
+{
+	CC_SAFE_RELEASE(m_fontObjects);
+}
+
 BitmapFontCache* BitmapFontCache::sharedFontCache()
 {
-	static BitmapFontCache* s_sharedFontCache = nullptr;
-	if (!s_sharedFontCache) {
+	if (!s_sharedFontCache)
+	{
 		s_sharedFontCache = new BitmapFontCache();
+		s_sharedFontCache->init();
 	}
 	return s_sharedFontCache;
 }
 
-FontObject* BitmapFontCache::fontWithConfigFile(const char* fontFile, float scale)
+void BitmapFontCache::purgeSharedFontCache()
 {
-	return reinterpret_cast<FontObject*>(cocos2d::CCBMFontConfiguration::create(fontFile));
+	CC_SAFE_RELEASE_NULL(s_sharedFontCache);
 }
 
-float FontObject::getFontWidth(int charId)
+bool BitmapFontCache::init()
 {
-	cocos2d::CCBMFontConfiguration* config = reinterpret_cast<cocos2d::CCBMFontConfiguration*>(this);
-	if (!config) return 0.0f;
+	m_fontObjects = CCDictionary::create();
+	m_fontObjects->retain();
+	return true;
+}
 
-	if (!config->m_pFontDefDictionary) return 15.0f;
+FontObject* BitmapFontCache::fontWithConfigFile(const char* fontFile, float scale)
+{
+	const char* key = CCString::createWithFormat("%s%f", fontFile, scale)->getCString();
 
-	return 15.0f;
+	if (m_fontObjects->objectForKey(key))
+		return static_cast<FontObject*>(m_fontObjects->objectForKey(key));
+
+	FontObject* font = FontObject::createWithConfigFile(fontFile, scale);
+	m_fontObjects->setObject(font, key);
+	return font;
+}
+
+FontObject::~FontObject()
+{
+}
+
+FontObject* FontObject::createWithConfigFile(const char* fontFile, float scale)
+{
+	FontObject* pRet = new FontObject();
+	if (pRet->initWithConfigFile(fontFile, scale))
+	{
+		pRet->autorelease();
+		return pRet;
+	}
+	delete pRet;
+	return NULL;
+}
+
+bool FontObject::initWithConfigFile(const char* fontFile, float scale)
+{
+	parseConfigFile(fontFile, scale);
+	return true;
+}
+
+void FontObject::parseConfigFile(const char* fontFile, float scale)
+{
+	char* contents = const_cast<char*>(CCString::createWithContentsOfFile(fontFile)->getCString());
+	CCArray* lines = CCArray::create();
+
+	// the first token (the .fnt "info" line) is never added, as in the binary
+	char* token = strtok(contents, "\n");
+	while (token)
+	{
+		token = strtok(NULL, "\n");
+		if (!token)
+			break;
+		lines->addObject(CCString::create(token));
+	}
+
+	for (unsigned int i = 0; i < lines->count(); i++)
+	{
+		CCString* lineStr = static_cast<CCString*>(lines->objectAtIndex(i));
+		std::string charsTag = "chars";
+		std::string charTag = "char";
+		std::string line = lineStr->getCString();
+
+		if (line.substr(0, charsTag.length()) != charsTag && line.substr(0, charTag.length()) == charTag)
+		{
+			// split on '=', first token ("char id") skipped:
+			// [0] "<id> x", [3] "<width> height", [7] "<xadvance> page"
+			CCArray* parts = CCArray::create();
+			char* part = strtok(const_cast<char*>(lineStr->getCString()), "=");
+			while (part)
+			{
+				part = strtok(NULL, "=");
+				if (!part)
+					break;
+				parts->addObject(CCString::create(part));
+			}
+
+			std::string idStr = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
+			int id = atoi(idStr.substr(0, idStr.length() + 1 - idStr.find(" ")).c_str());
+			if (id >= 300)
+				id = 0;
+
+			m_fontWidths[id] = static_cast<CCString*>(parts->objectAtIndex(3))->intValue()
+				+ static_cast<CCString*>(parts->objectAtIndex(7))->intValue();
+		}
+	}
+
+	// NOTE: the binary releases the autoreleased array here (over-release), kept as is
+	lines->release();
+}
+
+int FontObject::getFontWidth(int charId)
+{
+	return m_fontWidths[charId];
 }

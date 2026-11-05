@@ -132,7 +132,7 @@ void MenuLayer::onFullVersion(CCObject* sender)
 
 void MenuLayer::showGCQuestion()
 {
-	FLAlertLayer* alert = FLAlertLayer::create(unk_0x10c, "Game Center",
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Game Center",
 		"Do you want to <cg>enable</c>\n<cy>Game Center</c>? You can change this anytime in the options menu."
 		, "NO", "YES", 300.0f);
 	alert->setTag(1);
@@ -301,24 +301,55 @@ void MenuLayer::tryShowAd(float dt)
 
 void MenuLayer::googlePlaySignedIn()
 {
-	// todo
+	if (!m_platformSpr)
+		return;
+
+	if (!PlatformToolbox::isSignedInGooglePlay()) {
+		m_platformSpr->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_gpBtn_001.png"));
+	}
+	else {
+		m_platformSpr->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_gpgBtn_001.png"));
+		CCDirector::sharedDirector()->getScheduler()->scheduleSelector(schedule_selector(MenuLayer::syncPlatformAchievements), this, 0.0f, kCCRepeatForever, 0.0f, false);
+	}
 }
 
 void MenuLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 {
-	// todo
+	if (!button2Clicked)
+		return;
+
+	switch (layer->getTag()) {
+	case 0:
+		AppDelegate::get()->trySaveGame();
+		AppDelegate::get()->showLoadingCircle(false, true, true);
+		CCDirector::sharedDirector()->getActionManager()->addAction(
+			CCSequence::create(CCDelayTime::create(0.5f), CCCallFunc::create(this, callfunc_selector(MenuLayer::endGame)), nullptr),
+			this, false);
+		break;
+	case 1:
+		GameManager::sharedState()->setGameCenterEnabled(true);
+		PlatformToolbox::activateGameCenter();
+		if (PlatformToolbox::isLocalPlayerAuthenticated())
+			onGameCenter(nullptr);
+		break;
+	case 2: {
+		std::string url = CCString::createWithFormat("http://www.robtopgames.com/download/gj%i", 0)->getCString();
+		CCApplication::sharedApplication()->openURL(url.c_str());
+		break;
+	}
+	}
 }
 
 void MenuLayer::keyBackClicked()
 {
-	FLAlertLayer* alert = FLAlertLayer::create(unk_0x10c, "Quit Game", "Are you sure you want to <cr>Quit</c>?", "Cancel", "Yes", 300.0f);
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Quit Game", "Are you sure you want to <cr>Quit</c>?", "Cancel", "Yes", 300.0f);
 	alert->setTag(0);
 	alert->show();
 }
 
 void MenuLayer::showPirateMessage()
 {
-	FLAlertLayer* alert = FLAlertLayer::create(unk_0x10c, "Pirate detected!",
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Pirate detected!",
 		"<cy>Online features</c> have been <cr>disabled</c>. Please consider purchasing the <cg>full version</c> as it really help us to continue developing <cl>Geometry Dash</c>!"
 		, "OK :(", "Get Full", 300.0f);
 	alert->setTag(2);

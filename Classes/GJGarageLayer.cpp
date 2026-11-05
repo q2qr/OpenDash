@@ -6,9 +6,38 @@
 #include "MenuLayer.h"
 #include "GameManager.h"
 #include "GameStatsManager.h"
+#include "AchievementManager.h"
+#include "GameToolbox.h"
 #include "GaragePage.h"
+#include "CCCircleWave.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
+
+GJGarageLayer::GJGarageLayer()
+{
+	m_playerObject = NULL;
+	unk_0x11c = 0;
+	m_colorSelect1 = NULL;
+	m_colorSelect2 = NULL;
+	unk_0x128 = 0;
+	m_likeSprite = NULL;
+	m_pages = NULL;
+	m_barHeight = 0.0f;
+	m_barTop = 0.0f;
+	m_cubeTab = NULL;
+	m_shipTab = NULL;
+	m_ballTab = NULL;
+	m_birdTab = NULL;
+	m_specialTab = NULL;
+	m_rateSprite = NULL;
+	m_doSelect = false;
+}
+
+GJGarageLayer::~GJGarageLayer()
+{
+	GM->setRateDelegate(NULL);
+	m_pages->release();
+}
 
 CCScene* GJGarageLayer::scene()
 {
@@ -32,84 +61,118 @@ bool GJGarageLayer::init()
 {
     if (!CCLayer::init())
         return false;
-    
-	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	GM->setMainMenuActive(true);
 	GM->setLastScene(LastGameScene::unk0);
-    
-    this->setKeypadEnabled(true);
-    
+    setKeypadEnabled(true);
+
+	CCDirector* director = CCDirector::sharedDirector();
+	CCSize winSize = director->getWinSize();
+
     CCSprite* bgSprite = CCSprite::create("GJ_gradientBG.png");
-	bgSprite->setAnchorPoint(CCPoint(0.0f, 0.0f));
-	this->addChild(bgSprite, -2);
+	bgSprite->setAnchorPoint(ccp(0.0f, 0.0f));
+	addChild(bgSprite, -2);
 	bgSprite->setScaleX((winSize.width + 10.0f) / bgSprite->getTextureRect().size.width);
 	bgSprite->setScaleY((winSize.height + 10.0f) / bgSprite->getTextureRect().size.height);
-	bgSprite->setPosition(CCPoint(-5.0f, -5.0f));
+	bgSprite->setPosition(ccp(-5.0f, -5.0f));
 	bgSprite->setColor(ccc3(175, 175, 175));
 
-    // looks matching enough
     CCSprite* sideArtLeft = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
-    sideArtLeft->setAnchorPoint(CCPoint(0.0f, 0.0f));
-	sideArtLeft->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenLeft() - 1.0f, CCDirector::sharedDirector()->getScreenTop() - 71.0f));
+	sideArtLeft->setAnchorPoint(ccp(0.0f, 1.0f));
+	sideArtLeft->setPosition(ccp(director->getScreenLeft() - 1.0f, director->getScreenTop() + 1.0f));
     sideArtLeft->setFlipY(true);
-    this->addChild(sideArtLeft, 1);
+    addChild(sideArtLeft, -1);
     
     CCSprite* sideArtRight = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
-    sideArtRight->setAnchorPoint(CCPoint(1.0f, 0.0f));
-	sideArtRight->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenRight() + 1.0f, CCDirector::sharedDirector()->getScreenTop() - 71.0f));
+	sideArtRight->setAnchorPoint(ccp(1.0f, 1.0f));
+	sideArtRight->setPosition(ccp(director->getScreenRight() + 1.0f, director->getScreenTop() + 1.0f));
     sideArtRight->setFlipY(true);
     sideArtRight->setFlipX(true);
-    this->addChild(sideArtRight, 1);
-    
+    addChild(sideArtRight, -1);
+
+	CCTextInputNode* nameInput = CCTextInputNode::create(200.0f, 50.0f, "Player", "Thonburi", 24, "bigFont.fnt");
+	nameInput->setProfanityFilter(true);
+	addChild(nameInput, 20);
+	nameInput->setDelegate(this);
+	nameInput->setPosition(ccp(winSize.width * 0.5f, director->getScreenTop() - 34.0f));
+	nameInput->getTextField()->setVisible(false);
+	nameInput->setCharLimit(20);
+	nameInput->setLabelPlaceholderColor(ccc3(120, 170, 240));
+	nameInput->setLabelPlaceholderScale(0.7f);
+	if (GM->getPlayerName() != "")
+		nameInput->setString(GM->getPlayerName().c_str());
+
+	if (!GM->getClickedName()) {
+		CCSprite* nameTxt = CCSprite::createWithSpriteFrameName("GJ_nameTxt_001.png");
+		addChild(nameTxt);
+		nameTxt->setPosition(nameInput->getPosition() + ccp(-125.0f, 10.0f));
+	}
+
+    CCSprite* floorLine = CCSprite::createWithSpriteFrameName("floorLine_001.png");
+	addChild(floorLine, 0);
+    floorLine->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 50.0f));
+	ccBlendFunc blend = { GL_SRC_ALPHA, GL_ONE };
+	floorLine->setBlendFunc(blend);
+
+	CCSprite* editBar = CCSprite::create("edit_barBG_001.png");
+	editBar->setScaleX((winSize.width + 2.0f) / editBar->getTextureRect().size.width);
+	editBar->setAnchorPoint(ccp(0.0f, 0.0f));
+	editBar->setPosition(ccp(director->getScreenLeft() - 1.0f, director->getScreenBottom() - 1.0f));
+	editBar->setScaleY(0.8f);
+	m_barHeight = editBar->getTextureRect().size.height * editBar->getScaleY();
+	m_barTop = editBar->getPosition().y + m_barHeight;
+	addChild(editBar, -1);
+
+	m_playerObject = SimplePlayer::create(GM->getPlayerFrame());
+	addChild(m_playerObject, 0);
+	m_playerObject->setScale(1.6f);
+	m_playerObject->setPosition(floorLine->getPosition() + ccp(0.0f, m_playerObject->getScale() * 30.0f * 0.5f + 1.0f));
+	m_playerObject->setSpecial(GM->getPlayerStreak());
+	updatePlayerColors();
+
+	switch (GM->getPlayerIconType()) {
+	case IconType::Ship:
+		m_playerObject->updatePlayerFrame(GM->getPlayerShip(), IconType::Ship);
+		break;
+	case IconType::Ball:
+		m_playerObject->updatePlayerFrame(GM->getPlayerBall(), IconType::Ball);
+		break;
+	case IconType::UFO:
+		m_playerObject->updatePlayerFrame(GM->getPlayerBird(), IconType::UFO);
+		break;
+	default:
+		break;
+	}
+
+	setupIconSelect();
+	setupColorSelect();
+
     CCSprite* backBtnSprite = CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
     CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(backBtnSprite, NULL, this, menu_selector(GJGarageLayer::onBack));
-    backBtn->setSizeMult(1.6f);
+    backBtn->setSizeMult(2.0f);
     CCMenu* backMenu = CCMenu::create(backBtn, NULL);
-    this->addChild(backMenu, 1);
-	backMenu->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenLeft() + 25.0f, CCDirector::sharedDirector()->getScreenTop() - 22.0f));
-    
-    CCSprite* floorLine = CCSprite::createWithSpriteFrameName("floorLine_001.png");
-    floorLine->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 50.0f));
-    this->addChild(floorLine, 0);
-    
+    addChild(backMenu, 1);
+	backMenu->setPosition(ccp(director->getScreenLeft() + 24.0f, director->getScreenTop() - 23.0f));
+
     CCSprite* starIcon = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
-	starIcon->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenRight() - 40.0f, CCDirector::sharedDirector()->getScreenTop() - 40.0f));
-    this->addChild(starIcon);
-    
-    GameStatsManager* GSM = GameStatsManager::sharedState();
-    int stars = GSM->getStat("6");
-    CCLabelBMFont* starsLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", stars)->getCString(), "bigFont.fnt");
+    addChild(starIcon);
+	starIcon->setPosition(ccp(director->getScreenRight() - 40.0f, director->getScreenTop() - 40.0f));
+
+    CCLabelBMFont* starsLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", GameStatsManager::sharedState()->getStat("6"))->getCString(), "bigFont.fnt");
+    addChild(starsLabel);
     starsLabel->setAnchorPoint(ccp(1.0f, 0.5f));
     starsLabel->setPosition(starIcon->getPosition() + ccp(-18.0f, 0.0f));
     starsLabel->setScale(0.5f);
-    this->addChild(starsLabel);
-    
-    
+
     CCSprite* coinIcon = CCSprite::createWithSpriteFrameName("GJ_coinsIcon_001.png");
+    addChild(coinIcon);
     coinIcon->setPosition(starIcon->getPosition() + ccp(0.0f, -28.0f));
-    this->addChild(coinIcon);
-    
-    int coins = GSM->getStat("8");
-    CCLabelBMFont* coinsLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", coins)->getCString(), "bigFont.fnt");
+
+    CCLabelBMFont* coinsLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", GameStatsManager::sharedState()->getStat("8"))->getCString(), "bigFont.fnt");
+    addChild(coinsLabel);
     coinsLabel->setAnchorPoint(ccp(1.0f, 0.5f));
     coinsLabel->setPosition(coinIcon->getPosition() + ccp(-18.0f, 0.0f));
     coinsLabel->setScale(0.5f);
-    this->addChild(coinsLabel);
-    
-    /*CCSprite* editBarBG = CCSprite::create("edit_barBG_001.png");
-    editBarBG->setAnchorPoint(CCPoint(0.0f, 0.0f));
-    editBarBG->setPosition(CCPoint(pDirector->getScreenLeft(), pDirector->getScreenBottom()));
-    this->addChild(editBarBG, 1);*/
-
-	m_playerObject = SimplePlayer::create(GM->getPlayerFrame());
-	m_playerObject->setAnchorPoint(CCPoint(0.0f, 0.0f));
-	this->addChild(m_playerObject, 1);
-	m_playerObject->setScale(1.6f);
-	m_playerObject->setPosition(floorLine->getPosition() + ccp(0.0f, 30.0f));
-	this->updatePlayerColors();
-
-	setupIconSelect();
 
     return true;
 }
@@ -118,131 +181,571 @@ void GJGarageLayer::setupIconSelect()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	float baseYPos = (winSize.height * 0.5f) - 5;
+	float baseYPos = winSize.height * 0.5f - 5.0f;
 
 	CCScale9Sprite* base = CCScale9Sprite::create("square02_001.png", CCRect(0, 0, 80, 80));
 	base->setOpacity(75);
-	base->setContentSize(CCSize(440, 100));
-	this->addChild(base, -1);
+	CCSize baseSize(440.0f, 100.0f);
+	base->setContentSize(baseSize);
+	addChild(base, -1);
 	base->setPosition(ccp(winSize.width * 0.5f, baseYPos - 31.0f));
 
 	CCSprite* unlockTxt = CCSprite::createWithSpriteFrameName("GJ_unlockTxt_001.png");
-	this->addChild(unlockTxt);
-	unlockTxt->setAnchorPoint(ccp(0.5, 0.5));
-	unlockTxt->setPosition(base->getPosition() + ccp(120, (winSize.height * 0.5) + 12));
+	addChild(unlockTxt);
+	unlockTxt->setAnchorPoint(ccp(0.5f, 0.5f));
+	unlockTxt->setPosition(base->getPosition() + ccp(120.0f, baseSize.height * 0.5f + 12.0f));
 
-	CCMenu* buttonMenu = CCMenu::create();
-	this->addChild(buttonMenu, 100);
+	CCMenu* tabMenu = CCMenu::create();
+	addChild(tabMenu, 100);
 
-	unk_0x13c = CCMenuItemToggler::create(
-		CCSprite::createWithSpriteFrameName("gj_iconBtn_off_001.png"), 
-		CCSprite::createWithSpriteFrameName("gj_iconBtn_on_001.png"), this, menu_selector(GJGarageLayer::onSelectTab));
-	unk_0x13c->setSizeMult(1.2f);
-	buttonMenu->addChild(unk_0x13c);
-	unk_0x13c->setTag(0);
+	CCSprite* onSprite = CCSprite::createWithSpriteFrameName("gj_iconBtn_on_001.png");
+	m_cubeTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_iconBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
+	m_cubeTab->setSizeMult(1.2f);
+	tabMenu->addChild(m_cubeTab);
+	m_cubeTab->setTag((int)IconType::Cube);
 
-	unk_0x140 = CCMenuItemToggler::create(
-		CCSprite::createWithSpriteFrameName("gj_shipBtn_off_001.png"),
-		CCSprite::createWithSpriteFrameName("gj_shipBtn_on_001.png"), this, menu_selector(GJGarageLayer::onSelectTab));
-	unk_0x140->setSizeMult(1.2f);
-	buttonMenu->addChild(unk_0x140);
-	unk_0x140->setTag(1);
+	onSprite = CCSprite::createWithSpriteFrameName("gj_shipBtn_on_001.png");
+	m_shipTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_shipBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
+	m_shipTab->setSizeMult(1.2f);
+	tabMenu->addChild(m_shipTab);
+	m_shipTab->setTag((int)IconType::Ship);
 
-	unk_0x144 = CCMenuItemToggler::create(
-		CCSprite::createWithSpriteFrameName("gj_ballBtn_off_001.png"),
-		CCSprite::createWithSpriteFrameName("gj_ballBtn_on_001.png"), this, menu_selector(GJGarageLayer::onSelectTab));
-	unk_0x144->setSizeMult(1.2f);
-	buttonMenu->addChild(unk_0x144);
-	unk_0x144->setTag(2);
+	onSprite = CCSprite::createWithSpriteFrameName("gj_ballBtn_on_001.png");
+	m_ballTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_ballBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
+	m_ballTab->setSizeMult(1.2f);
+	tabMenu->addChild(m_ballTab);
+	m_ballTab->setTag((int)IconType::Ball);
 
-	unk_0x148 = CCMenuItemToggler::create(
-		CCSprite::createWithSpriteFrameName("gj_birdBtn_off_001.png"),
-		CCSprite::createWithSpriteFrameName("gj_birdBtn_on_001.png"), this, menu_selector(GJGarageLayer::onSelectTab));
-	unk_0x148->setSizeMult(1.2f);
-	buttonMenu->addChild(unk_0x148);
-	unk_0x144->setTag(3);
+	onSprite = CCSprite::createWithSpriteFrameName("gj_birdBtn_on_001.png");
+	m_birdTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_birdBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
+	m_birdTab->setSizeMult(1.2f);
+	tabMenu->addChild(m_birdTab);
+	m_birdTab->setTag((int)IconType::UFO);
 
-	unk_0x14c = CCMenuItemToggler::create(
-		CCSprite::createWithSpriteFrameName("gj_streakBtn_off_001.png"),
-		CCSprite::createWithSpriteFrameName("gj_streakBtn_on_001.png"), this, menu_selector(GJGarageLayer::onSelectTab));
-	unk_0x14c->setSizeMult(1.2f);
-	buttonMenu->addChild(unk_0x14c);
-	unk_0x144->setTag(99);
-	
-	buttonMenu->alignItemsHorizontallyWithPadding(0.0f);
-	buttonMenu->setPosition(base->getPosition() + ccp(-125, (winSize.height * 0.5) + 18));
+	onSprite = CCSprite::createWithSpriteFrameName("gj_streakBtn_on_001.png");
+	m_specialTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_streakBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
+	m_specialTab->setSizeMult(1.2f);
+	tabMenu->addChild(m_specialTab);
+	m_specialTab->setTag((int)IconType::Special);
 
-	unk_0x130 = CCArray::create();
-	unk_0x130->retain();
+	tabMenu->alignItemsHorizontallyWithPadding(0.0f);
+	tabMenu->setPosition(base->getPosition() + ccp(-125.0f, baseSize.height * 0.5f + 18.0f));
 
-	GaragePage* playerPage = GaragePage::create(IconType::Cube, this, menu_selector(GJGarageLayer::onPlayerIcon));
-	this->addChild(playerPage, 100);
-	unk_0x130->addObject(playerPage);
+	m_pages = CCArray::create();
+	m_pages->retain();
 
-	GaragePage* shipPage = GaragePage::create(IconType::Ship, this, menu_selector(GJGarageLayer::onShipIcon));
-	this->addChild(shipPage, 100);
-	unk_0x130->addObject(shipPage);
+	GaragePage* page = GaragePage::create(IconType::Cube, this, menu_selector(GJGarageLayer::onPlayerIcon));
+	addChild(page, 100);
+	m_pages->addObject(page);
 
-	GaragePage* ballPage = GaragePage::create(IconType::Ball, this, menu_selector(GJGarageLayer::onBallIcon));
-	this->addChild(ballPage, 100);
-	unk_0x130->addObject(ballPage);
+	page = GaragePage::create(IconType::Ship, this, menu_selector(GJGarageLayer::onShipIcon));
+	addChild(page, 100);
+	m_pages->addObject(page);
 
-	GaragePage* birdPage = GaragePage::create(IconType::UFO, this, menu_selector(GJGarageLayer::onBirdIcon));
-	this->addChild(birdPage, 100);
-	unk_0x130->addObject(birdPage);
+	page = GaragePage::create(IconType::Ball, this, menu_selector(GJGarageLayer::onBallIcon));
+	addChild(page, 100);
+	m_pages->addObject(page);
 
-	GaragePage* specialPage = GaragePage::create(IconType::Special, this, menu_selector(GJGarageLayer::onSpecialIcon));
-	this->addChild(specialPage, 100);
-	unk_0x130->addObject(specialPage);
+	page = GaragePage::create(IconType::UFO, this, menu_selector(GJGarageLayer::onBirdIcon));
+	addChild(page, 100);
+	m_pages->addObject(page);
+
+	page = GaragePage::create(IconType::Special, this, menu_selector(GJGarageLayer::onSpecialIcon));
+	addChild(page, 100);
+	m_pages->addObject(page);
 
 	selectPage(IconType::Cube);
 }
 
+void GJGarageLayer::setupColorSelect()
+{
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+
+	CCMenu* menu = CCMenu::create();
+	addChild(menu, 2);
+
+	m_colorSelect1 = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
+	m_colorSelect1->setScale(0.74f);
+	addChild(m_colorSelect1, 1);
+
+	m_colorSelect2 = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
+	m_colorSelect2->setScale(0.74f);
+	addChild(m_colorSelect2, 1);
+
+	float y = m_barTop;
+	CCArray* items = CCArray::create();
+	CCMenuItemSpriteExtra* selected = NULL;
+
+	for (int i = 0; i < 18; i++) {
+		int col = GM->colorForPos(i);
+		CCSprite* square = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+		square->setScale(0.74f);
+		square->setColor(GM->colorForIdx(col));
+
+		CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor1));
+		item->setTag(col);
+		menu->addChild(item);
+		items->addObject(item);
+
+		if (!GM->isColorUnlocked(col, true)) {
+			std::string lockFrame("GJ_lockGray_001.png");
+			CCSprite* lock = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
+			lock->setScale(0.74f);
+			square->addChild(lock);
+			lock->setPosition(ccp(square->getTextureRect().size.width * 0.5f, square->getTextureRect().size.height * 0.5f));
+		}
+
+		if (col == GM->getPlayerColor())
+			selected = item;
+	}
+
+	y -= 21.0f;
+	GameToolbox::alignItemsHorisontally(items, 4.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y)));
+	if (selected)
+		m_colorSelect1->setPosition(menu->convertToWorldSpace(selected->getPosition()));
+
+	items->removeAllObjects();
+	selected = NULL;
+
+	for (int i = 0; i < 18; i++) {
+		int col = GM->colorForPos(i);
+		CCSprite* square = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+		square->setScale(0.74f);
+		square->setColor(GM->colorForIdx(col));
+
+		CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor2));
+		item->setTag(col);
+		menu->addChild(item);
+		items->addObject(item);
+
+		if (!GM->isColorUnlocked(col, false)) {
+			std::string lockFrame("GJ_lockGray_001.png");
+			CCSprite* lock = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
+			lock->setScale(0.74f);
+			square->addChild(lock);
+			lock->setPosition(ccp(square->getTextureRect().size.width * 0.5f, square->getTextureRect().size.height * 0.5f));
+		}
+
+		if (col == GM->getPlayerColor2())
+			selected = item;
+
+		if (col == 13)
+			m_likeSprite = square;
+	}
+
+	GameToolbox::alignItemsHorisontally(items, 4.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y - 32.0f)));
+	if (selected)
+		m_colorSelect2->setPosition(menu->convertToWorldSpace(selected->getPosition()));
+}
+
 void GJGarageLayer::updatePlayerColors()
 {
-	GameManager* pGameManager = GameManager::sharedState();
-	m_playerObject->setColor(pGameManager->colorForIdx(pGameManager->getPlayerColor()));
-	m_playerObject->setSecondColor(pGameManager->colorForIdx(pGameManager->getPlayerColor2()));
+	m_playerObject->setColor(GM->colorForIdx(GM->getPlayerColor()));
+	m_playerObject->setSecondColor(GM->colorForIdx(GM->getPlayerColor2()));
+}
+
+void GJGarageLayer::updatePlayerName(char const* name)
+{
+
+}
+
+void GJGarageLayer::textChanged(CCTextInputNode* input)
+{
+
+}
+
+void GJGarageLayer::textInputOpened(CCTextInputNode* input)
+{
+	GM->setClickedName(true);
+	std::string name = input->getString();
+	if (name == "Player") {
+		updatePlayerName("");
+		input->setString("");
+		input->updateLabel(" ");
+	}
+}
+
+void GJGarageLayer::textInputClosed(CCTextInputNode* input)
+{
+	std::string name = input->getString();
+	if (name == "")
+		name = "Player";
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerName(name);
+	updatePlayerName(name.c_str());
+	input->setString(name.c_str());
 }
 
 void GJGarageLayer::onBack(CCObject* sender)
 {
-	this->setKeypadEnabled(false);
+	setKeypadEnabled(false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene()));
 }
 
-void GJGarageLayer::onSelectTab(CCObject* sender)
+void GJGarageLayer::keyBackClicked()
 {
-	int senderTag = ((CCNode*)sender)->getTag();
-	selectPage((IconType)senderTag);
+	onBack(NULL);
 }
 
-void GJGarageLayer::onPlayerIcon(CCObject* sender)
+void GJGarageLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 {
+	if (!button2Clicked)
+		return;
 
+	if (layer->getTag() == 1) {
+		GM->setRateDelegate(this);
+		GM->rateGame();
+	}
+	else if (layer->getTag() == 2) {
+		GM->setRateDelegate(this);
+		GM->likeFacebook();
+	}
 }
 
-void GJGarageLayer::onShipIcon(CCObject* sender)
+void GJGarageLayer::updateRate()
 {
+	if (GM->getDidRateGame() && m_rateSprite) {
+		const char* firstFrame = CCString::createWithFormat("player_%02d_001.png", 13)->getCString();
+		const char* secondFrame = CCString::createWithFormat("player_%02d_2_001.png", 13)->getCString();
+		m_rateSprite->removeAllChildrenWithCleanup(true);
+		m_rateSprite->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(firstFrame));
 
-}
+		CCSprite* secondSprite = CCSprite::createWithSpriteFrameName(secondFrame);
+		m_rateSprite->addChild(secondSprite, -1);
+		secondSprite->setPosition(ccp(m_rateSprite->getTextureRect().size.width * 0.5f, m_rateSprite->getTextureRect().size.height * 0.5f));
+		m_rateSprite->setColor(ccc3(175, 175, 175));
+		secondSprite->setColor(ccc3(255, 255, 255));
+		GM->setRateDelegate(NULL);
+	}
 
-void GJGarageLayer::onBallIcon(CCObject* sender)
-{
-
-}
-
-void GJGarageLayer::onBirdIcon(CCObject* sender)
-{
-
-}
-
-void GJGarageLayer::onSpecialIcon(CCObject* sender)
-{
-
+	if (GM->getDidLikeFacebook() && m_likeSprite) {
+		m_likeSprite->removeAllChildrenWithCleanup(true);
+		GM->setRateDelegate(NULL);
+	}
 }
 
 void GJGarageLayer::selectPage(IconType type)
 {
+	unsigned int index;
+	switch (type) {
+	case IconType::Cube: index = 0; break;
+	case IconType::Ship: index = 1; break;
+	case IconType::Ball: index = 2; break;
+	case IconType::UFO: index = 3; break;
+	case IconType::Special: index = 4; break;
+	default: return;
+	}
 
+	for (unsigned int i = 0; i < m_pages->count(); i++)
+		((CCNode*)m_pages->objectAtIndex(i))->setVisible(i == index);
+
+	m_cubeTab->toggle(type == IconType::Cube);
+	m_shipTab->toggle(type == IconType::Ship);
+	m_ballTab->toggle(type == IconType::Ball);
+	m_birdTab->toggle(type == IconType::UFO);
+	m_specialTab->toggle(type == IconType::Special);
+
+	m_cubeTab->setEnabled(type != IconType::Cube);
+	m_shipTab->setEnabled(type != IconType::Ship);
+	m_ballTab->setEnabled(type != IconType::Ball);
+	m_birdTab->setEnabled(type != IconType::UFO);
+	m_specialTab->setEnabled(type != IconType::Special);
+}
+
+void GJGarageLayer::onSelectTab(CCObject* sender)
+{
+	selectPage((IconType)((CCNode*)sender)->getTag());
+}
+
+void GJGarageLayer::onPlayerIcon(CCObject* sender)
+{
+	int id = ((CCNode*)sender)->getTag();
+	m_doSelect = checkIcon(id);
+	if (!m_doSelect)
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerFrame(id);
+	m_playerObject->updatePlayerFrame(id, IconType::Cube);
+	GM->setPlayerIconType(IconType::Cube);
+}
+
+void GJGarageLayer::onShipIcon(CCObject* sender)
+{
+	int id = ((CCNode*)sender)->getTag();
+	m_doSelect = checkShip(id);
+	if (!m_doSelect)
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerShip(id);
+	m_playerObject->updatePlayerFrame(id, IconType::Ship);
+	GM->setPlayerIconType(IconType::Ship);
+}
+
+void GJGarageLayer::onBallIcon(CCObject* sender)
+{
+	int id = ((CCNode*)sender)->getTag();
+	m_doSelect = checkBall(id);
+	if (!m_doSelect)
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerBall(id);
+	m_playerObject->updatePlayerFrame(id, IconType::Ball);
+	GM->setPlayerIconType(IconType::Ball);
+}
+
+void GJGarageLayer::onBirdIcon(CCObject* sender)
+{
+	int id = ((CCNode*)sender)->getTag();
+	m_doSelect = checkBird(id);
+	if (!m_doSelect)
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerBird(id);
+	m_playerObject->updatePlayerFrame(id, IconType::UFO);
+	GM->setPlayerIconType(IconType::UFO);
+}
+
+void GJGarageLayer::onSpecialIcon(CCObject* sender)
+{
+	int id = ((CCNode*)sender)->getTag();
+	m_doSelect = checkSpecial(id);
+	if (!m_doSelect)
+		return;
+	if (id == GM->getPlayerStreak())
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerStreak(id);
+	m_playerObject->setSpecial(id);
+	m_playerObject->updateColors();
+	if (id == 2)
+		playRainbowEffect();
+}
+
+void GJGarageLayer::onPlayerColor1(CCObject* sender)
+{
+	CCNode* node = (CCNode*)sender;
+	int col = node->getTag();
+	if (!checkColor(col, true))
+		return;
+	if (col == GM->getPlayerColor())
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerColor(col);
+	updatePlayerColors();
+	m_colorSelect1->setPosition(convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition())));
+	if (col == 15)
+		playShadowEffect();
+}
+
+void GJGarageLayer::onPlayerColor2(CCObject* sender)
+{
+	CCNode* node = (CCNode*)sender;
+	int col = node->getTag();
+	if (!checkColor(col, false))
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerColor2(col);
+	updatePlayerColors();
+	m_colorSelect2->setPosition(convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition())));
+}
+
+bool GJGarageLayer::checkIcon(int id)
+{
+	if (GM->isIconUnlocked(id, IconType::Cube))
+		return true;
+	showUnlockPopup(id, UnlockType::Cube);
+	return false;
+}
+
+bool GJGarageLayer::checkShip(int id)
+{
+	if (GM->isIconUnlocked(id, IconType::Ship))
+		return true;
+	showUnlockPopup(id, UnlockType::Ship);
+	return false;
+}
+
+bool GJGarageLayer::checkBall(int id)
+{
+	if (GM->isIconUnlocked(id, IconType::Ball))
+		return true;
+	showUnlockPopup(id, UnlockType::Ball);
+	return false;
+}
+
+bool GJGarageLayer::checkBird(int id)
+{
+	if (GM->isIconUnlocked(id, IconType::UFO))
+		return true;
+	showUnlockPopup(id, UnlockType::Bird);
+	return false;
+}
+
+bool GJGarageLayer::checkSpecial(int id)
+{
+	if (GM->isIconUnlocked(id, IconType::Special))
+		return true;
+	showUnlockPopup(id, UnlockType::Special);
+	return false;
+}
+
+bool GJGarageLayer::checkColor(int col, bool first)
+{
+	if (GM->isColorUnlocked(col, first))
+		return true;
+	showUnlockPopup(col, first ? UnlockType::Col1 : UnlockType::Col2);
+	return false;
+}
+
+std::string GJGarageLayer::descriptionForUnlock(int id, UnlockType type)
+{
+	if (type == UnlockType::Col1 || type == UnlockType::Col2)
+		id += 1;
+
+	const char* prefix;
+	switch (type) {
+	case UnlockType::Cube: prefix = "icon"; break;
+	case UnlockType::Col1: prefix = "color"; break;
+	case UnlockType::Col2: prefix = "color2"; break;
+	case UnlockType::Ship: prefix = "ship"; break;
+	case UnlockType::Ball: prefix = "ball"; break;
+	case UnlockType::Bird: prefix = "bird"; break;
+	case UnlockType::Special: prefix = "special"; break;
+	default: prefix = " "; break;
+	}
+
+	std::string key = CCString::createWithFormat("%s_%02d", prefix, id)->getCString();
+	CCArray* achievements = AchievementManager::sharedState()->getAllAchievements();
+	for (unsigned int i = 0; i < achievements->count(); i++) {
+		CCDictionary* ach = (CCDictionary*)achievements->objectAtIndex(i);
+		CCObject* icon = ach->objectForKey("icon");
+		if (icon && std::string(((CCString*)icon)->getCString()) == key)
+			return ach->valueForKey("unachievedDescription")->getCString();
+	}
+	return "";
+}
+
+std::string GJGarageLayer::achievementForUnlock(int id, UnlockType type)
+{
+	if (type == UnlockType::Col1 || type == UnlockType::Col2)
+		id += 1;
+
+	const char* prefix;
+	switch (type) {
+	case UnlockType::Cube: prefix = "icon"; break;
+	case UnlockType::Col1: prefix = "color"; break;
+	case UnlockType::Col2: prefix = "color2"; break;
+	case UnlockType::Ship: prefix = "ship"; break;
+	case UnlockType::Ball: prefix = "ball"; break;
+	case UnlockType::Bird: prefix = "bird"; break;
+	default: prefix = " "; break;
+	}
+
+	std::string key = CCString::createWithFormat("%s_%02d", prefix, id)->getCString();
+	CCArray* achievements = AchievementManager::sharedState()->getAllAchievements();
+	for (unsigned int i = 0; i < achievements->count(); i++) {
+		CCDictionary* ach = (CCDictionary*)achievements->objectAtIndex(i);
+		CCObject* icon = ach->objectForKey("icon");
+		if (icon && std::string(((CCString*)icon)->getCString()) == key)
+			return ach->valueForKey("identifier")->getCString();
+	}
+	return "";
+}
+
+std::string GJGarageLayer::getLockFrame(int id, UnlockType type)
+{
+	if (GameStatsManager::sharedState()->isLiteUnlockable(achievementForUnlock(id, type)))
+		return "GJ_lock_001.png";
+	return "GJ_lockGray_001.png";
+}
+
+void GJGarageLayer::showUnlockPopup(int id, UnlockType type)
+{
+	std::string description = descriptionForUnlock(id, type);
+	if (description == "")
+		return;
+
+	const char* typeName;
+	switch (type) {
+	case UnlockType::Cube: typeName = "icon"; break;
+	case UnlockType::Col1:
+	case UnlockType::Col2: typeName = "color"; break;
+	case UnlockType::Ship: typeName = "ship"; break;
+	case UnlockType::Ball: typeName = "ball"; break;
+	case UnlockType::Bird: typeName = "ufo"; break;
+	case UnlockType::Special: typeName = "secret"; break;
+	default: typeName = " "; break;
+	}
+
+	std::string text = CCString::createWithFormat("%s to <cl>unlock</c> this <cg>%s</c>!", description.c_str(), typeName)->getCString();
+
+	bool isRate = id == 13 && type == UnlockType::Cube;
+	const char* button1;
+	const char* button2;
+	if (isRate) {
+		button1 = "Close";
+		button2 = "Rate Now!";
+	}
+	else if (type == UnlockType::Col2 && id == 13) {
+		button1 = "Close";
+		button2 = "Like Now!";
+	}
+	else {
+		button1 = "OK";
+		button2 = NULL;
+	}
+
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Locked", text.c_str(), button1, button2, 300.0f);
+	if (isRate)
+		alert->setTag(1);
+	else if (type == UnlockType::Col2 && id == 13)
+		alert->setTag(2);
+	alert->show();
+}
+
+void GJGarageLayer::playShadowEffect()
+{
+	CCCircleWave* wave = CCCircleWave::create(20.0f, 60.0f, 0.3f, false);
+	wave->setBlendAdditive(false);
+	wave->setColor(ccc3(0, 0, 0));
+	wave->setOpacityMod(0.5f);
+	wave->setPosition(m_playerObject->getPosition());
+	addChild(wave, -1);
+}
+
+void GJGarageLayer::playRainbowEffect()
+{
+	CCCircleWave* wave = CCCircleWave::create(4.0f, 64.0f, 0.5f, false);
+	wave->setBlendAdditive(true);
+	wave->setColor(ccc3(255, 0, 0));
+	wave->setOpacityMod(0.8f);
+	wave->setPosition(m_playerObject->getPosition());
+	addChild(wave, -1);
+	wave->setLineWidth(4);
+	wave->setCircleMode(CircleMode::Outline);
+
+	wave = CCCircleWave::create(1.0f, 60.0f, 0.5f, false);
+	wave->setBlendAdditive(true);
+	wave->setColor(ccc3(0, 255, 0));
+	wave->setOpacityMod(0.8f);
+	wave->setPosition(m_playerObject->getPosition());
+	addChild(wave, -1);
+	wave->setLineWidth(4);
+	wave->setCircleMode(CircleMode::Outline);
+
+	wave = CCCircleWave::create(20.0f, 60.0f, 0.5f, false);
+	wave->setBlendAdditive(true);
+	wave->setColor(ccc3(0, 0, 255));
+	wave->setOpacityMod(1.0f);
+	wave->setPosition(m_playerObject->getPosition());
+	addChild(wave, -1);
+	wave->setLineWidth(4);
 }

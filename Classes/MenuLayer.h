@@ -5,7 +5,7 @@
 #include "FLAlertLayer.h"
 #include "GooglePlayManager.h"
 
-class MenuLayer: public cocos2d::CCLayer {
+class MenuLayer: public cocos2d::CCLayer, public FLAlertLayerProtocol {
 public:
     static cocos2d::CCScene* scene();
 	NODE_FUNC(MenuLayer);
@@ -35,12 +35,14 @@ public:
 	void endGame();
 	void syncPlatformAchievements(float dt);
 	void tryShowAd(float dt);
-	void keyBackClicked();
+	virtual void keyBackClicked();
 	void showPirateMessage();
 	virtual void googlePlaySignedIn();
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
-	FLAlertLayerProtocol* unk_0x10c; // 0x10c
+	// FLAlertLayerProtocol vtable at 0x10c
+	// TODO(GooglePlayDelegate): MenuLayer also inherits GooglePlayDelegate (vtable at 0x110) in the binary, but that
+	// class isn't defined in the repo yet. This pointer stands in for it and is passed to GooglePlayManager.
 	GooglePlayDelegate* m_gpDelegate; // 0x110
 	cocos2d::CCSprite* m_platformSpr; // 0x114
 };

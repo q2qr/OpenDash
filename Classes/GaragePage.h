@@ -10,7 +10,10 @@ public:
 	bool init(IconType type, GJGarageLayer* garage, cocos2d::SEL_MenuHandler selector);
 	void onSelect(cocos2d::CCObject* sender);
 
-	cocos2d::CCSprite* unk_0x118; // 0x118
+	GJGarageLayer* m_garage; // 0x10c
+	cocos2d::SEL_MenuHandler m_handler; // 0x110
+	cocos2d::CCSprite* m_selectSprite; // 0x118
+	IconType m_type; // 0x11c
 };
 
 #endif

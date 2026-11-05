@@ -6,21 +6,23 @@
 
 class CCMenuItemToggler : public cocos2d::CCMenuItem {
 public:
+	CCMenuItemToggler() : m_normalButton(NULL), m_selectedButton(NULL), m_isActive(false), m_dontToggle(false) {}
+
 	static CCMenuItemToggler* create(cocos2d::CCNode* normalSprite, cocos2d::CCNode* selectedSprite, cocos2d::CCObject* target, cocos2d::SEL_MenuHandler selector);
 	bool init(cocos2d::CCNode* normalSprite, cocos2d::CCNode* selectedSprite, cocos2d::CCObject* target, cocos2d::SEL_MenuHandler selector);
 
 	CCMenuItemSpriteExtra* activeItem();
 
-	void activate();
-	void selected();
-	void unselected();
+	virtual void activate();
+	virtual void selected();
+	virtual void unselected();
 
 	void toggle(bool active);
 
 	void normalTouch(cocos2d::CCObject* sender);
 	void selectedTouch(cocos2d::CCObject* sender);
 
-	void setEnabled(bool enabled);
+	virtual void setEnabled(bool enabled);
 	void setSizeMult(float sizeMult);
 
 	CC_SYNTHESIZE_READONLY(CCMenuItemSpriteExtra*, m_normalButton, NormalButton); // 0x108
