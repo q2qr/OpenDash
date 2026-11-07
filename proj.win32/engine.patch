@@ -100,6 +100,176 @@ index 870bd15..084c6af 100644
  }
  
  //////////////////////////////////////////////////////////////////////////
+diff --git a/cocos2dx/actions/CCActionTween.cpp b/cocos2dx/actions/CCActionTween.cpp
+index 0608e79..7b761a5 100644
+--- a/cocos2dx/actions/CCActionTween.cpp
++++ b/cocos2dx/actions/CCActionTween.cpp
+@@ -56,14 +56,15 @@ bool CCActionTween::initWithDuration(float aDuration, const char* key, float fro
+ 
+ void CCActionTween::startWithTarget(CCNode *pTarget)
+ {
+-    CCAssert(dynamic_cast<CCActionTweenDelegate*>(pTarget), "target must implement CCActionTweenDelegate");
++    // RobTop: no delegate assert (0x289570)
+     CCActionInterval::startWithTarget(pTarget);
+     m_fDelta = m_fTo - m_fFrom;
+ }
+ 
+ void CCActionTween::update(float dt)
+ {
+-    dynamic_cast<CCActionTweenDelegate*>(m_pTarget)->updateTweenAction(m_fTo  - m_fDelta * (1 - dt), m_strKey.c_str());
++    // RobTop: calls the CCNode::updateTweenAction virtual directly (0x289490)
++    m_pTarget->updateTweenAction(m_fTo  - m_fDelta * (1 - dt), m_strKey.c_str());
+ }
+ 
+ CCActionInterval* CCActionTween::reverse()
+diff --git a/cocos2dx/cocoa/CCDictionary.cpp b/cocos2dx/cocoa/CCDictionary.cpp
+index b7f15d3..b4b960c 100644
+--- a/cocos2dx/cocoa/CCDictionary.cpp
++++ b/cocos2dx/cocoa/CCDictionary.cpp
+@@ -89,7 +89,7 @@ unsigned int CCDictionary::count()
+ CCArray* CCDictionary::allKeys()
+ {
+     int iKeyCount = this->count();
+-    if (iKeyCount <= 0) return NULL;
++    if (iKeyCount <= 0) return CCArray::create(); // RobTop: empty array, not NULL (0x28fbf0)
+ 
+     CCArray* pArray = CCArray::createWithCapacity(iKeyCount);
+ 
+diff --git a/cocos2dx/cocoa/CCObject.cpp b/cocos2dx/cocoa/CCObject.cpp
+index 156a255..a1c3941 100644
+--- a/cocos2dx/cocoa/CCObject.cpp
++++ b/cocos2dx/cocoa/CCObject.cpp
+@@ -126,6 +126,12 @@ void CCObject::encodeWithCoder(DS_Dictionary* encoder)
+ 
+ }
+ 
++// GD 1.71 @0x293060
++CCObject* CCObject::createWithCoder(DS_Dictionary* coder)
++{
++	return NULL;
++}
++
+ bool CCObject::canEncode() {
+ 	return false;
+ }
+diff --git a/cocos2dx/cocoa/CCObject.h b/cocos2dx/cocoa/CCObject.h
+index c932b96..1f7db45 100644
+--- a/cocos2dx/cocoa/CCObject.h
++++ b/cocos2dx/cocoa/CCObject.h
+@@ -105,6 +105,8 @@ public:
+ 
+ 	virtual bool canEncode();
+ 
++	static CCObject* createWithCoder(DS_Dictionary* coder);
++
+     friend class CCAutoreleasePool;
+ };
+ 
+diff --git a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp b/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
+index 2d27ce0..74fe165 100644
+--- a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
++++ b/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
+@@ -378,6 +378,42 @@ void ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned in
+     CC_INCREMENT_GL_DRAWS(1);
+ }
+ 
++// RobTop addition, decompiled from GD 1.71 (@0x299740)
++void ccDrawFilledCircle( const CCPoint& center, float radius, float angle, unsigned int segments)
++{
++    lazy_init();
++
++    const float coef = 2.0f * (float)M_PI / segments;
++
++    GLfloat *vertices = (GLfloat*)calloc( sizeof(GLfloat)*2*(segments+2), 1);
++    if( ! vertices )
++        return;
++
++    for(unsigned int i = 0;i <= segments; i++) {
++        float rads = i*coef + angle;
++        GLfloat j = radius * cosf(rads) + center.x;
++        GLfloat k = radius * sinf(rads) + center.y;
++
++        vertices[i*2] = j;
++        vertices[i*2+1] = k;
++    }
++    vertices[segments*2] = center.x;
++    vertices[segments*2+1] = center.y;
++
++    s_pShader->use();
++    s_pShader->setUniformsForBuiltins();
++    s_pShader->setUniformLocationWith4fv(s_nColorLocation, (GLfloat*) &s_tColor.r, 1);
++
++    ccGLEnableVertexAttribs( kCCVertexAttribFlag_Position );
++
++    glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, vertices);
++    glDrawArrays(GL_TRIANGLE_FAN, 0, (GLsizei) segments);
++
++    free( vertices );
++
++    CC_INCREMENT_GL_DRAWS(1);
++}
++
+ void CC_DLL ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter)
+ {
+     ccDrawCircle(center, radius, angle, segments, drawLineToCenter, 1.0f, 1.0f);
+diff --git a/cocos2dx/draw_nodes/CCDrawingPrimitives.h b/cocos2dx/draw_nodes/CCDrawingPrimitives.h
+index cb667d3..5f1ca95 100644
+--- a/cocos2dx/draw_nodes/CCDrawingPrimitives.h
++++ b/cocos2dx/draw_nodes/CCDrawingPrimitives.h
+@@ -112,6 +112,8 @@ void CC_DLL ccDrawSolidPoly( const CCPoint *poli, unsigned int numberOfPoints, c
+ /** draws a circle given the center, radius and number of segments. */
+ void CC_DLL ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter, float scaleX, float scaleY);
+ void CC_DLL ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter);
++/** draws a filled circle (RobTop addition, GD 1.71 @0x299740) */
++void CC_DLL ccDrawFilledCircle( const CCPoint& center, float radius, float angle, unsigned int segments);
+ 
+ /** draws a quad bezier path
+  @warning This function could be pretty slow. Use it only for debugging purposes.
+diff --git a/cocos2dx/misc_nodes/CCMotionStreak.cpp b/cocos2dx/misc_nodes/CCMotionStreak.cpp
+index 66a475a..cee52b7 100644
+--- a/cocos2dx/misc_nodes/CCMotionStreak.cpp
++++ b/cocos2dx/misc_nodes/CCMotionStreak.cpp
+@@ -366,5 +366,15 @@ void CCMotionStreak::stopStroke(void) {
+ 	// m_bStroke = false;
+ }
+ 
++// @note RobTop Addition (0x2bce20)
++void CCMotionStreak::setStroke(float stroke) {
++	m_fStroke = stroke;
++}
++
++// @note RobTop Addition (0x2bbe20)
++void CCMotionStreak::setM_fMaxSeg(float maxSeg) {
++	m_fMaxSeg = maxSeg;
++}
++
+ NS_CC_END
+ 
+diff --git a/cocos2dx/misc_nodes/CCMotionStreak.h b/cocos2dx/misc_nodes/CCMotionStreak.h
+index 076c3cc..0c31cea 100644
+--- a/cocos2dx/misc_nodes/CCMotionStreak.h
++++ b/cocos2dx/misc_nodes/CCMotionStreak.h
+@@ -101,6 +101,10 @@ public:
+ 	void resumeStroke();
+ 	// @note RobTop Addition
+ 	void stopStroke();
++	// @note RobTop Addition (0x2bce20)
++	void setStroke(float stroke);
++	// @note RobTop Addition (vtable 0x1f8, 0x2bbe20); getter getM_fMaxSeg (0x2bbe10) not added
++	virtual void setM_fMaxSeg(float maxSeg);
+ 
+     /** When fast mode is enabled, new points are added faster but with lower precision */
+     inline bool isFastMode() { return m_bFastMode; }
+@@ -138,6 +142,9 @@ private:
+     ccVertex2F* m_pVertices;
+     GLubyte* m_pColorPointer;
+     ccTex2F* m_pTexCoords;
++
++	// @note RobTop Addition
++	float m_fMaxSeg; // 0x140 (x86)
+ };
+ 
+ // end of misc_nodes group
 diff --git a/cocos2dx/platform/third_party/win32/pthread/pthread.h b/cocos2dx/platform/third_party/win32/pthread/pthread.h
 index f3d2dac..e623324 100644
 --- a/cocos2dx/platform/third_party/win32/pthread/pthread.h
@@ -149,137 +319,82 @@ index 28e574a..da813cd 100644
  #endif
  
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-index 5764c12..3ed65bd 100644
+index 5764c12..d7a91f3 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-@@ -1,4 +1,5 @@
+@@ -1,7 +1,7 @@
  #include "DS_Dictionary.h"
 +#include <sstream>
  
- // source: https://forum.cocosengine.org/t/c-c-plist-reader-parser/1256/4
- // other source: https://github.com/matcool/cocos2d-x-gd/blob/main/cocos2dx/robtop/xml/DS_Dictionary.cpp
-@@ -104,6 +105,12 @@ bool DS_Dictionary::saveRootSubDictToFile(char const* file)
- 	return true;
- }
+-// source: https://forum.cocosengine.org/t/c-c-plist-reader-parser/1256/4
+-// other source: https://github.com/matcool/cocos2d-x-gd/blob/main/cocos2dx/robtop/xml/DS_Dictionary.cpp
++// Decompiled from GD 1.71 (x86 libcocos2dcpp.so). Addresses are the x86 function starts.
+ // fun fact: the DS stands for DigitalSynapses, which is the guy who originally made this
+ using namespace std;
+ using namespace cocos2d;
+@@ -9,27 +9,44 @@ using namespace pugi;
  
-+// TODO: decompile from the binary; a stub like the fork's other setters (saving is a no-op in the fork)
-+void DS_Dictionary::setArrayForKey(char const* key, CCArray* array)
-+{
-+
-+}
-+
- void DS_Dictionary::setIntegerForKey(char const* key, int value)
- {
+ #include "DS_Dictionary_Extra.h"
  
-@@ -118,3 +125,133 @@ void DS_Dictionary::setBoolForKey(char const* key, bool value)
- {
- 
- }
-+
-+// --- decompiled from GD 1.71 (x86 libcocos2dcpp.so) ---
-+
-+void DS_Dictionary::removeKey(const char* key)
-+{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
-+	{
-+		if (strcmp(node.child_value(), key) == 0)
-+		{
-+			dictTree.back().remove_child(node.next_sibling());
-+			dictTree.back().remove_child(node);
-+			return;
-+		}
-+	}
-+}
-+
-+int DS_Dictionary::getIntegerForKey(const char* key)
-+{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
-+	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling("integer") == node.next_sibling())
-+			return strtol(node.next_sibling().child_value(), NULL, 10);
-+	}
-+	return 0;
-+}
-+
-+bool DS_Dictionary::getBoolForKey(const char* key)
-+{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
-+	{
-+		if (strcmp(node.child_value(), key) == 0)
-+		{
-+			if (node.next_sibling("false") == node.next_sibling())
-+				return false;
-+			return node.next_sibling("true") == node.next_sibling();
-+		}
-+	}
-+	return false;
-+}
-+
-+float DS_Dictionary::getFloatForKey(const char* key)
-+{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
-+	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling("real") == node.next_sibling())
-+			return strtod(node.next_sibling().child_value(), NULL);
-+	}
-+	return 0.0f;
-+}
-+
-+string DS_Dictionary::getStringForKey(const char* key)
-+{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
-+	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling("string") == node.next_sibling())
-+			return string(node.next_sibling().child_value());
-+	}
-+	return string("");
-+}
-+
-+void DS_Dictionary::setFloatForKey(const char* key, float value)
-+{
-+	setFloatForKey(key, value, false);
-+}
-+
-+void DS_Dictionary::setFloatForKey(const char* key, float value, bool alphaNumericallySorted)
-+{
-+	stringstream stream;
-+	stream << value;
-+
-+	removeKey(key);
-+
-+	xml_node keyNode;
-+	if (alphaNumericallySorted)
-+	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
-+		{
-+			if (!alphaNumericallyLessThan(node.child_value(), key))
-+			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
-+				break;
-+			}
-+		}
-+	}
-+	if (!keyNode)
-+		keyNode = dictTree.back().append_child("key");
-+
-+	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after("real", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
-+}
-+
-+// GD 1.71 FileOperation (cocos2d-x sample helper RobTop kept); only getFilePath is needed by the engine side.
+-#define DS_DEBUG_MODE 0
++// GD 1.71 FileOperation (cocos2d-x sample helper RobTop kept, GD-side class); only getFilePath is needed by the engine side.
 +class FileOperation
 +{
 +public:
 +	static std::string getFilePath();
 +};
 +
++// @0x171d50
 +std::string FileOperation::getFilePath()
 +{
++#ifdef _WIN32
++	// Win32 port: the binary's Android data folder doesn't exist on Windows. Save next to the exe; cocos2d-x's
++	// release-build writable path (%LOCALAPPDATA%\GeometryDash) is the real game's save folder and must not be touched.
++	char exe[MAX_PATH];
++	std::string path(exe, GetModuleFileNameA(NULL, exe, MAX_PATH));
++	return path.substr(0, path.find_last_of("\\/") + 1);
++#else
 +	std::string path("");
 +	path.append("/data/data/com.robtopx.geometryjump/");
 +	return path;
++#endif
 +}
-+
+ 
+-#define COMPAT_STR(str) (m_compatible ? str : (const char[2]){str[0], 0})
++DS_Dictionary::~DS_Dictionary() {}
+ 
+-//Constructor
++// @0x308f40
+ DS_Dictionary::DS_Dictionary()
+ {
+-    //Initializers
+-    dictTree.push_back(xml_node());
++	dictTree.push_back(xml_node());
+ 
+-    //Create default format
+-    xml_node plistNode = doc.append_child("plist");
+-    plistNode.append_attribute("version") = "1.0";
+-    plistNode.append_child("dict");
++	xml_node plistNode = doc.append_child("plist");
++	plistNode.append_attribute("version") = "1.0";
++	plistNode.append_child("dict");
+ 
+-    //Set root dictTree node
+-    dictTree.back() = doc.child("plist").child("dict");
++	dictTree.back() = doc.child("plist").child("dict");
+ }
+-DS_Dictionary::~DS_Dictionary() {}
+ 
+-//Private methods
++// @0x3091b0
+ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
+ {
+ 	string cleanStr = _str;
+@@ -37,6 +54,542 @@ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
+ 	return cleanStr;
+ }
+ 
++// @0x3093f0
 +bool DS_Dictionary::loadRootSubDictFromFile(const char* fileName)
 +{
 +	dictTree.clear();
@@ -305,6 +420,1160 @@ index 5764c12..3ed65bd 100644
 +	dictTree.back() = doc.child("plist").child("dict");
 +	return true;
 +}
++
++// @0x3097c0
++bool DS_Dictionary::loadRootSubDictFromString(std::string str)
++{
++	if (str.empty())
++		return false;
++
++	dictTree.clear();
++	dictTree.push_back(xml_node());
++
++	if (!doc.load_buffer(str.c_str(), str.length(), parse_default, encoding_auto))
++		return false;
++
++	dictTree.back() = doc.child("plist").child("dict");
++	return true;
++}
++
++// @0x309a30
++bool DS_Dictionary::saveRootSubDictToFile(const char* fileName)
++{
++	return doc.save_file(FileOperation::getFilePath().append(fileName, strlen(fileName)).c_str(), "\t", format_indent, encoding_auto);
++}
++
++// @0x309af0
++string DS_Dictionary::saveRootSubDictToString()
++{
++	return doc.save_string("\t", format_indent, encoding_auto);
++}
++
++// @0x309b50
++bool DS_Dictionary::stepIntoSubDictWithKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("dict"))
++		{
++			dictTree.push_back(node.next_sibling());
++			return true;
++		}
++	}
++	return false;
++}
++
++// @0x309dc0
++void DS_Dictionary::stepOutOfSubDict()
++{
++	if (dictTree.size() > 1)
++		dictTree.pop_back();
++}
++
++// @0x309df0
++void DS_Dictionary::stepBackToRootSubDict()
++{
++	if (dictTree.size() > 1)
++	{
++		dictTree.clear();
++		dictTree.push_back(xml_node());
++		dictTree.back() = doc.child("plist").child("dict");
++	}
++}
++
++// @0x309ff0
++unsigned int DS_Dictionary::getNumKeys()
++{
++	unsigned int count = 0;
++	for (xml_node node = dictTree.back().first_child(); node; node = node.next_sibling().next_sibling())
++		count++;
++	return count;
++}
++
++// @0x30a080
++string DS_Dictionary::getKey(unsigned int index)
++{
++	unsigned int i = 0;
++	for (xml_node node = dictTree.back().first_child(); node; node = node.next_sibling().next_sibling(), i++)
++	{
++		if (i == index)
++			return string(node.child_value());
++	}
++	return string();
++}
++
++// @0x30a150
++unsigned int DS_Dictionary::getIndexOfKey(const char* key)
++{
++	unsigned int i = 0;
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"), i++)
++	{
++		if (strcmp(node.child_value(), key) == 0)
++			return i;
++	}
++	return 0;
++}
++
++// @0x30a1f0
++unsigned int DS_Dictionary::getIndexOfKeyWithClosestAlphaNumericalMatch(const char* key)
++{
++	unsigned int i = 0;
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"), i++)
++	{
++		if (alphaNumericallyLessThan(key, node.child_value()))
++			return i;
++	}
++	return 0;
++}
++
++// @0x30a290
++void DS_Dictionary::removeKey(unsigned int index)
++{
++	unsigned int i = 0;
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"), i++)
++	{
++		if (i == index)
++		{
++			dictTree.back().remove_child(node.next_sibling());
++			dictTree.back().remove_child(node);
++			return;
++		}
++	}
++}
++
++// @0x30a370
++void DS_Dictionary::removeKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0)
++		{
++			dictTree.back().remove_child(node.next_sibling());
++			dictTree.back().remove_child(node);
++			return;
++		}
++	}
++}
++
++// @0x30a460
++void DS_Dictionary::removeAllKeys()
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = dictTree.back().child("key"))
++	{
++		dictTree.back().remove_child(node.next_sibling());
++		dictTree.back().remove_child(node);
++	}
++}
++
++// @0x30a500
++int DS_Dictionary::getIntegerForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("integer"))
++			return strtol(node.next_sibling().child_value(), NULL, 10);
++	}
++	return 0;
++}
++
++// @0x30a630
++bool DS_Dictionary::getBoolForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0)
++		{
++			if (node.next_sibling() == node.next_sibling("false"))
++				return false;
++			return node.next_sibling() == node.next_sibling("true");
++		}
++	}
++	return false;
++}
++
++// @0x30a760
++float DS_Dictionary::getFloatForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("real"))
++			return strtod(node.next_sibling().child_value(), NULL);
++	}
++	return 0.0f;
++}
++
++// @0x30a8a0
++string DS_Dictionary::getStringForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("string"))
++			return string(node.next_sibling().child_value());
++	}
++	return string("");
++}
++
++// @0x30aa00
++CCPoint DS_Dictionary::getVec2ForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("string"))
++			return CCPointFromString(node.next_sibling().child_value());
++	}
++	return CCPointZero;
++}
++
++// @0x30ab60
++void DS_Dictionary::setSubDictForKey(const char* key, bool alphaNumericallySorted)
++{
++	removeKey(key);
++
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after("dict", keyNode);
++}
++
++// @0x30acf0
++void DS_Dictionary::setSubDictForKey(const char* key)
++{
++	setSubDictForKey(key, false);
++}
++
++// @0x30ad30
++void DS_Dictionary::setBoolForKey(const char* key, bool value, bool alphaNumericallySorted)
++{
++	removeKey(key);
++
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after(value ? "true" : "false", keyNode);
++}
++
++// @0x30aee0
++void DS_Dictionary::setBoolForKey(const char* key, bool value)
++{
++	setBoolForKey(key, value, false);
++}
++
++// @0x30af20
++void DS_Dictionary::setStringForKey(const char* key, const string& value, bool alphaNumericallySorted)
++{
++	// the binary skips empty strings (an existing key is left untouched)
++	if (value.empty())
++		return;
++
++	removeKey(key);
++
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(value.c_str());
++}
++
++// @0x30b130
++void DS_Dictionary::setStringForKey(const char* key, const string& value)
++{
++	setStringForKey(key, value, false);
++}
++
++// @0x30b170
++void DS_Dictionary::setStringArrayForKey(const char* key, const vector<string>& strings, bool alphaNumericallySorted)
++{
++	removeKey(key);
++
++	xml_node keyNode;
++	xml_node arrayNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	arrayNode = dictTree.back().insert_child_after("array", keyNode);
++
++	for (unsigned int i = 0; i < strings.size(); i++)
++		arrayNode.append_child("string").append_child(node_pcdata).set_value(strings[i].c_str());
++}
++
++// @0x30b3c0
++void DS_Dictionary::setStringArrayForKey(const char* key, const vector<string>& strings)
++{
++	setStringArrayForKey(key, strings, false);
++}
++
++// @0x30b400
++void DS_Dictionary::setObjectForKey(const char* key, CCObject* object)
++{
++	if (CCString* str = dynamic_cast<CCString*>(object))
++	{
++		setStringForKey(key, string(str->getCString()));
++	}
++	else if (CCDictionary* dict = dynamic_cast<CCDictionary*>(object))
++	{
++		setDictForKey(key, dict);
++	}
++	else if (CCArray* array = dynamic_cast<CCArray*>(object))
++	{
++		setArrayForKey(key, array);
++	}
++	else if (object->canEncode())
++	{
++		setSubDictForKey(key);
++		if (stepIntoSubDictWithKey(key))
++		{
++			object->encodeWithCoder(this);
++			stepOutOfSubDict();
++		}
++	}
++}
++
++// @0x30b5f0
++void DS_Dictionary::setDictForKey(const char* key, CCDictionary* dict)
++{
++	setSubDictForKey(key);
++	if (!stepIntoSubDictWithKey(key))
++		return;
++
++	CCArray* keys = dict->allKeys();
++	for (unsigned int i = 0; i < keys->count(); i++)
++	{
++		const char* k = static_cast<CCString*>(keys->objectAtIndex(i))->getCString();
++		setObjectForKey(k, dict->objectForKey(string(k)));
++	}
++	stepOutOfSubDict();
++}
++
++// @0x30b720
++void DS_Dictionary::setArrayForKey(const char* key, CCArray* array)
++{
++	setSubDictForKey(key);
++	if (!stepIntoSubDictWithKey(key))
++		return;
++
++	setBoolForKey("_isArr", true);
++	for (unsigned int i = 0; i < array->count(); i++)
++		setObjectForKey(CCString::createWithFormat("k_%i", i)->getCString(), array->objectAtIndex(i));
++	stepOutOfSubDict();
++}
++
++// @0x30b800
++static CCObject* (*s_objectDecoder)(int, DS_Dictionary*) = NULL;
++
++void DS_Dictionary::setObjectDecoder(CCObject* (*decoder)(int, DS_Dictionary*))
++{
++	s_objectDecoder = decoder;
++}
++
++CCObject* DS_Dictionary::decodeObjectForKey(const char* key)
++{
++	CCObject* object = NULL;
++	if (stepIntoSubDictWithKey(key))
++	{
++		// binary: object = ObjectDecoder::getDecodedObject(getIntegerForKey("kCEK"), this); (via the Win32 port hook)
++		if (s_objectDecoder)
++			object = s_objectDecoder(getIntegerForKey("kCEK"), this);
++		stepOutOfSubDict();
++	}
++	return object;
++}
++
++// @0x30b870
++CCObject* DS_Dictionary::getObjectForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(key, node.child_value()) != 0)
++			continue;
++
++		if (node.next_sibling() == node.next_sibling("integer"))
++			return CCString::createWithFormat("%i", strtol(node.next_sibling().child_value(), NULL, 10));
++
++		if (node.next_sibling() == node.next_sibling("true") || node.next_sibling() == node.next_sibling("false"))
++			return CCString::createWithFormat("%i", node.next_sibling() == node.next_sibling("true"));
++
++		if (node.next_sibling() == node.next_sibling("real"))
++			return CCString::createWithFormat("%f", (float)strtod(node.next_sibling().child_value(), NULL));
++
++		if (node.next_sibling() == node.next_sibling("string"))
++			return CCString::create(string(node.next_sibling().child_value()));
++
++		if (node.next_sibling() == node.next_sibling("dict"))
++		{
++			if (!stepIntoSubDictWithKey(key))
++				return NULL;
++
++			bool isArray = getBoolForKey("_isArr");
++			int type = getIntegerForKey("kCEK");
++			stepOutOfSubDict();
++
++			if (type != 0)
++				return decodeObjectForKey(key);
++			if (isArray)
++				return getArrayForKey(key);
++			return getDictForKey(key);
++		}
++	}
++	return NULL;
++}
++
++// @0x30be00
++CCDictionary* DS_Dictionary::getDictForKey(const char* key)
++{
++	if (key && !stepIntoSubDictWithKey(key))
++		return CCDictionary::create();
++
++	CCDictionary* dict = CCDictionary::create();
++	int numKeys = getNumKeys();
++	for (int i = 0; i < numKeys; i++)
++	{
++		string k = getKey(i);
++		CCObject* object = getObjectForKey(k.c_str());
++		if (object)
++			dict->setObject(object, string(k.c_str()));
++	}
++
++	if (key)
++		stepOutOfSubDict();
++	return dict;
++}
++
++// @0x30bf60
++CCArray* DS_Dictionary::getArrayForKey(const char* key)
++{
++	if (!stepIntoSubDictWithKey(key))
++		return NULL;
++
++	CCArray* array = CCArray::create();
++	removeKey("_isArr");
++	int numKeys = getNumKeys();
++	for (int i = 0; i < numKeys; i++)
++	{
++		string k = getKey(i);
++		CCObject* object = getObjectForKey(k.c_str());
++		if (object)
++			array->addObject(object);
++	}
++	stepOutOfSubDict();
++	return array;
++}
++
++// @0x30c050
++vector<string> DS_Dictionary::getStringArrayForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("array"))
++		{
++			vector<string> strings;
++			for (xml_node child = node.next_sibling().first_child(); child; child = child.next_sibling())
++				strings.push_back(string(child.child_value()));
++			return strings;
++		}
++	}
++	return vector<string>();
++}
++
++// @0x30c380
++vector<string> DS_Dictionary::getAllKeys()
++{
++	vector<string> keys;
++	for (xml_node node = dictTree.back().first_child(); node; node = node.next_sibling().next_sibling())
++		keys.push_back(string(node.child_value()));
++	return keys;
++}
++
++// @0x30c4c0
+ void DS_Dictionary::split(const string& src, const char* token, vector<string>& vect)
+ {
+ 	int nend = 0;
+@@ -52,69 +605,353 @@ void DS_Dictionary::split(const string& src, const char* token, vector<string>&
+ 	}
+ }
+ 
++// @0x30c680
++bool DS_Dictionary::splitWithForm(const string& content, vector<string>& strs)
++{
++	bool bRet = false;
+ 
+-bool DS_Dictionary::stepIntoSubDictWithKey(const char* key)
++	do
++	{
++		if (content.length() == 0)
++			break;
++
++		int nPosLeft = content.find('{');
++		int nPosRight = content.find('}');
++
++		if (nPosLeft == (int)string::npos || nPosRight == (int)string::npos)
++			break;
++		if (nPosLeft > nPosRight)
++			break;
++
++		string pointStr = content.substr(nPosLeft + 1, nPosRight - nPosLeft - 1);
++		if (pointStr.length() == 0)
++			break;
++
++		int nPos1 = pointStr.find('{');
++		int nPos2 = pointStr.find('}');
++		if (nPos1 != (int)string::npos || nPos2 != (int)string::npos)
++			break;
++
++		split(pointStr, ",", strs);
++		if (strs.size() != 2 || strs[0].length() == 0 || strs[1].length() == 0)
++			break;
++
++		bRet = true;
++	} while (0);
++
++	return bRet;
++}
++
++// @0x30c840
++bool DS_Dictionary::vec2FromString(const string& str, CCPoint& point)
++{
++	bool bRet = false;
++	vector<string> strs;
++	if (splitWithForm(cleanStringWhiteSpace(str), strs))
++	{
++		point = CCPoint((float)strtod(strs[0].c_str(), NULL), (float)strtod(strs[1].c_str(), NULL));
++		bRet = true;
++	}
++	return bRet;
++}
++
++// @0x30c9c0
++bool DS_Dictionary::rectFromString(const string& str, CCRect& rect)
+ {
+-	/*for (xml_node node = dictTree.back().child(COMPAT_STR("key")); node; node = node.next_sibling(COMPAT_STR("key")))
++	bool bRet = false;
++	string content = cleanStringWhiteSpace(str);
++
++	do
+ 	{
+-		if (node.child_value() == string(key) && node.next_sibling() == node.next_sibling(COMPAT_STR("dict")))
++		int nPosLeft = content.find('{');
++		int nPosRight = content.find('}');
++		for (int i = 1; i < 3; ++i)
+ 		{
+-			dictTree.push_back(node.next_sibling());
+-			return true;
++			if (nPosRight == (int)string::npos)
++				break;
++			nPosRight = content.find('}', nPosRight + 1);
++		}
++		if (nPosLeft == (int)string::npos || nPosRight == (int)string::npos)
++			break;
++
++		content = content.substr(nPosLeft + 1, nPosRight - nPosLeft - 1);
++		int nPointEnd = content.find('}');
++		if (nPointEnd == (int)string::npos)
++			break;
++		nPointEnd = content.find(',', nPointEnd);
++		if (nPointEnd == (int)string::npos)
++			break;
++
++		string pointStr = content.substr(0, nPointEnd);
++		string sizeStr = content.substr(nPointEnd + 1, content.length() - nPointEnd);
++
++		vector<string> pointInfo;
++		if (!splitWithForm(pointStr, pointInfo))
++			break;
++		vector<string> sizeInfo;
++		if (!splitWithForm(sizeStr, sizeInfo))
++			break;
++
++		float x = (float)strtod(pointInfo[0].c_str(), NULL);
++		float y = (float)strtod(pointInfo[1].c_str(), NULL);
++		float width = (float)strtod(sizeInfo[0].c_str(), NULL);
++		float height = (float)strtod(sizeInfo[1].c_str(), NULL);
++
++		rect = CCRect(x, y, width, height);
++		bRet = true;
++	} while (0);
++
++	return bRet;
++}
++
++// @0x30ce50
++CCRect DS_Dictionary::getRectForKey(const char* key)
++{
++	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	{
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("string"))
++		{
++			CCRect rect;
++			if (rectFromString(string(node.next_sibling().child_value()), rect))
++				return rect;
++			return CCRectZero;
+ 		}
+ 	}
++	return CCRectZero;
++}
+ 
+-	if (DS_DEBUG_MODE){ printf("%s \n", string("DS_ENGINE:> :ERROR: FAILED TO STEP INTO XML DICTIONARY WITH KEY: ").append(key).c_str()); }*/
+-	return false;
++// @0x30d200
++vector<CCPoint> DS_Dictionary::getVec2ArrayForKey(const char* key)
++{
++	vector<string> strings = getStringArrayForKey(key);
++	vector<CCPoint> points;
++	for (unsigned int i = 0; i < strings.size(); i++)
++	{
++		points.push_back(CCPoint());
++		if (!vec2FromString(strings[i], points.back()))
++		{
++			points.clear();
++			break;
++		}
++	}
++	return points;
+ }
+ 
+-void DS_Dictionary::stepOutOfSubDict()
++// @0x30d570
++vector<CCRect> DS_Dictionary::getRectArrayForKey(const char* key)
+ {
+-	if (dictTree.size() > 1)
++	vector<string> strings = getStringArrayForKey(key);
++	vector<CCRect> rects;
++	for (unsigned int i = 0; i < strings.size(); i++)
+ 	{
+-		dictTree.pop_back();
++		rects.push_back(CCRect());
++		if (!rectFromString(strings[i], rects.back()))
++		{
++			rects.clear();
++			break;
++		}
+ 	}
++	return rects;
+ }
+ 
+-CCDictionary* DS_Dictionary::getDictForKey(char const* key) {
+-	if (key == nullptr || this->stepIntoSubDictWithKey(key)) {
+-	
++// @0x30d7f0
++void DS_Dictionary::setIntegerForKey(const char* key, int value, bool alphaNumericallySorted)
++{
++	stringstream stream;
++	stream << value;
+ 
+-		if (key) {
+-			stepOutOfSubDict();
++	removeKey(key);
++
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
+ 		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after("integer", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++}
++
++// @0x30ddc0
++void DS_Dictionary::setIntegerForKey(const char* key, int value)
++{
++	setIntegerForKey(key, value, false);
++}
++
++// @0x30de00
++void DS_Dictionary::setRectArrayForKey(const char* key, const vector<CCRect>& rects, bool alphaNumericallySorted)
++{
++	removeKey(key);
+ 
++	xml_node keyNode;
++	xml_node arrayNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
+ 	}
+-	else {
+-		return CCDictionary::create();
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	arrayNode = dictTree.back().insert_child_after("array", keyNode);
++
++	for (unsigned int i = 0; i < rects.size(); i++)
++	{
++		stringstream stream;
++		stream << "{{" << rects[i].origin.x << "," << rects[i].origin.y << "},{" << rects[i].size.width << "," << rects[i].size.height << "}}";
++		arrayNode.append_child("string").append_child(node_pcdata).set_value(stream.str().c_str());
+ 	}
+ }
+ 
+-void DS_Dictionary::setDictForKey(char const* key, CCDictionary* dict)
++// @0x30e610
++void DS_Dictionary::setRectArrayForKey(const char* key, const vector<CCRect>& rects)
+ {
+-
++	setRectArrayForKey(key, rects, false);
+ }
+ 
+-CCArray* DS_Dictionary::getArrayForKey(char const* key) {
+-	return CCArray::create();
++// @0x30e650
++void DS_Dictionary::setVec2ArrayForKey(const char* key, const vector<CCPoint>& points, bool alphaNumericallySorted)
++{
++	removeKey(key);
++
++	xml_node keyNode;
++	xml_node arrayNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	arrayNode = dictTree.back().insert_child_after("array", keyNode);
++
++	for (unsigned int i = 0; i < points.size(); i++)
++	{
++		stringstream stream;
++		stream << "{" << points[i].x << "," << points[i].y << "}";
++		arrayNode.append_child("string").append_child(node_pcdata).set_value(stream.str().c_str());
++	}
+ }
+ 
+-bool DS_Dictionary::saveRootSubDictToFile(char const* file)
++// @0x30ee20
++void DS_Dictionary::setVec2ArrayForKey(const char* key, const vector<CCPoint>& points)
+ {
+-	return true;
++	setVec2ArrayForKey(key, points, false);
+ }
+ 
+-void DS_Dictionary::setIntegerForKey(char const* key, int value)
++// @0x30ee60
++void DS_Dictionary::setVec2ForKey(const char* key, const CCPoint& point, bool alphaNumericallySorted)
+ {
++	stringstream stream;
++	stream << "{" << point.x << "," << point.y << "}";
++
++	removeKey(key);
+ 
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
+ }
+ 
+-void DS_Dictionary::setStringForKey(char const* key, const string& value)
++// @0x30f4a0
++void DS_Dictionary::setVec2ForKey(const char* key, const CCPoint& point)
+ {
++	setVec2ForKey(key, point, false);
++}
++
++// @0x30f4e0
++void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect, bool alphaNumericallySorted)
++{
++	stringstream stream;
++	stream << "{{" << rect.origin.x << "," << rect.origin.y << "},{" << rect.size.width << "," << rect.size.height << "}}";
++
++	removeKey(key);
++
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++}
+ 
++// @0x30fb80
++void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect)
++{
++	setRectForKey(key, rect, false);
+ }
+ 
+-void DS_Dictionary::setBoolForKey(char const* key, bool value)
++// @0x30fbc0
++void DS_Dictionary::setFloatForKey(const char* key, float value, bool alphaNumericallySorted)
+ {
++	stringstream stream;
++	stream << value;
++
++	removeKey(key);
++
++	xml_node keyNode;
++	if (alphaNumericallySorted)
++	{
++		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		{
++			if (!alphaNumericallyLessThan(node.child_value(), key))
++			{
++				keyNode = dictTree.back().insert_child_before("key", node);
++				goto addKey;
++			}
++		}
++	}
++	keyNode = dictTree.back().append_child("key");
++addKey:
++	keyNode.append_child(node_pcdata).set_value(key);
++	dictTree.back().insert_child_after("real", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++}
+ 
++// @0x310190
++void DS_Dictionary::setFloatForKey(const char* key, float value)
++{
++	setFloatForKey(key, value, false);
+ }
+diff --git a/cocos2dx/robtop/xml/DS_Dictionary.h b/cocos2dx/robtop/xml/DS_Dictionary.h
+index fcfc16b..0a8fb8c 100644
+--- a/cocos2dx/robtop/xml/DS_Dictionary.h
++++ b/cocos2dx/robtop/xml/DS_Dictionary.h
+@@ -6,11 +6,14 @@
+ #include <algorithm>
+ #include "../../include/cocos2d.h"
+ 
++// GD 1.71: sizeof(DS_Dictionary) == 0xd4 (operator new(0xd4) in CCContentManager::addDict)
+ class CC_DLL DS_Dictionary {
+ public:
+-	pugi::xml_document doc;
+-	std::vector<pugi::xml_node> dictTree;
+-	bool m_compatible;
++	// Win32 port: the engine is a DLL there and can't link to GD's ObjectDecoder (one .so on Android),
++	// so GD registers ObjectDecoder::getDecodedObject here at startup.
++	static void setObjectDecoder(cocos2d::CCObject* (*decoder)(int, DS_Dictionary*));
++	pugi::xml_document doc;					// 0x0
++	std::vector<pugi::xml_node> dictTree;	// 0xc8
+ 
+ public:
+ 	std::string cleanStringWhiteSpace(const std::string&);
+@@ -21,18 +24,15 @@ public:
+ 
+ public:
+ 	DS_Dictionary();
++	// Win32 port: out-of-line so other DLLs don't need pugixml's (unexported) destructor; GCC inlined it
+ 	~DS_Dictionary();
+ 
+-	static void copyFile(const char*, const char*);
+-
+-	cocos2d::CCObject* decodeObjectForKey(const char*, bool, int);
++	cocos2d::CCObject* decodeObjectForKey(const char*);
+ 
+ 	bool loadRootSubDictFromFile(const char* fileName);
+-	bool loadRootSubDictFromCompressedFile(const char*);
+-	bool loadRootSubDictFromString(std::string const&);
++	bool loadRootSubDictFromString(std::string);
+ 
+ 	bool saveRootSubDictToFile(const char*);
+-	bool saveRootSubDictToCompressedFile(const char*);
+ 	std::string saveRootSubDictToString();
+ 
+ 	bool stepIntoSubDictWithKey(const char*);
+@@ -80,16 +80,10 @@ public:
+ 	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&);
+ 	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&, bool);
+ 	void setArrayForKey(const char*, cocos2d::CCArray*);
+-	void setBoolMapForKey(const char*, std::map<std::string, bool>&);
+ 	void setSubDictForKey(const char*);
+-	void setSubDictForKey(const char*, bool, bool unk = false);
++	void setSubDictForKey(const char*, bool);
+ 	void setDictForKey(const char*, cocos2d::CCDictionary*);
+ 	void setObjectForKey(const char*, cocos2d::CCObject*);
+-
+-	void addBoolValuesToMapForKey(std::map<std::string, bool>&, const char*, bool);
+-	void addBoolValuesToMapForKeySpecial(std::map<std::string, bool>&, const char*, bool);
+-
+-	void checkCompatibility();
+ };
+ 
+-#endif
+\ No newline at end of file
++#endif
+diff --git a/cocos2dx/robtop/xml/DS_Dictionary_Extra.h b/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
+index f7a3cd1..37288ad 100644
+--- a/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
++++ b/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
+@@ -1,98 +1,53 @@
+-static string itos(int number)
+-{
+-    stringstream ss;
+-    ss << number;
+-    return ss.str();
+-}
+-
+-static string ftos(float number)
+-{
+-    stringstream ss;
+-    ss << number;
+-    return ss.str();
+-}
++// File-local helpers of GD 1.71's DS_Dictionary (x86 libcocos2dcpp.so).
++// alphaNumericallyLessThan is a 3-way compare (returns <0 / 0 / >0), not a bool.
+ 
+-static bool alphaNumericallyLessThan(const string& s1, const string& s2)
+-{ 
+-    //AlphaNumeric test...
+-    unsigned int tSize = s1.size() < s2.size() ? s1.size() : s2.size();
++#ifdef _MSC_VER
++// MSVC spelling of POSIX strcasecmp (compat only, same function)
++#define strcasecmp _stricmp
++#endif
+ 
+-    for(int i=0; i<tSize; i++)
+-    {
+-        //English ASCII sort helper to make the sort case insensitive. Other languages using UTF8 will be SOL.
+-        unsigned int c1 = (s1[i] >= 97 && s1[i] <= 122) ? s1[i] - 32 : s1[i];
+-        unsigned int c2 = (s2[i] >= 97 && s2[i] <= 122) ? s2[i] - 32 : s2[i];
+-
+-        if(c2 > c1){ return true; }
+-        if(c2 < c1){ return false; }
+-    }
+-
+-    //Default return
+-    return true;
+-}
+-
+-static void sortAlphaNumerically(vector<string>& strings)
++// @0x308d90
++static int ndigits(const char* str)
+ {
+-    //Return if empty
+-    if(strings.size() == 0){ return; }
+-
+-    //Sort
+-    vector<string>sortedStrings;
+-    sortedStrings.push_back(strings[0]);
+-
+-    for(int i=1; i<strings.size(); i++)
+-    {
+-        bool append = true;
+-        for(int j=0; j<sortedStrings.size(); j++)
+-        {
+-            if(!alphaNumericallyLessThan(sortedStrings[j], strings[i]))
+-            {
+-                sortedStrings.insert(sortedStrings.begin() + j, strings[i]);
+-                append = false;
+-                break;
+-            }
+-        }
+-
+-        if(append)
+-        {
+-            sortedStrings.push_back(strings[i]);
+-        }
+-    }
+-
+-    //Assign from sorted
+-    strings = sortedStrings;
++	int count = 0;
++	int len = strlen(str);
++	for (int i = 0; i < len; i++)
++	{
++		if (isdigit(str[i]))
++			count++;
++	}
++	return count;
+ }
+ 
+-static void splitByWhiteSpace(const string& str, vector<string>& splitStr)
++// @0x308df0
++static int alphaNumericallyLessThan(const char* s1, const char* s2)
+ {
+-    //Clear incomming
+-    splitStr.clear();
+-
+-    //Split
+-    const char *start = str.c_str();
+-    const char *end   = start + str.size();
+-    const char *token = start;
+-
+-    while(start!=end)
+-    {
+-        if(isspace(*start))
+-        {
+-            if(token < start)
+-            { 
+-                splitStr.push_back(string(token, start));
+-                if(splitStr.back() == " "){ splitStr.pop_back(); } //Dont allow empty
+-            }
+-
+-            start++;
+-            token = start;
+-        }
+-
+-        else{ start++; }
+-    } 
+-
+-    if(token < start)
+-    { 
+-        splitStr.push_back(string(token, start));
+-        if(splitStr.back() == " "){ splitStr.pop_back(); } //Dont allow empty
+-    }
+-}
+\ No newline at end of file
++	int n1 = ndigits(s1);
++	int n2 = ndigits(s2);
++
++	if (n1 == 0 && n2 == 0)
++		return strcasecmp(s1, s2);
++	if (n1 == 0)
++		return 1;
++	if (n2 == 0)
++		return -1;
++
++	int i;
++	for (i = 0; i < n1 && i < n2; i++)
++	{
++		while (!isdigit(*s1))
++			s1++;
++		while (!isdigit(*s2))
++			s2++;
++		if (*s1 != *s2)
++			return *s1 - *s2;
++		s1++;
++		s2++;
++	}
++
++	if (n1 > i)
++		return 1;
++	if (n2 > i)
++		return -1;
++	return strcasecmp(s1, s2);
++}
+diff --git a/cocos2dx/robtop/xml/pugixml.cpp b/cocos2dx/robtop/xml/pugixml.cpp
+index f7ff71b..d591fb3 100644
+--- a/cocos2dx/robtop/xml/pugixml.cpp
++++ b/cocos2dx/robtop/xml/pugixml.cpp
+@@ -5376,6 +5376,27 @@ namespace pugi
+ 	}
+ }
+ 
++// RobTop addition (GD 1.71 x86): global-scope writer used by xml_document::save_string
++class xml_string_writer : public pugi::xml_writer
++{
++public:
++	std::string result;
++
++	// @0x311c60
++	virtual void write(const void* data, size_t size)
++	{
++		result.append(std::string(static_cast<const char*>(data), size));
++	}
++};
++
++// RobTop addition @0x31e950
++std::string pugi::xml_document::save_string(const char_t* indent, unsigned int flags, xml_encoding encoding) const
++{
++	xml_string_writer writer;
++	save(writer, indent, flags, encoding);
++	return writer.result;
++}
++
+ #if !defined(PUGIXML_NO_STL) && (defined(_MSC_VER) || defined(__ICC))
+ namespace std
+ {
+diff --git a/cocos2dx/robtop/xml/pugixml.hpp b/cocos2dx/robtop/xml/pugixml.hpp
+index 77b4dcf..67ec81f 100644
+--- a/cocos2dx/robtop/xml/pugixml.hpp
++++ b/cocos2dx/robtop/xml/pugixml.hpp
+@@ -912,6 +912,9 @@ namespace pugi
+ 		bool save_file(const char* path, const char_t* indent = PUGIXML_TEXT("\t"), unsigned int flags = format_default, xml_encoding encoding = encoding_auto) const;
+ 		bool save_file(const wchar_t* path, const char_t* indent = PUGIXML_TEXT("\t"), unsigned int flags = format_default, xml_encoding encoding = encoding_auto) const;
+ 
++		// RobTop addition (GD 1.71 @0x31e950): save XML to std::string
++		std::string save_string(const char_t* indent, unsigned int flags, xml_encoding encoding) const;
++
+ 		// Get document element
+ 		xml_node document_element() const;
+ 	};
 diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
 index 9af2566..32d66a4 100644
 --- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp

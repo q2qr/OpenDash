@@ -44,6 +44,14 @@ SOURCES = main.cpp \
         ../Classes/StatsObject.cpp \
         ../Classes/SupportLayer.cpp \
         ../Classes/TutorialPopup.cpp \
+        ../Classes/ObjectDecoder.cpp \
+        ../Classes/AudioEffectsLayer.cpp \
+        ../Classes/CCLightFlash.cpp \
+        ../Classes/CCLightStrip.cpp \
+        ../Classes/CCSpritePart.cpp \
+        ../Classes/GameEffectsManager.cpp \
+        ../Classes/GhostTrailEffect.cpp \
+        ../Classes/SpeedObject.cpp \
         ../Classes/AppDelegate.cpp \
         ../Classes/BoomListView.cpp \
         ../Classes/BoomScrollLayer.cpp \

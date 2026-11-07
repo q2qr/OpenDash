@@ -5,6 +5,8 @@
 
 class GManager : public cocos2d::CCNode {
 public:
+	// inlined into every subclass sharedState (e.g. LocalLevelManager 0x2347dc, GameManager 0x1aafa2)
+	GManager() : unk_0xec(false), unk_0xed(false) {}
     virtual bool init();
     virtual void setup();
 	virtual void encodeDataTo(DS_Dictionary* dict);

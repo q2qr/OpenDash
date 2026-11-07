@@ -20,6 +20,10 @@ public:
     static const char* ytURLForArtist(int artist);
     static const char* ngURLForArtist(int artist);
     static const char* urlForAudio(int audio);
+    static int artistForAudio(int audio);
+    static const char* fbURLForArtist(int artist);
+    static int getAudioBPM(int audio);
+    static float offsetBPMForTrack(int audio);
 };
 
-#endif
+#endif

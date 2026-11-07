@@ -1,4 +1,5 @@
 #include "ExtendedLayer.h"
+#include "BoomScrollLayer.h"
 USING_NS_CC;
 
 bool ExtendedLayer::init()
@@ -22,6 +23,6 @@ ExtendedLayer* ExtendedLayer::create() {
 
 void ExtendedLayer::setPosition(CCPoint const &position) {
 	CCNode::setPosition(position);
-	/*if (m_delegate)
-		m_delegate->scrollLayerMoved(position);*/
+	if (m_delegate)
+		m_delegate->scrollLayerMoved(position);
 }

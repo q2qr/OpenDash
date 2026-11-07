@@ -102,8 +102,7 @@ void CCCircleWave::draw()
 
 	unsigned int segments = m_radius > 200 ? 50 : 30;
 	if (m_circleMode == CircleMode::Filled) {
-		// TODO(ccDrawFilledCircle): RobTop addition missing from the cocos2d-x fork's CCDrawingPrimitives; binary does:
-		// ccDrawFilledCircle(m_position, m_radius, 0, segments);
+		ccDrawFilledCircle(m_position, m_radius, 0, segments);
 	}
 	else {
 		ccDrawCircle(m_position, m_radius, 0, segments, false);

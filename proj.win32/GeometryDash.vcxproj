@@ -130,6 +130,14 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\SpeedObject.cpp" />
+    <ClCompile Include="..\Classes\GhostTrailEffect.cpp" />
+    <ClCompile Include="..\Classes\GameEffectsManager.cpp" />
+    <ClCompile Include="..\Classes\CCSpritePart.cpp" />
+    <ClCompile Include="..\Classes\CCLightStrip.cpp" />
+    <ClCompile Include="..\Classes\CCLightFlash.cpp" />
+    <ClCompile Include="..\Classes\AudioEffectsLayer.cpp" />
+    <ClCompile Include="..\Classes\ObjectDecoder.cpp" />
     <ClCompile Include="..\Classes\SupportLayer.cpp" />
     <ClCompile Include="..\Classes\StatsObject.cpp" />
     <ClCompile Include="..\Classes\StatsCell.cpp" />
@@ -234,6 +242,14 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\SpeedObject.h" />
+    <ClInclude Include="..\Classes\GhostTrailEffect.h" />
+    <ClInclude Include="..\Classes\GameEffectsManager.h" />
+    <ClInclude Include="..\Classes\CCSpritePart.h" />
+    <ClInclude Include="..\Classes\CCLightStrip.h" />
+    <ClInclude Include="..\Classes\CCLightFlash.h" />
+    <ClInclude Include="..\Classes\AudioEffectsLayer.h" />
+    <ClInclude Include="..\Classes\ObjectDecoder.h" />
     <ClInclude Include="..\Classes\SupportLayer.h" />
     <ClInclude Include="..\Classes\StatsObject.h" />
     <ClInclude Include="..\Classes\StatsCell.h" />

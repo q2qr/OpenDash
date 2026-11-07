@@ -23,7 +23,23 @@ void GameRateDelegate::updateRate()
 
 GameManager::GameManager()
 {
-	// todo
+	// binary: inlined into GameManager::sharedState (0x1aaf88..0x1ab191)
+	m_scoreKeeper = NULL;
+	m_valueKeeper = NULL;
+	unk_0xee = false;
+	unk_0xef = false;
+	unk_0xf8 = 0;
+	unk_0x100 = 0;
+	m_playLayer = NULL;
+	m_levelSelectLayer = NULL;
+	m_premiumPopup = NULL;
+	m_gameCenterEnabled = false;
+	m_firstSetup = false;
+	m_showedFirstTutorial = false;
+	m_playerUserID = 0;
+	m_lastScene2 = LastGameScene::unk0;
+	m_returnToSearch = false;
+	m_fullUnlocked = false;
     m_didSyncAchievements = false;
     m_mainMenuActive = false;
     m_playerScoreValid = false;
@@ -129,7 +145,7 @@ void GameManager::encodeDataTo(DS_Dictionary* dict)
 	dict->setIntegerForKey("playerStreak", m_playerStreak);
 
 	// MoreGamesManager::sharedState()->encodeDataTo(dict);
-	// GameLevelManager::sharedState()->encodeDataTo(dict);
+	GameLevelManager::sharedState()->encodeDataTo(dict);
 	GameStatsManager::sharedState()->encodeDataTo(dict);
 
 	dict->setBoolForKey("autoCheckpoints", m_autoCheckpoints);

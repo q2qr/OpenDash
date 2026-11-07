@@ -11,7 +11,7 @@ public:
 	CC_SYNTHESIZE(cocos2d::ccColor3B, m_fromColor, FromColor); // 0xe8
 	CC_SYNTHESIZE(cocos2d::ccColor3B, m_toColor, ToColor); // 0xeb
 	CC_SYNTHESIZE(float, m_duration, Duration); // 0xf0
-	CC_SYNTHESIZE(double, m_timeStamp, TimeStamp); // 0xf8
+	CC_SYNTHESIZE(double, m_timeStamp, TimeStamp); // 0xf4
 
 };
 
