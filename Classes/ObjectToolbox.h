@@ -10,6 +10,7 @@ public:
     static cocos2d::CCDictionary* stringSetupToDict(std::string str);
 
 	char const* keyToFrame(char const* key);
+	char const* frameToKey(char const* frame);
 
 	cocos2d::CCDictionary* m_objects;
 	cocos2d::CCDictionary* m_keys;

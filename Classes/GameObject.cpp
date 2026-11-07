@@ -219,8 +219,7 @@ GameObject* GameObject::objectFromString(std::string objString) {
 
 // @0x1c7880
 std::string GameObject::getSaveString() {
-	// TODO(ObjectToolbox::frameToKey): needed here -- binary: int key = atoi(ObjectToolbox::sharedState()->frameToKey(m_frame.c_str()));
-	int key = 0;
+	int key = atoi(ObjectToolbox::sharedState()->frameToKey(m_frame.c_str()));
 	float x = getPosition().x;
 	float y = getPosition().y - 90.0f;
 
