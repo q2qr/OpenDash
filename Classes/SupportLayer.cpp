@@ -1,5 +1,6 @@
 #include "SupportLayer.h"
 #include "GameManager.h"
+#include "GameLevelManager.h"
 #include "GameToolbox.h"
 #include "AppDelegate.h"
 #include "PlatformToolbox.h"
@@ -124,10 +125,7 @@ void SupportLayer::onLowDetail(CCObject* sender)
 void SupportLayer::onRestore(CCObject* sender)
 {
 	if (GameToolbox::doWeHaveInternet())
-	{
-		// TODO(GameLevelManager::restoreItems): needed here
-		// GameLevelManager::sharedState()->restoreItems();
-	}
+		GameLevelManager::sharedState()->restoreItems(); // 0x22d7f0
 }
 
 void SupportLayer::onRobTop(CCObject* sender)

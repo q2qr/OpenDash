@@ -117,17 +117,21 @@ void MenuLayer::onTrailer(CCObject* sender)
 
 void MenuLayer::onGameCenter(CCObject* sender)
 {
-	if (!GameManager::sharedState()->getGameCenterEnabled())
-        showGCQuestion();
-
-	GameManager::sharedState()->syncPlatformAchievements();
-    PlatformToolbox::showAchievements();
+	if (GameManager::sharedState()->getGameCenterEnabled())
+	{
+		GameManager::sharedState()->syncPlatformAchievements();
+		PlatformToolbox::showAchievements();
+	}
+	else
+	{
+		showGCQuestion();
+	}
 }
 
 void MenuLayer::onFullVersion(CCObject* sender)
 {
 	PlatformToolbox::logEvent("gjl_full");
-	// PromoInterstitial::create()->show();
+	// TODO(PromoInterstitial::create): needed here, the class isn't in the repo yet. Binary: PromoInterstitial::create()->show();
 }
 
 void MenuLayer::showGCQuestion()
@@ -142,17 +146,26 @@ void MenuLayer::showGCQuestion()
 
 void MenuLayer::onGooglePlayGames(CCObject* sender)
 {
-    if (!PlatformToolbox::isSignedInGooglePlay())
-    {
-		GameManager::sharedState()->syncPlatformAchievements();
-        PlatformToolbox::showAchievements();
-    }
-    PlatformToolbox::signInGooglePlay();
+	if (!PlatformToolbox::isSignedInGooglePlay())
+	{
+		PlatformToolbox::signInGooglePlay();
+		return;
+	}
+	GameManager::sharedState()->syncPlatformAchievements();
+	PlatformToolbox::showAchievements();
 }
 
 void MenuLayer::willClose()
 {
+	// binary compares against this's GooglePlayDelegate subobject (this + 0x110), see header TODO
+	if (GooglePlayManager::sharedState()->getDelegate() == m_gpDelegate)
+		GooglePlayManager::sharedState()->setDelegate(NULL);
 	GameManager::sharedState()->setMainMenuActive(false);
+}
+
+MenuLayer::~MenuLayer()
+{
+	willClose();
 }
 
 bool MenuLayer::init() {
@@ -214,18 +227,13 @@ bool MenuLayer::init() {
     CCMenu* bottomMenu = CCMenu::create();
     this->addChild(bottomMenu);
 
-    #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
-		GooglePlayManager::sharedState()->setDelegate(m_gpDelegate);
-		m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gpBtn_001.png");
-		CCMenuItemSpriteExtra* gplusExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGooglePlayGames));
-        bottomMenu->addChild(gplusExtra);
-		this->googlePlaySignedIn();
-	#elif (CC_TARGET_PLATFORM == CC_PLATFORM_IOS) // finally doesn't show game center on windows
-		m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gkBtn_001.png");
-		CCMenuItemSpriteExtra* gcExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGameCenter));
-        bottomMenu->addChild(gcExtra);
-    #endif
-    
+	// the 1.71 binary always adds the Google Play button here (no platform check)
+	GooglePlayManager::sharedState()->setDelegate(m_gpDelegate);
+	m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gpBtn_001.png");
+	CCMenuItemSpriteExtra* gplusExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGooglePlayGames));
+	bottomMenu->addChild(gplusExtra);
+	this->googlePlaySignedIn();
+
     CCSprite* achievementsButton = CCSprite::createWithSpriteFrameName("GJ_achBtn_001.png");
     CCMenuItemSpriteExtra* achievementsExtra = CCMenuItemSpriteExtra::create(achievementsButton, NULL, this, menu_selector(MenuLayer::onAchievements));
     bottomMenu->addChild(achievementsExtra);
@@ -295,8 +303,9 @@ void MenuLayer::syncPlatformAchievements(float dt) {
 
 void MenuLayer::tryShowAd(float dt)
 {
-	/*if (GameManager::sharedState()->showInterstitial())
-		CCNode::unschedule(schedule_selector(MenuLayer::tryShowAd));*/
+	// TODO(GameManager::showInterstitial): needed here, its definition is commented out in GameManager.cpp. Binary:
+	// if (GameManager::sharedState()->showInterstitial())
+	//	CCNode::unschedule(schedule_selector(MenuLayer::tryShowAd));
 }
 
 void MenuLayer::googlePlaySignedIn()

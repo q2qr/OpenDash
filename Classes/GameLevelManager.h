@@ -5,6 +5,7 @@
 #include "cocos-ext.h"
 #include "GJGameLevel.h"
 #include "GJSearchObject.h"
+#include "GJUserScore.h"
 #include "LevelManagerDelegate.h"
 #include "LevelDownloadDelegate.h"
 #include "LevelUploadDelegate.h"
@@ -117,7 +118,15 @@ public:
 	void storeUserNames(std::string userNames);
 	std::string userNameForID(char const* userID);
 
-	// online (TODO: only downloadLevel / getLeaderboardScores are implemented so far)
+	// online
+	cocos2d::CCArray* createAndGetLevels(std::string levels);
+	cocos2d::CCArray* createAndGetMapPacks(std::string packs);
+	cocos2d::CCArray* createAndGetComments(std::string comments, int levelID);
+	cocos2d::CCArray* createAndGetScores(std::string scores, GJScoreType type);
+	void parseRestoreData(std::string data);
+	// takes the string by value and returns nothing in the binary, so callers' strings are left unchanged
+	void removeDelimiterChars(std::string str, bool tilde);
+
 	void getOnlineLevels(GJSearchObject* searchObject);
 	void getMapPacks(GJSearchObject* searchObject);
 	void downloadLevel(int levelID);
@@ -132,6 +141,7 @@ public:
 	void setLevelFeatured(int levelID, int featured);
 	void setLevelStars(int levelID, int stars);
 	void getLevelComments(int levelID, int page, int total);
+	void uploadComment(int levelID, std::string comment);
 	void deleteComment(int levelID, long commentID);
 	void getLeaderboardScores(char const* type);
 	void updateUserScore();

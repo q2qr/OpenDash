@@ -5,6 +5,9 @@
 
 class GJComment : public cocos2d::CCNode {
 public:
+	GJComment();
+	static GJComment* create();
+	static GJComment* create(cocos2d::CCDictionary* dict);
 	bool init();
 
 	CC_SYNTHESIZE(std::string, m_comment, Comment); // 0xe8

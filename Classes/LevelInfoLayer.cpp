@@ -8,6 +8,7 @@
 #include "GameToolbox.h"
 #include "LoadingCircle.h"
 #include "LevelFeatureLayer.h"
+#include "InfoLayer.h"
 #include "EditLevelLayer.h"
 #include "SimpleAudioEngine.h"
 using namespace CocosDenshion;
@@ -625,8 +626,7 @@ void LevelInfoLayer::onUpdate(CCObject* sender)
 
 void LevelInfoLayer::onInfo(CCObject* sender)
 {
-	// TODO(InfoLayer::create): needed here (InfoLayer is not in the repo yet)
-	// InfoLayer::create(m_level)->show();
+	InfoLayer::create(m_level)->show();
 }
 
 void LevelInfoLayer::onLevelInfo(CCObject* sender)

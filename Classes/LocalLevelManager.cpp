@@ -1,6 +1,5 @@
 #include "LocalLevelManager.h"
 #include "GameLevelManager.h"
-#include "RT_COCOS/CCContentManager.h"
 USING_NS_CC;
 
 static LocalLevelManager* s_sharedLocalLevelManager = nullptr;

@@ -8,6 +8,14 @@
 #include "GameStatsManager.h"
 #include "GameToolbox.h"
 #include "GJMapPack.h"
+#include "GJComment.h"
+#include "LevelCommentDelegate.h"
+#include "CommentUploadDelegate.h"
+#include "LeaderboardManagerDelegate.h"
+#include "FLAlertLayer.h"
+#include "AchievementManager.h"
+#include "ServerConfig.h"
+#include <algorithm>
 #include <sys/timeb.h>
 USING_NS_CC;
 USING_NS_CC_EXT;
@@ -723,7 +731,7 @@ void GameLevelManager::downloadLevel(int levelID)
 	addDLToActive(key);
 
 	CCHttpRequest* request = new CCHttpRequest();
-	request->setUrl("http://www.boomlings.com/database/downloadGJLevel.php");
+	request->setUrl(GD_SERVER_URL "/downloadGJLevel.php");
 	request->setRequestType(CCHttpRequest::kHttpPost);
 	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onDownloadLevelCompleted));
 
@@ -771,7 +779,7 @@ void GameLevelManager::updateLevel(GJGameLevel* level)
 	addDLToActive(key);
 
 	CCHttpRequest* request = new CCHttpRequest();
-	request->setUrl("http://www.boomlings.com/database/updateGJLevel.php");
+	request->setUrl(GD_SERVER_URL "/updateGJLevel.php");
 	request->setRequestType(CCHttpRequest::kHttpPost);
 	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onUpdateLevelCompleted));
 
@@ -882,7 +890,7 @@ void GameLevelManager::deleteServerLevel(int levelID)
 	m_uploadsActive->setObject(CCNode::create(), key);
 
 	CCHttpRequest* request = new CCHttpRequest();
-	request->setUrl("http://www.boomlings.com/database/deleteGJLevelUser.php");
+	request->setUrl(GD_SERVER_URL "/deleteGJLevelUser.php");
 	request->setRequestType(CCHttpRequest::kHttpPost);
 	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onDeleteServerLevelCompleted));
 
@@ -916,7 +924,7 @@ void GameLevelManager::onDeleteServerLevelCompleted(CCNode* sender, void* data)
 void GameLevelManager::setLevelFeatured(int levelID, int featured)
 {
 	CCHttpRequest* request = new CCHttpRequest();
-	request->setUrl("http://www.boomlings.com/database/setGJFeaturedAdmin.php");
+	request->setUrl(GD_SERVER_URL "/setGJFeaturedAdmin.php");
 	request->setRequestType(CCHttpRequest::kHttpPost);
 	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onSetLevelFeaturedCompleted));
 
@@ -934,6 +942,839 @@ void GameLevelManager::onSetLevelFeaturedCompleted(CCNode* sender, void* data)
 	std::string responseStr = GameToolbox::getResponse(static_cast<CCHttpResponse*>(data));
 }
 
-// TODO: the rest of the online functions (getOnlineLevels, getMapPacks, uploadLevel, likeLevel, likeItem, rateLevel,
-// rateStars, reportLevel, setLevelStars, getLevelComments, uploadComment, deleteComment, getLeaderboardScores,
-// updateUserScore, submitUserInfo, restoreItems, their on*Completed callbacks and createAndGet*) aren't implemented yet.
+void GameLevelManager::setLevelStars(int levelID, int stars)
+{
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/setGJStarsAdmin.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onSetLevelStarsCompleted));
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfx", "2878", 'g', 'b', "9")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&levelID=%i&stars=%i", secret, levelID, stars)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(CCString::createWithFormat("%i", levelID)->getCString());
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onSetLevelStarsCompleted(CCNode* sender, void* data)
+{
+	// the binary only compares the response with "-1" and does nothing with the result
+	std::string responseStr = GameToolbox::getResponse(static_cast<CCHttpResponse*>(data));
+}
+
+// ---- level search ----
+
+void GameLevelManager::getOnlineLevels(GJSearchObject* searchObject)
+{
+	char const* key = searchObject->getKey();
+	if (isDLActive(key))
+		return;
+	addDLToActive(key);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/getGJLevels.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onGetOnlineLevelsCompleted));
+
+	bool uncompleted = searchObject->getUncompleted();
+	std::string completedLevels = "(";
+	if (searchObject->getUncompleted()) {
+		CCArray* levels = GameLevelManager::sharedState()->getCompletedLevels();
+		for (unsigned int i = 0; i < levels->count(); i++) {
+			GJGameLevel* level = static_cast<GJGameLevel*>(levels->objectAtIndex(i));
+			if (i != 0)
+				completedLevels += ",";
+			completedLevels += CCString::createWithFormat("%i", level->getLevelID())->getCString();
+		}
+		completedLevels += ")";
+		if (levels->count() == 0)
+			uncompleted = false;
+	}
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	std::string postData = CCString::createWithFormat("secret=%s&type=%i&str=%s&diff=%s&len=%s&page=%i&star=%i&total=%i&uncompleted=%i&featured=%i&song=%i",
+		secret, (int)searchObject->getType(), searchObject->getString().c_str(), searchObject->getDifficultyStr().c_str(),
+		searchObject->getLengthStr().c_str(), searchObject->getPage(), searchObject->getStar(), searchObject->getTotal(),
+		uncompleted, searchObject->getFeatured(), searchObject->getSong())->getCString();
+	if (uncompleted) {
+		postData += "&completedLevels=";
+		postData += completedLevels.c_str();
+	}
+
+	request->setRequestData(postData.c_str(), strlen(postData.c_str()));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onGetOnlineLevelsCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* key = response->getHttpRequest()->getTag();
+	removeDLFromActive(key);
+
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr != "-1") {
+		// <levels>#<users>#<page info>
+		CCArray* parts = splitToCCArray(responseStr, "#");
+		if (parts->count() > 2) {
+			std::string levels = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
+			std::string users = static_cast<CCString*>(parts->objectAtIndex(1))->getCString();
+			std::string pageInfo = static_cast<CCString*>(parts->objectAtIndex(2))->getCString();
+
+			if (m_delegate)
+				m_delegate->setupPageInfo(pageInfo, key);
+			storeUserNames(users);
+			CCArray* result = createAndGetLevels(levels);
+			storeSearchResult(result, pageInfo, key);
+			if (m_delegate)
+				m_delegate->loadLevelsFinished(result, key);
+			return;
+		}
+	}
+
+	if (m_delegate)
+		m_delegate->loadLevelsFailed(key);
+}
+
+CCArray* GameLevelManager::createAndGetLevels(std::string levels)
+{
+	CCArray* result = CCArray::create();
+	CCArray* levelStrings = splitToCCArray(levels, "|");
+	for (unsigned int i = 0; i < levelStrings->count(); i++) {
+		std::string levelString = static_cast<CCString*>(levelStrings->objectAtIndex(i))->getCString();
+		GJGameLevel* level = GJGameLevel::create(responseToDict(levelString, false));
+		if (!level)
+			continue;
+		result->addObject(level);
+
+		GJGameLevel* saved = getSavedLevel(level->getLevelID());
+		if (saved) {
+			saved->setLikes(level->getLikes());
+			saved->setDislikes(level->getDislikes());
+			saved->setDownloads(level->getDownloads());
+			saved->setDemon(level->getDemon());
+			saved->setStars(level->getStars());
+			saved->setFeatured(level->getFeatured());
+			saved->setRatings(level->getRatings());
+			saved->setRatingsSum(level->getRatingsSum());
+			saved->setAutoLevel(level->getAutoLevel());
+			saved->setStarRatings(level->getStarRatings());
+			saved->setStarRatingsSum(level->getStarRatingsSum());
+			saved->setMaxStarRatings(level->getMaxStarRatings());
+			saved->setMinStarRatings(level->getMinStarRatings());
+			saved->setDemonVotes(level->getDemonVotes());
+
+			if (GameStatsManager::sharedState()->hasCompletedLevel(saved)) {
+				saved->setNormalPercent(100);
+				if (saved->getDemon())
+					GameStatsManager::sharedState()->completedDemonLevel(saved);
+				if (saved->getStars() > 0)
+					GameStatsManager::sharedState()->completedStarLevel(saved);
+			}
+		}
+		else if (GameStatsManager::sharedState()->hasCompletedOnlineLevel(level->getLevelID())) {
+			level->setNormalPercent(100);
+		}
+	}
+	return result;
+}
+
+void GameLevelManager::getMapPacks(GJSearchObject* searchObject)
+{
+	char const* key = searchObject->getKey();
+	if (isDLActive(key))
+		return;
+	addDLToActive(key);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/getGJMapPacks.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onGetMapPacksCompleted));
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&page=%i&gameVersion=%i", secret, searchObject->getPage(), 10)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onGetMapPacksCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* key = response->getHttpRequest()->getTag();
+	removeDLFromActive(key);
+
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr != "-1") {
+		// <packs>#<page info>
+		CCArray* parts = splitToCCArray(responseStr, "#");
+		if (parts->count() > 1) {
+			std::string packs = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
+			std::string pageInfo = static_cast<CCString*>(parts->objectAtIndex(1))->getCString();
+
+			if (m_delegate)
+				m_delegate->setupPageInfo(pageInfo, key);
+			CCArray* result = createAndGetMapPacks(packs);
+			storeSearchResult(result, pageInfo, key);
+			if (m_delegate)
+				m_delegate->loadLevelsFinished(result, key);
+			return;
+		}
+	}
+
+	if (m_delegate)
+		m_delegate->loadLevelsFailed(key);
+}
+
+CCArray* GameLevelManager::createAndGetMapPacks(std::string packs)
+{
+	CCArray* result = CCArray::create();
+	CCArray* packStrings = splitToCCArray(packs, "|");
+	for (unsigned int i = 0; i < packStrings->count(); i++) {
+		std::string packString = static_cast<CCString*>(packStrings->objectAtIndex(i))->getCString();
+		GJMapPack* pack = GJMapPack::create(responseToDict(packString, false));
+		if (!pack)
+			continue;
+		result->addObject(pack);
+		saveMapPack(pack);
+		pack->hasCompletedMapPack(); // the binary calls this and ignores the result
+	}
+	return result;
+}
+
+// ---- upload ----
+
+void GameLevelManager::removeDelimiterChars(std::string str, bool tilde)
+{
+	char const* delimiters = tilde ? "~|#" : ":|#";
+	for (unsigned int i = 0; i < strlen(delimiters); i++)
+		str.erase(std::remove(str.begin(), str.end(), delimiters[i]), str.end());
+}
+
+void GameLevelManager::uploadLevel(GJGameLevel* level)
+{
+	GameManager::sharedState()->reportAchievementWithID("geometry.ach.submit", 100, false);
+
+	char const* key = CCString::createWithFormat("%i", level->getM_ID())->getCString();
+	if (m_uploadsActive->objectForKey(key))
+		return;
+	m_uploadsActive->setObject(CCNode::create(), key);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/uploadGJLevel.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onUploadLevelCompleted));
+
+	std::string userName = GameManager::sharedState()->getPlayerName();
+	std::string udid = GameManager::sharedState()->getPlayerUDID();
+	std::string levelName = level->getLevelName();
+	std::string levelDesc = level->getLevelDesc();
+	removeDelimiterChars(userName, false);
+	removeDelimiterChars(levelName, false);
+	removeDelimiterChars(levelDesc, false);
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	std::string postData = CCString::createWithFormat("udid=%s&userName=%s&secret=%s&levelID=%i&levelName=%s&levelDesc=%s&levelVersion=%i&levelLength=%i&audioTrack=%i&gameVersion=%i&auto=%i&password=%i",
+		udid.c_str(), userName.c_str(), secret, level->getLevelID(), levelName.c_str(), levelDesc.c_str(),
+		level->getLevelVersion(), level->getLevelLength(), level->getAudioTrack(), 10, level->getAutoLevel(), level->getPassword())->getCString();
+	postData += "&levelString=";
+	postData += level->getLevelString().c_str();
+	postData += "&levelReplay=";
+	postData += level->getRecordString().c_str();
+
+	request->setRequestData(postData.c_str(), strlen(postData.c_str()));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onUploadLevelCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* tag = response->getHttpRequest()->getTag();
+	m_uploadsActive->removeObjectForKey(tag);
+	int localID = atoi(tag);
+
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1") {
+		if (m_upDelegate)
+			m_upDelegate->levelUploadFailed(getLocalLevel(localID));
+		return;
+	}
+
+	int levelID = atoi(responseStr.c_str());
+	GJGameLevel* level = getLocalLevel(localID);
+	if (level) {
+		level->setLevelID(levelID);
+		level->levelWasSubmitted();
+	}
+	if (m_upDelegate)
+		m_upDelegate->levelUploadFinished(level);
+}
+
+// ---- likes / ratings / reports ----
+
+void GameLevelManager::likeLevel(int levelID)
+{
+	GameManager::sharedState()->reportAchievementWithID("geometry.ach.like", 100, false);
+	if (hasLikedLevel(levelID))
+		return;
+	markLevelAsLiked(levelID);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/likeGJLevel.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onLikeLevelCompleted));
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&levelID=%i", secret, levelID)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(CCString::createWithFormat("%i", levelID)->getCString());
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onLikeLevelCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	int levelID = atoi(response->getHttpRequest()->getTag());
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1")
+		m_valueDict->removeObjectForKey(getLikeKey(levelID));
+}
+
+void GameLevelManager::likeItem(LikeItemType type, int itemID, bool like)
+{
+	if (type == LikeItemType::Level)
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.like", 100, false);
+	if (hasLikedItem(type, itemID))
+		return;
+	markItemAsLiked(type, itemID, like);
+	char const* key = getLikeItemKey(type, itemID, like);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/likeGJItem.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onLikeItemCompleted));
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&itemID=%i&like=%i&type=%i", secret, itemID, like, (int)type)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onLikeItemCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* key = response->getHttpRequest()->getTag();
+	// the binary parses all three and uses none of them
+	typeFromLikeKey(key);
+	itemIDFromLikeKey(key);
+	likeFromLikeKey(key);
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1")
+		m_valueDict->removeObjectForKey(key);
+}
+
+void GameLevelManager::rateLevel(int levelID, int rating)
+{
+	GameManager::sharedState()->reportAchievementWithID("geometry.ach.rateDiff", 100, false);
+	if (hasRatedLevel(levelID))
+		return;
+	markLevelAsRated(levelID);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/rateGJLevel.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onRateLevelCompleted));
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&levelID=%i&rating=%i", secret, levelID, rating)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(CCString::createWithFormat("%i", levelID)->getCString());
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onRateLevelCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	int levelID = atoi(response->getHttpRequest()->getTag());
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1")
+		m_valueDict->removeObjectForKey(getRateKey(levelID));
+}
+
+void GameLevelManager::rateStars(int levelID, int stars)
+{
+	if (hasRatedLevelStars(levelID))
+		return;
+	markLevelAsRatedStars(levelID);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/rateGJStars.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	// the binary registers onRateLevelCompleted here, not onRateStarsCompleted
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onRateLevelCompleted));
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&levelID=%i&rating=%i", secret, levelID, stars)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(CCString::createWithFormat("%i", levelID)->getCString());
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onRateStarsCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	int levelID = atoi(response->getHttpRequest()->getTag());
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1")
+		m_valueDict->removeObjectForKey(getRateStarsKey(levelID));
+}
+
+void GameLevelManager::reportLevel(int levelID)
+{
+	if (hasReportedLevel(levelID))
+		return;
+	markLevelAsReported(levelID);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/reportGJLevel.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onReportLevelCompleted));
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&levelID=%i", secret, levelID)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(CCString::createWithFormat("%i", levelID)->getCString());
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onReportLevelCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	int levelID = atoi(response->getHttpRequest()->getTag());
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1")
+		m_valueDict->removeObjectForKey(getReportKey(levelID));
+}
+
+// ---- comments ----
+
+void GameLevelManager::getLevelComments(int levelID, int page, int total)
+{
+	char const* key = getCommentKey(levelID, page);
+	if (isDLActive(key))
+		return;
+	addDLToActive(key);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/getGJComments.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onGetLevelCommentsCompleted));
+
+	int userID = GameManager::sharedState()->getPlayerUserID();
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&levelID=%i&page=%i&userID=%i&total=%i", secret, levelID, page, userID, total)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onGetLevelCommentsCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* key = response->getHttpRequest()->getTag();
+	int levelID = levelIDFromCommentKey(key);
+	removeDLFromActive(key);
+
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr != "-1") {
+		// <comments>#<users>#<page info>
+		CCArray* parts = splitToCCArray(responseStr, "#");
+		if (parts->count() > 2) {
+			std::string comments = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
+			std::string users = static_cast<CCString*>(parts->objectAtIndex(1))->getCString();
+			std::string pageInfo = static_cast<CCString*>(parts->objectAtIndex(2))->getCString();
+
+			if (m_commentDelegate)
+				m_commentDelegate->setupPageInfo(pageInfo, key);
+			storeUserNames(users);
+			CCArray* result = createAndGetComments(comments, levelID);
+			storeCommentsResult(result, pageInfo, key);
+			if (m_commentDelegate)
+				m_commentDelegate->loadCommentsFinished(result, key);
+			return;
+		}
+	}
+
+	if (m_commentDelegate)
+		m_commentDelegate->loadCommentsFailed(key);
+}
+
+CCArray* GameLevelManager::createAndGetComments(std::string comments, int levelID)
+{
+	CCArray* result = CCArray::create();
+	CCArray* commentStrings = splitToCCArray(comments, "|");
+	for (unsigned int i = 0; i < commentStrings->count(); i++) {
+		std::string commentString = static_cast<CCString*>(commentStrings->objectAtIndex(i))->getCString();
+		GJComment* comment = GJComment::create(responseToDict(commentString, true));
+		if (!comment)
+			continue;
+		comment->setLevelID(levelID);
+		result->addObject(comment);
+	}
+	return result;
+}
+
+void GameLevelManager::uploadComment(int levelID, std::string comment)
+{
+	char const* key = getCommentKey(levelID, 0);
+	if (m_uploadsActive->objectForKey(key))
+		return;
+	m_uploadsActive->setObject(CCNode::create(), key);
+	makeTimeStamp(getPostCommentKey(levelID));
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/uploadGJComment.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onUploadCommentCompleted));
+
+	std::string userName = GameManager::sharedState()->getPlayerName();
+	std::string udid = GameManager::sharedState()->getPlayerUDID();
+	removeDelimiterChars(userName, false);
+	removeDelimiterChars(comment, true);
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("udid=%s&userName=%s&secret=%s&levelID=%i&comment=%s",
+		udid.c_str(), userName.c_str(), secret, levelID, comment.c_str())->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onUploadCommentCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* key = response->getHttpRequest()->getTag();
+	m_uploadsActive->removeObjectForKey(key);
+	int levelID = levelIDFromCommentKey(key);
+
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1") {
+		if (m_commentUpDelegate)
+			m_commentUpDelegate->commentUploadFailed(levelID);
+		resetTimerForKey(getPostCommentKey(levelID));
+	}
+	else if (responseStr == "-10") {
+		if (m_commentUpDelegate)
+			m_commentUpDelegate->commentUploadFailed(levelID);
+		char const* caption = CCString::createWithFormat("You have been <cg>banned</c> from making comments. \nPlease contact <cy>support</c> with ID <cy>%i</c> if you have any questions.",
+			GameManager::sharedState()->getPlayerUserID())->getCString();
+		FLAlertLayer::create(nullptr, "Banned", caption, "OK", nullptr)->show();
+	}
+	else {
+		char const* commentKey = GameLevelManager::sharedState()->getCommentKey(levelID, 0);
+		GameLevelManager::sharedState()->resetTimerForKey(commentKey);
+		if (m_commentUpDelegate)
+			m_commentUpDelegate->commentUploadFinished(levelID);
+	}
+}
+
+void GameLevelManager::deleteComment(int levelID, long commentID)
+{
+	char const* key = getDeleteCommentKey(levelID, commentID);
+	if (m_uploadsActive->objectForKey(key))
+		return;
+	m_uploadsActive->setObject(CCNode::create(), key);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/deleteGJComment.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onDeleteCommentCompleted));
+
+	std::string udid = GameManager::sharedState()->getPlayerUDID();
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("udid=%s&commentID=%ld&levelID=%i&secret=%s", udid.c_str(), commentID, levelID, secret)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onDeleteCommentCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* key = response->getHttpRequest()->getTag();
+	m_uploadsActive->removeObjectForKey(key);
+	int levelID = levelIDFromCommentKey(key);
+
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1" && m_commentUpDelegate)
+		m_commentUpDelegate->commentUploadFailed(levelID);
+}
+
+// ---- leaderboards / user ----
+
+void GameLevelManager::getLeaderboardScores(char const* key)
+{
+	if (isDLActive(key))
+		return;
+	addDLToActive(key);
+
+	char const* type;
+	if (std::string("leaderboard_global") == std::string(key))
+		type = "relative";
+	else
+		type = std::string("leaderboard_week") == std::string(key) ? "week" : "top";
+	bool creators = std::string("leaderboard_creator") == std::string(key);
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(creators ? GD_SERVER_URL "/getGJCreators.php" : GD_SERVER_URL "/getGJScores.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onGetLeaderboardScoresCompleted));
+
+	std::string udid = GameManager::sharedState()->getPlayerUDID();
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("secret=%s&type=%s&udid=%s", secret, type, udid.c_str())->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag(key);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onGetLeaderboardScoresCompleted(CCNode* sender, void* data)
+{
+	CCHttpResponse* response = static_cast<CCHttpResponse*>(data);
+	char const* key = response->getHttpRequest()->getTag();
+	removeDLFromActive(key);
+
+	std::string responseStr = GameToolbox::getResponse(response);
+	if (responseStr == "-1") {
+		if (m_leaderboardDelegate)
+			m_leaderboardDelegate->loadLeaderboardFailed(key);
+		return;
+	}
+
+	bool creators = std::string("leaderboard_creator") == std::string(key);
+	CCArray* result = createAndGetScores(responseStr, (GJScoreType)creators);
+	storeSearchResult(result, " ", key);
+	if (m_leaderboardDelegate)
+		m_leaderboardDelegate->loadLeaderboardFinished(result, key);
+}
+
+CCArray* GameLevelManager::createAndGetScores(std::string scores, GJScoreType type)
+{
+	CCArray* result = CCArray::create();
+	CCArray* scoreStrings = splitToCCArray(scores, "|");
+	for (unsigned int i = 0; i < scoreStrings->count(); i++) {
+		std::string scoreString = static_cast<CCString*>(scoreStrings->objectAtIndex(i))->getCString();
+		GJUserScore* score = GJUserScore::create(responseToDict(scoreString, false));
+		if (!score)
+			continue;
+		score->setScoreType(type);
+		result->addObject(score);
+	}
+	return result;
+}
+
+void GameLevelManager::updateUserScore()
+{
+	if (isDLActive("user_score"))
+		return;
+	addDLToActive("user_score");
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/updateGJUserScore.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onUpdateUserScoreCompleted));
+
+	std::string userName = GameManager::sharedState()->getPlayerName();
+	std::string udid = GameManager::sharedState()->getPlayerUDID();
+	int stars = GameStatsManager::sharedState()->getStat("6");
+	int demons = GameStatsManager::sharedState()->getStat("5");
+	int coins = GameStatsManager::sharedState()->getStat("8");
+	IconType iconType = GameManager::sharedState()->getPlayerIconType();
+	int special = GameManager::sharedState()->getPlayerStreak();
+	int icon;
+	if (iconType == IconType::Ball)
+		icon = GameManager::sharedState()->getPlayerBall();
+	else if (iconType == IconType::UFO)
+		icon = GameManager::sharedState()->getPlayerBird();
+	else if (iconType == IconType::Ship)
+		icon = GameManager::sharedState()->getPlayerShip();
+	else
+		icon = GameManager::sharedState()->getPlayerFrame();
+	removeDelimiterChars(userName, false);
+	int color2 = GameManager::sharedState()->getPlayerColor2();
+	int color1 = GameManager::sharedState()->getPlayerColor();
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("udid=%s&userName=%s&secret=%s&stars=%i&demons=%i&icon=%i&color1=%i&color2=%i&iconType=%i&coins=%i&special=%i&gameVersion=%i",
+		udid.c_str(), userName.c_str(), secret, stars, demons, icon, color1, color2, (int)iconType, coins, special, 10)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag("Update user score");
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onUpdateUserScoreCompleted(CCNode* sender, void* data)
+{
+	removeDLFromActive("user_score");
+
+	std::string responseStr = GameToolbox::getResponse(static_cast<CCHttpResponse*>(data));
+	if (responseStr == "-1") {
+		if (m_leaderboardDelegate)
+			m_leaderboardDelegate->updateUserScoreFailed();
+		return;
+	}
+
+	if (responseStr == "-9")
+		GameLevelManager::sharedState()->submitUserInfo();
+	else
+		GameManager::sharedState()->setPlayerUserID(atoi(responseStr.c_str()));
+	GameManager::sharedState()->setPlayerScoreValid(true);
+
+	if (m_leaderboardDelegate)
+		m_leaderboardDelegate->updateUserScoreFinished();
+	if (m_commentDelegate)
+		m_commentDelegate->updateUserScoreFinished();
+}
+
+void GameLevelManager::submitUserInfo()
+{
+	// <id>,<attempts>,<jumps>,<level string length> per completed online level, keyed 1-4, separated by ';'
+	std::string levelsInfo = "";
+	CCArray* levels = GameLevelManager::sharedState()->getCompletedLevels();
+	for (unsigned int i = 0; i < levels->count(); i++) {
+		GJGameLevel* level = static_cast<GJGameLevel*>(levels->objectAtIndex(i));
+		if (i != 0)
+			levelsInfo += ";";
+		int length = strlen(level->getLevelString().c_str());
+		int jumps = level->getJumps();
+		int attempts = level->getAttempts();
+		levelsInfo += CCString::createWithFormat("%s,%i,%s,%i,%s,%i,%s,%i", "1", level->getLevelID(), "2", attempts, "3", jumps, "4", length)->getCString();
+	}
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/submitGJUserInfo.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onSubmitUserInfoCompleted));
+
+	std::string udid = GameManager::sharedState()->getPlayerUDID();
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	std::string postData = CCString::createWithFormat("secret=%s&udid=%s", secret, udid.c_str())->getCString();
+	postData += "&levelsInfo=";
+	postData += levelsInfo.c_str();
+
+	// the binary sets no tag on this request
+	request->setRequestData(postData.c_str(), strlen(postData.c_str()));
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onSubmitUserInfoCompleted(CCNode* sender, void* data)
+{
+	// the binary only compares the response with "-1" and does nothing with the result
+	std::string responseStr = GameToolbox::getResponse(static_cast<CCHttpResponse*>(data));
+}
+
+// ---- restore ----
+
+void GameLevelManager::restoreItems()
+{
+	if (isDLActive("restoreKey"))
+		return;
+	addDLToActive("restoreKey");
+
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(GD_SERVER_URL "/restoreGJItems.php");
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, callfuncND_selector(GameLevelManager::onRestoreItemsCompleted));
+
+	std::string udid = GameManager::sharedState()->getPlayerUDID();
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfd", "2893", 'g', 'b', "7")->getCString();
+	char const* postData = CCString::createWithFormat("udid=%s&secret=%s", udid.c_str(), secret)->getCString();
+	request->setRequestData(postData, strlen(postData));
+	request->setTag("restoreKey");
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GameLevelManager::onRestoreItemsCompleted(CCNode* sender, void* data)
+{
+	removeDLFromActive("restoreKey");
+
+	std::string responseStr = GameToolbox::getResponse(static_cast<CCHttpResponse*>(data));
+	if (responseStr == "-1") {
+		FLAlertLayer::create(nullptr, "Error", "No restore data found.", "OK", nullptr, 300.0f)->show();
+		return;
+	}
+
+	FLAlertLayer::create(nullptr, "Data restored", "Your data has been restored.", "OK", nullptr, 300.0f)->show();
+	parseRestoreData(responseStr);
+}
+
+void GameLevelManager::parseRestoreData(std::string data)
+{
+	AchievementManager::sharedState()->setDontNotifyAch(true);
+	CCDictionary* dict = responseToDict(data, false);
+
+	// key 1: main levels, ';'-separated "<normal>,<practice>,<coins>" in level order
+	CCArray* mainLevels = splitToCCArray(dict->valueForKey("1")->getCString(), ";");
+	for (int levelID = 1; (unsigned int)(levelID - 1) < mainLevels->count(); levelID++) {
+		CCArray* values = splitToCCArray(static_cast<CCString*>(mainLevels->objectAtIndex(levelID - 1))->getCString(), ",");
+		if (values->count() <= 2)
+			continue;
+		int normal = static_cast<CCString*>(values->objectAtIndex(0))->intValue();
+		int practice = static_cast<CCString*>(values->objectAtIndex(1))->intValue();
+		int coins = static_cast<CCString*>(values->objectAtIndex(2))->intValue();
+
+		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(levelID);
+		if (normal) {
+			level->setNormalPercent(100);
+			GameManager::sharedState()->reportPercentageForLevel(levelID, 100, false);
+			GameStatsManager::sharedState()->completedLevel(level);
+		}
+		if (practice) {
+			level->setPracticePercent(100);
+			GameManager::sharedState()->reportPercentageForLevel(levelID, 100, true);
+			GameStatsManager::sharedState()->completedLevel(level);
+		}
+		// unrolled in the binary: coin 1 if coins > 0, coin 2 unless coins == 1, coin 3 unless coins == 2
+		for (int coin = 1; coin <= 3 && coin <= coins; coin++) {
+			char const* coinKey = level->getCoinKey(coin);
+			if (!GameStatsManager::sharedState()->hasUniqueItem(coinKey)) {
+				GameStatsManager::sharedState()->storeUniqueItem(coinKey);
+				GameStatsManager::sharedState()->incrementStat("8");
+			}
+		}
+	}
+
+	// key 6: completed online level IDs
+	CCArray* onlineLevels = splitToCCArray(dict->valueForKey("6")->getCString(), ",");
+	for (unsigned int i = 0; i < onlineLevels->count(); i++) {
+		int levelID = static_cast<CCString*>(onlineLevels->objectAtIndex(i))->intValue();
+		GameStatsManager::sharedState()->markLevelAsCompletedAndClaimed(levelID);
+		GJGameLevel* saved = GameLevelManager::sharedState()->getSavedLevel(levelID);
+		if (saved)
+			saved->setNormalPercent(100);
+	}
+
+	GameStatsManager::sharedState()->setStatIfHigher("4", onlineLevels->count());
+	GameStatsManager::sharedState()->setStatIfHigher("6", dict->valueForKey("2")->intValue());
+	GameStatsManager::sharedState()->setStatIfHigher("5", dict->valueForKey("3")->intValue());
+	GameStatsManager::sharedState()->setStatIfHigher("1", dict->valueForKey("4")->intValue());
+	GameStatsManager::sharedState()->setStatIfHigher("2", dict->valueForKey("5")->intValue());
+	AchievementManager::sharedState()->setDontNotifyAch(false);
+}

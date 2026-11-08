@@ -9,6 +9,7 @@ class MenuLayer: public cocos2d::CCLayer, public FLAlertLayerProtocol {
 public:
     static cocos2d::CCScene* scene();
 	NODE_FUNC(MenuLayer);
+	virtual ~MenuLayer();
     bool init();
 
     void onPlay(cocos2d::CCObject* sender);
@@ -43,8 +44,8 @@ public:
 	// FLAlertLayerProtocol vtable at 0x10c
 	// TODO(GooglePlayDelegate): MenuLayer also inherits GooglePlayDelegate (vtable at 0x110) in the binary, but that
 	// class isn't defined in the repo yet. This pointer stands in for it and is passed to GooglePlayManager.
-	GooglePlayDelegate* m_gpDelegate; // 0x110
-	cocos2d::CCSprite* m_platformSpr; // 0x114
+	GooglePlayDelegate* m_gpDelegate = NULL; // 0x110
+	cocos2d::CCSprite* m_platformSpr = NULL; // 0x114 (zeroed by the inlined ctor in scene(), 0x197466)
 };
 
 #endif

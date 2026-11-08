@@ -2,7 +2,6 @@
 #include "AchievementNotifier.h"
 #include "PlatformToolbox.h"
 
-#include "RT_COCOS/CCContentManager.h"
 USING_NS_CC;
 
 AchievementManager::AchievementManager()

@@ -69,8 +69,8 @@ bool MenuGameLayer::init()
 
 	CCRect gTexRect = m_groundSprite->getTextureRect();
 	m_groundSpeed = gTexRect.size.width * m_groundSprite->getScale();
-	int gBalancer = ceil(winSize.width / gTexRect.size.height) + 1; // idk if this is the right name to give the var
-	gTexRect.size.width = gTexRect.size.height * gBalancer;
+	int gBalancer = ceil(winSize.width / gTexRect.size.width) + 1.0;
+	gTexRect.size.width = gBalancer * gTexRect.size.width;
 	m_groundSprite->setTextureRect(gTexRect);
 	m_groundSprite->setPosition(ccp(0.0f, CCDirector::sharedDirector()->getScreenBottom() + 90.0f));
     

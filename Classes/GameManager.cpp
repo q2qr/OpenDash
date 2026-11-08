@@ -12,6 +12,10 @@
 #include "CreatorLayer.h"
 #include "MyLevelsLayer.h"
 #include "MenuLayer.h"
+#include "LevelSelectLayer.h"
+#include "SavedLevelsLayer.h"
+#include "LevelInfoLayer.h"
+#include "EditLevelLayer.h"
 
 USING_NS_CC;
 using namespace CocosDenshion;
@@ -669,36 +673,61 @@ void GameManager::resetMusic()
 
 void GameManager::returnToLastScene(GJGameLevel* level)
 {
-	CCDirector* pDirector = CCDirector::sharedDirector();
-
-	CCScene* targetScene;
+	// 0x1b1440
+	CCScene* targetScene = NULL;
 	switch (m_lastScene) {
 	case LastGameScene::SearchScene:
 		targetScene = CreatorLayer::scene();
 		break;
 	case LastGameScene::EditorLevels:
-		// targetScene = MyLevelsLayer::scene();
+		targetScene = MyLevelsLayer::scene();
 		break;
 	case LastGameScene::unk3:
-		// i dont think this is necessary yet
+		if (level) {
+			if (level->getLevelType() == GJLevelType::LocalLevel)
+				targetScene = EditLevelLayer::scene(level);
+			else
+				targetScene = LevelInfoLayer::scene(level);
+			break;
+		}
+		if (m_returnToSearch) {
+			m_returnToSearch = false;
+			std::string key = GameLevelManager::sharedState()->getLastSearchKey();
+			targetScene = GameLevelManager::sharedState()->getSearchScene(key.c_str());
+		}
+		if (!targetScene)
+			targetScene = CreatorLayer::scene();
+		break;
+	case LastGameScene::unk5:
+		targetScene = SavedLevelsLayer::scene();
+		break;
+	case LastGameScene::unk7: {
+		std::string key = GameLevelManager::sharedState()->getLastSearchKey();
+		targetScene = GameLevelManager::sharedState()->getSearchScene(key.c_str());
+		if (!targetScene)
+			targetScene = MenuLayer::scene();
+		break;
+	}
+	case LastGameScene::LevelSelect: {
+		int currentLevel = 0;
+		if (level && level->getLevelID() > 1)
+			currentLevel = level->getLevelID() - 1;
+		targetScene = LevelSelectLayer::scene(currentLevel);
+		break;
+	}
 	default:
 		targetScene = MenuLayer::scene();
 		break;
-	// skip a few
-	case LastGameScene::LevelSelect:
-		int currentLevel = 0;
-		if (level) {
-			currentLevel = 0;
-			if (1 < level->getLevelID()) {
-				currentLevel = level->getLevelID();
-				currentLevel = currentLevel + -1;
-			}
-		}
-		targetScene = LevelSelectLayer::scene(currentLevel);
 	}
 
-	pDirector->replaceScene(CCTransitionFade::create(0.5f, targetScene));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, targetScene));
 	sharedState()->fadeInMusic("menuLoop.mp3");
+}
+
+void GameManager::openEditorGuide()
+{
+	m_showedEditorGuide = true;
+	CCApplication::sharedApplication()->openURL("http://www.robtopgames.com/gjeditor");
 }
 
 void GameManager::reportPercentageForLevel(int levelID, int percent, bool practiceMode)

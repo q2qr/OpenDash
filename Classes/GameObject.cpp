@@ -4,6 +4,7 @@
 #include "PlayLayer.h"
 #include "PlayerObject.h"
 #include "CCCircleWave.h"
+#include "RingObject.h"
 USING_NS_CC;
 
 // m_ID counter (.bss)
@@ -144,8 +145,7 @@ GameObject* GameObject::create(const char* frame) {
 // @0x1c8f20
 GameObject* GameObject::createObject(const char* frame) {
 	if (std::string(frame) == "ring_01_001.png" || std::string(frame) == "gravring_01_001.png") {
-		// TODO(RingObject::create): needed here -- binary returns RingObject::create(frame); RingObject is not in the repo yet
-		return GameObject::create(frame);
+		return RingObject::create(frame);
 	}
 	return GameObject::create(frame);
 }
@@ -168,8 +168,7 @@ GameObject* GameObject::objectFromString(std::string objString) {
 
 	GameObject* obj;
 	if (key == 84 || key == 36 || key == 141) {
-		// TODO(RingObject::create): needed here -- binary uses RingObject::create(frame) for these keys; RingObject is not in the repo yet
-		obj = GameObject::create(frame);
+		obj = RingObject::create(frame);
 	} else {
 		obj = GameObject::create(frame);
 	}

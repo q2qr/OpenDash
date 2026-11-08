@@ -52,12 +52,35 @@ SOURCES = main.cpp \
         ../Classes/GameEffectsManager.cpp \
         ../Classes/GhostTrailEffect.cpp \
         ../Classes/SpeedObject.cpp \
+        ../Classes/RingObject.cpp \
+        ../Classes/CommentCell.cpp \
+        ../Classes/DrawGridLayer.cpp \
+        ../Classes/EditorPauseLayer.cpp \
+        ../Classes/GJCommentListLayer.cpp \
+        ../Classes/GJScoreCell.cpp \
+        ../Classes/GJUserScore.cpp \
+        ../Classes/InfoLayer.cpp \
+        ../Classes/LeaderboardsLayer.cpp \
+        ../Classes/MapPackCell.cpp \
+        ../Classes/NumberInputLayer.cpp \
+        ../Classes/SetIDLayer.cpp \
+        ../Classes/ShareLevelLayer.cpp \
+        ../Classes/ShareLevelSettingsLayer.cpp \
+        ../Classes/UploadPopup.cpp \
+        ../Classes/ButtonPage.cpp \
+        ../Classes/CreateMenuItem.cpp \
+        ../Classes/EditButtonBar.cpp \
+        ../Classes/LevelCell.cpp \
+        ../Classes/UndoObject.cpp \
+        ../Classes/ColorPickerPopup.cpp \
+        ../Classes/ColorSelectPopup.cpp \
+        ../Classes/LevelSettingsLayer.cpp \
+        ../Classes/SelectArtLayer.cpp \
         ../Classes/AppDelegate.cpp \
         ../Classes/BoomListView.cpp \
         ../Classes/BoomScrollLayer.cpp \
         ../Classes/ButtonSprite.cpp \
         ../Classes/RT_COCOS/CCBlockLayer.cpp \
-        ../Classes/RT_COCOS/CCContentManager.cpp \
         ../Classes/RT_COCOS/CCMenuItemSpriteExtra.cpp \
         ../Classes/RT_COCOS/CCMenuItemToggler.cpp \
         ../Classes/RT_COCOS/CCSpritePlus.cpp \

@@ -2,6 +2,7 @@
 #include "GameManager.h"
 #include "AchievementManager.h"
 #include "GJGameLevel.h"
+#include "GJMapPack.h"
 USING_NS_CC;
 
 
@@ -181,6 +182,34 @@ void GameStatsManager::completedStarLevel(GJGameLevel* level)
 
 	m_completedLevels->setObject(CCString::createWithFormat("%i", 1), getStarLevelKey(level->getLevelID()));
 	incrementStat("6", level->getStars());
+}
+
+bool GameStatsManager::hasCompletedOnlineLevel(int levelID)
+{
+	return m_completedLevels->objectForKey(getLevelKey(levelID, true)) != NULL;
+}
+
+void GameStatsManager::markLevelAsCompletedAndClaimed(int levelID)
+{
+	m_completedLevels->setObject(CCString::createWithFormat("%i", 1), getLevelKey(levelID, true));
+	m_completedLevels->setObject(CCString::createWithFormat("%i", 1), getStarLevelKey(levelID));
+	m_completedLevels->setObject(CCString::createWithFormat("%i", 1), getDemonLevelKey(levelID));
+}
+
+bool GameStatsManager::hasCompletedMapPack(int packID)
+{
+	return m_completedLevels->objectForKey(getMapPackKey(packID)) != NULL;
+}
+
+void GameStatsManager::completedMapPack(GJMapPack* pack)
+{
+	if (hasCompletedMapPack(pack->getPackID()))
+		return;
+
+	m_completedLevels->setObject(CCString::createWithFormat("%i", 1), getMapPackKey(pack->getPackID()));
+	incrementStat("6", pack->getPackStars());
+	incrementStat("8", pack->getPackCoins());
+	incrementStat("7");
 }
 
 bool GameStatsManager::isLiteUnlockable(std::string achID)

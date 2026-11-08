@@ -378,7 +378,7 @@ void PlayerObject::updateJump(float dt)
 		if (m_rollMode) {
 			flipGravity(!m_gravityFlipped, true);
 			unk_0x312 = false;
-			m_yVelocity *= 0.6f;
+			m_yVelocity *= 0.6;
 			m_isHolding = false;
 		} else {
 			runRotateAction();
@@ -813,7 +813,7 @@ void PlayerObject::ringJump()
 
 	if (m_rollMode) {
 		m_isHolding = false;
-		m_yVelocity *= 0.7f;
+		m_yVelocity *= 0.7;
 	}
 
 	if (type == unk14) {
@@ -838,7 +838,7 @@ void PlayerObject::propellPlayer(float power)
 	float scale = m_playerScale == 1.0f ? 1.0f : 0.8f;
 	m_yVelocity = (double)(power * 16.0f * flipMod() * scale);
 	if (m_rollMode)
-		m_yVelocity *= 0.6f;
+		m_yVelocity *= 0.6;
 
 	runRotateAction();
 

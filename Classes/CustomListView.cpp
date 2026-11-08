@@ -6,6 +6,13 @@
 #include "SongObject.h"
 #include "GameManager.h"
 #include "GJGameLevel.h"
+#include "LevelCell.h"
+#include "CommentCell.h"
+#include "GJComment.h"
+#include "GJScoreCell.h"
+#include "GJUserScore.h"
+#include "MapPackCell.h"
+#include "GJMapPack.h"
 USING_NS_CC;
 
 CustomListView::CustomListView()
@@ -68,15 +75,15 @@ void CustomListView::setupList()
 		m_itemSeparation = 50.0f;
 		m_tableView->reloadData();
 		m_tableView->setTopPadding(20.0f);
-		// TODO(GJUserScore::getUserUDID): needed here. The binary walks m_entries looking for the
-		// GJUserScore whose getUserUDID() == GameManager::sharedState()->getPlayerUDID():
-		//   while ((unsigned int)(prevIndex + 1) < m_entries->count()) {
-		//       GJUserScore* score = (GJUserScore*)m_entries->objectAtIndex(prevIndex + 1);
-		//       if (score->getUserUDID() == GameManager::sharedState()->getPlayerUDID()) {
-		//           scrollToRow = true; row = prevIndex + 2; break;
-		//       }
-		//       prevIndex++;
-		//   }
+		while ((unsigned int)(prevIndex + 1) < m_entries->count()) {
+			GJUserScore* score = static_cast<GJUserScore*>(m_entries->objectAtIndex(prevIndex + 1));
+			if (score->getUserUDID() == GameManager::sharedState()->getPlayerUDID()) {
+				scrollToRow = true;
+				row = prevIndex + 2;
+				break;
+			}
+			prevIndex++;
+		}
 		break;
 	case kBoomListTypeStats:
 		m_itemSeparation = 40.0f;
@@ -127,21 +134,17 @@ CCTableViewCell* CustomListView::getListCell(const char* identifier)
 	case kBoomListTypeAchievement:
 		return new AchievementCell(identifier, m_width, 80.0f);
 	case kBoomListTypeLevel:
-		// TODO(LevelCell): class missing; binary: return new LevelCell(identifier, m_width, 70.0f);
-		return NULL;
+		return new LevelCell(identifier, m_width, 70.0f);
 	case kBoomListTypeStats:
 		return new StatsCell(identifier, m_width, 40.0f);
 	case kBoomListTypeSong:
 		return new SongCell(identifier, m_width, 60.0f);
 	case kBoomListTypeComment:
-		// TODO(CommentCell): class missing; binary: return new CommentCell(identifier, m_width, 78.0f);
-		return NULL;
+		return new CommentCell(identifier, m_width, 78.0f);
 	case kBoomListTypeScore:
-		// TODO(GJScoreCell): class missing; binary: return new GJScoreCell(identifier, m_width, 50.0f);
-		return NULL;
+		return new GJScoreCell(identifier, m_width, 50.0f);
 	case kBoomListTypeMapPack:
-		// TODO(MapPackCell): class missing; binary: return new MapPackCell(identifier, m_width, 100.0f);
-		return NULL;
+		return new MapPackCell(identifier, m_width, 100.0f);
 	default:
 		return BoomListView::getListCell(identifier);
 	}
@@ -159,29 +162,28 @@ void CustomListView::loadCell(CCTableViewCell* cell, int index)
 		static_cast<AchievementCell*>(cell)->updateBGColor(index);
 		break;
 	case kBoomListTypeLevel:
-		// TODO(LevelCell): class missing; binary:
-		// ((LevelCell*)cell)->loadFromLevel((GJGameLevel*)m_entries->objectAtIndex(index));
-		// ((LevelCell*)cell)->updateBGColor(index);
+		static_cast<LevelCell*>(cell)->loadFromLevel(static_cast<GJGameLevel*>(m_entries->objectAtIndex(index)));
+		static_cast<LevelCell*>(cell)->updateBGColor(index);
 		break;
 	case kBoomListTypeComment:
-		// TODO(CommentCell): class missing; binary:
-		// ((CommentCell*)cell)->loadFromComment((GJComment*)m_entries->objectAtIndex(index));
-		// ((CommentCell*)cell)->updateBGColor(index);
+		static_cast<CommentCell*>(cell)->loadFromComment(static_cast<GJComment*>(m_entries->objectAtIndex(index)));
+		static_cast<CommentCell*>(cell)->updateBGColor(index);
 		break;
 	case kBoomListTypeSong:
 		static_cast<SongCell*>(cell)->loadFromObject(static_cast<SongObject*>(m_entries->objectAtIndex(index)));
 		static_cast<SongCell*>(cell)->updateBGColor(index);
 		break;
 	case kBoomListTypeScore:
-		// TODO(GJScoreCell): class missing; binary (note: colour first):
-		// GJUserScore* score = (GJUserScore*)m_entries->objectAtIndex(index);
-		// ((GJScoreCell*)cell)->updateBGColor(index);
-		// ((GJScoreCell*)cell)->loadFromScore(score);
+	{
+		// colour first
+		GJUserScore* score = static_cast<GJUserScore*>(m_entries->objectAtIndex(index));
+		static_cast<GJScoreCell*>(cell)->updateBGColor(index);
+		static_cast<GJScoreCell*>(cell)->loadFromScore(score);
+	}
 		break;
 	case kBoomListTypeMapPack:
-		// TODO(MapPackCell): class missing; binary:
-		// ((MapPackCell*)cell)->loadFromMapPack((GJMapPack*)m_entries->objectAtIndex(index));
-		// ((MapPackCell*)cell)->updateBGColor(index);
+		static_cast<MapPackCell*>(cell)->loadFromMapPack(static_cast<GJMapPack*>(m_entries->objectAtIndex(index)));
+		static_cast<MapPackCell*>(cell)->updateBGColor(index);
 		break;
 	default:
 		BoomListView::loadCell(cell, index);

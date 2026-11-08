@@ -100,6 +100,18 @@ index 870bd15..084c6af 100644
  }
  
  //////////////////////////////////////////////////////////////////////////
+diff --git a/cocos2dx/Android.mk b/cocos2dx/Android.mk
+index 76da77b..5c07e53 100644
+--- a/cocos2dx/Android.mk
++++ b/cocos2dx/Android.mk
+@@ -141,6 +141,7 @@ tilemap_parallax_nodes/CCTileMapAtlas.cpp \
+ touch_dispatcher/CCTouchDispatcher.cpp \
+ touch_dispatcher/CCTouchHandler.cpp \
+ touch_dispatcher/CCTouch.cpp \
++robtop/content/CCContentManager.cpp \
+ robtop/xml/pugixml.cpp \
+ robtop/xml/DS_Dictionary.cpp
+ 
 diff --git a/cocos2dx/actions/CCActionTween.cpp b/cocos2dx/actions/CCActionTween.cpp
 index 0608e79..7b761a5 100644
 --- a/cocos2dx/actions/CCActionTween.cpp
@@ -225,51 +237,207 @@ index cb667d3..5f1ca95 100644
  
  /** draws a quad bezier path
   @warning This function could be pretty slow. Use it only for debugging purposes.
+diff --git a/cocos2dx/include/cocos2d.h b/cocos2dx/include/cocos2d.h
+index 6842777..68a4e7e 100644
+--- a/cocos2dx/include/cocos2d.h
++++ b/cocos2dx/include/cocos2d.h
+@@ -302,6 +302,7 @@ THE SOFTWARE.
+ 
+ // DS_Dictionary
+ #include "../robtop/xml/DS_Dictionary.h"
++#include "../robtop/content/CCContentManager.h"
+ 
+ NS_CC_BEGIN
+ 
+diff --git a/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp b/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
+index d2ccb71..4fda0d7 100644
+--- a/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
++++ b/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
+@@ -127,20 +127,23 @@ bool CCKeypadDispatcher::dispatchKeypadMSG(ccKeypadMSGType nMsgType)
+ 
+     if (m_pDelegates->count() > 0)
+     {
+-        CCObject* pObj = NULL;
+-        CCARRAY_FOREACH(m_pDelegates, pObj)
++        // RobTop (0x2a45c0): walk from the most recently added delegate and only the first one gets the key
++        bool handled = false;
++        for (unsigned int i = 0; i < m_pDelegates->count(); i++)
+         {
+-            CC_BREAK_IF(!pObj);
++            pHandler = (CCKeypadHandler*)m_pDelegates->objectAtIndex(m_pDelegates->count() - 1 - i);
++            if (!pHandler || handled)
++                break;
+ 
+-            pHandler = (CCKeypadHandler*)pObj;
+             pDelegate = pHandler->getDelegate();
+-
+             switch (nMsgType)
+             {
+             case kTypeBackClicked:
++                handled = true;
+                 pDelegate->keyBackClicked();
+                 break;
+             case kTypeMenuClicked:
++                handled = true;
+                 pDelegate->keyMenuClicked();
+                 break;
+             default:
 diff --git a/cocos2dx/misc_nodes/CCMotionStreak.cpp b/cocos2dx/misc_nodes/CCMotionStreak.cpp
-index 66a475a..cee52b7 100644
+index 66a475a..45723f2 100644
 --- a/cocos2dx/misc_nodes/CCMotionStreak.cpp
 +++ b/cocos2dx/misc_nodes/CCMotionStreak.cpp
-@@ -366,5 +366,15 @@ void CCMotionStreak::stopStroke(void) {
- 	// m_bStroke = false;
+@@ -105,6 +105,7 @@ bool CCMotionStreak::initWithFade(float fade, float minSeg, float stroke, const
+     setAnchorPoint(CCPointZero);
+     ignoreAnchorPointForPosition(true);
+     m_bStartingPositionInitialized = false;
++    m_bStroke = true; // RobTop addition (0x2bca50)
+ 
+     m_tPositionR = CCPointZero;
+     m_bFastMode = true;
+@@ -263,6 +264,12 @@ void CCMotionStreak::update(float delta)
+         appendNewPoint = false;
+     }
+ 
++    // RobTop addition (0x2bc590): no new points while the stroke is stopped
++    else if(!m_bStroke)
++    {
++        appendNewPoint = false;
++    }
++
+     else if(m_uNuPoints>0)
+     {
+         bool a1 = ccpDistanceSQ(m_pPointVertexes[m_uNuPoints-1], m_tPositionR) < m_fMinSeg;
+@@ -271,6 +278,18 @@ void CCMotionStreak::update(float delta)
+         {
+             appendNewPoint = false;
+         }
++        // RobTop addition (0x2bc879): a jump longer than m_fMaxSeg collapses the streak onto the new position
++        else if(m_fMaxSeg != 0.0f && ccpDistance(m_pPointVertexes[m_uNuPoints-1], m_tPositionR) > m_fMaxSeg)
++        {
++            for(i = 0; i < m_uNuPoints; i++)
++            {
++                m_pPointVertexes[i] = m_tPositionR;
++                m_pPointState[i] = 0.0f;
++            }
++            m_uNuPoints = 1;
++            m_pPointVertexes[0] = m_tPositionR;
++            m_pPointState[0] = 1.0f;
++        }
+     }
+ 
+     if(appendNewPoint)
+@@ -358,12 +377,28 @@ void CCMotionStreak::draw()
+     CC_INCREMENT_GL_DRAWS(1);
  }
  
+-// https://github.com/matcool/cocos2d-x-gd/blob/main/cocos2dx/misc_nodes/CCMotionStreak.cpp#L368
++// @note RobTop Addition (0x2bce10)
+ void CCMotionStreak::resumeStroke(void) {
+-	// m_bStroke = true;
++	m_bStroke = true;
+ }
++// @note RobTop Addition (0x2bce00)
+ void CCMotionStreak::stopStroke(void) {
+-	// m_bStroke = false;
++	m_bStroke = false;
++}
++
 +// @note RobTop Addition (0x2bce20)
 +void CCMotionStreak::setStroke(float stroke) {
 +	m_fStroke = stroke;
 +}
 +
++// @note RobTop Addition (0x2bbe10)
++float CCMotionStreak::getM_fMaxSeg() const {
++	return m_fMaxSeg;
++}
++
 +// @note RobTop Addition (0x2bbe20)
 +void CCMotionStreak::setM_fMaxSeg(float maxSeg) {
 +	m_fMaxSeg = maxSeg;
-+}
-+
- NS_CC_END
+ }
  
+ NS_CC_END
 diff --git a/cocos2dx/misc_nodes/CCMotionStreak.h b/cocos2dx/misc_nodes/CCMotionStreak.h
-index 076c3cc..0c31cea 100644
+index 076c3cc..e86e6ac 100644
 --- a/cocos2dx/misc_nodes/CCMotionStreak.h
 +++ b/cocos2dx/misc_nodes/CCMotionStreak.h
-@@ -101,6 +101,10 @@ public:
+@@ -101,6 +101,12 @@ public:
  	void resumeStroke();
  	// @note RobTop Addition
  	void stopStroke();
 +	// @note RobTop Addition (0x2bce20)
 +	void setStroke(float stroke);
-+	// @note RobTop Addition (vtable 0x1f8, 0x2bbe20); getter getM_fMaxSeg (0x2bbe10) not added
++	// @note RobTop Addition (vtable 0x1f4, 0x2bbe10)
++	virtual float getM_fMaxSeg() const;
++	// @note RobTop Addition (vtable 0x1f8, 0x2bbe20)
 +	virtual void setM_fMaxSeg(float maxSeg);
  
      /** When fast mode is enabled, new points are added faster but with lower precision */
      inline bool isFastMode() { return m_bFastMode; }
-@@ -138,6 +142,9 @@ private:
+@@ -115,7 +121,7 @@ protected:
+     bool m_bFastMode;
+     bool m_bStartingPositionInitialized;
+ 	// @note RobTop Addition
+-	bool m_bStroke;
++	bool m_bStroke; // 0xfe (x86); set by initWithFade/resumeStroke, cleared by stopStroke
+ private:
+     /** texture used for the motion streak */
+     CCTexture2D* m_pTexture;
+@@ -138,6 +144,9 @@ private:
      ccVertex2F* m_pVertices;
      GLubyte* m_pColorPointer;
      ccTex2F* m_pTexCoords;
 +
 +	// @note RobTop Addition
-+	float m_fMaxSeg; // 0x140 (x86)
++	float m_fMaxSeg; // 0x140 (x86); not initialised by the ctor or initWithFade in the binary
  };
  
  // end of misc_nodes group
+diff --git a/cocos2dx/particle_nodes/CCParticleSystem.cpp b/cocos2dx/particle_nodes/CCParticleSystem.cpp
+index 52ebfc1..bca366b 100644
+--- a/cocos2dx/particle_nodes/CCParticleSystem.cpp
++++ b/cocos2dx/particle_nodes/CCParticleSystem.cpp
+@@ -42,6 +42,7 @@ THE SOFTWARE.
+ //
+ 
+ #include "CCParticleSystem.h"
++#include "robtop/content/CCContentManager.h"
+ #include "CCParticleBatchNode.h"
+ #include "ccTypes.h"
+ #include "textures/CCTextureCache.h"
+@@ -167,27 +168,17 @@ bool CCParticleSystem::init()
+ 
+ bool CCParticleSystem::initWithFile(const char *plistFile)
+ {
+-    bool bRet = false;
++    // RobTop (0x2c6ab0): the dictionary comes from CCContentManager's cache (kept there, not released)
+     m_sPlistFile = CCFileUtils::sharedFileUtils()->fullPathForFilename(plistFile);
+-    CCDictionary *dict = CCDictionary::createWithContentsOfFileThreadSafe(m_sPlistFile.c_str());
++    CCDictionary *dict = CCContentManager::sharedManager()->addDict(plistFile, true);
+ 
+-    CCAssert( dict != NULL, "Particles: file not found");
+-    
+-    // XXX compute path from a path, should define a function somewhere to do it
+     string listFilePath = plistFile;
+     if (listFilePath.find('/') != string::npos)
+     {
+         listFilePath = listFilePath.substr(0, listFilePath.rfind('/') + 1);
+-        bRet = this->initWithDictionary(dict, listFilePath.c_str());
+-    }
+-    else
+-    {
+-        bRet = this->initWithDictionary(dict, "");
++        return this->initWithDictionary(dict, listFilePath.c_str());
+     }
+-    
+-    dict->release();
+-
+-    return bRet;
++    return this->initWithDictionary(dict, "");
+ }
+ 
+ bool CCParticleSystem::initWithDictionary(CCDictionary *dictionary)
 diff --git a/cocos2dx/platform/third_party/win32/pthread/pthread.h b/cocos2dx/platform/third_party/win32/pthread/pthread.h
 index f3d2dac..e623324 100644
 --- a/cocos2dx/platform/third_party/win32/pthread/pthread.h
@@ -318,6 +486,125 @@ index 28e574a..da813cd 100644
  #define snprintf _snprintf
  #endif
  
+diff --git a/cocos2dx/proj.linux/Makefile b/cocos2dx/proj.linux/Makefile
+index 7e2e870..fede88a 100644
+--- a/cocos2dx/proj.linux/Makefile
++++ b/cocos2dx/proj.linux/Makefile
+@@ -113,6 +113,7 @@ SOURCES = ../actions/CCAction.cpp \
+ ../touch_dispatcher/CCTouchDispatcher.cpp \
+ ../touch_dispatcher/CCTouchHandler.cpp \
+ ../touch_dispatcher/CCTouch.cpp \
++../robtop/content/CCContentManager.cpp \
+ ../robtop/xml/pugixml.cpp \
+ ../robtop/xml/DS_Dictionary.cpp \
+ ../shaders/CCGLProgram.cpp \
+diff --git a/cocos2dx/proj.win32/cocos2d.vcxproj b/cocos2dx/proj.win32/cocos2d.vcxproj
+index 5d19156..c17307a 100644
+--- a/cocos2dx/proj.win32/cocos2d.vcxproj
++++ b/cocos2dx/proj.win32/cocos2d.vcxproj
+@@ -206,6 +206,7 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
+     <ClCompile Include="..\platform\win32\CCFileUtilsWin32.cpp" />
+     <ClCompile Include="..\platform\win32\CCImage.cpp" />
+     <ClCompile Include="..\platform\win32\CCStdC.cpp" />
++    <ClCompile Include="..\robtop\content\CCContentManager.cpp" />
+     <ClCompile Include="..\robtop\xml\DS_Dictionary.cpp" />
+     <ClCompile Include="..\robtop\xml\pugixml.cpp" />
+     <ClCompile Include="..\shaders\CCGLProgram.cpp" />
+@@ -353,6 +354,7 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
+     <ClInclude Include="..\platform\win32\CCPlatformDefine.h" />
+     <ClInclude Include="..\platform\win32\CCStdC.h" />
+     <ClInclude Include="..\robtop\Hekkus\include\include\Array.h" />
++    <ClInclude Include="..\robtop\content\CCContentManager.h" />
+     <ClInclude Include="..\robtop\xml\DS_Dictionary.h" />
+     <ClInclude Include="..\robtop\xml\DS_Dictionary_Extra.h" />
+     <ClInclude Include="..\robtop\xml\pugiconfig.hpp" />
+diff --git a/cocos2dx/robtop/content/CCContentManager.cpp b/cocos2dx/robtop/content/CCContentManager.cpp
+new file mode 100644
+index 0000000..c3c0b19
+--- /dev/null
++++ b/cocos2dx/robtop/content/CCContentManager.cpp
+@@ -0,0 +1,53 @@
++#include "CCContentManager.h"
++#include "../xml/DS_Dictionary.h"
++
++USING_NS_CC;
++
++static CCContentManager* s_sharedManager = NULL;
++
++// @0x308b00 (the binary zeroes the object before the ctor and sets the static before init)
++CCContentManager* CCContentManager::sharedManager()
++{
++	if (!s_sharedManager) {
++		s_sharedManager = new CCContentManager();
++		s_sharedManager->init();
++	}
++	return s_sharedManager;
++}
++
++CCContentManager::CCContentManager() : m_pDicts(NULL) {}
++
++// @0x308a40
++CCContentManager::~CCContentManager()
++{
++	if (m_pDicts)
++		m_pDicts->release();
++}
++
++// @0x308ad0
++bool CCContentManager::init()
++{
++	m_pDicts = CCDictionary::create();
++	m_pDicts->retain();
++	return true;
++}
++
++// @0x308b90
++CCDictionary* CCContentManager::addDict(const char* file, bool unk)
++{
++	CCDictionary* dict = static_cast<CCDictionary*>(m_pDicts->objectForKey(std::string(file)));
++	if (dict)
++		return dict;
++
++	DS_Dictionary* dsDict = new DS_Dictionary(); // never deleted in the binary
++	dsDict->loadRootSubDictFromFile(file);
++	dict = dsDict->getDictForKey(NULL);
++	m_pDicts->setObject(dict, std::string(file));
++	return dict;
++}
++
++// @0x308cf0
++void CCContentManager::clearCache()
++{
++	m_pDicts->removeAllObjects();
++}
+diff --git a/cocos2dx/robtop/content/CCContentManager.h b/cocos2dx/robtop/content/CCContentManager.h
+new file mode 100644
+index 0000000..82253a9
+--- /dev/null
++++ b/cocos2dx/robtop/content/CCContentManager.h
+@@ -0,0 +1,22 @@
++#ifndef __CCCONTENTMANAGER_H__
++#define __CCCONTENTMANAGER_H__
++
++#include "cocoa/CCObject.h"
++#include "cocoa/CCDictionary.h"
++
++// RobTop engine class (GD 1.71 @0x308a40..0x308d14): caches plist dictionaries by file name.
++// Lives in the engine because the fork's CCParticleSystem::initWithFile uses it.
++class CC_DLL CCContentManager : public cocos2d::CCObject {
++public:
++	static CCContentManager* sharedManager();
++	CCContentManager();
++	virtual ~CCContentManager();
++	bool init();
++	cocos2d::CCDictionary* addDict(const char* file, bool unk);
++	void clearCache();
++
++protected:
++	cocos2d::CCDictionary* m_pDicts; // 0x18
++};
++
++#endif
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
 index 5764c12..d7a91f3 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp

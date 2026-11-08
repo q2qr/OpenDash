@@ -10,6 +10,7 @@
 #include "LevelEditorLayer.h"
 #include "PlayLayer.h"
 #include "TextArea.h"
+#include "ShareLevelLayer.h"
 #include "SimpleAudioEngine.h"
 #include "cocos-ext.h"
 using namespace CocosDenshion;
@@ -403,8 +404,7 @@ void EditLevelLayer::onShare(CCObject* sender)
 	}
 	else
 	{
-		// TODO(ShareLevelLayer::create): needed here (ShareLevelLayer is not in the repo yet)
-		// ShareLevelLayer::create(m_level)->show();
+		ShareLevelLayer::create(m_level)->show();
 	}
 }
 
@@ -492,8 +492,7 @@ void EditLevelLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 	{
 		if (button2Clicked)
 		{
-			// TODO(GameManager::openEditorGuide): needed here
-			// GameManager::sharedState()->openEditorGuide();
+			GameManager::sharedState()->openEditorGuide();
 		}
 		else
 		{
@@ -502,7 +501,6 @@ void EditLevelLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 	}
 	else if (layer->getTag() == 6 && button2Clicked)
 	{
-		// TODO(GameManager::openEditorGuide): needed here
-		// GameManager::sharedState()->openEditorGuide();
+		GameManager::sharedState()->openEditorGuide();
 	}
 }

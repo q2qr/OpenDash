@@ -4,6 +4,7 @@
 #include "cocos2d.h"
 
 class GJGameLevel;
+class GJMapPack;
 
 class GameStatsManager : cocos2d::CCNode {
 public:
@@ -37,6 +38,10 @@ public:
 	void completedDemonLevel(GJGameLevel* level);
 	bool hasCompletedStarLevel(GJGameLevel* level);
 	void completedStarLevel(GJGameLevel* level);
+	bool hasCompletedOnlineLevel(int levelID);
+	void markLevelAsCompletedAndClaimed(int levelID);
+	bool hasCompletedMapPack(int packID);
+	void completedMapPack(GJMapPack* pack);
 
 	// not in gd_sigs.txt (std::string by-value params are omitted there), exists in the binary
 	bool isLiteUnlockable(std::string achID);

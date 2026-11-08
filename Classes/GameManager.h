@@ -102,6 +102,7 @@ public:
     char const* colorKey(int col, bool first);
 	void returnToLastScene(GJGameLevel* level);
 	void reportPercentageForLevel(int levelID, int percent, bool practiceMode);
+	void openEditorGuide();
 	bool showInterstitial();
 
 	virtual void setup();

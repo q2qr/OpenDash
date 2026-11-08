@@ -13,6 +13,7 @@ class LoadingLayer : public cocos2d::CCLayer
 {
 public:
     LoadingLayer();
+    virtual ~LoadingLayer();
     static cocos2d::CCScene* scene();
     /**
     @brief Randomly picks a loading message to be shown while the game is loading
@@ -35,6 +36,7 @@ public:
     void updateProgress(int progress);
     NODE_FUNC(LoadingLayer);
 private:
+	bool unk_0x10c; // 0x10c, only zeroed by the ctor
 	bool unk_0x10d; // 0x10d
     int m_loadStep; // 0x110
     cocos2d::CCLabelBMFont* m_caption; // 0x114

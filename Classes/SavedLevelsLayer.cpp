@@ -1,4 +1,6 @@
 #include "SavedLevelsLayer.h"
+#include "CreatorLayer.h"
+#include "AppDelegate.h"
 #include "GameManager.h"
 USING_NS_CC;
 
@@ -45,9 +47,26 @@ bool SavedLevelsLayer::init()
 	return true;
 }
 
+CCScene* SavedLevelsLayer::scene()
+{
+	// 0x1e9260
+	CCScene* scene = CCScene::create();
+	AppDelegate::get()->setScenePointer(scene);
+	scene->addChild(SavedLevelsLayer::create());
+	return scene;
+}
+
+void SavedLevelsLayer::keyBackClicked()
+{
+	// 0x1e90c0
+	onBack(nullptr);
+}
+
 void SavedLevelsLayer::onBack(cocos2d::CCObject* sender)
 {
-
+	// 0x1e9040
+	setKeypadEnabled(false);
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, CreatorLayer::scene()));
 }
 
 void SavedLevelsLayer::setupLevelBrowser()

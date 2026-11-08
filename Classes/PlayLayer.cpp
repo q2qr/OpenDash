@@ -491,7 +491,7 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 		CCArray* objectStrings = splitToCCArray(std::string(setup.c_str()));
 		m_levelSettings = LevelSettingsObject::objectFromString(std::string(((CCString*)objectStrings->objectAtIndex(0))->getCString()));
 		m_levelSettings->retain();
-		// TODO(LevelSettingsObject::updateColors @0x1d35a0): missing from LevelSettingsObject -- binary: m_levelSettings->updateColors(m_player->getGlowColor1(), m_player->getGlowColor2());
+		m_levelSettings->updateColors(m_player->getGlowColor1(), m_player->getGlowColor2());
 		m_tintObjectsUseBlend = m_levelSettings->getTintObjectsUseBlend();
 
 		for (unsigned int i = 1; i < objectStrings->count(); i++) {
@@ -611,7 +611,7 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 	m_endObject->setObjectParent(m_batchNode);
 	m_endObject->setObjectZ(11);
 	addToSection(m_endObject);
-	// TODO(EndPortalObject::updateColors @0x217590): missing from EndPortalObject -- binary: m_endObject->updateColors(m_player->getGlowColor1());
+	m_endObject->updateColors(m_player->getGlowColor1());
 	m_endObject->setVisible(false);
 	m_spawnObjects->addObject(m_endObject);
 	m_endObject->calculateSpawnXPos();

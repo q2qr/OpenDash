@@ -7,6 +7,7 @@
 #include "LevelBrowserLayer.h"
 #include "LevelSearchLayer.h"
 #include "GameManager.h"
+#include "LeaderboardsLayer.h"
 USING_NS_CC;
 
 CCScene* CreatorLayer::scene()
@@ -126,9 +127,8 @@ void CreatorLayer::onSavedLevels(CCObject* sender)
 void CreatorLayer::onLeaderboards(CCObject* sender)
 {
 	setKeypadEnabled(false);
-	// TODO(LeaderboardsLayer::scene): needed here
-	// CCScene* scene = LeaderboardsLayer::scene(GameLevelManager::sharedState()->getLastLeaderboard());
-	// CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCScene* scene = LeaderboardsLayer::scene((LeaderboardState)GameLevelManager::sharedState()->getLastLeaderboard());
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
 }
 
 void CreatorLayer::onFeaturedLevels(CCObject* sender)

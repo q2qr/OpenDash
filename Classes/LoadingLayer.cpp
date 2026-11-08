@@ -8,6 +8,7 @@
 #include "TextArea.h"
 #include "PlatformToolbox.h"
 #include "LocalLevelManager.h"
+#include "AchievementManager.h"
 #include <stdio.h>
 USING_NS_CC;
 
@@ -28,12 +29,18 @@ CCScene* LoadingLayer::scene()
 }
 
 LoadingLayer::LoadingLayer() {
+    unk_0x10c = false;
+    unk_0x10d = false;
     m_loadStep = 0;
     m_caption = NULL;
     m_textArea = NULL;
     m_sliderBar = NULL;
 	m_sliderGrooveXPos = 0.0f;
 	m_sliderGrooveHeight = 0.0f;
+}
+
+LoadingLayer::~LoadingLayer() {
+    removeAllChildrenWithCleanup(true);
 }
 
 bool LoadingLayer::init() {
@@ -119,77 +126,80 @@ bool LoadingLayer::init() {
     return true;
 }
 
-// todo: hd textures
 void LoadingLayer::loadAssets() {
-    AppDelegate* pApp = AppDelegate::get();
-    CCDirector* pDirector = CCDirector::sharedDirector();
-    GameManager* pGameManager = GameManager::sharedState();
     CCTextureCache* pTextureCache = CCTextureCache::sharedTextureCache();
     CCSpriteFrameCache* pSpriteFrameCache = CCSpriteFrameCache::sharedSpriteFrameCache();
-    
-    switch (m_loadStep)
+
+    switch (m_loadStep <= 0 ? 0 : m_loadStep) // binary's first branch is m_loadStep <= 0 (jle)
     {
         case 0:
-        default:
-        {
             pTextureCache->addImage("GJ_GameSheet.png");
             pSpriteFrameCache->addSpriteFramesWithFile("GJ_GameSheet.plist");
             break;
-        }
         case 1:
-        {
             pTextureCache->addImage("GJ_GameSheet02.png");
             pSpriteFrameCache->addSpriteFramesWithFile("GJ_GameSheet02.plist");
             break;
-        }
         case 2:
         {
+            CCTexture2DPixelFormat oldFormat = CCTexture2D::defaultAlphaPixelFormat();
+            CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA8888);
             pTextureCache->addImage("CCControlColourPickerSpriteSheet.png");
             pSpriteFrameCache->addSpriteFramesWithFile("CCControlColourPickerSpriteSheet.plist");
-            
             pTextureCache->addImage("GJ_gradientBG.png");
             pTextureCache->addImage("edit_barBG_001.png");
             pTextureCache->addImage("GJ_button_01.png");
             pTextureCache->addImage("GJ_square01.png");
             pTextureCache->addImage("slidergroove2.png");
             pTextureCache->addImage("sliderBar2.png");
+            CCTexture2D::setDefaultAlphaPixelFormat(oldFormat);
             break;
         }
         case 3:
-        {
+            pTextureCache->addImage("gravityOverlay.png");
+            break;
+        case 4:
+            CCLabelBMFont::create(" ", "chatFont.fnt");
+            TextArea::create("temp", 200.0f, 0, ccp(0.0f, 1.0f), "chatFont.fnt");
             pTextureCache->addImage("goldFont.png");
             pTextureCache->addImage("bigFont.png");
-            
-            // i'm not sure why the game does this but it does it nonetheless
             CCLabelBMFont::create(" ", "goldFont.fnt");
             CCLabelBMFont::create(" ", "bigFont.fnt");
             break;
-        }
-        case 4:
-        {
-            // i'm pretty sure this one is matching
-            
-            pApp->loadingIsFinished();
-            pGameManager->fadeInMusic("menuLoop.mp3");
-            pGameManager->syncPlatformAchievements();
+        case 5:
+            CCContentManager::sharedManager()->addDict("glassDestroy01.plist", false);
+            CCContentManager::sharedManager()->addDict("coinPickupEffect.plist", false);
+            CCContentManager::sharedManager()->addDict("explodeEffect.plist", false);
+            AchievementManager::sharedState();
+            break;
+        case 7:
+            // the binary calls this and discards the result
+            GameManager::sharedState()->getRecordGameplay();
+            break;
+        case 13:
+            // TODO(CCDirector::setSceneDelegate): binary does
+            // CCDirector::sharedDirector()->setSceneDelegate(AppDelegate::get() /* CCSceneDelegate base */);
+            // the cocos2d-x fork has no setSceneDelegate and AppDelegate doesn't derive from CCSceneDelegate yet.
+            AppDelegate::get()->loadingIsFinished();
+            GameManager::sharedState()->fadeInMusic("menuLoop.mp3");
+            GameManager::sharedState()->syncPlatformAchievements();
             loadingFinished();
             return;
-        }
+        default: // 6, 8-12 and anything past 13 only advance the step
+            break;
     }
+    unk_0x10d = true;
     m_loadStep++;
-    updateProgress(m_loadStep * 25);
-    CCActionManager* pActionManager = pDirector->getActionManager();
-    CCDelayTime* delayTime = CCDelayTime::create(0.01f);
+    updateProgress(m_loadStep * 7);
     CCCallFunc* callFunc = CCCallFunc::create(this, callfunc_selector(LoadingLayer::loadAssets));
-    CCSequence* sequence = CCSequence::create(delayTime, callFunc, NULL);
-    pActionManager->addAction(sequence, this, false);
+    CCSequence* sequence = CCSequence::create(CCDelayTime::create(0.01f), callFunc, NULL);
+    CCDirector::sharedDirector()->getActionManager()->addAction(sequence, this, false);
 }
 
 void LoadingLayer::updateProgress(int progress)
 {
-	float width = m_sliderGrooveXPos;
-    if (width > (width * progress / 100.0f))
-		width = width * progress / 100.0f;
+	float width = (progress / 100.0f) * m_sliderGrooveXPos;
+	width = MIN(width, m_sliderGrooveXPos);
 
 	m_sliderBar->setTextureRect(CCRect(0.0f, 0.0f, width, m_sliderGrooveHeight));
 }

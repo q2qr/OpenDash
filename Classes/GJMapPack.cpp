@@ -101,10 +101,8 @@ int GJMapPack::completedMaps()
 		return completed;
 	for (unsigned int i = 0; i < m_levels->count(); i++) {
 		int levelID = static_cast<CCString*>(m_levels->objectAtIndex(i))->intValue();
-		// TODO(GameStatsManager::hasCompletedOnlineLevel): needed here
-		// if (GameStatsManager::sharedState()->hasCompletedOnlineLevel(levelID))
-		//	completed++;
-		(void)levelID;
+		if (GameStatsManager::sharedState()->hasCompletedOnlineLevel(levelID))
+			completed++;
 	}
 	return completed;
 }

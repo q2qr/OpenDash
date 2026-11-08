@@ -8,7 +8,6 @@
 #include "GManager.h"
 #include "LocalLevelManager.h"
 #include "AchievementNotifier.h"
-#include "RT_COCOS/CCContentManager.h"
 USING_NS_CC;
 using namespace CocosDenshion;
 
