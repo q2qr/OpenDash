@@ -49,6 +49,8 @@ bool PlatformToolbox::isSignedInGooglePlay(){
 bool PlatformToolbox::isNetworkAvailable(){
     #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
         return false;
+    #elif (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
+        return true; // Win32 port: the local server is always reachable
     #else
         return false;
     #endif

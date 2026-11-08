@@ -144,8 +144,7 @@ GJGameLevel* GJGameLevel::create(CCDictionary* dict)
 	level->setLevelDesc(levelDesc);
 	level->setLevelString(levelString);
 	level->setUserID(userID);
-	// TODO: GameLevelManager::userNameForID(char const*) isn't in the repo yet. the binary does:
-	// level->setUserName(GameLevelManager::sharedState()->userNameForID(CCString::createWithFormat("%i", userID)->getCString()));
+	level->setUserName(GameLevelManager::sharedState()->userNameForID(CCString::createWithFormat("%i", userID)->getCString()));
 	level->setRecordString(recordString);
 	level->setRatings(ratings);
 	level->setRatingsSum(ratingsSum);

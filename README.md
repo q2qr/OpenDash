@@ -28,6 +28,14 @@ What this does is it clones the *cocos2d-x* fork **recursively** so that both *c
 
 :skull:
 
+### 3. Online levels (local server)
+
+Online features (level search, upload, comments, leaderboards) talk to a small local server in `server/` instead of RobTop's servers. It needs the [.NET SDK](https://dotnet.microsoft.com/download) (9 or newer):
+```
+dotnet run --project server
+```
+It listens on `http://127.0.0.1:7171` (set in `Classes/ServerConfig.h`) and keeps its data in `server/data.json`.
+
 # Contributing
 
 You can find information on contributing to the decompilation in the [CONTRIBUTING.md](https://github.com/aloaf812/GD/blob/1.7/CONTRIBUTING.md) file.
