@@ -5,16 +5,15 @@
 #include "GJGameLevel.h"
 #include "GameLevelManager.h"
 #include "FLAlertLayer.h"
+#include "RateLevelDelegate.h"
+#include "LikeItemDelegate.h"
+#include "NumberInputLayer.h"
 
 class CCMenuItemSpriteExtra;
 class LoadingCircle;
-class NumberInputLayer;
 
 // size 0x174
-// TODO(RateLevelDelegate, LikeItemDelegate, NumberInputDelegate): the binary also inherits these (subobjects at
-// 0x114, 0x118 and 0x124, between LevelUpdateDelegate and FLAlertLayerProtocol / after LevelDeleteDelegate).
-// They are not in the repo yet, so rateLevelClosed / likedItem / numberInputClosed are declared here directly.
-class LevelInfoLayer : public cocos2d::CCLayer, public LevelDownloadDelegate, public LevelUpdateDelegate, public FLAlertLayerProtocol, public LevelDeleteDelegate {
+class LevelInfoLayer : public cocos2d::CCLayer, public LevelDownloadDelegate, public LevelUpdateDelegate, public RateLevelDelegate, public LikeItemDelegate, public FLAlertLayerProtocol, public LevelDeleteDelegate, public NumberInputDelegate {
 public:
 	LevelInfoLayer();
 	virtual ~LevelInfoLayer();

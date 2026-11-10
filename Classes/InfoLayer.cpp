@@ -11,6 +11,7 @@
 #include "TextArea.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
+#include "ShareCommentLayer.h"
 #include "cocos-ext.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
@@ -308,8 +309,7 @@ void InfoLayer::onComment(CCObject* sender)
 		FLAlertLayer::create(nullptr, "Too fast", CCString::createWithFormat("Please wait %i seconds before posting a new comment!", timeLeft)->getCString(), "OK", nullptr, 300.0f)->show();
 		return;
 	}
-	// TODO(ShareCommentLayer::create): needed here (ShareCommentLayer is not in the repo yet). The binary does
-	// ShareCommentLayer::create(m_level)->show();
+	ShareCommentLayer::create(m_level)->show(); // 0x22fc39
 }
 
 void InfoLayer::onLevelInfo(CCObject* sender)

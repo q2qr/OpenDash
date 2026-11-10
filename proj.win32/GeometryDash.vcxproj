@@ -129,6 +129,10 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\ShareCommentLayer.cpp" />
+    <ClCompile Include="..\Classes\RateStarsLayer.cpp" />
+    <ClCompile Include="..\Classes\RateLevelLayer.cpp" />
+    <ClCompile Include="..\Classes\LikeItemLayer.cpp" />
     <ClCompile Include="..\Classes\SelectArtLayer.cpp" />
     <ClCompile Include="..\Classes\LevelSettingsLayer.cpp" />
     <ClCompile Include="..\Classes\ColorSelectPopup.cpp" />
@@ -264,6 +268,12 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\ShareCommentLayer.h" />
+    <ClInclude Include="..\Classes\ServerConfig.h" />
+    <ClInclude Include="..\Classes\RateStarsLayer.h" />
+    <ClInclude Include="..\Classes\RateLevelLayer.h" />
+    <ClInclude Include="..\Classes\RateLevelDelegate.h" />
+    <ClInclude Include="..\Classes\LikeItemLayer.h" />
     <ClInclude Include="..\Classes\LevelCell.h" />
     <ClInclude Include="..\Classes\EditButtonBar.h" />
     <ClInclude Include="..\Classes\CreateMenuItem.h" />

@@ -95,8 +95,9 @@ bool ButtonSprite::init(cocos2d::CCSprite* sprite, int width, int height, float 
 		}
 	}
 
+	// 0x161c63: the scale is capped at m_customScale
 	float finalScale = m_subSprite->getScale();
-	if (finalScale <= m_customScale) {
+	if (finalScale > m_customScale) {
 		finalScale = m_customScale;
 	}
 	m_subSprite->setScale(finalScale);
@@ -135,8 +136,9 @@ void ButtonSprite::setString(const char* text) {
 			}
 		}
 
+		// 0x1620c0: the scale is capped at m_customScale
 		float scaleCheck = m_label->getScale();
-		if (scaleCheck <= m_customScale) {
+		if (scaleCheck > m_customScale) {
 			scaleCheck = m_customScale;
 		}
 		m_label->setScale(scaleCheck);

@@ -40,8 +40,7 @@ public:
 	virtual void ccTouchCancelled(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
 	virtual void registerWithTouchDispatcher();
 
-	// In the 1.71 binary this overrides CCTextFieldDelegate::textChanged() (CCTextFieldDelegate vtable slot after onDraw).
-	// TODO(CCTextFieldDelegate::textChanged): the cocos2d-x fork header lacks it, so here it is only a new virtual.
+	// overrides CCTextFieldDelegate::textChanged() (slot 0x14, added in engine.patch); called by CCTextFieldTTF::setString / deleteBackward
 	virtual void textChanged();
 	virtual void onClickTrackNode(bool selected);
 	virtual void keyboardWillShow(cocos2d::CCIMEKeyboardNotificationInfo& info);

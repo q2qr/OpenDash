@@ -76,6 +76,10 @@ SOURCES = main.cpp \
         ../Classes/ColorSelectPopup.cpp \
         ../Classes/LevelSettingsLayer.cpp \
         ../Classes/SelectArtLayer.cpp \
+        ../Classes/LikeItemLayer.cpp \
+        ../Classes/RateLevelLayer.cpp \
+        ../Classes/RateStarsLayer.cpp \
+        ../Classes/ShareCommentLayer.cpp \
         ../Classes/AppDelegate.cpp \
         ../Classes/BoomListView.cpp \
         ../Classes/BoomScrollLayer.cpp \

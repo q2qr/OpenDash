@@ -14,8 +14,9 @@ public:
 	void achievementDisplayFinished();
 	void willSwitchToScene(cocos2d::CCScene* scene);
 protected:
-	cocos2d::CCArray* m_achArray;
-	AchievementBar* m_currentAch;
+	cocos2d::CCScene* m_currentScene; // 0xe8
+	cocos2d::CCArray* m_achArray; // 0xec
+	AchievementBar* m_currentAch; // 0xf0
 };
 
 #endif

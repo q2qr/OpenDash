@@ -6,6 +6,7 @@
 #include "TextArea.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
+#include "LikeItemLayer.h"
 #include "cocos-ext.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
@@ -206,10 +207,10 @@ void CommentCell::onLike(CCObject* sender)
 		return;
 	if (m_comment->getUserID() == GameManager::sharedState()->getPlayerUserID())
 		return;
-	// TODO(LikeItemLayer::create, LikeItemLayer::setDelegate): needed here (LikeItemLayer is not in the repo yet). The binary does
-	// LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Comment, m_comment->getCommentID());
-	// layer->setDelegate(this);
-	// layer->show();
+	// 0x1b4dc1
+	LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Comment, m_comment->getCommentID());
+	layer->setDelegate(this);
+	layer->show();
 }
 
 void CommentCell::onUnhide(CCObject* sender)

@@ -9,6 +9,9 @@
 #include "LoadingCircle.h"
 #include "LevelFeatureLayer.h"
 #include "InfoLayer.h"
+#include "LikeItemLayer.h"
+#include "RateLevelLayer.h"
+#include "RateStarsLayer.h"
 #include "EditLevelLayer.h"
 #include "SimpleAudioEngine.h"
 using namespace CocosDenshion;
@@ -638,20 +641,18 @@ void LevelInfoLayer::onLevelInfo(CCObject* sender)
 
 void LevelInfoLayer::onLike(CCObject* sender)
 {
-	// TODO(LikeItemLayer::create, LikeItemLayer::setDelegate): needed here (LikeItemLayer is not in the repo yet)
-	// LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Level, m_level->getLevelID());
-	// layer->setDelegate(this);
-	// layer->show();
+	LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Level, m_level->getLevelID()); // 0x1ef1c1
+	layer->setDelegate(this); // 0x1ef1d1
+	layer->show();
 }
 
 void LevelInfoLayer::onRate(CCObject* sender)
 {
 	if (GameManager::sharedState()->getShowedRateDiffDialog())
 	{
-		// TODO(RateLevelLayer::create, RateLevelLayer::setDelegate): needed here (RateLevelLayer is not in the repo yet)
-		// RateLevelLayer* layer = RateLevelLayer::create(m_level->getLevelID());
-		// layer->setDelegate(this);
-		// layer->show();
+		RateLevelLayer* layer = RateLevelLayer::create(m_level->getLevelID()); // 0x1ef7bd
+		layer->setDelegate(this); // 0x1ef7cd
+		layer->show();
 	}
 	else
 	{
@@ -668,10 +669,9 @@ void LevelInfoLayer::onRateStars(CCObject* sender)
 {
 	if (GameManager::sharedState()->getShowedRateStarDialog())
 	{
-		// TODO(RateStarsLayer::create, RateStarsLayer::setDelegate): needed here (RateStarsLayer is not in the repo yet)
-		// RateStarsLayer* layer = RateStarsLayer::create(m_level->getLevelID());
-		// layer->setDelegate(this);
-		// layer->show();
+		RateStarsLayer* layer = RateStarsLayer::create(m_level->getLevelID()); // 0x1ef6bd
+		layer->setDelegate(this); // 0x1ef6cd
+		layer->show();
 	}
 	else
 	{
@@ -701,27 +701,25 @@ void LevelInfoLayer::tryCloneLevel(CCObject* sender)
 	}
 	else
 	{
-		// TODO(NumberInputLayer::create, NumberInputLayer::setDelegate): needed here (NumberInputLayer is not in the repo yet)
-		// NumberInputLayer* layer = NumberInputLayer::create();
-		// layer->setDelegate(this);
-		// layer->show();
+		NumberInputLayer* layer = NumberInputLayer::create(); // 0x1ef8bf
+		layer->setDelegate(this);
+		layer->show();
 	}
 }
 
 void LevelInfoLayer::numberInputClosed(NumberInputLayer* layer)
 {
-	// TODO(NumberInputLayer::getNumberString): needed here (NumberInputLayer is not in the repo yet)
-	// std::string number = layer->getNumberString();
-	// int password = atoi(CCString::createWithFormat("1%s", number.c_str())->getCString());
-	// if (password == m_level->getPassword())
-	// {
-	// 	confirmClone(nullptr);
-	// }
-	// else
-	// {
-	// 	FLAlertLayer::create(nullptr, "Error", "Incorrect password!", "OK", nullptr, 300.0f)->show();
-	// 	m_level->setFailedPasswordAttempts(m_level->getFailedPasswordAttempts() + 1);
-	// }
+	std::string number = layer->getNumberString();
+	int password = atoi(CCString::createWithFormat("1%s", number.c_str())->getCString());
+	if (password == m_level->getPassword())
+	{
+		confirmClone(nullptr);
+	}
+	else
+	{
+		FLAlertLayer::create(nullptr, "Error", "Incorrect password!", "OK", nullptr, 300.0f)->show();
+		m_level->setFailedPasswordAttempts(m_level->getFailedPasswordAttempts() + 1);
+	}
 }
 
 void LevelInfoLayer::confirmClone(CCObject* sender)

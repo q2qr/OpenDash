@@ -1,111 +1,173 @@
 #include "AchievementBar.h"
 #include "AchievementNotifier.h"
+#include "GameLevelManager.h"
+#include "GameManager.h"
 #include "SimplePlayer.h"
+#include "TextArea.h"
 #include "cocos-ext.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
 
+// inlined into create @0x22bcb0
 AchievementBar::AchievementBar()
 {
+	m_layerColor = nullptr;
+	m_screenOffset = 0.0f;
 	m_targetScene = nullptr;
 }
 
-AchievementBar* AchievementBar::create(char const* title, char const* description, char const* icon)
+// @0x22aa60
+AchievementBar::~AchievementBar()
 {
-    AchievementBar* pRet = new AchievementBar();
-    if (pRet && pRet->init(title, description, icon))
-    {
-        pRet->autorelease();
-        return pRet;
-    }
-    else
-    {
-        delete pRet;
-        pRet = NULL;
-        return NULL;
-    }
 }
 
-// gonna have to redecompile this entire function again...
+// @0x22bcb0
+AchievementBar* AchievementBar::create(char const* title, char const* description, char const* icon)
+{
+	AchievementBar* pRet = new AchievementBar();
+	if (pRet && pRet->init(title, description, icon))
+	{
+		pRet->autorelease();
+		return pRet;
+	}
+	CC_SAFE_DELETE(pRet);
+	return NULL;
+}
+
+// @0x22aae0
 bool AchievementBar::init(char const* title, char const* description, char const* icon)
 {
-	CCLOG("creating achievement bar for %s", title);
-	CCDirector* pDirector = CCDirector::sharedDirector();
-	CCSize winSize = pDirector->getWinSize();
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	m_layerColor = CCLayerColor::create(ccc4(0, 0, 0, 0));
-	this->addChild(m_layerColor);
+	// m_screenOffset is still 0 here, so the layer has zero height
+	m_layerColor = CCLayerColor::create(ccc4(0, 0, 0, 0), winSize.width, m_screenOffset);
+	addChild(m_layerColor);
+	m_layerColor->setPosition(ccp(0.0f, CCDirector::sharedDirector()->getScreenTop() + 2.0f));
 
-	CCScale9Sprite* box = CCScale9Sprite::create("GJ_square01.png", CCRect(0, 0, 80, 80));
-	box->setPosition(ccp(winSize.width / 2, pDirector->getScreenTop() - 50));
-	box->setContentSize(CCSize(300, 70));
-	m_layerColor->addChild(box);
+	CCScale9Sprite* bg = CCScale9Sprite::create("GJ_square01.png", CCRect(0.0f, 0.0f, 80.0f, 80.0f));
+	bg->setContentSize(CCSize(300.0f, 70.0f));
+	m_layerColor->addChild(bg, 1);
+	bg->setPosition(ccp(winSize.width * 0.5f, 35.0f));
 
-	CCSprite* playerSquare = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
+	CCPoint iconPos = ccp(40.0f, 35.0f);
+	CCSprite* colorSprite = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
+
+	CCNode* iconNode = nullptr;
+	char const* desc = nullptr;
+	bool hasIcon = false;
+
 	if (icon)
 	{
-		char const* item = "color";
-		if (true)
+		// the binary inlines the same split loop as splitToCCArray here
+		CCArray* parts = splitToCCArray(icon, "_");
+		if (parts->count() > 1)
 		{
-			char const* descString = CCString::createWithFormat("Unlocked new %s!", item)->getCString();
-			SimplePlayer* achIcon = SimplePlayer::create(1);
-			achIcon->updatePlayerFrame(1, IconType::Cube);
-			m_layerColor->addChild(achIcon);
-			/*local_11c = 175;
-			local_11b = 175;
-			local_11a = 175;
-			(**(code **)(*(int *)pSVar10 + 0x1cc))(pSVar10, &local_11c);*/
-			achIcon->setSecondColor(ccc3(255, 255, 255));
+			hasIcon = true;
+			char const* type = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
+			int idx = static_cast<CCString*>(parts->objectAtIndex(1))->intValue();
+
+			if (std::string(type) == "color" || std::string(type) == "color2")
+			{
+				colorSprite->setColor(GameManager::sharedState()->colorForIdx(idx - 1));
+				iconNode = colorSprite;
+				desc = "Unlocked new Color!";
+			}
+			else
+			{
+				char const* typeName;
+				IconType iconType;
+				if (std::string(type).compare("ship") == 0) {
+					typeName = "Ship";
+					iconType = IconType::Ship;
+				}
+				else if (std::string(type).compare("ball") == 0) {
+					typeName = "Ball";
+					iconType = IconType::Ball;
+				}
+				else if (std::string(type).compare("bird") == 0) {
+					typeName = "UFO";
+					iconType = IconType::UFO;
+				}
+				else {
+					typeName = "Icon";
+					iconType = IconType::Cube;
+				}
+
+				desc = CCString::createWithFormat("Unlocked new %s!", typeName)->getCString();
+				SimplePlayer* player = SimplePlayer::create(1);
+				player->updatePlayerFrame(idx, iconType);
+				player->setColor(ccc3(175, 175, 175));
+				player->setSecondColor(ccc3(255, 255, 255));
+				iconNode = player;
+			}
 		}
-		else 
-		{
-
-		}
 	}
 
-	// CCSprite* gkIcon = CCSprite::create("gk-icon.png");  this is literally just a checkmark and idk when it is shown
-
-	CCLabelBMFont* titleText = CCLabelBMFont::create(title, "bigFont.fnt");
-	titleText->setPosition(ccp(winSize.width / 2, pDirector->getScreenTop() - 50));
-	this->addChild(titleText);
-
-	if (200.0f < titleText->getContentSize().width)
+	if (!hasIcon)
 	{
-		titleText->setScale(200.0f / titleText->getContentSize().width);
+		CCSprite* gkIcon = CCSprite::create("gk-icon.png");
+		gkIcon->setColor(ccc3(0, 0, 0));
+		gkIcon->setOpacity(100);
+		iconNode = gkIcon;
 	}
 
-	float textScale;
-	if (titleText->getScale() <= 0.7f)
-	{
-		textScale = titleText->getScale();
-	}
-	else
-	{
-		textScale = 0.7f;
-	}
+	iconNode->setPosition(iconPos);
+	m_layerColor->addChild(iconNode, 3);
 
-	titleText->setScale(textScale);
+	CCNode* textNode = CCNode::create();
+	m_layerColor->addChild(textNode, 2);
+
+	CCLabelBMFont* titleLabel = CCLabelBMFont::create(title, "bigFont.fnt");
+	textNode->addChild(titleLabel);
+	titleLabel->setAnchorPoint(ccp(0.0f, 0.5f));
+	titleLabel->setScale(0.7f);
+	if (titleLabel->getContentSize().width > 200.0f)
+		titleLabel->setScale(200.0f / titleLabel->getContentSize().width);
+	titleLabel->setScale(MIN(0.7f, titleLabel->getScale()));
+
+	if (!desc)
+		desc = description;
+
+	TextArea* textArea = TextArea::create(desc, 200.0f, 0, ccp(0.0f, 1.0f), "chatFont.fnt");
+	textNode->addChild(textArea);
+	textArea->setAnchorPoint(ccp(0.0f, 0.5f));
+	textArea->setPosition(ccp(0.0f, 5.0f));
+	textArea->setLineSpace(16.0f);
+
+	float titleHeight = titleLabel->getContentSize().height;
+	float textHeight = textArea->getContentSize().height + 17.0f;
+	float halfHeight = (titleHeight + textHeight) * 0.5f;
+	// the binary builds throwaway ccp(0, 1) / ccp(0, -1) temporaries and adds their x/y
+	// components in; folded here with the same evaluation order
+	titleLabel->setPosition(ccp(0.0f, halfHeight - titleHeight * 0.5f + 1.0f + 2.0f));
+	textArea->setPosition(ccp(1.0f, 15.0f - (halfHeight - textHeight * 0.5f) - 1.0f - 1.0f));
+
+	colorSprite->setScale(1.0f);
+	iconNode->setScale(1.0f);
+
+	// binary reads CCSprite::m_obRect.size.width (0x138) of playerSquare_001, whatever the icon is
+	float iconWidth = colorSprite->getTextureRect().size.width * colorSprite->getScale();
+	float width = MAX(titleLabel->getContentSize().width * titleLabel->getScale(), textArea->getSizeWidth()) + 5.0f;
+
+	iconNode->setPosition(ccp(winSize.width * 0.5f - (width + iconWidth * 0.5f + 30.0f) * 0.5f + iconWidth * 0.5f, 35.0f));
+	textNode->setPosition(ccp(iconNode->getPosition().x + 30.0f, 35.0f));
 
 	m_screenOffset = 74.0f;
-
 	return true;
 }
 
+// @0x22bd70
 void AchievementBar::show()
 {
-	CCNode* scene = CCDirector::sharedDirector()->getRunningScene();
-	
-	if (m_targetScene != nullptr)
-		scene = m_targetScene;
-
+	CCDirector* director = CCDirector::sharedDirector();
+	CCNode* scene = m_targetScene;
+	if (!scene)
+		scene = director->getRunningScene();
 	scene->addChild(this, 105);
 
-	// the animation
-	CCMoveBy* moveIn = CCMoveBy::create(1.0f, ccp(0.0f, -m_screenOffset));
-	CCEaseInOut* easeIn = CCEaseInOut::create(moveIn, 2.0f);
+	CCEaseInOut* moveIn = CCEaseInOut::create(CCMoveBy::create(1.0f, ccp(0.0f, -m_screenOffset)), 2.0f);
 	CCDelayTime* delay = CCDelayTime::create(1.5f);
-	CCMoveBy* moveOut = CCMoveBy::create(1.0f, ccp(0.0f, m_screenOffset));
-	CCEaseInOut* easeOut = CCEaseInOut::create(moveOut, 2.0f);
-	CCCallFunc* callback = CCCallFunc::create(AchievementNotifier::sharedState(), callfunc_selector(AchievementNotifier::achievementDisplayFinished));
-	m_layerColor->runAction(CCSequence::create(easeIn, delay, easeOut, nullptr));
+	CCEaseInOut* moveOut = CCEaseInOut::create(CCMoveBy::create(1.0f, ccp(0.0f, m_screenOffset)), 2.0f);
+	CCCallFunc* finished = CCCallFunc::create(AchievementNotifier::sharedState(), callfunc_selector(AchievementNotifier::achievementDisplayFinished));
+	m_layerColor->runAction(CCSequence::create(moveIn, delay, moveOut, finished, NULL));
 }

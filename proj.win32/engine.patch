@@ -1861,6 +1861,44 @@ index 77b4dcf..67ec81f 100644
  		// Get document element
  		xml_node document_element() const;
  	};
+diff --git a/cocos2dx/text_input_node/CCTextFieldTTF.cpp b/cocos2dx/text_input_node/CCTextFieldTTF.cpp
+index 8213937..03dcb6a 100644
+--- a/cocos2dx/text_input_node/CCTextFieldTTF.cpp
++++ b/cocos2dx/text_input_node/CCTextFieldTTF.cpp
+@@ -239,6 +239,9 @@ void CCTextFieldTTF::deleteBackward()
+         m_pInputText = new std::string;
+         m_nCharCount = 0;
+         CCLabelTTF::setString(m_pPlaceHolder->c_str());
++        // RobTop: 0x2f735c
++        if (m_pDelegate)
++            m_pDelegate->textChanged();
+         return;
+     }
+ 
+@@ -324,6 +327,9 @@ void CCTextFieldTTF::setString(const char *text)
+         CCLabelTTF::setString(displayText.c_str());
+     }
+     m_nCharCount = _calcCharCount(m_pInputText->c_str());
++    // RobTop: 0x2f6bff
++    if (m_pDelegate)
++        m_pDelegate->textChanged();
+ }
+ 
+ const char* CCTextFieldTTF::getString(void)
+diff --git a/cocos2dx/text_input_node/CCTextFieldTTF.h b/cocos2dx/text_input_node/CCTextFieldTTF.h
+index 3d927f5..b087d9f 100644
+--- a/cocos2dx/text_input_node/CCTextFieldTTF.h
++++ b/cocos2dx/text_input_node/CCTextFieldTTF.h
+@@ -91,6 +91,9 @@ public:
+         CC_UNUSED_PARAM(sender);
+         return false;
+     }
++
++    // RobTop: vtable slot 0x14, called by CCTextFieldTTF::setString / deleteBackward
++    virtual void textChanged() {}
+ };
+ 
+ /**
 diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
 index 9af2566..32d66a4 100644
 --- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
