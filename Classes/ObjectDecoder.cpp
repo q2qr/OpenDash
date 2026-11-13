@@ -12,7 +12,10 @@ CCObject* ObjectDecoder::getDecodedObject(int key, DS_Dictionary* dict)
 	return NULL;
 }
 
-// Win32 port: the engine DLL calls ObjectDecoder through this hook (one .so on Android)
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
+// Win32 port: the engine DLL calls ObjectDecoder through this hook (proj.win32/engine-win32.patch).
+// Everywhere else the engine calls ObjectDecoder::getDecodedObject directly, as in the binary (one .so on Android).
 static struct ObjectDecoderHook {
 	ObjectDecoderHook() { DS_Dictionary::setObjectDecoder(ObjectDecoder::getDecodedObject); }
 } s_objectDecoderHook;
+#endif

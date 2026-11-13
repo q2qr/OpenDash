@@ -1,0 +1,268 @@
+diff --git a/CocosDenshion/win32/MciPlayer.cpp b/CocosDenshion/win32/MciPlayer.cpp
+index 753edc1..ce9d11e 100644
+--- a/CocosDenshion/win32/MciPlayer.cpp
++++ b/CocosDenshion/win32/MciPlayer.cpp
+@@ -1,4 +1,5 @@
+ #include "MciPlayer.h"
++#include <digitalv.h>
+ 
+ #define WIN_CLASS_NAME        "CocosDenshionCallbackWnd"
+ #define BREAK_IF(cond)      if (cond) break;
+@@ -167,6 +168,18 @@ UINT MciPlayer::GetSoundID()
+ // private member
+ //////////////////////////////////////////////////////////////////////////
+ 
++void MciPlayer::SetVolume(UINT uVolume)
++{
++    if (! m_hDev)
++    {
++        return;
++    }
++    MCI_DGV_SETAUDIO_PARMS mciParams = {0};
++    mciParams.dwItem = MCI_DGV_SETAUDIO_VOLUME;
++    mciParams.dwValue = uVolume;
++    mciSendCommand(m_hDev, MCI_SETAUDIO, MCI_DGV_SETAUDIO_ITEM | MCI_DGV_SETAUDIO_VALUE, (DWORD)&mciParams);
++}
++
+ void MciPlayer::_SendGenericCommand(int nCommand)
+ {
+     if (! m_hDev)
+diff --git a/CocosDenshion/win32/MciPlayer.h b/CocosDenshion/win32/MciPlayer.h
+index 730faf1..7a099a9 100644
+--- a/CocosDenshion/win32/MciPlayer.h
++++ b/CocosDenshion/win32/MciPlayer.h
+@@ -54,6 +54,9 @@ public:
+     */
+     UINT GetSoundID();
+ 
++    // 0..1000 (MCI scale); the stock win32 port had no volume control
++    void SetVolume(UINT uVolume);
++
+ private:
+     friend LRESULT WINAPI _SoundPlayProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
+ 
+diff --git a/CocosDenshion/win32/SimpleAudioEngine.cpp b/CocosDenshion/win32/SimpleAudioEngine.cpp
+index 870bd15..084c6af 100644
+--- a/CocosDenshion/win32/SimpleAudioEngine.cpp
++++ b/CocosDenshion/win32/SimpleAudioEngine.cpp
+@@ -14,6 +14,8 @@ namespace CocosDenshion {
+ typedef map<unsigned int, MciPlayer *> EffectList;
+ typedef pair<unsigned int, MciPlayer *> Effect;
+ 
++static float    s_fMusicVolume = 1.0f;
++static float    s_fEffectsVolume = 1.0f;
+ static char     s_szRootPath[MAX_PATH];
+ static DWORD    s_dwRootLen;
+ static char     s_szFullPath[MAX_PATH];
+@@ -76,6 +78,7 @@ void SimpleAudioEngine::playBackgroundMusic(const char* pszFilePath, bool bLoop)
+     }
+ 
+     sharedMusic().Open(_FullPath(pszFilePath).c_str(), _Hash(pszFilePath));
++    sharedMusic().SetVolume((UINT)(s_fMusicVolume * 1000));
+     sharedMusic().Play((bLoop) ? -1 : 1);
+ }
+ 
+@@ -158,6 +161,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
+         sharedList().insert(Effect(nRet, new MciPlayer()));
+         MciPlayer * pPlayer = sharedList()[nRet];
+         pPlayer->Open(_FullPath(pszFilePath).c_str(), nRet);
++        pPlayer->SetVolume((UINT)(s_fEffectsVolume * 1000));
+ 
+         BREAK_IF(nRet == pPlayer->GetSoundID());
+ 
+@@ -236,20 +240,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+ 
+ float SimpleAudioEngine::getBackgroundMusicVolume()
+ {
+-    return 1.0;
++    return s_fMusicVolume;
+ }
+ 
+ void SimpleAudioEngine::setBackgroundMusicVolume(float volume)
+ {
++    s_fMusicVolume = volume;
++    sharedMusic().SetVolume((UINT)(volume * 1000));
+ }
+ 
+ float SimpleAudioEngine::getEffectsVolume()
+ {
+-    return 1.0;
++    return s_fEffectsVolume;
+ }
+ 
+ void SimpleAudioEngine::setEffectsVolume(float volume)
+ {
++    s_fEffectsVolume = volume;
++    for (EffectList::iterator it = sharedList().begin(); it != sharedList().end(); ++it)
++    {
++        it->second->SetVolume((UINT)(volume * 1000));
++    }
+ }
+ 
+ //////////////////////////////////////////////////////////////////////////
+diff --git a/cocos2dx/platform/third_party/win32/pthread/pthread.h b/cocos2dx/platform/third_party/win32/pthread/pthread.h
+index f3d2dac..e623324 100644
+--- a/cocos2dx/platform/third_party/win32/pthread/pthread.h
++++ b/cocos2dx/platform/third_party/win32/pthread/pthread.h
+@@ -302,7 +302,7 @@ enum {
+ #endif
+ #endif
+ 
+-#ifndef HAVE_STRUCT_TIMESPEC
++#if !defined(HAVE_STRUCT_TIMESPEC) && !(defined(_MSC_VER) && _MSC_VER >= 1900) // VS2015+ UCRT defines timespec
+ #define HAVE_STRUCT_TIMESPEC 1
+ struct timespec {
+         long tv_sec;
+diff --git a/cocos2dx/platform/win32/CCStdC.cpp b/cocos2dx/platform/win32/CCStdC.cpp
+index 8368194..1909907 100644
+--- a/cocos2dx/platform/win32/CCStdC.cpp
++++ b/cocos2dx/platform/win32/CCStdC.cpp
+@@ -44,3 +44,17 @@ int gettimeofday(struct timeval * val, struct timezone *)
+ NS_CC_END
+ 
+ #endif // __MINGW32__
++
++#if defined(_MSC_VER) && _MSC_VER >= 1900
++// The prebuilt libpng/libjpeg in platform/third_party/win32 were built with VS2012's CRT.
++// VS2015+ moved printf-family functions inline and dropped __iob_func.
++#pragma comment(lib, "legacy_stdio_definitions.lib")
++#include <stdio.h>
++// ponytail: only libpng/libjpeg's stderr error printing goes through this, and old code indexes it with
++// the VS2012 FILE size, so that output may be garbled. Rebuild those libs with the current toolset to drop this.
++extern "C" FILE* __cdecl __iob_func(void)
++{
++    static FILE iob[3] = { *stdin, *stdout, *stderr };
++    return iob;
++}
++#endif
+diff --git a/cocos2dx/platform/win32/CCStdC.h b/cocos2dx/platform/win32/CCStdC.h
+index 28e574a..da813cd 100644
+--- a/cocos2dx/platform/win32/CCStdC.h
++++ b/cocos2dx/platform/win32/CCStdC.h
+@@ -39,7 +39,7 @@ THE SOFTWARE.
+     #define isnan   _isnan
+ #endif
+ 
+-#ifndef snprintf
++#if !defined(snprintf) && _MSC_VER < 1900 // VS2015+ has snprintf
+ #define snprintf _snprintf
+ #endif
+ 
+diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
+index c611aad..d7a91f3 100644
+--- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
++++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
+@@ -19,9 +19,17 @@ public:
+ // @0x171d50
+ std::string FileOperation::getFilePath()
+ {
++#ifdef _WIN32
++	// Win32 port: the binary's Android data folder doesn't exist on Windows. Save next to the exe; cocos2d-x's
++	// release-build writable path (%LOCALAPPDATA%\GeometryDash) is the real game's save folder and must not be touched.
++	char exe[MAX_PATH];
++	std::string path(exe, GetModuleFileNameA(NULL, exe, MAX_PATH));
++	return path.substr(0, path.find_last_of("\\/") + 1);
++#else
+ 	std::string path("");
+ 	path.append("/data/data/com.robtopx.geometryjump/");
+ 	return path;
++#endif
+ }
+ 
+ DS_Dictionary::~DS_Dictionary() {}
+@@ -455,20 +463,22 @@ void DS_Dictionary::setArrayForKey(const char* key, CCArray* array)
+ 	stepOutOfSubDict();
+ }
+ 
+-// GD-side class (Classes/ObjectDecoder.cpp); the engine and the game are one .so in the binary
+-class ObjectDecoder
++// @0x30b800
++static CCObject* (*s_objectDecoder)(int, DS_Dictionary*) = NULL;
++
++void DS_Dictionary::setObjectDecoder(CCObject* (*decoder)(int, DS_Dictionary*))
+ {
+-public:
+-	static CCObject* getDecodedObject(int key, DS_Dictionary* dict);
+-};
++	s_objectDecoder = decoder;
++}
+ 
+-// @0x30b800
+ CCObject* DS_Dictionary::decodeObjectForKey(const char* key)
+ {
+ 	CCObject* object = NULL;
+ 	if (stepIntoSubDictWithKey(key))
+ 	{
+-		object = ObjectDecoder::getDecodedObject(getIntegerForKey("kCEK"), this);
++		// binary: object = ObjectDecoder::getDecodedObject(getIntegerForKey("kCEK"), this); (via the Win32 port hook)
++		if (s_objectDecoder)
++			object = s_objectDecoder(getIntegerForKey("kCEK"), this);
+ 		stepOutOfSubDict();
+ 	}
+ 	return object;
+diff --git a/cocos2dx/robtop/xml/DS_Dictionary.h b/cocos2dx/robtop/xml/DS_Dictionary.h
+index 5248f39..0a8fb8c 100644
+--- a/cocos2dx/robtop/xml/DS_Dictionary.h
++++ b/cocos2dx/robtop/xml/DS_Dictionary.h
+@@ -9,6 +9,9 @@
+ // GD 1.71: sizeof(DS_Dictionary) == 0xd4 (operator new(0xd4) in CCContentManager::addDict)
+ class CC_DLL DS_Dictionary {
+ public:
++	// Win32 port: the engine is a DLL there and can't link to GD's ObjectDecoder (one .so on Android),
++	// so GD registers ObjectDecoder::getDecodedObject here at startup.
++	static void setObjectDecoder(cocos2d::CCObject* (*decoder)(int, DS_Dictionary*));
+ 	pugi::xml_document doc;					// 0x0
+ 	std::vector<pugi::xml_node> dictTree;	// 0xc8
+ 
+@@ -21,6 +24,7 @@ public:
+ 
+ public:
+ 	DS_Dictionary();
++	// Win32 port: out-of-line so other DLLs don't need pugixml's (unexported) destructor; GCC inlined it
+ 	~DS_Dictionary();
+ 
+ 	cocos2d::CCObject* decodeObjectForKey(const char*);
+diff --git a/cocos2dx/robtop/xml/DS_Dictionary_Extra.h b/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
+index 0df7dec..37288ad 100644
+--- a/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
++++ b/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
+@@ -1,6 +1,11 @@
+ // File-local helpers of GD 1.71's DS_Dictionary (x86 libcocos2dcpp.so).
+ // alphaNumericallyLessThan is a 3-way compare (returns <0 / 0 / >0), not a bool.
+ 
++#ifdef _MSC_VER
++// MSVC spelling of POSIX strcasecmp (compat only, same function)
++#define strcasecmp _stricmp
++#endif
++
+ // @0x308d90
+ static int ndigits(const char* str)
+ {
+diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
+index 5909115..5800bf3 100644
+--- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
++++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
+@@ -132,7 +132,9 @@ public:
+         , m_pStandardHandlers(NULL)
+         , m_pHandlersToAdd(NULL)
+         , m_pHandlersToRemove(NULL)
+-        
++        // RobTop's inlined ctor leaves these unset (Android heap is zeroed); MSVC debug heap is not
++        , m_forcePrio(false)
++        , m_targetPrio(0)
+     {}
+ 
+ public:
+diff --git a/external/chipmunk/src/chipmunk.c b/external/chipmunk/src/chipmunk.c
+index 8487dd0..942772d 100644
+--- a/external/chipmunk/src/chipmunk.c
++++ b/external/chipmunk/src/chipmunk.c
+@@ -45,7 +45,7 @@ cpMessage(const char *condition, const char *file, int line, cpBool isError, cpB
+ #define STR(s) #s
+ #define XSTR(s) STR(s)
+ 
+-const char *cpVersionString = XSTR(CP_VERSION_MAJOR)"."XSTR(CP_VERSION_MINOR)"."XSTR(CP_VERSION_RELEASE);
++const char *cpVersionString = XSTR(CP_VERSION_MAJOR) "." XSTR(CP_VERSION_MINOR) "." XSTR(CP_VERSION_RELEASE);
+ 
+ void
+ cpInitChipmunk(void)

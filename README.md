@@ -30,11 +30,20 @@ What this does is it clones the *cocos2d-x* fork **recursively** so that both *c
 
 ### 3. Online levels (local server)
 
-Online features (level search, upload, comments, leaderboards) talk to a small local server in `server/` instead of RobTop's servers. It needs the [.NET SDK](https://dotnet.microsoft.com/download) (9 or newer):
+On Windows, online features (level search, upload, comments, leaderboards) talk to a small local server in `server/` instead of RobTop's servers. It needs the [.NET SDK](https://dotnet.microsoft.com/download) (9 or newer):
 ```
 dotnet run --project server
 ```
-It listens on `http://127.0.0.1:7171` (set in `Classes/ServerConfig.h`) and keeps its data in `server/data.json`.
+It listens on `http://127.0.0.1:7171` (set in `Classes/ServerConfig.h`) and keeps its data in `server/data.json`. Other platforms use the 1.71 binary's URL (`http://www.boomlings.com/database`).
+
+### Engine patches
+
+The decomp needs some changes to the cocos2d-x engine fork, kept as two patches:
+
+- `engine-robtop.patch`: RobTop's own engine changes, decompiled from the 1.71 binary (CCContentManager, DS_Dictionary, CCMotionStreak, keypad/touch dispatcher, and more). Needed on every platform.
+- `proj.win32/engine-win32.patch`: Windows port only (modern MSVC fixes, win32 audio volume, save folder next to the exe, ObjectDecoder hook for the engine DLL). Applies on top of the robtop patch.
+
+`proj.win32/build.ps1` applies both automatically. For other platforms, apply only the robtop one from the engine root: `git apply projects/GD/engine-robtop.patch`.
 
 # Contributing
 

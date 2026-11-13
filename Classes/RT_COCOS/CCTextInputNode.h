@@ -40,7 +40,7 @@ public:
 	virtual void ccTouchCancelled(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
 	virtual void registerWithTouchDispatcher();
 
-	// overrides CCTextFieldDelegate::textChanged() (slot 0x14, added in engine.patch); called by CCTextFieldTTF::setString / deleteBackward
+	// overrides CCTextFieldDelegate::textChanged() (slot 0x14, added in engine-robtop.patch); called by CCTextFieldTTF::setString / deleteBackward
 	virtual void textChanged();
 	virtual void onClickTrackNode(bool selected);
 	virtual void keyboardWillShow(cocos2d::CCIMEKeyboardNotificationInfo& info);

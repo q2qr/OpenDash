@@ -5,7 +5,7 @@
 #   .\proj.win32\build.ps1 -Apk path\to\gd1.710.apk   # also extract the game assets into Resources\ first
 #
 # Expects this repo at cocos2d-x\projects\GD (the README's recursive clone); a junction to it works too.
-# Engine fixes in engine.patch (next to this script) are applied to the engine checkout automatically.
+# Engine patches (..\engine-robtop.patch, then engine-win32.patch next to this script) are applied to the engine checkout automatically.
 param(
     [switch]$Release,
     [switch]$Run,
@@ -20,15 +20,24 @@ if (-not $engine -or -not (Test-Path "$engine\cocos2dx\proj.win32")) {
     throw "cocos2d-x engine not found two levels above $gd. Clone https://github.com/aloaf812/cocos2d-x recursively (see README)."
 }
 
-# engine.patch: fixes the engine needs for modern MSVC, plus engine functions the decomp relies on
-# (decompiled DS_Dictionary methods). Applied once; skipped if already applied.
-$patch = "$PSScriptRoot\engine.patch"
+# Engine patches, applied in order, each only once:
+#   ..\engine-robtop.patch   RobTop's engine changes decompiled from the 1.71 binary (all platforms)
+#   engine-win32.patch       Windows port only: modern MSVC fixes, win32 audio volume, save folder,
+#                            ObjectDecoder hook for the engine DLL. Applies on top of the robtop patch.
+# An engine that had the old single engine.patch applied already counts as both applied.
+$patches = @("$gd\engine-robtop.patch", "$PSScriptRoot\engine-win32.patch")
 $ErrorActionPreference = 'Continue'  # git writes to stderr on a failed --check; PS 5.1 would throw on it
-git -C $engine apply --check --reverse $patch 2>$null
-if ($LASTEXITCODE) {
-    git -C $engine apply $patch
-    if ($LASTEXITCODE) { throw "engine.patch does not apply to $engine (engine fork changed?)" }
-    Write-Host "Applied engine.patch to $engine"
+# Find how many patches are already applied: a later patch only reverse-applies once the earlier ones are in.
+$applied = 0
+for ($i = $patches.Count - 1; $i -ge 0; $i--) {
+    git -C $engine apply --check --reverse $patches[$i] 2>$null
+    if (-not $LASTEXITCODE) { $applied = $i + 1; break }
+}
+for ($i = $applied; $i -lt $patches.Count; $i++) {
+    $name = Split-Path $patches[$i] -Leaf
+    git -C $engine apply $patches[$i]
+    if ($LASTEXITCODE) { throw "$name does not apply to $engine (engine fork changed?)" }
+    Write-Host "Applied $name to $engine"
 }
 $ErrorActionPreference = 'Stop'
 
