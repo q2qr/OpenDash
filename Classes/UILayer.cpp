@@ -62,38 +62,32 @@ void UILayer::draw()
 {
 }
 
+// @0x1990f0: jump table on sender->getTag() (1..6)
 void UILayer::pCommand(CCNode* sender)
 {
 	PlayerObject* player = PLAY_LAYER->getPlayer();
 	switch (sender->getTag()) {
 	case 1:
-		// TODO(PlayerObject::speedUp): needed here
-		// player->speedUp();
+		player->speedUp();
 		break;
 	case 2:
-		// TODO(PlayerObject::speedDown): needed here
-		// player->speedDown();
+		player->speedDown();
 		break;
 	case 3:
-		// TODO(PlayerObject::gravityUp): needed here
-		// player->gravityUp();
+		player->gravityUp();
 		break;
 	case 4:
-		// TODO(PlayerObject::gravityDown): needed here
-		// player->gravityDown();
+		player->gravityDown();
 		break;
 	case 5:
-		// TODO(PlayerObject::yStartUp): needed here
-		// player->yStartUp();
+		player->yStartUp();
 		break;
 	case 6:
-		// TODO(PlayerObject::yStartDown): needed here
-		// player->yStartDown();
+		player->yStartDown();
 		break;
 	default:
 		break;
 	}
-	(void)player;
 }
 
 void UILayer::toggleCheckpointsMenu(bool visible)

@@ -177,9 +177,7 @@ void LoadingLayer::loadAssets() {
             GameManager::sharedState()->getRecordGameplay();
             break;
         case 13:
-            // TODO(CCDirector::setSceneDelegate): binary does
-            // CCDirector::sharedDirector()->setSceneDelegate(AppDelegate::get() /* CCSceneDelegate base */);
-            // the cocos2d-x fork has no setSceneDelegate and AppDelegate doesn't derive from CCSceneDelegate yet.
+            CCDirector::sharedDirector()->setSceneDelegate(AppDelegate::get());
             AppDelegate::get()->loadingIsFinished();
             GameManager::sharedState()->fadeInMusic("menuLoop.mp3");
             GameManager::sharedState()->syncPlatformAchievements();

@@ -11,6 +11,10 @@ GJGroundLayer::GJGroundLayer()
 	m_isActive = false;
 }
 
+GJGroundLayer::~GJGroundLayer()
+{
+}
+
 GJGroundLayer* GJGroundLayer::create(int gID)
 {
 	GJGroundLayer *pRet = new GJGroundLayer();
@@ -163,6 +167,10 @@ void GJGroundLayer::deactivateGround()
 }
 
 // GJFlyGroundLayer
+GJFlyGroundLayer::~GJFlyGroundLayer()
+{
+}
+
 GJFlyGroundLayer* GJFlyGroundLayer::create()
 {
 	GJFlyGroundLayer *pRet = new GJFlyGroundLayer();

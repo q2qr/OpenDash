@@ -6,7 +6,7 @@ USING_NS_CC;
 RetryLevelLayer* RetryLevelLayer::create()
 {
 	RetryLevelLayer* pRet = new RetryLevelLayer();
-	if (pRet && pRet->init(" "))
+	if (pRet && pRet->init(" ", 230.0f))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -25,8 +25,6 @@ void RetryLevelLayer::customSetup()
 	
 	CCLabelBMFont* lvlNameLabel = CCLabelBMFont::create(PLAY_LAYER->getLevel()->getLevelName().c_str(), "bigFont.fnt");
 	lvlNameLabel->setPosition(ccp(winSize.width * 0.5f, (winSize.height * 0.5f) + 80.0f));
-
-	CCPoint layerPos = m_endPosition;
 	m_internalLayer->addChild(lvlNameLabel);
 	
 	this->setupLastProgress();
@@ -35,7 +33,7 @@ void RetryLevelLayer::customSetup()
 	m_internalLayer->removeChildByTag(1, true);
 	m_uiMenu->setVisible(false);
 
-	layerPos = m_endPosition + ccp(0.0f, 5.0f);
+	m_endPosition = m_endPosition + ccp(0.0f, 5.0f);
 	CCPoint jumpLabelPos = ccp(winSize.width * 0.5f, (winSize.height * 0.5f) - 10.0f);
 	
 	CCLabelBMFont* jumpsLabel = CCLabelBMFont::create(CCString::createWithFormat("Jumps: %i", PLAY_LAYER->getJumps())->getCString(), "goldFont.fnt");
@@ -44,7 +42,20 @@ void RetryLevelLayer::customSetup()
 	jumpsLabel->setPosition(jumpLabelPos);
 	jumpsLabel->setScale(0.8f);
 
-	// the timer......
+	int time = (int)PLAY_LAYER->getClkTimer();
+	int seconds = time % 60;
+	int minutes = (time / 60) % 60;
+	int hours = time / 3600;
+	const char* timeStr;
+	if (hours != 0)
+		timeStr = CCString::createWithFormat("%02d:%02d:%02d", hours, minutes, seconds)->getCString();
+	else
+		timeStr = CCString::createWithFormat("%02d:%02d", minutes, seconds)->getCString();
+
+	CCLabelBMFont* timeLabel = CCLabelBMFont::create(CCString::createWithFormat("Time: %s", timeStr)->getCString(), "goldFont.fnt");
+	m_internalLayer->addChild(timeLabel, 3);
+	timeLabel->setPosition(jumpsLabel->getPosition() + ccp(0.0f, -24.0f));
+	timeLabel->setScale(0.8f);
 
 	m_buttonMenu = CCMenu::create();
 	m_internalLayer->addChild(m_buttonMenu, 1);
@@ -60,9 +71,9 @@ void RetryLevelLayer::customSetup()
 	m_buttonMenu->addChild(menuBtnExtra);
 	menuBtnExtra->setPosition(buttonBasePos + ccp(100.0f, 0.0f));
 	
-	m_internalLayer->setPosition(layerPos);
+	m_internalLayer->setPosition(m_endPosition);
 	
-	// "Rate Geometry Dash!" or something like that
+	// TODO(PlatformToolbox::tryShowRateDialog): needed here (binary calls PlatformToolbox::tryShowRateDialog(std::string) @0x159fb0)
 	// PlatformToolbox::tryShowRateDialog("Geometry Dash");
 }
 
@@ -81,18 +92,15 @@ void RetryLevelLayer::setupLastProgress()
 	progressFill->setScaleX(0.992f);
 	progressFill->setScaleY(0.86f);
 	progressFill->setColor(ccGREEN);
-	progressBar->addChild(progressFill);
+	float fillInset = progressFill->getTextureRect().size.width - progressFill->getTextureRect().size.width * 0.992f;
+	progressBar->addChild(progressFill, 1);
 	progressFill->setAnchorPoint(ccp(0.0f, 0.5f));
-
-	float fillInset = progressBar->getContentSize().width - (progressBar->getContentSize().width * 0.992f);
 	progressFill->setPosition(ccp(fillInset * 0.5f, progressBar->getContentSize().height * 0.5f));
 
-	int lastRunPct = PLAY_LAYER->getLastRunPercent();
-	float progressBarW = progressFill->getContentSize().width;
-	float progressFillW = progressBarW * (lastRunPct / 100.0f);
-	if (progressFillW < progressBarW)
-		progressFillW = progressBarW * (lastRunPct / 100.0f);
-	progressFill->setTextureRect(CCRect(0, 0, progressFillW, progressFill->getContentSize().height));
+	float progressBarW = progressFill->getTextureRect().size.width;
+	progressFill->setTextureRect(CCRect(0, 0,
+		MIN(progressBarW, PLAY_LAYER->getLastRunPercent() / 100.0f * progressBarW),
+		progressFill->getTextureRect().size.height));
 
 	CCLabelBMFont* pctLabel = CCLabelBMFont::create(CCString::createWithFormat("%i%%", PLAY_LAYER->getLastRunPercent())->getCString(), "bigFont.fnt");
 	m_internalLayer->addChild(pctLabel, 4);
@@ -121,13 +129,14 @@ void RetryLevelLayer::showLayer(bool instantShow)
 		this->setOpacity(100);
 		this->enterAnimFinished();
 	}
-
-	m_internalLayer->setScale(0.1f);
-	CCEaseElasticOut* action = CCEaseElasticOut::create(CCScaleTo::create(0.5f, 1.0f), 0.6f);
-	CCCallFunc* callback = CCCallFunc::create(this, callfunc_selector(RetryLevelLayer::enterAnimFinished));
-	m_internalLayer->runAction(CCSequence::create(action, callback, nullptr));
-	this->setOpacity(0);
-	this->runAction(CCFadeTo::create(0.5f, 100));
+	else {
+		m_internalLayer->setScale(0.1f);
+		CCEaseElasticOut* action = CCEaseElasticOut::create(CCScaleTo::create(0.5f, 1.0f), 0.6f);
+		CCCallFunc* callback = CCCallFunc::create(this, callfunc_selector(RetryLevelLayer::enterAnimFinished));
+		m_internalLayer->runAction(CCSequence::create(action, callback, nullptr));
+		this->setOpacity(0);
+		this->runAction(CCFadeTo::create(0.5f, 100));
+	}
 }
 
 void RetryLevelLayer::keyBackClicked()
@@ -144,8 +153,18 @@ void RetryLevelLayer::onReplay(CCObject* sender)
 void RetryLevelLayer::onMenu(CCObject* sender)
 {
 	PLAY_LAYER->onQuit();
-	this->hideLayer(false);
+	this->exitLayer(nullptr);
 	GameSoundManager::sharedManager()->playEffect("quitSound_01.ogg", 1.0f, 0.0f, 0.7f);
 }
 
 void RetryLevelLayer::onEveryplay(CCObject* sender) {}
+
+char const* RetryLevelLayer::getEndText()
+{
+	switch (rand() % 5) {
+	case 2: return "Good Job!";
+	case 3: return "Well Done!";
+	case 4: return "Impressive!";
+	default: return "Awesome!";
+	}
+}

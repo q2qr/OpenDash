@@ -6,12 +6,15 @@
 
 class RetryLevelLayer : public GJDropDownLayer {
 public:
+	RetryLevelLayer() : m_buttonMenu(nullptr) {}
+
 	static RetryLevelLayer* create();
 	void customSetup();
 	void setupLastProgress();
 	void enterAnimFinished();
 	void showLayer(bool instantShow);
 	void keyBackClicked();
+	char const* getEndText();
 
 	void onMenu(cocos2d::CCObject* sender);
 	void onReplay(cocos2d::CCObject* sender);

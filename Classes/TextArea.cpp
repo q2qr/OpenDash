@@ -84,7 +84,9 @@ void TextArea::setString(char const* text)
 
 	this->setTextureRect(CCRect(0.0f, 0.0f, (float)m_textWidth, (float)m_textHeight));
 	this->addChild(m_label, 1);
-	m_label->setPosition(ccp(roundf((float)m_textWidth * m_align.x), roundf((float)m_textHeight) * m_align.y));
+	// @0x17ec51: the binary builds CCPoint(roundf(w*align.x), roundf(h)*align.y) but never uses it;
+	// the label is placed at m_textPosition (MultilineBitmapFont::getTextPos = (x, textHeight)).
+	m_label->setPosition(m_textPosition);
 }
 
 void TextArea::hideAll()

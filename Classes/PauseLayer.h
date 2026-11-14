@@ -27,6 +27,7 @@ public:
 	void onResume(cocos2d::CCObject* sender);
 
 	void keyBackClicked();
+	void tryShowBanner(float dt);
 };
 
 #endif /* defined(__PAUSE_LAYER_H__) */

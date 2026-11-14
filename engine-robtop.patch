@@ -1,15 +1,210 @@
 diff --git a/cocos2dx/Android.mk b/cocos2dx/Android.mk
-index 76da77b..5c07e53 100644
+index 76da77b..9fb976f 100644
 --- a/cocos2dx/Android.mk
 +++ b/cocos2dx/Android.mk
-@@ -141,6 +141,7 @@ tilemap_parallax_nodes/CCTileMapAtlas.cpp \
+@@ -141,6 +141,8 @@ tilemap_parallax_nodes/CCTileMapAtlas.cpp \
  touch_dispatcher/CCTouchDispatcher.cpp \
  touch_dispatcher/CCTouchHandler.cpp \
  touch_dispatcher/CCTouch.cpp \
 +robtop/content/CCContentManager.cpp \
++robtop/lightning/CCLightning.cpp \
  robtop/xml/pugixml.cpp \
  robtop/xml/DS_Dictionary.cpp
  
+diff --git a/cocos2dx/CCDirector.cpp b/cocos2dx/CCDirector.cpp
+index b02e274..489411a 100644
+--- a/cocos2dx/CCDirector.cpp
++++ b/cocos2dx/CCDirector.cpp
+@@ -143,6 +143,11 @@ bool CCDirector::init(void)
+     m_pobOpenGLView = NULL;
+ 
+     m_fContentScaleFactor = 1.0f;
++    m_fImageScaleFactor = 1.0f;
++
++    // the 1.71 binary never initializes the scene delegate (it relies on zeroed memory);
++    // cleared here so willSwitchToScene can't read garbage before LoadingLayer sets it
++    m_pSceneDelegate = NULL;
+ 
+     // scheduler
+     m_pScheduler = new CCScheduler();
+@@ -456,10 +461,7 @@ void CCDirector::setProjection(ccDirectorProjection kProjection)
+ void CCDirector::purgeCachedData(void)
+ {
+     CCLabelBMFont::purgeCachedData();
+-    if (s_SharedDirector->getOpenGLView())
+-    {
+-        CCTextureCache::sharedTextureCache()->removeUnusedTextures();
+-    }
++    // RobTop removed the removeUnusedTextures() call here (1.71 @0x296f10)
+     CCFileUtils::sharedFileUtils()->purgeCachedEntries();
+ }
+ 
+@@ -616,6 +618,20 @@ void CCDirector::replaceScene(CCScene *pScene)
+     m_pobScenesStack->replaceObjectAtIndex(index - 1, pScene);
+ 
+     m_pNextScene = pScene;
++
++    // RobTop: transitions notify the delegate themselves in CCTransitionScene::hideOutShowIn
++    if (!dynamic_cast<CCTransitionScene*>(pScene))
++    {
++        willSwitchToScene(pScene);
++    }
++}
++
++void CCDirector::willSwitchToScene(CCScene *pScene)
++{
++    if (m_pSceneDelegate)
++    {
++        m_pSceneDelegate->willSwitchToScene(pScene);
++    }
+ }
+ 
+ void CCDirector::pushScene(CCScene *pScene)
+@@ -990,6 +1006,16 @@ void CCDirector::setContentScaleFactor(float scaleFactor)
+     }
+ }
+ 
++void CCDirector::setImageScaleFactor(float scaleFactor)
++{
++    m_fImageScaleFactor = scaleFactor;
++}
++
++float CCDirector::getImageScaleFactor(void)
++{
++    return m_fImageScaleFactor;
++}
++
+ float CCDirector::getScreenScaleFactor()
+ {
+ 	return m_fScreenScaleFactor;
+diff --git a/cocos2dx/CCDirector.h b/cocos2dx/CCDirector.h
+index 61ca690..04a1097 100644
+--- a/cocos2dx/CCDirector.h
++++ b/cocos2dx/CCDirector.h
+@@ -74,6 +74,13 @@ class CCTouchDispatcher;
+ class CCKeypadDispatcher;
+ class CCAccelerometer;
+ 
++/** RobTop: notified by the director right before it switches to a new scene. */
++class CC_DLL CCSceneDelegate
++{
++public:
++    virtual void willSwitchToScene(CCScene* pScene) {}
++};
++
+ /**
+ @brief Class that creates and handle the main Window and manages how
+ and when to execute the Scenes.
+@@ -260,6 +267,9 @@ public:
+      */
+     void replaceScene(CCScene *pScene);
+ 
++    /** RobTop: forwards to the scene delegate (called by replaceScene and CCTransitionScene::hideOutShowIn). */
++    void willSwitchToScene(CCScene *pScene);
++
+     /** Ends the execution, releases the running scene.
+      It doesn't remove the OpenGL view from its parent. You have to do it manually.
+      */
+@@ -325,6 +335,10 @@ public:
+     */
+     void setContentScaleFactor(float scaleFactor);
+     float getContentScaleFactor(void);
++
++    /* RobTop */
++    void setImageScaleFactor(float scaleFactor);
++    float getImageScaleFactor(void);
+     
+ 	/* screen scaling */
+ 	float getScreenScaleFactor();
+@@ -375,6 +389,10 @@ public:
+ 
+     /* delta time since last tick to main loop */
+ 	CC_PROPERTY_READONLY(float, m_fDeltaTime, DeltaTime);
++
++    /* RobTop: scene delegate (vtable slots after getDeltaTime, member stored at the end of the class) */
++    virtual CCSceneDelegate* getSceneDelegate(void) const { return m_pSceneDelegate; }
++    virtual void setSceneDelegate(CCSceneDelegate* pDelegate) { m_pSceneDelegate = pDelegate; }
+ 	
+ public:
+     /** returns a shared instance of the director 
+@@ -451,6 +469,9 @@ protected:
+     /* content scale factor */
+     float    m_fContentScaleFactor;
+ 
++    /* RobTop: image scale factor */
++    float    m_fImageScaleFactor;
++
+     /* store the fps string */
+     char *m_pszFPS;
+ 
+@@ -459,6 +480,9 @@ protected:
+ 
+     /* Projection protocol delegate */
+     CCDirectorDelegate *m_pProjectionDelegate;
++
++    /* RobTop: scene delegate */
++    CCSceneDelegate *m_pSceneDelegate;
+     
+     // CCEGLViewProtocol will recreate stats labels to fit visible rect
+     friend class CCEGLViewProtocol;
+diff --git a/cocos2dx/actions/CCAction.cpp b/cocos2dx/actions/CCAction.cpp
+index a0e5f7b..671dd3e 100644
+--- a/cocos2dx/actions/CCAction.cpp
++++ b/cocos2dx/actions/CCAction.cpp
+@@ -27,6 +27,7 @@ THE SOFTWARE.
+ #include "CCAction.h"
+ #include "CCActionInterval.h"
+ #include "base_nodes/CCNode.h"
++#include "sprite_nodes/CCSprite.h"
+ #include "support/CCPointExtension.h"
+ #include "CCDirector.h"
+ #include "cocoa/CCZone.h"
+@@ -239,6 +240,7 @@ bool CCFollow::initWithTarget(CCNode *pFollowedNode, const CCRect& rect/* = CCRe
+     }
+     
+     m_bBoundaryFullyCovered = false;
++    m_bLockedMode = false;
+ 
+     CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+     m_obFullScreenSize = CCPointMake(winSize.width, winSize.height);
+@@ -308,6 +310,14 @@ void CCFollow::step(float dt)
+         m_pTarget->setPosition(ccp(clampf(tempPos.x, m_fLeftBoundary, m_fRightBoundary), 
+                                    clampf(tempPos.y, m_fBottomBoundary, m_fTopBoundary)));
+     }
++    else if (m_bLockedMode)
++    {
++        // RobTop: locked mode mirrors the followed node (both are treated as sprites for the flip)
++        m_pTarget->setPosition(m_pobFollowedNode->getPosition());
++        m_pTarget->setRotation(m_pobFollowedNode->getRotation());
++        ((CCSprite*)m_pTarget)->setFlipX(((CCSprite*)m_pobFollowedNode)->isFlipX());
++        ((CCSprite*)m_pTarget)->setFlipY(((CCSprite*)m_pobFollowedNode)->isFlipY());
++    }
+     else
+     {
+         m_pTarget->setPosition(ccpSub(m_obHalfScreenSize, m_pobFollowedNode->getPosition()));
+diff --git a/cocos2dx/actions/CCAction.h b/cocos2dx/actions/CCAction.h
+index 08a25a2..9cd734e 100644
+--- a/cocos2dx/actions/CCAction.h
++++ b/cocos2dx/actions/CCAction.h
+@@ -239,6 +239,7 @@ public:
+         , m_fRightBoundary(0.0)
+         , m_fTopBoundary(0.0)
+         , m_fBottomBoundary(0.0)
++        , m_bLockedMode(false)
+     {}
+     /**
+      *  @js NA
+@@ -285,6 +286,10 @@ protected:
+     float m_fRightBoundary;
+     float m_fTopBoundary;
+     float m_fBottomBoundary;
++
++    // RobTop: when set (and no boundary), the target copies the followed node's
++    // position, rotation and flipX/flipY instead of centering on it
++    CC_SYNTHESIZE(bool, m_bLockedMode, LockedMode);
+ };
+ 
+ // end of actions group
 diff --git a/cocos2dx/actions/CCActionTween.cpp b/cocos2dx/actions/CCActionTween.cpp
 index 0608e79..7b761a5 100644
 --- a/cocos2dx/actions/CCActionTween.cpp
@@ -32,8 +227,21 @@ index 0608e79..7b761a5 100644
  }
  
  CCActionInterval* CCActionTween::reverse()
+diff --git a/cocos2dx/base_nodes/CCNode.cpp b/cocos2dx/base_nodes/CCNode.cpp
+index 2a2c723..66a8ed7 100644
+--- a/cocos2dx/base_nodes/CCNode.cpp
++++ b/cocos2dx/base_nodes/CCNode.cpp
+@@ -1329,7 +1329,7 @@ void CCNode::updateTweenAction(float, char const*) {
+ }
+ 
+ void CCNode::removeMeAndCleanup() {
+-    return removeFromParent();
++    removeFromParentAndCleanup(true);
+ }
+ 
+ // CCNodeRGBA
 diff --git a/cocos2dx/cocoa/CCDictionary.cpp b/cocos2dx/cocoa/CCDictionary.cpp
-index b7f15d3..b4b960c 100644
+index b7f15d3..ff8dc17 100644
 --- a/cocos2dx/cocoa/CCDictionary.cpp
 +++ b/cocos2dx/cocoa/CCDictionary.cpp
 @@ -89,7 +89,7 @@ unsigned int CCDictionary::count()
@@ -45,6 +253,32 @@ index b7f15d3..b4b960c 100644
  
      CCArray* pArray = CCArray::createWithCapacity(iKeyCount);
  
+@@ -197,6 +197,11 @@ const CCString* CCDictionary::valueForKey(const std::string& key)
+     return pStr;
+ }
+ 
++const char* CCDictionary::charForKey(const std::string& key)
++{
++    return valueForKey(key)->getCString();
++}
++
+ const CCString* CCDictionary::valueForKey(intptr_t key)
+ {
+     CCString* pStr = dynamic_cast<CCString*>(objectForKey(key));
+diff --git a/cocos2dx/cocoa/CCDictionary.h b/cocos2dx/cocoa/CCDictionary.h
+index c86ae64..c6bbb23 100644
+--- a/cocos2dx/cocoa/CCDictionary.h
++++ b/cocos2dx/cocoa/CCDictionary.h
+@@ -246,6 +246,9 @@ public:
+      *  @see valueForKey(intptr_t)
+      */
+     const CCString* valueForKey(const std::string& key);
++
++    /** RobTop: valueForKey(key)->getCString() */
++    const char* charForKey(const std::string& key);
+     
+     /** Get the value according to the specified integer key.
+      *
 diff --git a/cocos2dx/cocoa/CCObject.cpp b/cocos2dx/cocoa/CCObject.cpp
 index 156a255..a1c3941 100644
 --- a/cocos2dx/cocoa/CCObject.cpp
@@ -76,13 +310,44 @@ index c932b96..1f7db45 100644
  };
  
 diff --git a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp b/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
-index 2d27ce0..74fe165 100644
+index 2d27ce0..7839c0d 100644
 --- a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
 +++ b/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
-@@ -378,6 +378,42 @@ void ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned in
+@@ -192,6 +192,29 @@ void ccDrawPoints( const CCPoint *points, unsigned int numberOfPoints )
      CC_INCREMENT_GL_DRAWS(1);
  }
  
++// RobTop addition, decompiled from GD 1.71 (@0x298ed0): ccDrawPoints drawn as GL_LINES
++void ccDrawLines( const CCPoint *points, unsigned int numberOfPoints )
++{
++    lazy_init();
++
++    ccGLEnableVertexAttribs( kCCVertexAttribFlag_Position );
++    s_pShader->use();
++    s_pShader->setUniformsForBuiltins();
++    s_pShader->setUniformLocationWith4fv(s_nColorLocation, (GLfloat*) &s_tColor.r, 1);
++    s_pShader->setUniformLocationWith1f(s_nPointSizeLocation, s_fPointSize);
++
++    // allocated and freed without being used, as in the binary
++    ccVertex2F* newPoints = new ccVertex2F[numberOfPoints];
++
++    glVertexAttribPointer(kCCVertexAttrib_Position, 2, GL_FLOAT, GL_FALSE, 0, points);
++
++    glDrawArrays(GL_LINES, 0, (GLsizei) numberOfPoints);
++
++    CC_SAFE_DELETE_ARRAY(newPoints);
++
++    CC_INCREMENT_GL_DRAWS(1);
++}
++
+ 
+ void ccDrawLine( const CCPoint& origin, const CCPoint& destination )
+ {
+@@ -378,7 +401,43 @@ void ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned in
+     CC_INCREMENT_GL_DRAWS(1);
+ }
+ 
+-void CC_DLL ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter)
 +// RobTop addition, decompiled from GD 1.71 (@0x299740)
 +void ccDrawFilledCircle( const CCPoint& center, float radius, float angle, unsigned int segments)
 +{
@@ -119,14 +384,24 @@ index 2d27ce0..74fe165 100644
 +    CC_INCREMENT_GL_DRAWS(1);
 +}
 +
- void CC_DLL ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter)
++void ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter)
  {
      ccDrawCircle(center, radius, angle, segments, drawLineToCenter, 1.0f, 1.0f);
+ }
 diff --git a/cocos2dx/draw_nodes/CCDrawingPrimitives.h b/cocos2dx/draw_nodes/CCDrawingPrimitives.h
-index cb667d3..5f1ca95 100644
+index cb667d3..725c866 100644
 --- a/cocos2dx/draw_nodes/CCDrawingPrimitives.h
 +++ b/cocos2dx/draw_nodes/CCDrawingPrimitives.h
-@@ -112,6 +112,8 @@ void CC_DLL ccDrawSolidPoly( const CCPoint *poli, unsigned int numberOfPoints, c
+@@ -88,6 +88,8 @@ void CC_DLL ccDrawPoint( const CCPoint& point );
+  @since v0.7.2
+  */
+ void CC_DLL ccDrawPoints( const CCPoint *points, unsigned int numberOfPoints );
++/** draws an array of points as GL_LINES pairs (RobTop addition, GD 1.71 @0x298ed0) */
++void CC_DLL ccDrawLines( const CCPoint *points, unsigned int numberOfPoints );
+ 
+ /** draws a line given the origin and destination point measured in points */
+ void CC_DLL ccDrawLine( const CCPoint& origin, const CCPoint& destination );
+@@ -112,6 +114,8 @@ void CC_DLL ccDrawSolidPoly( const CCPoint *poli, unsigned int numberOfPoints, c
  /** draws a circle given the center, radius and number of segments. */
  void CC_DLL ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter, float scaleX, float scaleY);
  void CC_DLL ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter);
@@ -136,14 +411,15 @@ index cb667d3..5f1ca95 100644
  /** draws a quad bezier path
   @warning This function could be pretty slow. Use it only for debugging purposes.
 diff --git a/cocos2dx/include/cocos2d.h b/cocos2dx/include/cocos2d.h
-index 6842777..68a4e7e 100644
+index 6842777..7be8785 100644
 --- a/cocos2dx/include/cocos2d.h
 +++ b/cocos2dx/include/cocos2d.h
-@@ -302,6 +302,7 @@ THE SOFTWARE.
+@@ -302,6 +302,8 @@ THE SOFTWARE.
  
  // DS_Dictionary
  #include "../robtop/xml/DS_Dictionary.h"
 +#include "../robtop/content/CCContentManager.h"
++#include "../robtop/lightning/CCLightning.h"
  
  NS_CC_BEGIN
  
@@ -180,6 +456,41 @@ index d2ccb71..4fda0d7 100644
                  pDelegate->keyMenuClicked();
                  break;
              default:
+diff --git a/cocos2dx/label_nodes/CCLabelAtlas.cpp b/cocos2dx/label_nodes/CCLabelAtlas.cpp
+index 9d1c789..13628a6 100644
+--- a/cocos2dx/label_nodes/CCLabelAtlas.cpp
++++ b/cocos2dx/label_nodes/CCLabelAtlas.cpp
+@@ -36,6 +36,7 @@ THE SOFTWARE.
+ #include "support/TransformUtils.h"
+ #include "cocoa/CCInteger.h"
+ #include "platform/CCFileUtils.h"
++#include "robtop/content/CCContentManager.h"
+ // external
+ #include "kazmath/GL/matrix.h"
+ 
+@@ -95,7 +96,8 @@ bool CCLabelAtlas::initWithString(const char *theString, const char *fntFile)
+ {
+   std::string pathStr = CCFileUtils::sharedFileUtils()->fullPathForFilename(fntFile);
+   std::string relPathStr = pathStr.substr(0, pathStr.find_last_of("/"))+"/";
+-  CCDictionary *dict = CCDictionary::createWithContentsOfFile(pathStr.c_str());
++  // RobTop (0x2a5168): the dictionary comes from CCContentManager's cache, keyed by the raw fntFile
++  CCDictionary *dict = CCContentManager::sharedManager()->addDict(fntFile, false);
+   
+   CCAssert(((CCString*)dict->objectForKey("version"))->intValue() == 1, "Unsupported version. Upgrade cocos2d version");
+     
+diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp b/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp
+index 9d7d8cd..286456c 100644
+--- a/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp
++++ b/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp
+@@ -153,6 +153,8 @@ void CCTransitionScene::hideOutShowIn()
+ {
+     m_pInScene->setVisible(true);
+     m_pOutScene->setVisible(false);
++    // RobTop: notify the director's scene delegate (0x2b28d0)
++    CCDirector::sharedDirector()->willSwitchToScene(m_pInScene);
+ }
+ 
+ 
 diff --git a/cocos2dx/misc_nodes/CCMotionStreak.cpp b/cocos2dx/misc_nodes/CCMotionStreak.cpp
 index 66a475a..45723f2 100644
 --- a/cocos2dx/misc_nodes/CCMotionStreak.cpp
@@ -293,7 +604,7 @@ index 076c3cc..e86e6ac 100644
  
  // end of misc_nodes group
 diff --git a/cocos2dx/particle_nodes/CCParticleSystem.cpp b/cocos2dx/particle_nodes/CCParticleSystem.cpp
-index 52ebfc1..bca366b 100644
+index 52ebfc1..ba915d0 100644
 --- a/cocos2dx/particle_nodes/CCParticleSystem.cpp
 +++ b/cocos2dx/particle_nodes/CCParticleSystem.cpp
 @@ -42,6 +42,7 @@ THE SOFTWARE.
@@ -336,35 +647,125 @@ index 52ebfc1..bca366b 100644
  }
  
  bool CCParticleSystem::initWithDictionary(CCDictionary *dictionary)
+@@ -559,7 +550,6 @@ void CCParticleSystem::initParticle(tCCParticle* particle)
+     {
+         // Set the default diameter of the particle from the source position
+         float startRadius = modeB.startRadius + modeB.startRadiusVar * CCRANDOM_MINUS1_1();
+-        float endRadius = modeB.endRadius + modeB.endRadiusVar * CCRANDOM_MINUS1_1();
+ 
+         particle->modeB.radius = startRadius;
+ 
+@@ -569,6 +559,8 @@ void CCParticleSystem::initParticle(tCCParticle* particle)
+         }
+         else
+         {
++            // RobTop: the end radius is only rolled when it is used (0x2c7576)
++            float endRadius = modeB.endRadius + modeB.endRadiusVar * CCRANDOM_MINUS1_1();
+             particle->modeB.deltaRadius = (endRadius - startRadius) / particle->timeToLive;
+         }
+ 
+diff --git a/cocos2dx/platform/CCFileUtils.cpp b/cocos2dx/platform/CCFileUtils.cpp
+index da096ef..ce507ed 100644
+--- a/cocos2dx/platform/CCFileUtils.cpp
++++ b/cocos2dx/platform/CCFileUtils.cpp
+@@ -600,21 +600,32 @@ bool CCFileUtils::shouldUseHD()
+ 	return director->getContentScaleFactor() == 2.0f;
+ }
+ 
+-static std::string addSuffix(const std::string& path, const std::string& suffix)
++std::string CCFileUtils::addSuffix(std::string path, std::string suffix)
+ {
+-	size_t slashPos = path.rfind('/');
+-	size_t dotPos = path.rfind('.');
++	if (path.find(suffix) != std::string::npos)
++		return path;
+ 
+-	if (dotPos == std::string::npos || (slashPos != std::string::npos && dotPos < slashPos))
+-		return path + suffix;
++	std::string ret = path;
++	size_t slashPos = ret.rfind("/");
++	size_t dotPos = ret.rfind(".");
+ 
+-	return path.substr(0, dotPos) + suffix + path.substr(dotPos);
++	if (dotPos != std::string::npos && (slashPos == std::string::npos || slashPos < dotPos))
++		ret.insert(dotPos, suffix);
++	else
++		ret.append(suffix);
++
++	return ret;
+ }
+ 
+ std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
+ {
+ 	CCAssert(pszFileName != NULL, "CCFileUtils: Invalid path");
+ 
++	if (pszFileName[0] == '\0')
++	{
++		return pszFileName;
++	}
++
+ 	if (isAbsolutePath(pszFileName))
+ 	{
+ 		return pszFileName;
+diff --git a/cocos2dx/platform/CCFileUtils.h b/cocos2dx/platform/CCFileUtils.h
+index 5d4ef1d..4c79ad2 100644
+--- a/cocos2dx/platform/CCFileUtils.h
++++ b/cocos2dx/platform/CCFileUtils.h
+@@ -353,6 +353,13 @@ protected:
+      *          If the original filename wasn't in the dictionary, it will return the original filename.
+      */
+     virtual std::string getNewFilename(const char* pszFileName);
++
++    // ROBTOP ADDITION: true when the content scale factor is 2 (load "-hd" assets)
++    virtual bool shouldUseHD();
++
++    // ROBTOP ADDITION: inserts suffix before the extension of path (appends if there is none);
++    // returns path unchanged if it already contains suffix
++    virtual std::string addSuffix(std::string path, std::string suffix);
+     
+     /**
+      *  Gets full path for filename, resolution directory and search path.
+@@ -435,8 +442,6 @@ protected:
+      */
+     static CCFileUtils* s_sharedFileUtils;
+     
+-	// ROBTOP ADDITION
+-	bool shouldUseHD();
+ };
+ 
+ // end of platform group
 diff --git a/cocos2dx/proj.linux/Makefile b/cocos2dx/proj.linux/Makefile
-index 7e2e870..fede88a 100644
+index 7e2e870..3664a70 100644
 --- a/cocos2dx/proj.linux/Makefile
 +++ b/cocos2dx/proj.linux/Makefile
-@@ -113,6 +113,7 @@ SOURCES = ../actions/CCAction.cpp \
+@@ -113,6 +113,8 @@ SOURCES = ../actions/CCAction.cpp \
  ../touch_dispatcher/CCTouchDispatcher.cpp \
  ../touch_dispatcher/CCTouchHandler.cpp \
  ../touch_dispatcher/CCTouch.cpp \
 +../robtop/content/CCContentManager.cpp \
++../robtop/lightning/CCLightning.cpp \
  ../robtop/xml/pugixml.cpp \
  ../robtop/xml/DS_Dictionary.cpp \
  ../shaders/CCGLProgram.cpp \
 diff --git a/cocos2dx/proj.win32/cocos2d.vcxproj b/cocos2dx/proj.win32/cocos2d.vcxproj
-index 5d19156..c17307a 100644
+index 5d19156..c25886c 100644
 --- a/cocos2dx/proj.win32/cocos2d.vcxproj
 +++ b/cocos2dx/proj.win32/cocos2d.vcxproj
-@@ -206,6 +206,7 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
+@@ -206,6 +206,8 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
      <ClCompile Include="..\platform\win32\CCFileUtilsWin32.cpp" />
      <ClCompile Include="..\platform\win32\CCImage.cpp" />
      <ClCompile Include="..\platform\win32\CCStdC.cpp" />
 +    <ClCompile Include="..\robtop\content\CCContentManager.cpp" />
++    <ClCompile Include="..\robtop\lightning\CCLightning.cpp" />
      <ClCompile Include="..\robtop\xml\DS_Dictionary.cpp" />
      <ClCompile Include="..\robtop\xml\pugixml.cpp" />
      <ClCompile Include="..\shaders\CCGLProgram.cpp" />
-@@ -353,6 +354,7 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
+@@ -353,6 +355,8 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
      <ClInclude Include="..\platform\win32\CCPlatformDefine.h" />
      <ClInclude Include="..\platform\win32\CCStdC.h" />
      <ClInclude Include="..\robtop\Hekkus\include\include\Array.h" />
 +    <ClInclude Include="..\robtop\content\CCContentManager.h" />
++    <ClInclude Include="..\robtop\lightning\CCLightning.h" />
      <ClInclude Include="..\robtop\xml\DS_Dictionary.h" />
      <ClInclude Include="..\robtop\xml\DS_Dictionary_Extra.h" />
      <ClInclude Include="..\robtop\xml\pugiconfig.hpp" />
@@ -455,6 +856,302 @@ index 0000000..82253a9
 +};
 +
 +#endif
+diff --git a/cocos2dx/robtop/lightning/CCLightning.cpp b/cocos2dx/robtop/lightning/CCLightning.cpp
+new file mode 100644
+index 0000000..e1905e7
+--- /dev/null
++++ b/cocos2dx/robtop/lightning/CCLightning.cpp
+@@ -0,0 +1,212 @@
++#include "CCLightning.h"
++#include "draw_nodes/CCDrawingPrimitives.h"
++#include "actions/CCActionInstant.h"
++#include "actions/CCActionInterval.h"
++#include "CCGL.h"
++#include <stdlib.h>
++
++USING_NS_CC;
++
++// free functions in the global namespace, as in the binary
++// 0x167ba0
++int getNextRandom(unsigned long* seed)
++{
++    *seed = *seed * 1103515245 + 12345;
++    return (*seed >> 16) & 0x7fff;
++}
++
++// 0x167bc0: recursive midpoint displacement; appends line segments to vertices
++CCPoint drawLightning(CCPoint pt1, CCPoint pt2, int displace, int minDisplace, unsigned long randSeed, CCPoint* vertices, unsigned int* numVertices)
++{
++    CCPoint mid = (pt1 + pt2) * 0.5f;
++
++    if (displace < minDisplace)
++    {
++        vertices[*numVertices] = pt1;
++        vertices[*numVertices + 1] = pt2;
++        *numVertices += 2;
++    }
++    else
++    {
++        mid.x += (getNextRandom(&randSeed) % 101 / 100.0 - 0.5) * displace;
++        mid.y += (getNextRandom(&randSeed) % 101 / 100.0 - 0.5) * displace;
++
++        drawLightning(pt1, mid, displace / 2, minDisplace, randSeed, vertices, numVertices);
++        drawLightning(pt2, mid, displace / 2, minDisplace, randSeed, vertices, numVertices);
++    }
++
++    return mid;
++}
++
++NS_CC_BEGIN
++
++// 0x1680d0
++CCLightning::CCLightning()
++    : m_tStrikePoint(CCPointZero)
++    , m_tStrikePoint2(CCPointZero)
++    , m_bSplit(false)
++    , m_nDisplacement(0)
++    , m_nMinDisplacement(0)
++    , m_lSeed(0)
++    , m_fLineWidth(2.0f)
++    , m_bAutoRemoveOnFinish(false)
++    , m_fFadeTime(0.5f)
++    , m_pPoints(NULL)
++    , m_uNumPoints(0)
++    , m_cDisplayedOpacity(0)
++    , m_cOpacity(0)
++    , m_bCascadeColorEnabled(false)
++    , m_bCascadeOpacityEnabled(false)
++    , m_bOpacityModifyRGB(false)
++{
++    // the binary leaves m_bBlendMode and both colors to initWithStrikePoint
++}
++
++// 0x167b20: the binary does not free m_pPoints here
++CCLightning::~CCLightning()
++{
++}
++
++// 0x168550
++CCLightning* CCLightning::lightningWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2)
++{
++    CCLightning* pRet = new CCLightning();
++    if (pRet && pRet->initWithStrikePoint(strikePoint, strikePoint2))
++    {
++        pRet->autorelease();
++        return pRet;
++    }
++    CC_SAFE_DELETE(pRet);
++    return NULL;
++}
++
++// 0x1684b0
++CCLightning* CCLightning::lightningWithStrikePoint(CCPoint strikePoint)
++{
++    CCLightning* pRet = new CCLightning();
++    if (pRet && pRet->initWithStrikePoint(strikePoint))
++    {
++        pRet->autorelease();
++        return pRet;
++    }
++    CC_SAFE_DELETE(pRet);
++    return NULL;
++}
++
++// 0x1682e0
++bool CCLightning::initWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2)
++{
++    m_tStrikePoint = strikePoint;
++    m_tStrikePoint2 = strikePoint2;
++    m_tColor = ccWHITE;
++    m_cOpacity = 255;
++#ifdef _WIN32
++    m_lSeed = rand(); // the binary uses lrand48(), which MSVC lacks
++#else
++    m_lSeed = lrand48();
++#endif
++    m_bSplit = false;
++    m_fFadeTime = 0.5f;
++    m_nDisplacement = 160;
++    m_nMinDisplacement = 8;
++    m_uNumPoints = 0;
++    m_pPoints = new CCPoint[200];
++    memset(m_pPoints, 0, sizeof(CCPoint) * 200);
++    m_bBlendMode = false;
++
++    strike();
++    return true;
++}
++
++// 0x168440
++bool CCLightning::initWithStrikePoint(CCPoint strikePoint)
++{
++    return initWithStrikePoint(strikePoint, CCPointZero);
++}
++
++// 0x1681e0
++void CCLightning::strike()
++{
++    runAction(CCSequence::create(
++        CCShow::create(),
++        CCFadeOut::create(m_fFadeTime),
++        CCCallFunc::create(this, callfunc_selector(CCLightning::strikeFinished)),
++        NULL));
++}
++
++// 0x168270
++void CCLightning::strikeWithSeed(unsigned long seed)
++{
++    m_lSeed = seed;
++    strike();
++}
++
++// 0x1682a0
++void CCLightning::strikeRandom()
++{
++#ifdef _WIN32
++    m_lSeed = rand(); // the binary uses lrand48(), which MSVC lacks
++#else
++    m_lSeed = lrand48();
++#endif
++    strike();
++}
++
++// 0x1679f0
++void CCLightning::strikeFinished()
++{
++    if (m_bAutoRemoveOnFinish)
++    {
++        removeMeAndCleanup();
++    }
++}
++
++// 0x167e80
++void CCLightning::draw()
++{
++    m_uNumPoints = 0;
++
++    ccDrawColor4B(m_tColor.r, m_tColor.g, m_tColor.b, m_cOpacity);
++    glLineWidth(m_fLineWidth);
++
++    if (m_bBlendMode)
++    {
++        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
++    }
++    else if (m_cOpacity != 255)
++    {
++        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++    }
++
++    CCPoint mid = drawLightning(CCPoint(0, 0), m_tStrikePoint, m_nDisplacement, m_nMinDisplacement, m_lSeed, m_pPoints, &m_uNumPoints);
++
++    if (m_bSplit)
++    {
++        drawLightning(mid, m_tStrikePoint2, m_nDisplacement / 2, m_nMinDisplacement, m_lSeed, m_pPoints, &m_uNumPoints);
++    }
++
++    ccDrawLines(m_pPoints, m_uNumPoints);
++
++    if (m_cOpacity != 255 || m_bBlendMode)
++    {
++        glBlendFunc(CC_BLEND_SRC, CC_BLEND_DST);
++    }
++}
++
++// CCRGBAProtocol (0x1677c0..0x1679d0)
++bool CCLightning::isOpacityModifyRGB() { return m_bOpacityModifyRGB; }
++void CCLightning::setOpacityModifyRGB(bool bValue) { m_bOpacityModifyRGB = bValue; }
++GLubyte CCLightning::getOpacity() { return m_cOpacity; }
++GLubyte CCLightning::getDisplayedOpacity() { return getOpacity(); }
++void CCLightning::setOpacity(GLubyte opacity) { m_cOpacity = opacity; }
++void CCLightning::updateDisplayedOpacity(GLubyte opacity) { m_cDisplayedOpacity = opacity; }
++bool CCLightning::isCascadeOpacityEnabled() { return m_bCascadeOpacityEnabled; }
++void CCLightning::setCascadeOpacityEnabled(bool cascadeOpacityEnabled) { m_bCascadeOpacityEnabled = cascadeOpacityEnabled; }
++const ccColor3B& CCLightning::getColor() { return m_tColor; }
++const ccColor3B& CCLightning::getDisplayedColor() { return m_tDisplayedColor; }
++void CCLightning::setColor(const ccColor3B& color) { m_tColor = color; }
++void CCLightning::updateDisplayedColor(const ccColor3B& color) { m_tDisplayedColor = color; }
++bool CCLightning::isCascadeColorEnabled() { return m_bCascadeColorEnabled; }
++void CCLightning::setCascadeColorEnabled(bool cascadeColorEnabled) { m_bCascadeColorEnabled = cascadeColorEnabled; }
++
++NS_CC_END
+diff --git a/cocos2dx/robtop/lightning/CCLightning.h b/cocos2dx/robtop/lightning/CCLightning.h
+new file mode 100644
+index 0000000..88c4551
+--- /dev/null
++++ b/cocos2dx/robtop/lightning/CCLightning.h
+@@ -0,0 +1,72 @@
++#ifndef __CCLIGHTNING_H__
++#define __CCLIGHTNING_H__
++
++#include "base_nodes/CCNode.h"
++#include "CCProtocols.h"
++
++NS_CC_BEGIN
++
++// RobTop engine class (GD 1.71 @0x167630..0x168606): a node that draws a jagged
++// lightning bolt from its origin to m_tStrikePoint (and optionally a split branch to
++// m_tStrikePoint2), then fades out. Used by PlayLayer::lightningFlash.
++class CC_DLL CCLightning : public CCNode, public CCRGBAProtocol
++{
++public:
++    CCLightning();
++    virtual ~CCLightning();
++
++    static CCLightning* lightningWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2);
++    static CCLightning* lightningWithStrikePoint(CCPoint strikePoint);
++
++    bool initWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2);
++    bool initWithStrikePoint(CCPoint strikePoint);
++
++    void strike();
++    void strikeWithSeed(unsigned long seed);
++    void strikeRandom();
++    void strikeFinished();
++
++    virtual void draw();
++
++    CC_SYNTHESIZE(CCPoint, m_tStrikePoint, StrikePoint);         // 0xec
++    CC_SYNTHESIZE(CCPoint, m_tStrikePoint2, StrikePoint2);       // 0xf4
++    CC_SYNTHESIZE(bool, m_bSplit, Spilt);                        // 0xfc (sic)
++    CC_SYNTHESIZE(int, m_nDisplacement, Displacement);           // 0x100
++    CC_SYNTHESIZE(int, m_nMinDisplacement, MinDisplacement);     // 0x104
++    CC_SYNTHESIZE(unsigned long, m_lSeed, Seed);                 // 0x108
++    CC_SYNTHESIZE(float, m_fLineWidth, LineWidth);               // 0x10c
++    CC_SYNTHESIZE(bool, m_bBlendMode, BlendMode);                // 0x110
++    CC_SYNTHESIZE(bool, m_bAutoRemoveOnFinish, AutoRemoveOnFinish); // 0x111
++    CC_SYNTHESIZE(float, m_fFadeTime, FadeTime);                 // 0x114
++
++    // CCRGBAProtocol
++    virtual bool isOpacityModifyRGB();
++    virtual void setOpacityModifyRGB(bool bValue);
++    virtual GLubyte getOpacity();
++    virtual GLubyte getDisplayedOpacity();
++    virtual void setOpacity(GLubyte opacity);
++    virtual void updateDisplayedOpacity(GLubyte opacity);
++    virtual bool isCascadeOpacityEnabled();
++    virtual void setCascadeOpacityEnabled(bool cascadeOpacityEnabled);
++    virtual const ccColor3B& getColor();
++    virtual const ccColor3B& getDisplayedColor();
++    virtual void setColor(const ccColor3B& color);
++    virtual void updateDisplayedColor(const ccColor3B& color);
++    virtual bool isCascadeColorEnabled();
++    virtual void setCascadeColorEnabled(bool cascadeColorEnabled);
++
++protected:
++    CCPoint* m_pPoints;             // 0x118, 200 points
++    unsigned int m_uNumPoints;      // 0x11c
++    GLubyte m_cDisplayedOpacity;    // 0x120
++    GLubyte m_cOpacity;             // 0x121
++    ccColor3B m_tDisplayedColor;    // 0x122
++    ccColor3B m_tColor;             // 0x125
++    bool m_bCascadeColorEnabled;    // 0x128
++    bool m_bCascadeOpacityEnabled;  // 0x129
++    bool m_bOpacityModifyRGB;       // 0x12a
++};
++
++NS_CC_END
++
++#endif // __CCLIGHTNING_H__
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
 index 5764c12..c611aad 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
@@ -1690,6 +2387,84 @@ index 77b4dcf..67ec81f 100644
  		// Get document element
  		xml_node document_element() const;
  	};
+diff --git a/cocos2dx/sprite_nodes/CCSprite.cpp b/cocos2dx/sprite_nodes/CCSprite.cpp
+index 1fc613b..5883bf8 100644
+--- a/cocos2dx/sprite_nodes/CCSprite.cpp
++++ b/cocos2dx/sprite_nodes/CCSprite.cpp
+@@ -543,9 +543,13 @@ void CCSprite::updateTransform(void)
+ #endif // CC_SPRITE_DEBUG_DRAW
+ }
+ 
+-void CCSprite::updateTweenAction(float, char const*)
++// RobTop addition (0x2ddf20): CCActionTween key "opacity" drives setOpacity.
++void CCSprite::updateTweenAction(float value, char const* key)
+ {
+-	// robtop addition
++	if (std::string(key) == std::string("opacity"))
++	{
++		setOpacity((GLubyte)(int)value);
++	}
+ }
+ 
+ // draw
+@@ -568,7 +572,7 @@ void CCSprite::draw(void)
+     long offset = 0;
+     setGLBufferData(&m_sQuad, 4 * kQuadSize, 0);
+ #else
+-    long offset = (long)&m_sQuad;
++    intptr_t offset = (intptr_t)&m_sQuad;
+ #endif // EMSCRIPTEN
+ 
+     // vertex
+diff --git a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp b/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
+index de55c8f..f88e0ed 100644
+--- a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
++++ b/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
+@@ -37,6 +37,7 @@ THE SOFTWARE.
+ #include "cocoa/CCString.h"
+ #include "cocoa/CCArray.h"
+ #include "cocoa/CCDictionary.h"
++#include "robtop/content/CCContentManager.h"
+ #include <vector>
+ 
+ using namespace std;
+@@ -203,12 +204,10 @@ void CCSpriteFrameCache::addSpriteFramesWithDictionary(CCDictionary* dictionary,
+ 
+ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist, CCTexture2D *pobTexture)
+ {
+-    std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszPlist);
+-    CCDictionary *dict = CCDictionary::createWithContentsOfFileThreadSafe(fullPath.c_str());
++    // RobTop: the plist comes from CCContentManager's cache and is not released here (0x2e27d0)
++    CCDictionary *dict = CCContentManager::sharedManager()->addDict(pszPlist, false);
+ 
+     addSpriteFramesWithDictionary(dict, pobTexture);
+-
+-    dict->release();
+ }
+ 
+ void CCSpriteFrameCache::addSpriteFramesWithFile(const char* plist, const char* textureFileName)
+@@ -232,8 +231,9 @@ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist)
+ 
+     if (m_pLoadedFileNames->find(pszPlist) == m_pLoadedFileNames->end())
+     {
+-        std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszPlist);
+-        CCDictionary *dict = CCDictionary::createWithContentsOfFileThreadSafe(fullPath.c_str());
++        // RobTop: load through CCContentManager instead of fullPathForFilename +
++        // createWithContentsOfFileThreadSafe (0x2e36da); the dict is still released below.
++        CCDictionary *dict = CCContentManager::sharedManager()->addDict(pszPlist, false);
+ 
+         string texturePath("");
+ 
+@@ -276,6 +276,9 @@ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist)
+             CCLOG("cocos2d: CCSpriteFrameCache: Couldn't load texture");
+         }
+ 
++        // 0x2e396b: the binary releases the dict even though CCContentManager caches it (it is the
++        // create()d dict the cache retained once), leaving a dangling cache entry. Harmless in practice:
++        // m_pLoadedFileNames stops the same plist being re-added and nothing clears the cache.
+         dict->release();
+     }
+ 
 diff --git a/cocos2dx/text_input_node/CCTextFieldTTF.cpp b/cocos2dx/text_input_node/CCTextFieldTTF.cpp
 index 8213937..03dcb6a 100644
 --- a/cocos2dx/text_input_node/CCTextFieldTTF.cpp

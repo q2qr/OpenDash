@@ -47,7 +47,7 @@ void PauseLayer::customSetup()
 
 	if (PLAY_LAYER->getLevel()->getLevelType() == GJLevelType::LocalLevel) {
 		CCSprite* editBtn = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
-		editBtn->setScale(menuBtn->getContentSize().width / editBtn->getContentSize().height);
+		editBtn->setScale(menuBtn->getContentSize().width / editBtn->getContentSize().width);
 		CCMenuItemSpriteExtra* editExtra = CCMenuItemSpriteExtra::create(editBtn, NULL, this, menu_selector(PauseLayer::onEdit));
 		mainButtonMenu->addChild(editExtra);
 	}
@@ -134,8 +134,7 @@ void PauseLayer::createToggleButton(std::string text, SEL_MenuHandler callback, 
 	if (label->getContentSize().width > 110.0f)
 		label->setScale(110.0f / label->getContentSize().width);
 
-	if (label->getScale() > 0.5f)
-		label->setScale(0.5f);
+	label->setScale(MIN(label->getScale(), 0.5f));
 }
 
 void PauseLayer::setupProgressBars()
@@ -144,28 +143,25 @@ void PauseLayer::setupProgressBars()
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	CCSprite* normalBarBG = CCSprite::create("GJ_progressBar_001.png");
-	normalBarBG->setColor(ccc3(0, 0, 0)); // robtop could've used the ccBLACK macro here but didn't...
+	normalBarBG->setColor(ccc3(0, 0, 0));
 	normalBarBG->setOpacity(125);
 	normalBarBG->setScale(1.0f);
 	this->addChild(normalBarBG, 3);
 	normalBarBG->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 80.0f));
 
 	CCSprite* normalBarFill = CCSprite::create("GJ_progressBar_001.png");
-	normalBarFill->setColor(ccGREEN); // 0x64FF00 -> close to lime; actual RGB from floats: ~(0x64, 0xFF, 0x76) green tint
-	normalBarFill->setAnchorPoint(ccp(0.0f, 0.5f));
-
-	// fill width is clipped per normal-mode percent
-	// positioned slightly inset from left edge
-	float fillInset = normalBarBG->getContentSize().width - (normalBarBG->getContentSize().width * 0.992f);
-	normalBarFill->setPosition(ccp(fillInset * 0.5f, normalBarBG->getContentSize().height * 0.5f));
+	normalBarFill->setScaleX(0.992f);
+	normalBarFill->setScaleY(0.86f);
+	normalBarFill->setColor(ccGREEN);
+	float fillInset = normalBarFill->getTextureRect().size.width - normalBarFill->getTextureRect().size.width * 0.992f;
 	normalBarBG->addChild(normalBarFill, 1);
+	normalBarFill->setAnchorPoint(ccp(0.0f, 0.5f));
+	normalBarFill->setPosition(ccp(fillInset * 0.5f, normalBarBG->getContentSize().height * 0.5f));
 
-	int normalPercent = level->getNormalPercent(); // vtable +620
-	float normalBarW = normalBarFill->getContentSize().width;
-	float normalFillW = normalBarW * (normalPercent / 100.0f);
-	if (normalFillW < normalBarW)
-		normalFillW = normalBarW * (normalPercent / 100.0f);
-	normalBarFill->setTextureRect(CCRect(0, 0, normalFillW, normalBarFill->getContentSize().height));
+	float normalBarW = normalBarFill->getTextureRect().size.width;
+	normalBarFill->setTextureRect(CCRect(0, 0,
+		MIN(normalBarW, level->getNormalPercent() / 100.0f * normalBarW),
+		normalBarFill->getTextureRect().size.height));
 
 	CCSprite* practiceBarBG = CCSprite::create("GJ_progressBar_001.png");
 	practiceBarBG->setColor(ccc3(0, 0, 0));
@@ -175,17 +171,17 @@ void PauseLayer::setupProgressBars()
 	practiceBarBG->setPosition(ccpAdd(normalBarBG->getPosition(), ccp(0.0f, -50.0f)));
 
 	CCSprite* practiceBarFill = CCSprite::create("GJ_progressBar_001.png");
-	practiceBarFill->setColor(ccc3(0, 255, 255)); // cyan
-	practiceBarFill->setAnchorPoint(ccp(0.0f, 0.5f));
-	practiceBarFill->setPosition(normalBarFill->getPosition()); // same local offset
+	practiceBarFill->setScaleX(0.992f);
+	practiceBarFill->setScaleY(0.86f);
+	practiceBarFill->setColor(ccc3(0, 255, 255));
 	practiceBarBG->addChild(practiceBarFill, 1);
+	practiceBarFill->setAnchorPoint(ccp(0.0f, 0.5f));
+	practiceBarFill->setPosition(normalBarFill->getPosition());
 
-	int practicePercent = level->getPracticePercent(); // vtable +628
-	float practiceBarW = practiceBarFill->getContentSize().width;
-	float practiceFillW = practiceBarW * (practicePercent / 100.0f);
-	if (practiceFillW < practiceBarW)
-		practiceFillW = practiceBarW * (practicePercent / 100.0f);
-	practiceBarFill->setTextureRect(CCRect(0, 0, practiceFillW, practiceBarFill->getContentSize().height));
+	float practiceBarW = practiceBarFill->getTextureRect().size.width;
+	practiceBarFill->setTextureRect(CCRect(0, 0,
+		MIN(practiceBarW, level->getPracticePercent() / 100.0f * practiceBarW),
+		practiceBarFill->getTextureRect().size.height));
 
 	CCLabelBMFont* normalPctLabel = CCLabelBMFont::create(
 		CCString::createWithFormat("%i%%", level->getNormalPercent())->getCString(), "bigFont.fnt");
@@ -290,6 +286,14 @@ void PauseLayer::onRecordReplays(CCObject* sender)
 {
 	GM->setRecordGameplay(!GM->getRecordGameplay());
 	GM->getRecordGameplay();
+}
+
+// @0x1e4590
+void PauseLayer::tryShowBanner(float dt)
+{
+	// TODO(AdToolbox::enableBanner): needed here (binary calls AdToolbox::enableBanner() @0x15ab10)
+	// AdToolbox::enableBanner();
+	this->unschedule(schedule_selector(PauseLayer::tryShowBanner));
 }
 
 void PauseLayer::keyBackClicked()

@@ -6,6 +6,7 @@
 class GJGroundLayer : public cocos2d::CCLayer {
 public:
     GJGroundLayer();
+    ~GJGroundLayer();
     static GJGroundLayer* create(int gID);
     bool init(int gID);
     void draw();
@@ -26,6 +27,7 @@ public:
 
 class GJFlyGroundLayer : public GJGroundLayer {
 public:
+	~GJFlyGroundLayer();
 	static GJFlyGroundLayer* create();
 	bool init();
 };

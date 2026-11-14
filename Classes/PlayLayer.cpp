@@ -398,7 +398,6 @@ bool PlayLayer::init(GJGameLevel* level)
 	unk_0x14c->setPosition(ccp(winSize.width * 0.5f, 0.5f));
 	unk_0x14c->setBlendFunc(additive);
 	unk_0x14c->setAnchorPoint(ccp(0.5f, 1));
-	// TODO: the anchor/position constants for unk_0x14c were read as identical to unk_0x148; re-check against 0x1a8ba1..0x1a8c76
 
 	unk_0x1a0 = winSize.height * 0.5f - 160 + 10;
 	unk_0x1a4 = 160 + winSize.height * 0.5f - 10;
@@ -1582,9 +1581,9 @@ void PlayLayer::onExit()
 ccColor3B PlayLayer::transformColor(ccColor3B color, float vAdd, float sSub, float sMin)
 {
 	RGBA rgba;
-	rgba.r = color.r / 255.0;
-	rgba.g = color.g / 255.0;
-	rgba.b = color.b / 255.0;
+	rgba.r = color.r / 255.0f;
+	rgba.g = color.g / 255.0f;
+	rgba.b = color.b / 255.0f;
 	rgba.a = 1;
 	HSV hsv = CCControlUtils::HSVfromRGB(rgba);
 	hsv.v = MIN(hsv.v + vAdd, 1.0);
@@ -2546,19 +2545,21 @@ void PlayLayer::updateTweenAction(float value, const char* key)
 void PlayLayer::lightningFlash(CCPoint pos, ccColor3B color)
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-	// TODO(randRange): needed here (free function float randRange(float, float) @0x177b10, not in the repo)
-	// CCPoint startPos = CCPoint(randRange(pos.x - 50, pos.x + 100), m_cameraPos.y + winSize.height + 50);
-	// CCPoint strikePoint = pos - startPos;
+	// TODO(randRange): the binary calls the free function float randRange(float min, float max) @0x177b10
+	// (= min + lrand48() / 2^31 * (max - min)); it is not in the repo, so its body is inlined here.
+	float startX = (pos.x - 50) + CCRANDOM_0_1() * ((pos.x + 100) - (pos.x - 50));
+	CCPoint startPos = CCPoint(startX, m_cameraPos.y + winSize.height + 50);
+	CCPoint strikePoint = pos - startPos;
 
 	if (!GameManager::sharedState()->getPerformanceMode()) {
-		// TODO(CCLightning::lightningWithStrikePoint): needed here (cocos2d::CCLightning is not in the repo / cocos2d-x fork)
-		// CCLightning* lightning = CCLightning::lightningWithStrikePoint(strikePoint);
-		// lightning->setPosition(startPos);
-		// lightning->setColor(color);
-		// lightning->setLineWidth(5.0f);
-		// lightning->setBlendMode(true);
-		// lightning->setAutoRemoveOnFinish(true);
-		// m_gameLayer->addChild(lightning, 0);
+		// 0x19c340
+		CCLightning* lightning = CCLightning::lightningWithStrikePoint(strikePoint);
+		lightning->setPosition(startPos);
+		lightning->setColor(color);
+		lightning->setLineWidth(5.0f);
+		lightning->setBlendMode(true);
+		lightning->setAutoRemoveOnFinish(true);
+		m_gameLayer->addChild(lightning, 0);
 	}
 
 	unk_0x1e4->setVisible(true);
@@ -3004,7 +3005,10 @@ void PlayLayer::spawnFirework()
 	ccColor4F particleColor = ccc4FFromccc3B(color2);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-	CCPoint pos = CCPoint(CCRANDOM_0_1() * (winSize.width - 50.0f) + 50.0f, CCRANDOM_0_1() * (winSize.height - 50.0f) + 50.0f);
+	// binary draws the y random first (0x19ab9b), then x
+	float y = CCRANDOM_0_1() * (winSize.height - 50.0f) + 50.0f;
+	float x = CCRANDOM_0_1() * (winSize.width - 50.0f) + 50.0f;
+	CCPoint pos = CCPoint(x, y);
 
 	CCCircleWave* wave = CCCircleWave::create(10.0f, CCRANDOM_0_1() * 15.0f + 35.0f, 0.5f, true);
 	wave->setLineWidth(4);
@@ -3157,7 +3161,7 @@ void PlayLayer::resume()
 		if (!SimpleAudioEngine::sharedEngine()->isBackgroundMusicPlaying()) {
 			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_level->getAudioTrack()), false);
 		}
-		// TODO: the binary calls m_player->getPosition() here once more and discards the result
+		// the binary calls m_player->getPosition() here once more and discards the result (0x1a4606)
 		m_player->getPosition();
 		float time = timeForXPos(m_player->getPosition().x, m_testMode);
 		// TODO(SimpleAudioEngine::setBackgroundMusicTime): needed here (GD fork addition, missing from cocos2d-x/CocosDenshion/include/SimpleAudioEngine.h)

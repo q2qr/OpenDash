@@ -378,7 +378,7 @@ void PlayerObject::updateJump(float dt)
 		if (m_rollMode) {
 			flipGravity(!m_gravityFlipped, true);
 			unk_0x312 = false;
-			m_yVelocity *= 0.6;
+			m_yVelocity *= 0.6f; // the binary's double constant is (double)0.6f = 0.6000000238418579
 			m_isHolding = false;
 		} else {
 			runRotateAction();
@@ -497,42 +497,42 @@ void PlayerObject::touchedObject(GameObject* obj)
 // @0x1c6750
 void PlayerObject::speedUp()
 {
-	m_xVelocity += 0.005;
+	m_xVelocity += 0.005f;
 	logValues();
 }
 
 // @0x1c6710
 void PlayerObject::speedDown()
 {
-	m_xVelocity -= 0.005;
+	m_xVelocity -= 0.005f;
 	logValues();
 }
 
 // @0x1c67d0
 void PlayerObject::gravityUp()
 {
-	m_gravity += 0.001;
+	m_gravity += 0.001f;
 	logValues();
 }
 
 // @0x1c6790
 void PlayerObject::gravityDown()
 {
-	m_gravity -= 0.001;
+	m_gravity -= 0.001f;
 	logValues();
 }
 
 // @0x1c66d0
 void PlayerObject::yStartUp()
 {
-	m_jumpAccel += 0.01;
+	m_jumpAccel += 0.01f;
 	logValues();
 }
 
 // @0x1c6690
 void PlayerObject::yStartDown()
 {
-	m_jumpAccel -= 0.01;
+	m_jumpAccel -= 0.01f;
 	logValues();
 }
 
@@ -813,7 +813,7 @@ void PlayerObject::ringJump()
 
 	if (m_rollMode) {
 		m_isHolding = false;
-		m_yVelocity *= 0.7;
+		m_yVelocity *= 0.7f;
 	}
 
 	if (type == unk14) {
@@ -838,7 +838,7 @@ void PlayerObject::propellPlayer(float power)
 	float scale = m_playerScale == 1.0f ? 1.0f : 0.8f;
 	m_yVelocity = (double)(power * 16.0f * flipMod() * scale);
 	if (m_rollMode)
-		m_yVelocity *= 0.6;
+		m_yVelocity *= 0.6f;
 
 	runRotateAction();
 

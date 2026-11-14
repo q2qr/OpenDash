@@ -7,7 +7,9 @@
 @brief    The cocos2d Application.
 
 */
-class  AppDelegate : public cocos2d::CCApplication
+// 1.71 typeinfo: private cocos2d::CCApplication (offset 0), public cocos2d::CCSceneDelegate (offset 4).
+// CCApplication is kept public because proj.win32/main.cpp static_casts CCApplication* to AppDelegate*.
+class  AppDelegate : public cocos2d::CCApplication, public cocos2d::CCSceneDelegate
 {
 public:
     AppDelegate();
