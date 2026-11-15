@@ -11,6 +11,8 @@ public:
 
 	char const* keyToFrame(char const* key);
 	char const* frameToKey(char const* frame);
+	// TODO: static vs member is not visible in the binary (no callers, args unused)
+	float gridNodeSizeForKey(int key);
 
 	cocos2d::CCDictionary* m_objects;
 	cocos2d::CCDictionary* m_keys;

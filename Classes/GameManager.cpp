@@ -16,9 +16,38 @@
 #include "SavedLevelsLayer.h"
 #include "LevelInfoLayer.h"
 #include "EditLevelLayer.h"
+#include "TutorialPopup.h"
+#include "AppDelegate.h"
+#include <sys/timeb.h>
 
 USING_NS_CC;
 using namespace CocosDenshion;
+
+// seconds (wrapped), from ftime -- local helper at 0x1aa500
+static float getTime()
+{
+	timeb t;
+	ftime(&t);
+	return (float)((int)(t.time & 0xfffff) * 1000 + t.millitm) / 1000.0f;
+}
+
+// splits an achievement "icon" value (e.g. "ship_5") on "_" -- local helper at 0x1aabb0
+static CCArray* splitIconString(std::string const& icon)
+{
+	CCArray* parts = CCArray::create();
+	size_t start = 0;
+	size_t pos = icon.find("_", 0, 1);
+	while (true) {
+		std::string part = icon.substr(start, pos - start);
+		if (part.length() != 0 || start != icon.length())
+			parts->addObject(CCString::create(part));
+		if (pos == std::string::npos)
+			break;
+		start = pos + 1;
+		pos = icon.find("_", start, 1);
+	}
+	return parts;
+}
 
 void GameRateDelegate::updateRate()
 {
@@ -33,7 +62,9 @@ GameManager::GameManager()
 	unk_0xee = false;
 	unk_0xef = false;
 	unk_0xf8 = 0;
-	unk_0x100 = 0;
+	m_tutorialStep = 0;
+	m_musicFadeVolume = 0;
+	m_musicTargetVolume = 0;
 	m_playLayer = NULL;
 	m_levelSelectLayer = NULL;
 	m_premiumPopup = NULL;
@@ -95,8 +126,8 @@ bool GameManager::init()
 	unk_0xee = false;
     m_didSyncAchievements = false;
 	unk_0xf8 = 0.0f;
-	unk_0x100 = 0;
-	unk_0x104 = "none";
+	m_tutorialStep = 0;
+	m_currentMusic = "none";
 	unk_0xef = false;
 	return true;
 }
@@ -437,16 +468,52 @@ void GameManager::lockColor(int col, bool first)
 	m_valueKeeper->setObject(CCString::createWithFormat("%i", 0), colorKey(col, first));
 }
 
-void GameManager::fadeInMusic(char const *fileName){
-    // shhh: GameSoundManager* GSM = GameSoundManager::sharedManager();
-    if (true)
-    {
-        // todo: implement actual fading
-        SimpleAudioEngine* SAE = SimpleAudioEngine::sharedEngine();
-        SAE->setBackgroundMusicVolume(100.0f);
-        SAE->playBackgroundMusic(fileName, true);
-    }
-    return;
+void GameManager::fadeInMusic(char const* fileName)
+{
+	if (std::string(m_currentMusic) == std::string(fileName) || std::string(fileName) == std::string(""))
+		return;
+
+	m_currentMusic = fileName;
+	m_musicFadeVolume = 0.0f;
+	m_musicTargetVolume = GameSoundManager::sharedManager()->getBGVol();
+	SimpleAudioEngine::sharedEngine()->setBackgroundMusicVolume(m_musicFadeVolume);
+	SimpleAudioEngine::sharedEngine()->playBackgroundMusic(fileName, true);
+	unschedule((SEL_SCHEDULE)(&GameManager::updateMusicVolume));
+	CCDirector::sharedDirector()->getScheduler()->scheduleSelector((SEL_SCHEDULE)(&GameManager::updateMusicVolume), this, 1.0f / 30.0f, kCCRepeatForever, 0.0f, false);
+}
+
+void GameManager::updateMusicVolume(float)
+{
+	m_musicFadeVolume += 0.04f;
+	GameSoundManager* GSM = GameSoundManager::sharedManager();
+	if (GSM->getBGVol() != m_musicTargetVolume || m_musicTargetVolume > GSM->getBGVol()) {
+		unschedule((SEL_SCHEDULE)(&GameManager::updateMusicVolume));
+		return;
+	}
+	if (m_musicFadeVolume < GSM->getBGVol()) {
+		SimpleAudioEngine::sharedEngine()->setBackgroundMusicVolume(m_musicFadeVolume);
+		return;
+	}
+	m_musicFadeVolume = GSM->getBGVol();
+	SimpleAudioEngine::sharedEngine()->setBackgroundMusicVolume(m_musicFadeVolume);
+	unschedule((SEL_SCHEDULE)(&GameManager::updateMusicVolume));
+}
+
+void GameManager::showTutorial(CCObject*)
+{
+	if (m_tutorialStep == 0) {
+		TutorialPopup* popup = TutorialPopup::create("tutorial_MU01.png");
+		popup->registerForCallback((SEL_MenuHandler)(&GameManager::showTutorial), this);
+		popup->setTargetScene(AppDelegate::get()->getScenePointer());
+		popup->show();
+		m_tutorialStep = 1;
+	}
+	else if (m_tutorialStep == 1) {
+		TutorialPopup* popup = TutorialPopup::create("tutorial_MU02.png");
+		popup->setTargetScene(AppDelegate::get()->getScenePointer());
+		popup->show();
+		m_tutorialStep = 0;
+	}
 }
 
 void GameManager::syncPlatformAchievements()
@@ -487,19 +554,7 @@ void GameManager::completedAchievement(char const* ach_ID)
 
 	std::string icon = ((CCString*)ach->objectForKey("icon"))->getCString();
 
-	// split icon on "_" (inlined local helper in the binary, 0x1aabb0)
-	CCArray* parts = CCArray::create();
-	size_t start = 0;
-	size_t pos = icon.find("_", 0, 1);
-	while (true) {
-		std::string part = icon.substr(start, pos - start);
-		if (part.length() != 0 || start != icon.length())
-			parts->addObject(CCString::create(part));
-		if (pos == std::string::npos)
-			break;
-		start = pos + 1;
-		pos = icon.find("_", start, 1);
-	}
+	CCArray* parts = splitIconString(icon);
 
 	if (parts->count() < 2)
 		return;
@@ -668,7 +723,7 @@ void GameManager::firstLoad()
 
 void GameManager::resetMusic()
 {
-
+	m_currentMusic = "";
 }
 
 void GameManager::returnToLastScene(GJGameLevel* level)
@@ -735,8 +790,155 @@ void GameManager::reportPercentageForLevel(int levelID, int percent, bool practi
 	// todo
 }
 
-/*bool GameManager::showInterstitial()
+void GameManager::resetAchievement(char const* ach_ID)
 {
-	// might have different behavior in the lite version
+	if (AchievementManager::sharedState()->isAchievementEarned(ach_ID)) {
+		CCDictionary* ach = AchievementManager::sharedState()->getAchievementsWithID(ach_ID);
+		if (ach && ach->objectForKey("icon")) {
+			CCArray* parts = splitIconString(((CCString*)ach->objectForKey("icon"))->getCString());
+			if (parts->count() > 1) {
+				const char* kind = ((CCString*)parts->objectAtIndex(0))->getCString();
+				int num = ((CCString*)parts->objectAtIndex(1))->intValue();
+
+				if (std::string(kind) == std::string("icon"))
+					lockIcon(num, IconType::Cube);
+				else if (std::string(kind) == std::string("ship"))
+					lockIcon(num, IconType::Ship);
+				else if (std::string(kind) == std::string("ball"))
+					lockIcon(num, IconType::Ball);
+				else if (std::string(kind) == std::string("bird"))
+					lockIcon(num, IconType::UFO);
+				else if (std::string(kind) == std::string("special"))
+					lockIcon(num, IconType::Special);
+				else if (std::string(kind) == std::string("color"))
+					lockColor(num - 1, true);
+				else if (std::string(kind) == std::string("color2"))
+					lockColor(num - 1, false);
+			}
+		}
+	}
+	AchievementManager::sharedState()->resetAchievement(ach_ID);
+}
+
+char const* GameManager::getLevelKey(int levelID, int type)
+{
+	return CCString::createWithFormat("%i_%02d", levelID, type)->getCString();
+}
+
+int GameManager::getResultForLevel(int levelID, int type)
+{
+	CCString* result = (CCString*)m_scoreKeeper->objectForKey(getLevelKey(levelID, type));
+	if (!result)
+		return 0;
+	return result->intValue();
+}
+
+int GameManager::getNextLevel(int levelID, int type)
+{
+	return levelID + 1;
+}
+
+int GameManager::highestLevelForType(int type)
+{
+	const char* key = CCString::createWithFormat("highest_%02d", type)->getCString();
+	return MAX(1000, m_scoreKeeper->valueForKey(key)->intValue());
+}
+
+void GameManager::updateHighest(int levelID, int type)
+{
+	if (highestLevelForType(type) < levelID) {
+		const char* key = CCString::createWithFormat("highest_%02d", type)->getCString();
+		int next = getNextLevel(levelID, type);
+		m_scoreKeeper->setObject(CCString::createWithFormat("%i", next == -1 ? levelID : next - 1), key);
+	}
+}
+
+void GameManager::registerLevelResult(int levelID, int type, int result)
+{
+	updateHighest(levelID, type);
+	int old = getResultForLevel(levelID, type);
+	if (old > result || old == 0) {
+		m_scoreKeeper->setObject(CCString::createWithFormat("%i", result), getLevelKey(levelID, type));
+		m_wasHigh = true;
+	}
+	else {
+		m_wasHigh = false;
+	}
+}
+
+void GameManager::eventUnlockFeature(char const* feature)
+{
+	// empty in 1.71 (0x1afaf0)
+}
+
+void GameManager::unlockedPremium()
+{
+	// empty in 1.71 (0x1afb00)
+}
+
+void GameManager::itemPurchased(char const* item)
+{
+	// empty in 1.71 (0x1afb10)
+}
+
+bool GameManager::levelIsPremium(int levelID, int type)
+{
+	return false;
+}
+
+void GameManager::claimItemsResponse(std::string response)
+{
+	// empty in 1.71 (0x1afb30)
+}
+
+bool GameManager::showMainMenuAd()
+{
+	return false;
+}
+
+bool GameManager::showInterstitial()
+{
 	return true;
-}*/
+}
+
+bool GameManager::hasShownAdRecently()
+{
+	return getTime() - unk_0xf8 < 240.0f;
+}
+
+void GameManager::tryCacheAd()
+{
+	if (getTime() - m_lastAdCacheTime >= 60.0f) {
+		// TODO(AdToolbox::hasCachedInterstitial): not decompiled yet -- the binary returns here when it is true
+		// if (AdToolbox::hasCachedInterstitial()) return;
+		m_lastAdCacheTime = getTime();
+		// TODO(AdToolbox::cacheInterstitial): not decompiled yet
+		// AdToolbox::cacheInterstitial();
+	}
+}
+
+bool GameManager::shouldShowInterstitial()
+{
+	return false;
+}
+
+bool GameManager::showInterstitialForced()
+{
+	return false;
+}
+
+bool GameManager::shouldShowTutorial(int tutorial)
+{
+	const char* key = CCString::createWithFormat("tut_%02d", tutorial)->getCString();
+	bool shown = m_valueKeeper->valueForKey(key)->boolValue();
+	if (!shown)
+		m_valueKeeper->setObject(CCString::createWithFormat("%i", 1), key);
+	return !shown;
+}
+
+void GameManager::reactivateTutorial()
+{
+	for (int i = 0; i < 10; i++)
+		m_valueKeeper->setObject(CCString::createWithFormat("%i", 0), CCString::createWithFormat("tut_%02d", i)->getCString());
+	m_showedFirstTutorial = false;
+}

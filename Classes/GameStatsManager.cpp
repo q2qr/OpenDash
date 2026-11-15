@@ -102,6 +102,16 @@ void GameStatsManager::storeUniqueItem(char const* itemKey)
 	m_valueDict->setObject(CCString::createWithFormat("%i", 1), getUniqueItemKey(itemKey));
 }
 
+// @0x226000
+void GameStatsManager::tempClear()
+{
+	m_valueDict->removeObjectForKey(getUniqueItemKey("0_1"));
+	m_valueDict->removeObjectForKey(getUniqueItemKey("0_2"));
+	m_valueDict->removeObjectForKey(getUniqueItemKey("0_3"));
+	m_valueDict->removeObjectForKey(getUniqueItemKey("0_4"));
+	m_valueDict->removeObjectForKey(getUniqueItemKey("0_5"));
+}
+
 char const* GameStatsManager::getLevelKey(int levelID, bool notMainLevel)
 {
 	if (notMainLevel)

@@ -110,13 +110,13 @@ void EditButtonBar::goToPage(int page)
 }
 
 // 0x212a00
-void EditButtonBar::onLeft()
+void EditButtonBar::onLeft(CCObject*)
 {
 	goToPage(m_scrollLayer->getCurrentScreen() - 1);
 }
 
 // 0x212a50
-void EditButtonBar::onRight()
+void EditButtonBar::onRight(CCObject*)
 {
 	goToPage(m_scrollLayer->getCurrentScreen() + 1);
 }

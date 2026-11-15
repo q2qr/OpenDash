@@ -338,3 +338,9 @@ char const* ObjectToolbox::frameToKey(char const* frame)
 	const char* key = m_objects->valueForKey(std::string(frame))->getCString();
 	return key ? key : frame;
 }
+
+// @0x2492a0
+float ObjectToolbox::gridNodeSizeForKey(int key)
+{
+	return 0.0f;
+}

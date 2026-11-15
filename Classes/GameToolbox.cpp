@@ -123,3 +123,36 @@ std::string GameToolbox::getResponse(extension::CCHttpResponse* response){
         return "-1";
     return str;
 }
+
+// @0x177b10
+float randRange(float min, float max)
+{
+	return CCRANDOM_0_1() * (max - min) + min;
+}
+
+// @0x177b60
+int randInt(int min, int max)
+{
+	int result = (int)(floorf(CCRANDOM_0_1() * (float)(max + 1 - min)) + (float)min);
+	return MIN(result, max);
+}
+
+// @0x177be0
+int randRangeWeighted(float min, float max)
+{
+	int start = (int)min;
+	int total = 0;
+	for (int i = start; (float)i <= max; i++)
+		total += i;
+
+	float random = CCRANDOM_0_1();
+	float weight = 1.0f / (float)total;
+	float sum = 0.0f;
+	for (int i = start; (float)i <= max; i++)
+	{
+		sum += ((min + max) - (float)i) * weight;
+		if (sum >= random)
+			return i;
+	}
+	return start;
+}

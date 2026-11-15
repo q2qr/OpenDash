@@ -19,4 +19,11 @@ public:
     static std::string getResponse(cocos2d::extension::CCHttpResponse* response);
 };
 
+// Global helpers @0x177b10-0x177be0. TODO: their original source file is unknown (they sit between
+// LoadingCircle and normalize/getDistance in the binary); kept here as the closest toolbox file.
+float randRange(float min, float max);
+int randInt(int min, int max);
+// the binary returns the result in eax, i.e. an int (the mangled name doesn't encode the return type)
+int randRangeWeighted(float min, float max);
+
 #endif

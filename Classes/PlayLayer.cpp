@@ -12,6 +12,7 @@
 #include "GameEffectsManager.h"
 #include "SpeedObject.h"
 #include "CCLightFlash.h"
+#include "GameToolbox.h"
 #include "GUI/CCControlExtension/CCControlUtils.h"
 using namespace CocosDenshion;
 USING_NS_CC;
@@ -1392,7 +1393,7 @@ void PlayLayer::resetLevel()
 	else if (m_player->getPosition().x > 0) {
 		if (!SimpleAudioEngine::sharedEngine()->isBackgroundMusicPlaying())
 			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(music, false);
-		// TODO(SimpleAudioEngine::setBackgroundMusicTime): needed here -- binary: SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(timeForXPos(m_player->getPosition().x, true));
+		SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(timeForXPos(m_player->getPosition().x, true)); // 0x1a60c9
 		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	}
 	else {
@@ -2545,9 +2546,7 @@ void PlayLayer::updateTweenAction(float value, const char* key)
 void PlayLayer::lightningFlash(CCPoint pos, ccColor3B color)
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-	// TODO(randRange): the binary calls the free function float randRange(float min, float max) @0x177b10
-	// (= min + lrand48() / 2^31 * (max - min)); it is not in the repo, so its body is inlined here.
-	float startX = (pos.x - 50) + CCRANDOM_0_1() * ((pos.x + 100) - (pos.x - 50));
+	float startX = randRange(pos.x - 50, pos.x + 100);
 	CCPoint startPos = CCPoint(startX, m_cameraPos.y + winSize.height + 50);
 	CCPoint strikePoint = pos - startPos;
 
@@ -3164,9 +3163,7 @@ void PlayLayer::resume()
 		// the binary calls m_player->getPosition() here once more and discards the result (0x1a4606)
 		m_player->getPosition();
 		float time = timeForXPos(m_player->getPosition().x, m_testMode);
-		// TODO(SimpleAudioEngine::setBackgroundMusicTime): needed here (GD fork addition, missing from cocos2d-x/CocosDenshion/include/SimpleAudioEngine.h)
-		// SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(time);
-		(void)time;
+		SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(time); // 0x1a4644
 		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	}
 }

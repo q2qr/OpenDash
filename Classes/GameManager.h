@@ -104,6 +104,28 @@ public:
 	void reportPercentageForLevel(int levelID, int percent, bool practiceMode);
 	void openEditorGuide();
 	bool showInterstitial();
+	// Win32 port: the binary has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void updateMusicVolume(float = 0.0f);
+	void showTutorial(cocos2d::CCObject* = nullptr); // Win32 port: see updateMusicVolume
+	void resetAchievement(char const* ach_ID);
+	char const* getLevelKey(int levelID, int type);
+	int getResultForLevel(int levelID, int type);
+	int getNextLevel(int levelID, int type);
+	int highestLevelForType(int type);
+	void updateHighest(int levelID, int type);
+	void registerLevelResult(int levelID, int type, int result);
+	void eventUnlockFeature(char const* feature);
+	void unlockedPremium();
+	void itemPurchased(char const* item);
+	bool levelIsPremium(int levelID, int type);
+	void claimItemsResponse(std::string response);
+	bool showMainMenuAd();
+	bool hasShownAdRecently();
+	void tryCacheAd();
+	bool shouldShowInterstitial();
+	bool showInterstitialForced();
+	bool shouldShowTutorial(int tutorial);
+	void reactivateTutorial();
 
 	virtual void setup();
 	virtual void encodeDataTo(DS_Dictionary* dict);
@@ -121,9 +143,12 @@ public:
 	cocos2d::CCDictionary* m_scoreKeeper; // 0xf0
 	cocos2d::CCDictionary* m_valueKeeper; // 0xf4
 	
-	float unk_0xf8; // 0xf8
-	int unk_0x100; // 0x100
-	std::string unk_0x104; // 0x104
+	float unk_0xf8; // 0xf8, compared against the ftime clock in hasShownAdRecently (< 240s)
+	float m_lastAdCacheTime; // 0xfc, tryCacheAd (not zeroed by the ctor)
+	int m_tutorialStep; // 0x100, showTutorial
+	std::string m_currentMusic; // 0x104, fadeInMusic
+	float m_musicFadeVolume; // 0x108, fadeInMusic / updateMusicVolume
+	float m_musicTargetVolume; // 0x10c, fadeInMusic / updateMusicVolume
 
 	CC_SYNTHESIZE(bool, m_didSyncAchievements, DidSyncAchievements); // 0x110
 	CC_SYNTHESIZE(PlayLayer*, m_playLayer, PlayLayer); // 0x114

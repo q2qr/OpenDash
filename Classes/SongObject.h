@@ -6,7 +6,7 @@
 class SongObject : public cocos2d::CCObject {
 public:
 	static SongObject* create(int track);
-    virtual bool init(int track);
+    bool init(int track); // non-virtual: binary vtable has getAudioTrack at 0x28
     
     CC_SYNTHESIZE_READONLY(int, m_audioTrack, AudioTrack);
 };

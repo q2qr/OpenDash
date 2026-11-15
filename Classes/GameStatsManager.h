@@ -25,6 +25,7 @@ public:
 	char const* getUniqueItemKey(char const* itemKey);
 	bool hasUniqueItem(char const* itemKey);
 	void storeUniqueItem(char const* itemKey);
+	void tempClear();
 
 	char const* getLevelKey(int levelID, bool notMainLevel);
 	char const* getLevelKey(GJGameLevel* level);

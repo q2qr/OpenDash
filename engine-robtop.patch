@@ -1,3 +1,20 @@
+diff --git a/CocosDenshion/include/SimpleAudioEngine.h b/CocosDenshion/include/SimpleAudioEngine.h
+index e16cbbb..e6bcd2d 100644
+--- a/CocosDenshion/include/SimpleAudioEngine.h
++++ b/CocosDenshion/include/SimpleAudioEngine.h
+@@ -140,6 +140,12 @@ public:
+     @js rewindMusic
+     */
+     void rewindBackgroundMusic();
++
++    /**
++    @brief RobTop addition (1.71 @0x32f350): seek the background music to a time in seconds
++    (Android forwards it to Cocos2dxMusic.setBackgroundMusicTime, which seeks to time * 1000 ms and starts playback)
++    */
++    void setBackgroundMusicTime(float time);
+     /**
+      *  @js willPlayMusic
+      */
 diff --git a/cocos2dx/Android.mk b/cocos2dx/Android.mk
 index 76da77b..9fb976f 100644
 --- a/cocos2dx/Android.mk

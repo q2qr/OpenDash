@@ -1,5 +1,6 @@
 #include "SongCell.h"
 #include "SongObject.h"
+#include "SongInfoLayer.h"
 #include "LevelTools.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
@@ -64,8 +65,7 @@ void SongCell::loadFromObject(SongObject* song)
 
 void SongCell::onClick(CCObject* sender)
 {
-	// TODO(SongInfoLayer::create): needed here; SongInfoLayer.h is empty. The binary does
-	// SongInfoLayer::create(m_songObject)->show();
+	SongInfoLayer::create(m_songObject)->show();
 }
 
 void SongCell::updateBGColor(int index)

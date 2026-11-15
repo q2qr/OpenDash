@@ -1,5 +1,5 @@
 diff --git a/CocosDenshion/win32/MciPlayer.cpp b/CocosDenshion/win32/MciPlayer.cpp
-index 753edc1..ce9d11e 100644
+index 753edc1..7909a60 100644
 --- a/CocosDenshion/win32/MciPlayer.cpp
 +++ b/CocosDenshion/win32/MciPlayer.cpp
 @@ -1,4 +1,5 @@
@@ -8,7 +8,35 @@ index 753edc1..ce9d11e 100644
  
  #define WIN_CLASS_NAME        "CocosDenshionCallbackWnd"
  #define BREAK_IF(cond)      if (cond) break;
-@@ -167,6 +168,18 @@ UINT MciPlayer::GetSoundID()
+@@ -153,6 +154,27 @@ void MciPlayer::Rewind()
+     m_bPlaying = mciSendCommand(m_hDev, MCI_PLAY, MCI_NOTIFY,(DWORD)&mciPlay) ? false : true;
+ }
+ 
++// Win32 port implementation (not from the 1.71 binary): mirrors Android's Cocos2dxMusic.setBackgroundMusicTime,
++// which seeks and then (re)starts playback
++void MciPlayer::Seek(UINT uMilliseconds)
++{
++    if (! m_hDev)
++    {
++        return;
++    }
++    MCI_SET_PARMS mciSet = {0};
++    mciSet.dwTimeFormat = MCI_FORMAT_MILLISECONDS;
++    mciSendCommand(m_hDev, MCI_SET, MCI_SET_TIME_FORMAT, (DWORD_PTR)&mciSet);
++
++    MCI_SEEK_PARMS mciSeek = {0};
++    mciSeek.dwTo = uMilliseconds;
++    mciSendCommand(m_hDev, MCI_SEEK, MCI_TO, (DWORD_PTR)&mciSeek);
++
++    MCI_PLAY_PARMS mciPlay = {0};
++    mciPlay.dwCallback = (DWORD_PTR)m_hWnd;
++    m_bPlaying = mciSendCommand(m_hDev, MCI_PLAY, MCI_NOTIFY,(DWORD_PTR)&mciPlay) ? false : true;
++}
++
+ bool MciPlayer::IsPlaying()
+ {
+     return m_bPlaying;
+@@ -167,6 +189,18 @@ UINT MciPlayer::GetSoundID()
  // private member
  //////////////////////////////////////////////////////////////////////////
  
@@ -28,10 +56,21 @@ index 753edc1..ce9d11e 100644
  {
      if (! m_hDev)
 diff --git a/CocosDenshion/win32/MciPlayer.h b/CocosDenshion/win32/MciPlayer.h
-index 730faf1..7a099a9 100644
+index 730faf1..bb3ceb0 100644
 --- a/CocosDenshion/win32/MciPlayer.h
 +++ b/CocosDenshion/win32/MciPlayer.h
-@@ -54,6 +54,9 @@ public:
+@@ -43,6 +43,10 @@ public:
+     */
+     void Rewind();
+ 
++    // Win32 port of RobTop's SimpleAudioEngine::setBackgroundMusicTime (no 1.71 code for this platform):
++    // seek to uMilliseconds and play from there, like Rewind() does from the start
++    void Seek(UINT uMilliseconds);
++
+     /**
+     @brief 获取播放器当前是否正在播放中
+     */
+@@ -54,6 +58,9 @@ public:
      */
      UINT GetSoundID();
  
@@ -42,7 +81,7 @@ index 730faf1..7a099a9 100644
      friend LRESULT WINAPI _SoundPlayProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
  
 diff --git a/CocosDenshion/win32/SimpleAudioEngine.cpp b/CocosDenshion/win32/SimpleAudioEngine.cpp
-index 870bd15..084c6af 100644
+index 870bd15..8aaca69 100644
 --- a/CocosDenshion/win32/SimpleAudioEngine.cpp
 +++ b/CocosDenshion/win32/SimpleAudioEngine.cpp
 @@ -14,6 +14,8 @@ namespace CocosDenshion {
@@ -62,7 +101,20 @@ index 870bd15..084c6af 100644
      sharedMusic().Play((bLoop) ? -1 : 1);
  }
  
-@@ -158,6 +161,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
+@@ -106,6 +109,12 @@ void SimpleAudioEngine::rewindBackgroundMusic()
+     sharedMusic().Rewind();
+ }
+ 
++// RobTop addition (1.71 @0x32f350 -> setBackgroundMusicTimeJNI). Win32 port: Java seeks to time * 1000 ms and starts playing.
++void SimpleAudioEngine::setBackgroundMusicTime(float time)
++{
++    sharedMusic().Seek((UINT)(time * 1000));
++}
++
+ bool SimpleAudioEngine::willPlayBackgroundMusic()
+ {
+     return false;
+@@ -158,6 +167,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
          sharedList().insert(Effect(nRet, new MciPlayer()));
          MciPlayer * pPlayer = sharedList()[nRet];
          pPlayer->Open(_FullPath(pszFilePath).c_str(), nRet);
@@ -70,7 +122,7 @@ index 870bd15..084c6af 100644
  
          BREAK_IF(nRet == pPlayer->GetSoundID());
  
-@@ -236,20 +240,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+@@ -236,20 +246,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
  
  float SimpleAudioEngine::getBackgroundMusicVolume()
  {
