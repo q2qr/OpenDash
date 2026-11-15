@@ -1,5 +1,100 @@
+diff --git a/CocosDenshion/android/SimpleAudioEngine.cpp b/CocosDenshion/android/SimpleAudioEngine.cpp
+index 3be2f56..00c2437 100644
+--- a/CocosDenshion/android/SimpleAudioEngine.cpp
++++ b/CocosDenshion/android/SimpleAudioEngine.cpp
+@@ -192,16 +192,18 @@ void SimpleAudioEngine::setEffectsVolume(float volume)
+ 	}
+ }
+ 
+-unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++                                           float pitch, float pan, float gain)
+ {
+ 	std::string fullPath = getFullPathWithoutAssetsPrefix(pszFilePath);
+ 	if (s_bI9100)
+ 	{
++		// the OpenSL path drops pitch/pan/gain (binary @0x32f4a0)
+ 		return SimpleAudioEngineOpenSL::sharedEngine()->playEffect(fullPath.c_str(), bLoop);
+ 	}
+ 	else 
+ 	{
+-		return playEffectJNI(fullPath.c_str(), bLoop);
++		return playEffectJNI(fullPath.c_str(), bLoop, pitch, pan, gain);
+ 	}
+ }
+ 
+diff --git a/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp b/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp
+index 829b911..69d22b8 100644
+--- a/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp
++++ b/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp
+@@ -250,20 +250,20 @@ extern "C"
+         methodInfo.env->DeleteLocalRef(methodInfo.classID);
+     }
+     
+-    unsigned int playEffectJNI(const char* path, bool bLoop)
++    unsigned int playEffectJNI(const char* path, bool bLoop, float pitch, float pan, float gain)
+     {
+-        // int playEffect(String)
++        // int playEffect(String,boolean,float,float,float)
+         
+         JniMethodInfo methodInfo;
+         int ret = 0;
+         
+-        if (! getStaticMethodInfo(methodInfo, "playEffect", "(Ljava/lang/String;Z)I"))
++        if (! getStaticMethodInfo(methodInfo, "playEffect", "(Ljava/lang/String;ZFFF)I"))
+         {
+             return ret;
+         }
+         
+         jstring stringArg = methodInfo.env->NewStringUTF(path);
+-        ret = methodInfo.env->CallStaticIntMethod(methodInfo.classID, methodInfo.methodID, stringArg, bLoop);
++        ret = methodInfo.env->CallStaticIntMethod(methodInfo.classID, methodInfo.methodID, stringArg, bLoop, pitch, pan, gain);
+         methodInfo.env->DeleteLocalRef(stringArg);
+         methodInfo.env->DeleteLocalRef(methodInfo.classID);
+         
+diff --git a/CocosDenshion/android/jni/SimpleAudioEngineJni.h b/CocosDenshion/android/jni/SimpleAudioEngineJni.h
+index d3e27b4..34995dc 100644
+--- a/CocosDenshion/android/jni/SimpleAudioEngineJni.h
++++ b/CocosDenshion/android/jni/SimpleAudioEngineJni.h
+@@ -14,7 +14,7 @@ extern "C"
+     extern bool isBackgroundMusicPlayingJNI();
+     extern float getBackgroundMusicVolumeJNI();
+     extern void setBackgroundMusicVolumeJNI(float volume);
+-    extern unsigned int playEffectJNI(const char* path, bool bLoop);
++    extern unsigned int playEffectJNI(const char* path, bool bLoop, float pitch, float pan, float gain);
+     extern void stopEffectJNI(unsigned int nSoundId);
+     extern void endJNI();
+     extern float getEffectsVolumeJNI();
+diff --git a/CocosDenshion/blackberry/SimpleAudioEngine.cpp b/CocosDenshion/blackberry/SimpleAudioEngine.cpp
+index 761bc63..5e26711 100644
+--- a/CocosDenshion/blackberry/SimpleAudioEngine.cpp
++++ b/CocosDenshion/blackberry/SimpleAudioEngine.cpp
+@@ -424,7 +424,8 @@ namespace CocosDenshion
+ 		}
+ 	}
+ 
+-	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++	                                           float pitch, float pan, float gain) // pitch/pan/gain unsupported here, ignored
+ 	{
+ 		// Changing file path to full path
+     	std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszFilePath);
+diff --git a/CocosDenshion/emscripten/SimpleAudioEngine.cpp b/CocosDenshion/emscripten/SimpleAudioEngine.cpp
+index b3dfd70..954b3c4 100644
+--- a/CocosDenshion/emscripten/SimpleAudioEngine.cpp
++++ b/CocosDenshion/emscripten/SimpleAudioEngine.cpp
+@@ -215,7 +215,8 @@ namespace CocosDenshion
+         s_effectsVolume = volume;
+ 	}
+ 
+-	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++	                                           float pitch, float pan, float gain) // pitch/pan/gain unsupported here, ignored
+ 	{
+         std::string key = std::string(pszFilePath);
+         struct soundData *sound;
 diff --git a/CocosDenshion/include/SimpleAudioEngine.h b/CocosDenshion/include/SimpleAudioEngine.h
-index e16cbbb..e6bcd2d 100644
+index e16cbbb..bd0a033 100644
 --- a/CocosDenshion/include/SimpleAudioEngine.h
 +++ b/CocosDenshion/include/SimpleAudioEngine.h
 @@ -140,6 +140,12 @@ public:
@@ -15,6 +110,166 @@ index e16cbbb..e6bcd2d 100644
      /**
       *  @js willPlayMusic
       */
+@@ -183,10 +189,10 @@ public:
+     @param pszFilePath The path of the effect file,or the FileName of T_SoundResInfo
+     @bLoop Whether to loop the effect playing, default value is false
+     */
+-    unsigned int playEffect(const char* pszFilePath, bool bLoop);
+-    unsigned int playEffect(const char* pszFilePath) {
+-    	return this->playEffect(pszFilePath, false);
+-    }
++    // pitch: playback rate (1.0 = normal), pan: -1.0..1.0, gain: 0.0..1.0
++    // (1.71 binary @0x32f4a0: Android passes pitch/pan/gain to playEffectJNI; the OpenSL path ignores them)
++    unsigned int playEffect(const char* pszFilePath, bool bLoop = false,
++                            float pitch = 1.0f, float pan = 0.0f, float gain = 1.0f);
+ 
+     /**
+     @brief Pause playing sound effect
+diff --git a/CocosDenshion/ios/SimpleAudioEngine.mm b/CocosDenshion/ios/SimpleAudioEngine.mm
+index 8efdf79..d25ca8c 100644
+--- a/CocosDenshion/ios/SimpleAudioEngine.mm
++++ b/CocosDenshion/ios/SimpleAudioEngine.mm
+@@ -94,9 +94,9 @@ static void static_setEffectsVolume(float volume)
+     [SimpleAudioEngine sharedEngine].effectsVolume = volume;
+ }
+      
+-static unsigned int static_playEffect(const char* pszFilePath, bool bLoop)
++static unsigned int static_playEffect(const char* pszFilePath, bool bLoop, Float32 pszPitch, Float32 pszPan, Float32 pszGain)
+ {
+-    return [[SimpleAudioEngine sharedEngine] playEffect:[NSString stringWithUTF8String: pszFilePath] loop:bLoop]; 
++    return [[SimpleAudioEngine sharedEngine] playEffect:[NSString stringWithUTF8String: pszFilePath] loop:bLoop pitch:pszPitch pan:pszPan gain:pszGain];
+ }
+      
+ static void static_stopEffect(int nSoundId)
+@@ -238,11 +238,12 @@ void SimpleAudioEngine::setEffectsVolume(float volume)
+     static_setEffectsVolume(volume);
+ }
+ 
+-unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++                                           float pitch, float pan, float gain)
+ {
+     // Changing file path to full path
+     std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszFilePath);
+-    return static_playEffect(fullPath.c_str(), bLoop);
++    return static_playEffect(fullPath.c_str(), bLoop, pitch, pan, gain);
+ }
+ 
+ void SimpleAudioEngine::stopEffect(unsigned int nSoundId)
+diff --git a/CocosDenshion/linux/SimpleAudioEngineFMOD.cpp b/CocosDenshion/linux/SimpleAudioEngineFMOD.cpp
+index c2079a7..28d2a10 100644
+--- a/CocosDenshion/linux/SimpleAudioEngineFMOD.cpp
++++ b/CocosDenshion/linux/SimpleAudioEngineFMOD.cpp
+@@ -69,7 +69,7 @@ void SimpleAudioEngine::preloadBackgroundMusic(const char* pszFilePath) {
+ //////////////////////////////////////////////////////////////////////////
+ 
+ unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath,
+-		bool bLoop) {
++		bool bLoop, float pitch, float pan, float gain) { // pitch/pan/gain unsupported by FmodAudioPlayer, ignored
+ 	// Changing file path to full path
+ 	std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszFilePath);
+ 	return oAudioPlayer->playEffect(fullPath.c_str(), bLoop);
+diff --git a/CocosDenshion/linux/SimpleAudioEngineOpenAL.cpp b/CocosDenshion/linux/SimpleAudioEngineOpenAL.cpp
+index c0b96a3..c290c2c 100644
+--- a/CocosDenshion/linux/SimpleAudioEngineOpenAL.cpp
++++ b/CocosDenshion/linux/SimpleAudioEngineOpenAL.cpp
+@@ -431,7 +431,8 @@ namespace CocosDenshion
+ 		}
+ 	}
+ 
+-	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++	                                           float pitch, float pan, float gain) // pitch/pan/gain unsupported here, ignored
+ 	{
+ 		// Changing file path to full path
+     	std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszFilePath);
+diff --git a/CocosDenshion/mac/SimpleAudioEngine.mm b/CocosDenshion/mac/SimpleAudioEngine.mm
+index 8efdf79..d25ca8c 100644
+--- a/CocosDenshion/mac/SimpleAudioEngine.mm
++++ b/CocosDenshion/mac/SimpleAudioEngine.mm
+@@ -94,9 +94,9 @@ static void static_setEffectsVolume(float volume)
+     [SimpleAudioEngine sharedEngine].effectsVolume = volume;
+ }
+      
+-static unsigned int static_playEffect(const char* pszFilePath, bool bLoop)
++static unsigned int static_playEffect(const char* pszFilePath, bool bLoop, Float32 pszPitch, Float32 pszPan, Float32 pszGain)
+ {
+-    return [[SimpleAudioEngine sharedEngine] playEffect:[NSString stringWithUTF8String: pszFilePath] loop:bLoop]; 
++    return [[SimpleAudioEngine sharedEngine] playEffect:[NSString stringWithUTF8String: pszFilePath] loop:bLoop pitch:pszPitch pan:pszPan gain:pszGain];
+ }
+      
+ static void static_stopEffect(int nSoundId)
+@@ -238,11 +238,12 @@ void SimpleAudioEngine::setEffectsVolume(float volume)
+     static_setEffectsVolume(volume);
+ }
+ 
+-unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++                                           float pitch, float pan, float gain)
+ {
+     // Changing file path to full path
+     std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszFilePath);
+-    return static_playEffect(fullPath.c_str(), bLoop);
++    return static_playEffect(fullPath.c_str(), bLoop, pitch, pan, gain);
+ }
+ 
+ void SimpleAudioEngine::stopEffect(unsigned int nSoundId)
+diff --git a/CocosDenshion/marmalade/SimpleAudioEngine.cpp b/CocosDenshion/marmalade/SimpleAudioEngine.cpp
+index 718b5b6..a7ff675 100644
+--- a/CocosDenshion/marmalade/SimpleAudioEngine.cpp
++++ b/CocosDenshion/marmalade/SimpleAudioEngine.cpp
+@@ -194,7 +194,8 @@ namespace CocosDenshion
+ 		s3eSoundSetInt(S3E_SOUND_VOLUME, (int32)(volume * (float)GEOM_ONE_FP8));
+ 	}
+ 
+-	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++	unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++	                                           float pitch, float pan, float gain) // pitch/pan/gain unsupported here, ignored
+ 	{
+ 		// Changing file path to full path
+ 		std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszFilePath);
+diff --git a/CocosDenshion/tizen/SimpleAudioEngine.cpp b/CocosDenshion/tizen/SimpleAudioEngine.cpp
+index d90c187..ea8ff77 100644
+--- a/CocosDenshion/tizen/SimpleAudioEngine.cpp
++++ b/CocosDenshion/tizen/SimpleAudioEngine.cpp
+@@ -162,7 +162,8 @@ void SimpleAudioEngine::setEffectsVolume(float volume)
+     }
+ }
+ 
+-unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++                                           float pitch, float pan, float gain) // pitch/pan/gain unsupported here, ignored
+ {
+     unsigned int nRet = _Hash(pszFilePath);
+ 
+diff --git a/CocosDenshion/winrt/SimpleAudioEngine.cpp b/CocosDenshion/winrt/SimpleAudioEngine.cpp
+index 510cd64..558b4c6 100644
+--- a/CocosDenshion/winrt/SimpleAudioEngine.cpp
++++ b/CocosDenshion/winrt/SimpleAudioEngine.cpp
+@@ -132,7 +132,8 @@ bool SimpleAudioEngine::isBackgroundMusicPlaying()
+ // effect function
+ //////////////////////////////////////////////////////////////////////////
+ 
+-unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++                                           float pitch, float pan, float gain) // pitch/pan/gain unsupported here, ignored
+ {
+     unsigned int sound;
+     sharedAudioController()->PlaySoundEffect(pszFilePath, bLoop, sound);
+diff --git a/CocosDenshion/wp8/SimpleAudioEngine.cpp b/CocosDenshion/wp8/SimpleAudioEngine.cpp
+index e0b8a9a..de08ba2 100644
+--- a/CocosDenshion/wp8/SimpleAudioEngine.cpp
++++ b/CocosDenshion/wp8/SimpleAudioEngine.cpp
+@@ -109,7 +109,8 @@ bool SimpleAudioEngine::isBackgroundMusicPlaying()
+ // effect function
+ //////////////////////////////////////////////////////////////////////////
+ 
+-unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++                                           float pitch, float pan, float gain) // pitch/pan/gain unsupported here, ignored
+ {
+     unsigned int sound;
+     sharedAudioController()->PlaySoundEffect(pszFilePath, bLoop, sound);
 diff --git a/cocos2dx/Android.mk b/cocos2dx/Android.mk
 index 76da77b..9fb976f 100644
 --- a/cocos2dx/Android.mk
@@ -751,6 +1006,105 @@ index 5d4ef1d..4c79ad2 100644
  };
  
  // end of platform group
+diff --git a/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxHelper.java b/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxHelper.java
+index f4459f5..5692617 100644
+--- a/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxHelper.java
++++ b/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxHelper.java
+@@ -169,8 +169,8 @@ public class Cocos2dxHelper {
+ 		Cocos2dxHelper.sCocos2dSound.preloadEffect(path);
+ 	}
+ 
+-	public static int playEffect(final String path, final boolean isLoop) {
+-		return Cocos2dxHelper.sCocos2dSound.playEffect(path, isLoop);
++	public static int playEffect(final String path, final boolean isLoop, final float pitch, final float pan, final float gain) {
++		return Cocos2dxHelper.sCocos2dSound.playEffect(path, isLoop, pitch, pan, gain);
+ 	}
+ 
+ 	public static void resumeEffect(final int soundId) {
+diff --git a/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxSound.java b/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxSound.java
+index bb88e82..b5d59db 100644
+--- a/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxSound.java
++++ b/cocos2dx/platform/android/java/src/org/cocos2dx/lib/Cocos2dxSound.java
+@@ -63,7 +63,7 @@ public class Cocos2dxSound {
+ 	private int mStreamIdSyn;
+ 	private Semaphore mSemaphore;
+ 
+-	private static final int MAX_SIMULTANEOUS_STREAMS_DEFAULT = 5;
++	private static final int MAX_SIMULTANEOUS_STREAMS_DEFAULT = 10; // 1.71 dex
+ 	private static final float SOUND_RATE = 1.0f;
+ 	private static final int SOUND_PRIORITY = 1;
+ 	private static final int SOUND_QUALITY = 5;
+@@ -135,13 +135,13 @@ public class Cocos2dxSound {
+ 		}
+ 	}
+ 
+-	public int playEffect(final String pPath, final boolean pLoop) {
++	public int playEffect(final String pPath, final boolean pLoop, float pitch, float pan, float gain) {
+ 		Integer soundID = this.mPathSoundIDMap.get(pPath);
+ 		int streamID = Cocos2dxSound.INVALID_STREAM_ID;
+ 
+ 		if (soundID != null) {
+ 			// play sound
+-			streamID = this.doPlayEffect(pPath, soundID.intValue(), pLoop);
++			streamID = this.doPlayEffect(pPath, soundID.intValue(), pLoop, pitch, pan, gain);
+ 		} else {
+ 			// the effect is not prepared
+ 			soundID = this.preloadEffect(pPath);
+@@ -153,7 +153,7 @@ public class Cocos2dxSound {
+ 			// only allow one playEffect at a time, or the semaphore will not work correctly
+ 			synchronized(this.mSoundPool) {
+ 				// add this effect into mEffecToPlayWhenLoadedArray, and it will be played when loaded completely
+-				mEffecToPlayWhenLoadedArray.add(new SoundInfoForLoadedCompleted(pPath, soundID.intValue(), pLoop));
++				mEffecToPlayWhenLoadedArray.add(new SoundInfoForLoadedCompleted(pPath, soundID.intValue(), pLoop, pitch, pan, gain));
+ 				
+ 				try {
+ 					// wait OnloadedCompleteListener to set streamID
+@@ -285,9 +285,14 @@ public class Cocos2dxSound {
+ 		return soundID;
+ 	}
+ 	
+-	private int doPlayEffect(final String pPath, final int soundId, final boolean pLoop) {
++	private int doPlayEffect(final String pPath, final int soundId, final boolean pLoop, float pitch, float pan, float gain) {
++		float leftVolume = Math.max(0.0f, Math.min(1.0f, this.mLeftVolume * gain * Math.max(0.0f, Math.min(1.0f, 1.0f - pan))));
++		float rightVolume = Math.max(0.0f, Math.min(1.0f, this.mRightVolume * gain * Math.max(0.0f, Math.min(1.0f, 1.0f + pan))));
++		float soundRate = Math.max(0.5f, Math.min(2.0f, Cocos2dxSound.SOUND_RATE * pitch));
++		int prio = pLoop ? 2 : Cocos2dxSound.SOUND_PRIORITY;
++
+ 		// play sound
+-		int streamID = this.mSoundPool.play(soundId, this.mLeftVolume, this.mRightVolume, Cocos2dxSound.SOUND_PRIORITY, pLoop ? -1 : 0, Cocos2dxSound.SOUND_RATE);
++		int streamID = this.mSoundPool.play(soundId, leftVolume, rightVolume, prio, pLoop ? -1 : 0, soundRate);
+ 
+ 		// record stream id
+ 		ArrayList<Integer> streamIDs = this.mPathStreamIDsMap.get(pPath);
+@@ -307,12 +312,18 @@ public class Cocos2dxSound {
+ 	public class SoundInfoForLoadedCompleted {
+ 		public int soundID;
+ 	    public boolean isLoop;
++	    public float pitch;
++	    public float pan;
++	    public float gain;
+ 	    public String path;
+ 	    
+-	    public SoundInfoForLoadedCompleted(String path, int soundId, boolean isLoop) {
++	    public SoundInfoForLoadedCompleted(String path, int soundId, boolean isLoop, float pitch, float pan, float gain) {
+ 	    	this.path = path;
+ 	    	this.soundID = soundId;
+ 	    	this.isLoop = isLoop;
++	    	this.pitch = pitch;
++	    	this.pan = pan;
++	    	this.gain = gain;
+ 	    }
+ 	}
+ 	
+@@ -326,7 +337,7 @@ public class Cocos2dxSound {
+ 				for ( SoundInfoForLoadedCompleted info : mEffecToPlayWhenLoadedArray) {
+ 					if (sampleId == info.soundID) {
+ 						// set the stream id which will be returned by playEffect()
+-						mStreamIdSyn = doPlayEffect(info.path, info.soundID, info.isLoop);
++						mStreamIdSyn = doPlayEffect(info.path, info.soundID, info.isLoop, info.pitch, info.pan, info.gain);
+ 						
+ 						// remove it from array, because we will break here
+ 						// so it is safe to do
 diff --git a/cocos2dx/proj.linux/Makefile b/cocos2dx/proj.linux/Makefile
 index 7e2e870..3664a70 100644
 --- a/cocos2dx/proj.linux/Makefile

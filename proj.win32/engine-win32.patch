@@ -1,5 +1,5 @@
 diff --git a/CocosDenshion/win32/MciPlayer.cpp b/CocosDenshion/win32/MciPlayer.cpp
-index 753edc1..7909a60 100644
+index 753edc1..145c431 100644
 --- a/CocosDenshion/win32/MciPlayer.cpp
 +++ b/CocosDenshion/win32/MciPlayer.cpp
 @@ -1,4 +1,5 @@
@@ -36,7 +36,7 @@ index 753edc1..7909a60 100644
  bool MciPlayer::IsPlaying()
  {
      return m_bPlaying;
-@@ -167,6 +189,18 @@ UINT MciPlayer::GetSoundID()
+@@ -167,6 +189,29 @@ UINT MciPlayer::GetSoundID()
  // private member
  //////////////////////////////////////////////////////////////////////////
  
@@ -52,11 +52,22 @@ index 753edc1..7909a60 100644
 +    mciSendCommand(m_hDev, MCI_SETAUDIO, MCI_DGV_SETAUDIO_ITEM | MCI_DGV_SETAUDIO_VALUE, (DWORD)&mciParams);
 +}
 +
++void MciPlayer::SetSpeed(UINT uSpeed)
++{
++    if (! m_hDev)
++    {
++        return;
++    }
++    MCI_DGV_SET_PARMS mciParams = {0};
++    mciParams.dwSpeed = uSpeed;
++    mciSendCommand(m_hDev, MCI_SET, MCI_DGV_SET_SPEED, (DWORD)&mciParams);
++}
++
  void MciPlayer::_SendGenericCommand(int nCommand)
  {
      if (! m_hDev)
 diff --git a/CocosDenshion/win32/MciPlayer.h b/CocosDenshion/win32/MciPlayer.h
-index 730faf1..bb3ceb0 100644
+index 730faf1..46d48c0 100644
 --- a/CocosDenshion/win32/MciPlayer.h
 +++ b/CocosDenshion/win32/MciPlayer.h
 @@ -43,6 +43,10 @@ public:
@@ -70,18 +81,21 @@ index 730faf1..bb3ceb0 100644
      /**
      @brief 获取播放器当前是否正在播放中
      */
-@@ -54,6 +58,9 @@ public:
+@@ -54,6 +58,12 @@ public:
      */
      UINT GetSoundID();
  
 +    // 0..1000 (MCI scale); the stock win32 port had no volume control
 +    void SetVolume(UINT uVolume);
 +
++    // Win32 port: playback speed in thousandths (1000 = normal), used for playEffect's pitch
++    void SetSpeed(UINT uSpeed);
++
  private:
      friend LRESULT WINAPI _SoundPlayProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
  
 diff --git a/CocosDenshion/win32/SimpleAudioEngine.cpp b/CocosDenshion/win32/SimpleAudioEngine.cpp
-index 870bd15..8aaca69 100644
+index 870bd15..df250b9 100644
 --- a/CocosDenshion/win32/SimpleAudioEngine.cpp
 +++ b/CocosDenshion/win32/SimpleAudioEngine.cpp
 @@ -14,6 +14,8 @@ namespace CocosDenshion {
@@ -114,7 +128,28 @@ index 870bd15..8aaca69 100644
  bool SimpleAudioEngine::willPlayBackgroundMusic()
  {
      return false;
-@@ -158,6 +167,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
+@@ -120,7 +129,10 @@ bool SimpleAudioEngine::isBackgroundMusicPlaying()
+ // effect function
+ //////////////////////////////////////////////////////////////////////////
+ 
+-unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
++// Win32 port: gain scales the effects volume and pitch sets the MCI playback speed (which, like
++// Android's SoundPool rate, changes pitch and speed together). Pan is not supported by MCI here.
++unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop,
++                                           float pitch, float pan, float gain)
+ {
+     unsigned int nRet = _Hash(pszFilePath);
+ 
+@@ -129,6 +141,8 @@ unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
+     EffectList::iterator p = sharedList().find(nRet);
+     if (p != sharedList().end())
+     {
++        p->second->SetVolume((UINT)(s_fEffectsVolume * gain * 1000));
++        p->second->SetSpeed((UINT)(pitch * 1000));
+         p->second->Play((bLoop) ? -1 : 1);
+     }
+ 
+@@ -158,6 +172,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
          sharedList().insert(Effect(nRet, new MciPlayer()));
          MciPlayer * pPlayer = sharedList()[nRet];
          pPlayer->Open(_FullPath(pszFilePath).c_str(), nRet);
@@ -122,7 +157,7 @@ index 870bd15..8aaca69 100644
  
          BREAK_IF(nRet == pPlayer->GetSoundID());
  
-@@ -236,20 +246,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+@@ -236,20 +251,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
  
  float SimpleAudioEngine::getBackgroundMusicVolume()
  {

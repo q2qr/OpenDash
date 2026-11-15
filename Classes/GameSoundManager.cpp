@@ -82,9 +82,7 @@ void GameSoundManager::fadeInMusic(bool)
 }
 
 void GameSoundManager::playEffect(char const* filename, float pitch, float pan, float gain) {
-	// TODO(SimpleAudioEngine::playEffect): the binary calls playEffect(filename, false, pitch, pan, gain) (0x173930);
-	// our CocosDenshion only has playEffect(char const*, bool), so pitch/pan/gain are dropped here
-	SimpleAudioEngine::sharedEngine()->playEffect(filename, false);
+	SimpleAudioEngine::sharedEngine()->playEffect(filename, false, pitch, pan, gain); // 0x173930
 }
 
 void GameSoundManager::setBGMusicVolume(float volume)
@@ -149,10 +147,7 @@ void GameSoundManager::playLoopedSound(char const* filename, char const* key, fl
 		volume *= m_bgVol;
 
 	std::string path = CCFileUtils::sharedFileUtils()->fullPathForFilename(filename);
-	// TODO(SimpleAudioEngine::playEffect): the binary calls playEffect(path, true, 1.0f, 0.0f, volume) (0x173f07);
-	// our CocosDenshion only has playEffect(char const*, bool), so the volume is dropped here
-	(void)volume;
-	unsigned int id = SimpleAudioEngine::sharedEngine()->playEffect(path.c_str(), true);
+	unsigned int id = SimpleAudioEngine::sharedEngine()->playEffect(path.c_str(), true, 1.0f, 0.0f, volume); // 0x173f07
 	m_loopedSounds->setObject(CCString::createWithFormat("%i", id), key);
 }
 
