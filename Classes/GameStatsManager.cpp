@@ -6,9 +6,10 @@
 USING_NS_CC;
 
 
+static GameStatsManager* gGameStatsManager = NULL;
+
 GameStatsManager* GameStatsManager::sharedState()
 {
-    static GameStatsManager* gGameStatsManager = NULL;
     if (!gGameStatsManager)
     {
         gGameStatsManager = new GameStatsManager();
@@ -16,6 +17,13 @@ GameStatsManager* GameStatsManager::sharedState()
     }
     
     return gGameStatsManager;
+}
+
+// @0x223aa0
+GameStatsManager::~GameStatsManager()
+{
+	CC_SAFE_RELEASE(m_liteAchievementsDict);
+	gGameStatsManager = NULL;
 }
 
 bool GameStatsManager::init()
@@ -66,9 +74,106 @@ void GameStatsManager::incrementStat(char const* stat, int amount)
 		GameManager::sharedState()->setPlayerScoreValid(false);
 }
 
+// @0x223ca0
 void GameStatsManager::checkAchievement(char const* stat)
 {
-	// TODO: 4836-byte function (0x223ca0) not decompiled yet
+	// progress = floor(value / goal * 100); the "capped" form only converts when below 100
+	auto pct = [](float value, float goal) { return (int)floorf(value / goal * 100.f); };
+	auto pctCapped = [](float value, float goal) {
+		float p = floorf(value / goal * 100.f);
+		return p < 100.f ? (int)p : 100;
+	};
+
+	switch (atoi(stat)) {
+	case 1: { // jumps
+		float value = (float)getStat(stat);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.jump01", pctCapped(value, 1000.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.jump02", pctCapped(value, 10000.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.jump03", pctCapped(value, 20000.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.jump04", pctCapped(value, 50000.f), false);
+		break;
+	}
+	case 2: { // attempts
+		float value = (float)getStat(stat);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.attempt01", pctCapped(value, 100.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.attempt02", pctCapped(value, 500.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.attempt03", pctCapped(value, 2000.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.attempt04", pctCapped(value, 10000.f), false);
+		break;
+	}
+	case 4: { // user levels completed
+		int count = getStat(stat);
+		if (count > 0)
+			GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom01", 100, false);
+		float value = (float)count;
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom02", pct(value, 10.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom03", pct(value, 50.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom04", pct(value, 100.f), false);
+		break;
+	}
+	case 5: { // demons
+		int count = getStat(stat);
+		if (count == 1)
+			GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon01", 100, false);
+		float value = (float)count;
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon02", pct(value, 2.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon03", pct(value, 3.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon04", pct(value, 4.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon05", pct(value, 5.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon06", pct(value, 10.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon07", pct(value, 15.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon08", pct(value, 20.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon09", pct(value, 30.f), false);
+		break;
+	}
+	case 6: { // stars
+		float value = (float)getStat(stat);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars01", pct(value, 100.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars02", pct(value, 200.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars03", pct(value, 300.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars04", pct(value, 400.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars05", pct(value, 500.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars06", pct(value, 600.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars07", pct(value, 700.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars08", pct(value, 800.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars09", pct(value, 900.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars10", pct(value, 1000.f), false);
+		break;
+	}
+	case 7: { // map packs
+		int count = getStat(stat);
+		if (count > 0)
+			GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks01", 100, false);
+		float value = (float)count;
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks02", pct(value, 5.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks03", pct(value, 10.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks04", pct(value, 15.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks05", pct(value, 20.f), false);
+		break;
+	}
+	case 8: { // secret coins
+		float value = (float)getStat(stat);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins01", pct(value, 5.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins02", pct(value, 10.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins03", pct(value, 15.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins04", pct(value, 20.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins05", pct(value, 25.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins06", pct(value, 30.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins07", pct(value, 35.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins08", pct(value, 40.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins09", pct(value, 45.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins10", pct(value, 50.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins11", pct(value, 55.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins12", pct(value, 60.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins13", pct(value, 65.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins14", pct(value, 70.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins15", pct(value, 75.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins16", pct(value, 80.f), false);
+		break;
+	}
+	default:
+		break;
+	}
 }
 
 void GameStatsManager::dataLoaded(DS_Dictionary* dict)

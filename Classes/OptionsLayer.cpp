@@ -112,7 +112,7 @@ void OptionsLayer::customSetup()
 	createToggleButton("Auto-Checkpoints", menu_selector(OptionsLayer::onAutoCheckpoints), !GM->getAutoCheckpoints(), toggleMenu, ccp(leftX, midY - 40.0f));
 	createToggleButton("Auto-Retry", menu_selector(OptionsLayer::onAutoRetry), !GM->getAutoRetryLevel(), toggleMenu, ccp(rightX, midY - 40.0f));
 
-	// TODO(GooglePlayDelegate): binary does GooglePlayManager::sharedState()->setDelegate(this /* GooglePlayDelegate subobject */);
+	// TODO(GooglePlayDelegate): binary (0x2285d9) does GooglePlayManager::sharedState()->setDelegate2(this /* GooglePlayDelegate subobject at 0x1ac */);
 
 	CCSprite* signInSpr = CCSprite::createWithSpriteFrameName("gplusSignIn_001.png");
 	CCSprite* signOutSpr = CCSprite::createWithSpriteFrameName("gplusSignOut_001.png");

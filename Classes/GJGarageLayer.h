@@ -18,11 +18,12 @@ public:
     virtual bool init();
 
 	virtual void keyBackClicked();
-	virtual void textChanged(CCTextInputNode* input);
+	// declaration order = binary primary vtable order (0x210..0x220)
 	virtual void textInputOpened(CCTextInputNode* input);
 	virtual void textInputClosed(CCTextInputNode* input);
-	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
+	virtual void textChanged(CCTextInputNode* input);
 	virtual void updateRate();
+	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
 	void setupIconSelect();
 	void setupColorSelect();

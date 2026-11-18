@@ -247,7 +247,7 @@ void InfoLayer::setupLevelInfo()
 CCMenuItemSpriteExtra* InfoLayer::getSpriteButton(char const* frameName, SEL_MenuHandler selector, CCMenu* menu, float scale)
 {
 	// the binary calls the 7 argument ButtonSprite::create(CCSprite*, int, int, float, float, bool, char const*)
-	ButtonSprite* spr = ButtonSprite::create(CCSprite::createWithSpriteFrameName(frameName), 32, 0, 32.0f, 1.0f, true, "GJ_button_01.png", nullptr);
+	ButtonSprite* spr = ButtonSprite::create(CCSprite::createWithSpriteFrameName(frameName), 32, 0, 32.0f, 1.0f, true, "GJ_button_01.png");
 	CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(spr, nullptr, this, selector);
 	btn->setScale(scale);
 	btn->setOriginalScale(scale);

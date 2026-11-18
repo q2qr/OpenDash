@@ -16,7 +16,6 @@ ButtonSprite::ButtonSprite() {
 	m_subSprite = nullptr;
 	m_bgSprite = nullptr;
 	m_textPositionOffset = cocos2d::CCPoint(0.0f, 0.0f);
-	m_textStr = "";
 }
 
 void ButtonSprite::updateSpriteBGSize() {
@@ -106,7 +105,7 @@ bool ButtonSprite::init(cocos2d::CCSprite* sprite, int width, int height, float 
 	return true;
 }
 
-ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage, const char* font) {
+ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage) {
 	ButtonSprite* pRet = new ButtonSprite();
 	if (pRet && pRet->init(sprite, width, height, scale, customScale, absoluteWidth, bgImage)) {
 		pRet->autorelease();
@@ -116,12 +115,12 @@ ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int hei
 	return nullptr;
 }
 
-ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int height, const char* text, float scale, float customScale, bool absoluteWidth) {
-	return ButtonSprite::create(sprite, width, height, scale, customScale, absoluteWidth, "GJ_button_01.png", text);
+ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth) {
+	return ButtonSprite::create(sprite, width, height, scale, customScale, absoluteWidth, "GJ_button_01.png");
 }
 
-ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, bool absoluteWidth) {
-	return ButtonSprite::create(sprite, 0, 0, 0.0f, 1.0f, absoluteWidth, "GJ_button_01.png", nullptr);
+ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite) {
+	return ButtonSprite::create(sprite, 0, 0, 0.0f, 1.0f, false);
 }
 
 void ButtonSprite::setString(const char* text) {
@@ -192,7 +191,7 @@ void ButtonSprite::updateBGImage(const char* bgImage) {
 	this->addChild(m_bgSprite, 0);
 
 	if (m_buttonType == 1)
-		this->setString(m_textStr);
+		this->setString(m_textStr.c_str());
 	else
 		this->updateSpriteBGSize();
 }

@@ -15,9 +15,10 @@ public:
 	virtual bool init();
 
 	virtual void keyBackClicked();
-	virtual void textChanged(CCTextInputNode* input);
+	// declared in this order to match the primary vtable (0x210, 0x214, 0x218)
 	virtual void textInputOpened(CCTextInputNode* input);
 	virtual void textInputClosed(CCTextInputNode* input);
+	virtual void textChanged(CCTextInputNode* input);
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
 	void updateSearchLabel(const char* text);

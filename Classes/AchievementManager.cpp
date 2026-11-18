@@ -12,9 +12,18 @@ AchievementManager::AchievementManager()
 	m_dontNotifyAch = false;
 }
 
+static AchievementManager* pAchManager = NULL;
+
+// @0x15b940
+AchievementManager::~AchievementManager()
+{
+	pAchManager = NULL;
+	CC_SAFE_RELEASE(m_reportedAchievements);
+	CC_SAFE_RELEASE(m_allAchievements);
+}
+
 AchievementManager* AchievementManager::sharedState()
 {
-    static AchievementManager* pAchManager = NULL;
     if (!pAchManager)
     {
         pAchManager = new AchievementManager();
@@ -81,7 +90,8 @@ void AchievementManager::reportPlatformAchievementWithID(char const* achID, int 
 		return;
 
 	if (std::string(googleID) != std::string("")) {
-		// TODO(PlatformToolbox::reportAchievementWithID): needed here
+		// @0x15c518: binary calls PlatformToolbox::reportAchievementWithID(googleID, percentage) here
+		// TODO(PlatformToolbox::reportAchievementWithID): needed here (not declared in PlatformToolbox.h yet)
 		// PlatformToolbox::reportAchievementWithID(googleID, percentage);
 	}
 }

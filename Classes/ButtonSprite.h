@@ -9,9 +9,9 @@ class ButtonSprite : public cocos2d::CCSprite {
 public:
 	ButtonSprite();
 
-	static ButtonSprite* create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage, const char* font);
-	static ButtonSprite* create(cocos2d::CCSprite* sprite, int width, int height, const char* text, float scale, float customScale, bool absoluteWidth);
-	static ButtonSprite* create(cocos2d::CCSprite* sprite, bool absoluteWidth);
+	static ButtonSprite* create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage);
+	static ButtonSprite* create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth);
+	static ButtonSprite* create(cocos2d::CCSprite* sprite);
 	static ButtonSprite* create(const char* caption, int width, int height, float scale, bool absoluteWidth, const char* font, const char* bgImage, float absoluteHeight);
 	static ButtonSprite* create(const char* caption, int width, int height, float scale, bool absoluteWidth, const char* font, const char* bgImage);
 	static ButtonSprite* create(const char* caption, int width, int height, float scale, bool absoluteWidth);
@@ -28,15 +28,15 @@ public:
 
 	int m_buttonType; // 0x1b8
 	float m_width; // 0x1bc
-	float m_height;
-	CC_SYNTHESIZE(float, m_customScale, CustomScale);
-	CC_SYNTHESIZE(float, m_absoluteHeight, AbsoluteHeight);
-	CC_SYNTHESIZE(bool, m_absoluteWidth, AbsoluteWidth);
+	float m_height; // 0x1c0
+	float m_customScale; // 0x1c4
+	float m_absoluteHeight; // 0x1c8
+	bool m_absoluteWidth; // 0x1cc
 	cocos2d::CCLabelBMFont* m_label; // 0x1d0
 	cocos2d::CCSprite* m_subSprite; // 0x1d4
 	cocos2d::extension::CCScale9Sprite* m_bgSprite; // 0x1d8
-	CC_SYNTHESIZE(cocos2d::CCPoint, m_textPositionOffset, TextPositionOffset);
-	const char* m_textStr; // 0x1e4
+	cocos2d::CCPoint m_textPositionOffset; // 0x1dc
+	std::string m_textStr; // 0x1e4
 };
 
 #endif

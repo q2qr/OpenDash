@@ -592,8 +592,7 @@ void LevelInfoLayer::onPlayReplay(CCObject* sender)
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
 	GameManager::sharedState()->getPlayLayer()->setPlaybackMode(true);
-	// TODO(PlayLayer::setupReplay): needed here
-	// GameManager::sharedState()->getPlayLayer()->setupReplay(m_level->getRecordString());
+	GameManager::sharedState()->getPlayLayer()->setupReplay(m_level->getRecordString());
 }
 
 void LevelInfoLayer::onBack(CCObject* sender)

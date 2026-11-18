@@ -9,6 +9,7 @@ class GJMapPack;
 class GameStatsManager : cocos2d::CCNode {
 public:
     static GameStatsManager* sharedState();
+    virtual ~GameStatsManager();
     virtual bool init();
 
 	void firstSetup();

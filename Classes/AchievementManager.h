@@ -6,6 +6,7 @@
 class AchievementManager : public cocos2d::CCNode {
 public:
 	AchievementManager();
+	virtual ~AchievementManager();
     static AchievementManager* sharedState();
 	virtual bool init();
 	void setup();

@@ -36,7 +36,7 @@ GJGarageLayer::GJGarageLayer()
 GJGarageLayer::~GJGarageLayer()
 {
 	GM->setRateDelegate(NULL);
-	m_pages->release();
+	CC_SAFE_RELEASE(m_pages);
 }
 
 CCScene* GJGarageLayer::scene()

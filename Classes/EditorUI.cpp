@@ -593,7 +593,7 @@ CreateMenuItem* EditorUI::getCreateBtn(char const* frame, int bgType, bool color
 	}
 
 	// binary: ButtonSprite::create(CCSprite*, int, int, float, float, bool, char const*); the repo's overload takes a trailing (unused) font
-	ButtonSprite* btnSprite = ButtonSprite::create(sprite, 32, 0, 32.0f, 1.0f, true, bgFrame, NULL);
+	ButtonSprite* btnSprite = ButtonSprite::create(sprite, 32, 0, 32.0f, 1.0f, true, bgFrame);
 	CreateMenuItem* btn = CreateMenuItem::create(btnSprite, NULL, this, menu_selector(EditorUI::onCreateButton));
 	btn->setObjectFrame(frame);
 	btn->setScale(0.9f);
@@ -616,7 +616,7 @@ CCMenuItemSpriteExtra* EditorUI::getButton(char const* label, int width, SEL_Men
 CCMenuItemSpriteExtra* EditorUI::getSpriteButton(char const* sprite, SEL_MenuHandler selector, CCMenu* menu, float scale)
 {
 	// binary: ButtonSprite::create(CCSprite*, int, int, float, float, bool, char const*); the repo's overload takes a trailing (unused) font
-	ButtonSprite* btnSprite = ButtonSprite::create(CCSprite::createWithSpriteFrameName(sprite), 32, 0, 32.0f, 1.0f, true, "GJ_button_01.png", NULL);
+	ButtonSprite* btnSprite = ButtonSprite::create(CCSprite::createWithSpriteFrameName(sprite), 32, 0, 32.0f, 1.0f, true, "GJ_button_01.png");
 	CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(btnSprite, NULL, this, selector);
 	btn->setScale(scale);
 	btn->setOriginalScale(scale);

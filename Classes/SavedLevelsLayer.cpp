@@ -2,6 +2,11 @@
 #include "CreatorLayer.h"
 #include "AppDelegate.h"
 #include "GameManager.h"
+#include "GameLevelManager.h"
+#include "CustomListView.h"
+#include "GJListLayer.h"
+#include "TextArea.h"
+#include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
 bool SavedLevelsLayer::init()
@@ -22,7 +27,7 @@ bool SavedLevelsLayer::init()
 	bgSprite->setScaleX((winSize.width + 10.0f) / bgSprite->getTextureRect().size.width);
 	bgSprite->setScaleY((winSize.height + 10.0f) / bgSprite->getTextureRect().size.height);
 	bgSprite->setPosition(ccp(-5, -5));
-	bgSprite->setColor(ccc3(0, 125, 255));
+	bgSprite->setColor(ccc3(0, 102, 255));
 
 	CCSprite* cornerArtL = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
 	cornerArtL->setAnchorPoint(ccp(0, 0));
@@ -71,5 +76,22 @@ void SavedLevelsLayer::onBack(cocos2d::CCObject* sender)
 
 void SavedLevelsLayer::setupLevelBrowser()
 {
+	// 0x1e92c0
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+	CCArray* levels = GameLevelManager::sharedState()->getSavedLevels();
 
+	CustomListView* listView = CustomListView::create(levels, 220.0f, 356.0f, 0, kBoomListTypeLevel);
+	GJListLayer* listLayer = GJListLayer::create(listView, "Saved Levels", ccc4(191, 114, 62, 255), 356.0f, 220.0f);
+	addChild(listLayer);
+	listLayer->setPosition(ccp((winSize.width - 356.0f) * 0.5f, (winSize.height - 220.0f) * 0.5f - 10.0f + 5.0f));
+
+	if (levels->count() == 0)
+	{
+		TextArea* text = TextArea::create(" ", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+		text->setLineSpace(40.0f);
+		text->setString("You have not <cg>downloaded</c> any <cl>levels</c> yet!");
+		text->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 10.0f));
+		text->setScale(0.6f);
+		addChild(text);
+	}
 }

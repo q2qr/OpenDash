@@ -31,8 +31,7 @@ void SongCell::loadFromObject(SongObject* song)
 	m_mainLayer->removeAllChildrenWithCleanup(true);
 	m_songObject = song;
 
-	// TODO(LevelTools::artistForAudio): needed here; the binary does
-	// int artist = LevelTools::artistForAudio(song->getAudioTrack());
+	int artist = LevelTools::artistForAudio(song->getAudioTrack());
 
 	CCLabelBMFont* title = CCLabelBMFont::create(LevelTools::getAudioTitle(song->getAudioTrack()), "bigFont.fnt");
 	m_mainLayer->addChild(title);
@@ -50,8 +49,6 @@ void SongCell::loadFromObject(SongObject* song)
 	m_mainLayer->addChild(menu);
 	menu->setPosition(CCPoint(m_width - viewSprite->getContentSize().width * 0.5f - 9.0f, m_height * 0.5f));
 
-	// TODO(LevelTools::artistForAudio): the artist label below needs `artist` from above
-	/*
 	CCLabelBMFont* artistLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", LevelTools::nameForArtist(artist))->getCString(), "goldFont.fnt");
 	m_mainLayer->addChild(artistLabel);
 	artistLabel->setAnchorPoint(CCPoint(0.0f, 0.5f));
@@ -60,7 +57,6 @@ void SongCell::loadFromObject(SongObject* song)
 	if (artistLabel->getContentSize().width > 140.0f)
 		artistLabel->setScale(140.0f / artistLabel->getContentSize().width);
 	artistLabel->setScale(artistLabel->getScale() > 0.7f ? 0.7f : artistLabel->getScale());
-	*/
 }
 
 void SongCell::onClick(CCObject* sender)

@@ -217,7 +217,8 @@ void CCScrollLayerExt::ccTouchEnded(CCTouch* pTouch, CCEvent* pEvent)
 		float distance = ccpDistance(location, m_touchStartPosition);
 		float time = (float)CCTime::timersubCocos2d(&m_timeValue, &now);
 
-		if (distance / time < 0.5f) {
+		// 0x16d148: ucomiss + jb, so an unordered result (0/0 on a tap) also takes this branch
+		if (!(distance / time >= 0.5f)) {
 			constraintContent();
 		}
 		else {
