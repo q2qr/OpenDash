@@ -129,6 +129,12 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\SpriteDescription.cpp" />
+    <ClCompile Include="..\Classes\SpriteAnimationManager.cpp" />
+    <ClCompile Include="..\Classes\ObjectManager.cpp" />
+    <ClCompile Include="..\Classes\CCPartAnimSprite.cpp" />
+    <ClCompile Include="..\Classes\CCAnimatedSprite.cpp" />
+    <ClCompile Include="..\Classes\CCAnimateFrameCache.cpp" />
     <ClCompile Include="..\Classes\ShareCommentLayer.cpp" />
     <ClCompile Include="..\Classes\RateStarsLayer.cpp" />
     <ClCompile Include="..\Classes\RateLevelLayer.cpp" />
@@ -268,6 +274,13 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\SpriteDescription.h" />
+    <ClInclude Include="..\Classes\SpriteAnimationManager.h" />
+    <ClInclude Include="..\Classes\ObjectManager.h" />
+    <ClInclude Include="..\Classes\CCPartAnimSprite.h" />
+    <ClInclude Include="..\Classes\CCAnimatedSprite.h" />
+    <ClInclude Include="..\Classes\CCAnimateFrameCache.h" />
+    <ClInclude Include="..\Classes\AnimatedSpriteDelegate.h" />
     <ClInclude Include="..\Classes\ShareCommentLayer.h" />
     <ClInclude Include="..\Classes\ServerConfig.h" />
     <ClInclude Include="..\Classes\RateStarsLayer.h" />

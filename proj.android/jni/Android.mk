@@ -78,6 +78,12 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/RateLevelLayer.cpp \
                    ../../Classes/RateStarsLayer.cpp \
                    ../../Classes/ShareCommentLayer.cpp \
+                   ../../Classes/CCAnimateFrameCache.cpp \
+                   ../../Classes/CCAnimatedSprite.cpp \
+                   ../../Classes/CCPartAnimSprite.cpp \
+                   ../../Classes/ObjectManager.cpp \
+                   ../../Classes/SpriteAnimationManager.cpp \
+                   ../../Classes/SpriteDescription.cpp \
                    ../../Classes/AppDelegate.cpp \
                    ../../Classes/BoomListView.cpp \
                    ../../Classes/BoomScrollLayer.cpp \
