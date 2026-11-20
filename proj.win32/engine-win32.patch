@@ -1,5 +1,5 @@
 diff --git a/CocosDenshion/win32/MciPlayer.cpp b/CocosDenshion/win32/MciPlayer.cpp
-index 753edc1..145c431 100644
+index 753edc1..ab77b5c 100644
 --- a/CocosDenshion/win32/MciPlayer.cpp
 +++ b/CocosDenshion/win32/MciPlayer.cpp
 @@ -1,4 +1,5 @@
@@ -8,7 +8,15 @@ index 753edc1..145c431 100644
  
  #define WIN_CLASS_NAME        "CocosDenshionCallbackWnd"
  #define BREAK_IF(cond)      if (cond) break;
-@@ -153,6 +154,27 @@ void MciPlayer::Rewind()
+@@ -121,6 +122,7 @@ void MciPlayer::Close()
+          _SendGenericCommand(MCI_CLOSE);
+     }
+     m_hDev = 0;
++    m_nSoundID = 0; // Win32 port: a closed device holds no sound (playBackgroundMusic checks the ID)
+     m_bPlaying = false;
+ }
+ 
+@@ -153,6 +155,27 @@ void MciPlayer::Rewind()
      m_bPlaying = mciSendCommand(m_hDev, MCI_PLAY, MCI_NOTIFY,(DWORD)&mciPlay) ? false : true;
  }
  
@@ -36,7 +44,7 @@ index 753edc1..145c431 100644
  bool MciPlayer::IsPlaying()
  {
      return m_bPlaying;
-@@ -167,6 +189,29 @@ UINT MciPlayer::GetSoundID()
+@@ -167,6 +190,29 @@ UINT MciPlayer::GetSoundID()
  // private member
  //////////////////////////////////////////////////////////////////////////
  
@@ -95,7 +103,7 @@ index 730faf1..46d48c0 100644
      friend LRESULT WINAPI _SoundPlayProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
  
 diff --git a/CocosDenshion/win32/SimpleAudioEngine.cpp b/CocosDenshion/win32/SimpleAudioEngine.cpp
-index 870bd15..df250b9 100644
+index 870bd15..10459dd 100644
 --- a/CocosDenshion/win32/SimpleAudioEngine.cpp
 +++ b/CocosDenshion/win32/SimpleAudioEngine.cpp
 @@ -14,6 +14,8 @@ namespace CocosDenshion {
@@ -107,15 +115,24 @@ index 870bd15..df250b9 100644
  static char     s_szRootPath[MAX_PATH];
  static DWORD    s_dwRootLen;
  static char     s_szFullPath[MAX_PATH];
-@@ -76,6 +78,7 @@ void SimpleAudioEngine::playBackgroundMusic(const char* pszFilePath, bool bLoop)
+@@ -75,7 +77,15 @@ void SimpleAudioEngine::playBackgroundMusic(const char* pszFilePath, bool bLoop)
+         return;
      }
  
-     sharedMusic().Open(_FullPath(pszFilePath).c_str(), _Hash(pszFilePath));
+-    sharedMusic().Open(_FullPath(pszFilePath).c_str(), _Hash(pszFilePath));
++    // Win32 port: reuse the device when this file is already open (preloaded, or stopped after a
++    // death) instead of re-opening it; MCI_OPEN blocks long enough to put the music behind the player.
++    // Play() starts from the beginning either way. Android's MediaPlayer is likewise only recreated
++    // for a different path.
++    if (sharedMusic().GetSoundID() != _Hash(pszFilePath))
++    {
++        sharedMusic().Open(_FullPath(pszFilePath).c_str(), _Hash(pszFilePath));
++    }
 +    sharedMusic().SetVolume((UINT)(s_fMusicVolume * 1000));
      sharedMusic().Play((bLoop) ? -1 : 1);
  }
  
-@@ -106,6 +109,12 @@ void SimpleAudioEngine::rewindBackgroundMusic()
+@@ -106,6 +116,12 @@ void SimpleAudioEngine::rewindBackgroundMusic()
      sharedMusic().Rewind();
  }
  
@@ -128,7 +145,7 @@ index 870bd15..df250b9 100644
  bool SimpleAudioEngine::willPlayBackgroundMusic()
  {
      return false;
-@@ -120,7 +129,10 @@ bool SimpleAudioEngine::isBackgroundMusicPlaying()
+@@ -120,7 +136,10 @@ bool SimpleAudioEngine::isBackgroundMusicPlaying()
  // effect function
  //////////////////////////////////////////////////////////////////////////
  
@@ -140,7 +157,7 @@ index 870bd15..df250b9 100644
  {
      unsigned int nRet = _Hash(pszFilePath);
  
-@@ -129,6 +141,8 @@ unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
+@@ -129,6 +148,8 @@ unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
      EffectList::iterator p = sharedList().find(nRet);
      if (p != sharedList().end())
      {
@@ -149,7 +166,7 @@ index 870bd15..df250b9 100644
          p->second->Play((bLoop) ? -1 : 1);
      }
  
-@@ -158,6 +172,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
+@@ -158,6 +179,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
          sharedList().insert(Effect(nRet, new MciPlayer()));
          MciPlayer * pPlayer = sharedList()[nRet];
          pPlayer->Open(_FullPath(pszFilePath).c_str(), nRet);
@@ -157,7 +174,21 @@ index 870bd15..df250b9 100644
  
          BREAK_IF(nRet == pPlayer->GetSoundID());
  
-@@ -236,20 +251,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+@@ -214,7 +236,12 @@ void SimpleAudioEngine::stopAllEffects()
+ 
+ void SimpleAudioEngine::preloadBackgroundMusic(const char* pszFilePath)
+ {
+-
++    // Win32 port: open the file now, like Android's preloadBackgroundMusic creates its MediaPlayer
++    // (only when the path differs), so the later playBackgroundMusic doesn't stall on MCI_OPEN.
++    if (pszFilePath && sharedMusic().GetSoundID() != _Hash(pszFilePath))
++    {
++        sharedMusic().Open(_FullPath(pszFilePath).c_str(), _Hash(pszFilePath));
++    }
+ }
+ 
+ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+@@ -236,20 +263,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
  
  float SimpleAudioEngine::getBackgroundMusicVolume()
  {
