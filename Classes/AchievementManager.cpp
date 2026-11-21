@@ -90,9 +90,7 @@ void AchievementManager::reportPlatformAchievementWithID(char const* achID, int 
 		return;
 
 	if (std::string(googleID) != std::string("")) {
-		// @0x15c518: binary calls PlatformToolbox::reportAchievementWithID(googleID, percentage) here
-		// TODO(PlatformToolbox::reportAchievementWithID): needed here (not declared in PlatformToolbox.h yet)
-		// PlatformToolbox::reportAchievementWithID(googleID, percentage);
+		PlatformToolbox::reportAchievementWithID(googleID, percentage);
 	}
 }
 

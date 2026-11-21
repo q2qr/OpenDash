@@ -4,11 +4,10 @@
 #include "cocos2d.h"
 
 /**
-@brief Manages platform-specific functionality 
+@brief Manages platform-specific functionality
 */
 class PlatformToolbox {
 public:
-    static void gameDidSave();
     static bool shouldResumeSound();
     static bool isHD();
     static bool isLocalPlayerAuthenticated();
@@ -17,17 +16,31 @@ public:
     static void logEvent(char const* event);
     static void onNativePause();
 	static void onNativeResume();
+	static void onGameLaunch();
+	static void setBlockBackButton(bool block);
     // google play
     static bool isSignedInGooglePlay();
     static void signInGooglePlay();
 	static void signOutGooglePlay();
     // achievements
     static void showAchievements();
+	static void reportAchievementWithID(char const* id, int percent);
     static void openAppPage();
+	static void tryShowRateDialog(std::string appID);
+	static void sendMail(char const* subject, char const* body, char const* recipient);
     static void reportLoadingFinished();
 	static void onToggleKeyboard();
+	static void setKeyboardState(bool open);
 
 	static std::string getUniqueUserID();
+	static std::string getUserID();
+
+	// files
+	static void saveAndEncryptStringToFile(std::string data, char const* fileName, char const* path);
+	static std::string loadAndDecryptFileToString(char const* fileName, char const* path);
+	static bool doesFileExist(std::string path);
+	static void downloadAndSavePromoImage(std::string fileName, std::string gameName);
+	static cocos2d::CCSprite* spriteFromSavedFile(std::string fileName);
 };
 
 #endif /* defined(__GeometryDash__PlatformToolbox__) */

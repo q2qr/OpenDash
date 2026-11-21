@@ -5,120 +5,334 @@
 USING_NS_CC;
 
 // this is actually seperated into a PlatformToolbox.m file on iOS so all of this ios is useless
+// The 1.71 binary is the Android build: every JNI call below is reproduced from it (class path,
+// method name and signature strings as the binary has them). It never calls DeleteLocalRef.
 
-void PlatformToolbox::gameDidSave(){
-    return;
-}
-
-bool PlatformToolbox::shouldResumeSound(){
-    return true;
-}
-
-bool PlatformToolbox::isHD(){
-    // this function is broken and doesn't change the result even on retina devices
-    // todo: fix
-    if (CC_CONTENT_SCALE_FACTOR() == 1.0f)
-    {
-        return false;
-    }
-    else
-    {
-        return true;
-    }
-}
-
-bool PlatformToolbox::isLocalPlayerAuthenticated(){
-    return false;
-}
-
-bool PlatformToolbox::isSignedInGooglePlay(){
-    #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
-    /* JniMethodInfo methodInfo;
-    if (! JniHelper::getStaticMethodInfo(methodInfo,
-                                         "com/customRobTop/BaseRobTopActivity",
-                                         "gameServicesIsSignedIn",
-                                         "()Z")) {
-        */
-        return true;
-    // }
-    #else
-        return false;
-    #endif
-}
-
-bool PlatformToolbox::isNetworkAvailable(){
-    #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
-        return false;
-    #elif (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
-        return true; // Win32 port: the local server is always reachable
-    #else
-        return false;
-    #endif
-}
-
-void PlatformToolbox::activateGameCenter(){
-    #if (CC_TARGET_PLATFORM == CC_PLATFORM_IOS)
-        // TODO: add Objective-C code
-        return;
-    #else
-        return;
-    #endif
-}
-
-void PlatformToolbox::signInGooglePlay()
+std::string PlatformToolbox::getUniqueUserID()
 {
-    
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "getUserID", "()Ljava/lang/String;"))
+	{
+		jstring str = (jstring)t.env->CallStaticObjectMethod(t.classID, t.methodID);
+		return std::string(t.env->GetStringUTFChars(str, NULL));
+	}
+	// binary (0x159780): no return on this path, it falls off the end with the result unconstructed
+#else
+	return "1"; // Win32 port: no device ID on desktop, keeps the fixed placeholder the port already used
+#endif
 }
 
-void PlatformToolbox::signOutGooglePlay()
+std::string PlatformToolbox::getUserID()
 {
-
+	return getUniqueUserID();
 }
 
-void PlatformToolbox::showAchievements()
+bool PlatformToolbox::isNetworkAvailable()
 {
-    
-}
-
-void PlatformToolbox::openAppPage()
-{
-    
-}
-
-void PlatformToolbox::logEvent(char const* event)
-{
-    // temporary CCLOG while i figure out what this does on ios (i still don't want to code in obj-c)
-    CCLOG(event);
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "isNetworkAvailable", "()Z"))
+		return t.env->CallStaticBooleanMethod(t.classID, t.methodID);
+	return false;
+#elif (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
+	return true; // Win32 port: the local server is always reachable
+#else
+	return false;
+#endif
 }
 
 void PlatformToolbox::onNativePause()
 {
-    /*JniMethodInfo methodInfo;
-    if (! JniHelper::getStaticMethodInfo(methodInfo,
-                                         "com/customRobTop/BaseRobTopActivity",
-                                         "onNativePause",
-                                         "()V")) {
-        methodInfo.env->callStaticVoidMethod(methodInfo.classID, methodInfo.methodID);
-    }*/
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "onNativePause", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no native pause hook on desktop
+#endif
 }
 
 void PlatformToolbox::onNativeResume()
 {
-	// todo
-}
-
-void PlatformToolbox::reportLoadingFinished()
-{
-
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "onNativeResume", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no native resume hook on desktop
+#endif
 }
 
 void PlatformToolbox::onToggleKeyboard()
 {
-	// todo
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "onToggleKeyboard", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no soft keyboard on desktop
+#endif
 }
 
-std::string PlatformToolbox::getUniqueUserID()
+void PlatformToolbox::setKeyboardState(bool open)
 {
-	// todo
-	return "1";
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "setKeyboardState", "(Z)V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID, open);
+#else
+	// Win32 port: no soft keyboard on desktop
+#endif
+}
+
+void PlatformToolbox::onGameLaunch()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "onGameLaunch", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no launch hook on desktop
+#endif
+}
+
+void PlatformToolbox::setBlockBackButton(bool block)
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "setBlockBackButton", "(Z)V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID, block);
+#else
+	// Win32 port: no system back button on desktop
+#endif
+}
+
+bool PlatformToolbox::shouldResumeSound()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "shouldResumeSound", "()Z"))
+		return t.env->CallStaticBooleanMethod(t.classID, t.methodID);
+	return false;
+#else
+	return true; // Win32 port: desktop always resumes sound (kept from the earlier port)
+#endif
+}
+
+void PlatformToolbox::reportLoadingFinished()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "loadingFinished", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no loading-finished hook on desktop
+#endif
+}
+
+void PlatformToolbox::logEvent(char const* event)
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "logEvent", "(Ljava/lang/String;)V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID, t.env->NewStringUTF(event));
+#else
+	// Win32 port: no analytics on desktop
+#endif
+}
+
+void PlatformToolbox::activateGameCenter()
+{
+}
+
+bool PlatformToolbox::isLocalPlayerAuthenticated()
+{
+	return false;
+}
+
+bool PlatformToolbox::isSignedInGooglePlay()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "gameServicesIsSignedIn", "()Z"))
+		return t.env->CallStaticBooleanMethod(t.classID, t.methodID);
+	return false;
+#else
+	return false; // Win32 port: no Google Play on desktop
+#endif
+}
+
+void PlatformToolbox::signInGooglePlay()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "gameServicesSignIn", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no Google Play on desktop
+#endif
+}
+
+void PlatformToolbox::signOutGooglePlay()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "gameServicesSignOut", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no Google Play on desktop
+#endif
+}
+
+void PlatformToolbox::reportAchievementWithID(char const* id, int percent)
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	if (percent > 99)
+	{
+		JniMethodInfo t;
+		if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "unlockAchievement", "(Ljava/lang/String;)V"))
+			t.env->CallStaticVoidMethod(t.classID, t.methodID, t.env->NewStringUTF(id));
+	}
+#else
+	// Win32 port: no Google Play achievements on desktop
+#endif
+}
+
+void PlatformToolbox::showAchievements()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "showAchievements", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no Google Play achievements on desktop
+#endif
+}
+
+void PlatformToolbox::sendMail(char const* subject, char const* body, char const* recipient)
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "sendMail", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"))
+	{
+		jstring jSubject = t.env->NewStringUTF(subject);
+		jstring jBody = t.env->NewStringUTF(body);
+		jstring jRecipient = t.env->NewStringUTF(recipient);
+		t.env->CallStaticVoidMethod(t.classID, t.methodID, jSubject, jBody, jRecipient);
+	}
+#else
+	// Win32 port: no mail composer on desktop
+#endif
+}
+
+void PlatformToolbox::tryShowRateDialog(std::string appID)
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "tryShowRateDialog", "(Ljava/lang/String;)V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID, t.env->NewStringUTF(appID.c_str()));
+#else
+	// Win32 port: no rate dialog on desktop
+#endif
+}
+
+void PlatformToolbox::openAppPage()
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "openAppPage", "()V"))
+		t.env->CallStaticVoidMethod(t.classID, t.methodID);
+#else
+	// Win32 port: no store page on desktop
+#endif
+}
+
+void PlatformToolbox::saveAndEncryptStringToFile(std::string data, char const* fileName, char const* path)
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	std::string fullPath = "";
+	fullPath += path;
+	fullPath += fileName;
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/SimpleCrypto", "saveAndEncryptStringToFile", "(Ljava/lang/String;Ljava/lang/String;)V"))
+	{
+		jstring jData = t.env->NewStringUTF(data.c_str());
+		jstring jPath = t.env->NewStringUTF(fullPath.c_str());
+		t.env->CallStaticVoidMethod(t.classID, t.methodID, jData, jPath);
+	}
+#else
+	// Win32 port: no encrypted file storage on desktop
+#endif
+}
+
+std::string PlatformToolbox::loadAndDecryptFileToString(char const* fileName, char const* path)
+{
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	std::string fullPath = "";
+	fullPath += path;
+	fullPath += fileName;
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/SimpleCrypto", "loadAndDecryptFileToString", "(Ljava/lang/String;)Ljava/lang/String;"))
+	{
+		jstring str = (jstring)t.env->CallStaticObjectMethod(t.classID, t.methodID, t.env->NewStringUTF(fullPath.c_str()));
+		return std::string(t.env->GetStringUTFChars(str, NULL));
+	}
+	// binary (0x15a1e0): no return on this path, it falls off the end with the result unconstructed
+#else
+	return ""; // Win32 port: no encrypted file storage on desktop
+#endif
+}
+
+bool PlatformToolbox::isHD()
+{
+	return false;
+}
+
+bool PlatformToolbox::doesFileExist(std::string path)
+{
+	return CCFileUtils::sharedFileUtils()->isFileExist(path.c_str());
+}
+
+void PlatformToolbox::downloadAndSavePromoImage(std::string fileName, std::string gameName)
+{
+	// gameName is unused in the binary
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	std::string url = CCString::createWithFormat("http://www.robtopgames.com/promo/%s", fileName.c_str())->getCString();
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "downloadImage", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"))
+	{
+		jstring jUrl = t.env->NewStringUTF(url.c_str());
+		jstring jFileName = t.env->NewStringUTF(fileName.c_str());
+		jstring jDir = t.env->NewStringUTF("/data/data/com.robtopx.geometryjump/");
+		t.env->CallStaticVoidMethod(t.classID, t.methodID, jUrl, jFileName, jDir);
+	}
+#else
+	// Win32 port: no promo image download on desktop
+#endif
+}
+
+CCSprite* PlatformToolbox::spriteFromSavedFile(std::string fileName)
+{
+	if (isHD())
+	{
+		std::string str = fileName.c_str();
+		std::string from = ".png";
+		std::string to = "-hd.png";
+		size_t pos = 0;
+		while ((pos = str.find(from, pos)) != std::string::npos)
+		{
+			str.replace(pos, from.length(), to);
+			pos += to.length();
+		}
+		fileName = CCString::create(str.c_str())->getCString();
+	}
+
+	CCSprite* sprite = CCSprite::create(fileName.c_str());
+	if (sprite)
+		return sprite;
+
+	std::string savedPath = "/data/data/com.robtopx.geometryjump/";
+	savedPath += fileName;
+	return CCSprite::create(savedPath.c_str());
 }

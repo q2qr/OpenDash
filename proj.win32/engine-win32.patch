@@ -384,3 +384,22 @@ index 8487dd0..942772d 100644
  
  void
  cpInitChipmunk(void)
+diff --git a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
+index 74c1517..6954b2c 100644
+--- a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
++++ b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
+@@ -76,6 +76,14 @@ bool CCFileUtilsWin32::isFileExist(const std::string& strFilePath)
+ 	if (!isAbsolutePath(strPath))
+ 	{ // Not absolute path, add the default root path at the beginning.
+ 		strPath.insert(0, m_strDefaultResRootPath);
++		// Win32 port: Android's isFileExist finds a relative path among the APK's bundled assets
++		// (e.g. MoreGamesManager::getMoreGamesList checking promo_*.png). Here those assets sit in
++		// the "Resources" search path, so look the file up through the search paths as well.
++		if (GetFileAttributesA(strPath.c_str()) == -1)
++		{
++			std::string strFull = fullPathForFilename(strFilePath.c_str());
++			return isAbsolutePath(strFull) && GetFileAttributesA(utf8Togbk(strFull.c_str()).c_str()) != -1;
++		}
+ 	}
+ 	return GetFileAttributesA(strPath.c_str()) != -1 ? true : false;
+ }

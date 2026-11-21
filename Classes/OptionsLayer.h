@@ -7,11 +7,10 @@
 #include "FLAlertLayer.h"
 #include "GooglePlayManager.h"
 
-// TODO(GooglePlayDelegate): the binary also derives from GooglePlayDelegate (subobject at 0x1ac,
-// googlePlaySignedIn() override); that class isn't defined in GooglePlayManager.h yet. Once it is, also add
-// ~OptionsLayer() (0x2275b0): if (GooglePlayManager::sharedState()->getDelegate2() == this) setDelegate2(NULL).
-class OptionsLayer : public GJDropDownLayer, public FLAlertLayerProtocol {
+// FLAlertLayerProtocol subobject at 0x1a8, GooglePlayDelegate subobject at 0x1ac
+class OptionsLayer : public GJDropDownLayer, public FLAlertLayerProtocol, public GooglePlayDelegate {
 public:
+	virtual ~OptionsLayer();
 	static OptionsLayer* create();
 
 	virtual void customSetup();

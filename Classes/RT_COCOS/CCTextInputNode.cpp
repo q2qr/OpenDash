@@ -1,4 +1,5 @@
 #include "CCTextInputNode.h"
+#include "../PlatformToolbox.h"
 #include <algorithm>
 #include <ctype.h>
 #include <string.h>
@@ -365,8 +366,7 @@ bool CCTextInputNode::onTextFieldInsertText(CCTextFieldTTF* sender, const char* 
 bool CCTextInputNode::onTextFieldAttachWithIME(CCTextFieldTTF* sender)
 {
 	m_selected = true;
-	// TODO(PlatformToolbox::setKeyboardState): needed here
-	// PlatformToolbox::setKeyboardState(true);
+	PlatformToolbox::setKeyboardState(true);
 	if (m_delegate)
 		m_delegate->textInputOpened(this);
 	return false;
@@ -409,8 +409,7 @@ bool CCTextInputNode::onTextFieldDetachWithIME(CCTextFieldTTF* sender)
 	}
 
 	m_selected = false;
-	// TODO(PlatformToolbox::setKeyboardState): needed here
-	// PlatformToolbox::setKeyboardState(false);
+	PlatformToolbox::setKeyboardState(false);
 	if (m_delegate)
 		m_delegate->textInputClosed(this);
 	return false;

@@ -7,6 +7,8 @@
 #include "SimpleAudioEngine.h"
 #include "GameToolbox.h"
 #include "PlatformToolbox.h"
+#include "AdToolbox.h"
+#include "MoreGamesManager.h"
 #include <stdio.h>
 
 #include "CreatorLayer.h"
@@ -179,7 +181,7 @@ void GameManager::encodeDataTo(DS_Dictionary* dict)
 	dict->setIntegerForKey("playerIconType", (int)m_playerIconType);
 	dict->setIntegerForKey("playerStreak", m_playerStreak);
 
-	// MoreGamesManager::sharedState()->encodeDataTo(dict);
+	MoreGamesManager::sharedState()->encodeDataTo(dict);
 	GameLevelManager::sharedState()->encodeDataTo(dict);
 	GameStatsManager::sharedState()->encodeDataTo(dict);
 
@@ -255,8 +257,7 @@ void GameManager::dataLoaded(DS_Dictionary* dict)
 	m_playerIconType = (IconType)dict->getIntegerForKey("playerIconType");
 	m_playerStreak = dict->getIntegerForKey("playerStreak") > 1 ? dict->getIntegerForKey("playerStreak") : 1;
 
-	// TODO(MoreGamesManager::dataLoaded): needed here
-	// MoreGamesManager::sharedState()->dataLoaded(dict);
+	MoreGamesManager::sharedState()->dataLoaded(dict);
 	GameLevelManager::sharedState()->dataLoaded(dict);
 
 	m_autoCheckpoints = dict->getBoolForKey("autoCheckpoints");
@@ -909,11 +910,9 @@ bool GameManager::hasShownAdRecently()
 void GameManager::tryCacheAd()
 {
 	if (getTime() - m_lastAdCacheTime >= 60.0f) {
-		// TODO(AdToolbox::hasCachedInterstitial): not decompiled yet -- the binary returns here when it is true
-		// if (AdToolbox::hasCachedInterstitial()) return;
+		if (AdToolbox::hasCachedInterstitial()) return;
 		m_lastAdCacheTime = getTime();
-		// TODO(AdToolbox::cacheInterstitial): not decompiled yet
-		// AdToolbox::cacheInterstitial();
+		AdToolbox::cacheInterstitial();
 	}
 }
 

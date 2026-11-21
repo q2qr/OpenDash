@@ -1,6 +1,7 @@
 #include "RetryLevelLayer.h"
 #include "GameManager.h"
 #include "GameSoundManager.h"
+#include "PlatformToolbox.h"
 USING_NS_CC;
 
 RetryLevelLayer* RetryLevelLayer::create()
@@ -73,8 +74,7 @@ void RetryLevelLayer::customSetup()
 	
 	m_internalLayer->setPosition(m_endPosition);
 	
-	// TODO(PlatformToolbox::tryShowRateDialog): needed here (binary calls PlatformToolbox::tryShowRateDialog(std::string) @0x159fb0)
-	// PlatformToolbox::tryShowRateDialog("Geometry Dash");
+	PlatformToolbox::tryShowRateDialog("Geometry Dash");
 }
 
 void RetryLevelLayer::setupLastProgress()

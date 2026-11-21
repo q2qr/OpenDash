@@ -1,9 +1,15 @@
 #include "GooglePlayManager.h"
 USING_NS_CC;
 
+static GooglePlayManager* gGPM = NULL;
+
+GooglePlayManager::~GooglePlayManager()
+{
+	gGPM = NULL;
+}
+
 GooglePlayManager* GooglePlayManager::sharedState()
 {
-	static GooglePlayManager* gGPM = NULL;
 	if (!gGPM)
 	{
 		gGPM = new GooglePlayManager();
@@ -16,4 +22,12 @@ GooglePlayManager* GooglePlayManager::sharedState()
 bool GooglePlayManager::init()
 {
 	return true;
+}
+
+void GooglePlayManager::googlePlaySignedIn()
+{
+	if (m_delegate)
+		m_delegate->googlePlaySignedIn();
+	if (m_delegate2)
+		m_delegate2->googlePlaySignedIn();
 }

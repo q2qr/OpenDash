@@ -129,6 +129,12 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\JniToCpp.cpp" />
+    <ClCompile Include="..\Classes\StoreToolbox.cpp" />
+    <ClCompile Include="..\Classes\PromoInterstitial.cpp" />
+    <ClCompile Include="..\Classes\PriceLabel.cpp" />
+    <ClCompile Include="..\Classes\GameStoreManager.cpp" />
+    <ClCompile Include="..\Classes\BonusDropdown.cpp" />
     <ClCompile Include="..\Classes\SpriteDescription.cpp" />
     <ClCompile Include="..\Classes\SpriteAnimationManager.cpp" />
     <ClCompile Include="..\Classes\ObjectManager.cpp" />
@@ -274,6 +280,12 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\StoreToolbox.h" />
+    <ClInclude Include="..\Classes\PromoInterstitial.h" />
+    <ClInclude Include="..\Classes\PriceLabel.h" />
+    <ClInclude Include="..\Classes\GooglePlayDelegate.h" />
+    <ClInclude Include="..\Classes\GameStoreManager.h" />
+    <ClInclude Include="..\Classes\BonusDropdown.h" />
     <ClInclude Include="..\Classes\SpriteDescription.h" />
     <ClInclude Include="..\Classes\SpriteAnimationManager.h" />
     <ClInclude Include="..\Classes\ObjectManager.h" />

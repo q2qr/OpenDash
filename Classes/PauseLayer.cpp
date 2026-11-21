@@ -7,6 +7,7 @@
 #include "GameSoundManager.h"
 #include "LevelEditorLayer.h"
 #include "TutorialLayer.h"
+#include "AdToolbox.h"
 
 #include "cocos-ext.h"
 #include "SimpleAudioEngine.h"
@@ -291,8 +292,7 @@ void PauseLayer::onRecordReplays(CCObject* sender)
 // @0x1e4590
 void PauseLayer::tryShowBanner(float dt)
 {
-	// TODO(AdToolbox::enableBanner): needed here (binary calls AdToolbox::enableBanner() @0x15ab10)
-	// AdToolbox::enableBanner();
+	AdToolbox::enableBanner();
 	this->unschedule(schedule_selector(PauseLayer::tryShowBanner));
 }
 

@@ -19,6 +19,7 @@
 #include "OptionsLayer.h"
 #include "GJMoreGamesLayer.h"
 #include "MoreGamesManager.h"
+#include "PromoInterstitial.h"
 USING_NS_CC;
 
 CCScene* MenuLayer::scene(){
@@ -131,7 +132,7 @@ void MenuLayer::onGameCenter(CCObject* sender)
 void MenuLayer::onFullVersion(CCObject* sender)
 {
 	PlatformToolbox::logEvent("gjl_full");
-	// TODO(PromoInterstitial::create): needed here, the class isn't in the repo yet. Binary: PromoInterstitial::create()->show();
+	PromoInterstitial::create()->show();
 }
 
 void MenuLayer::showGCQuestion()
@@ -157,8 +158,7 @@ void MenuLayer::onGooglePlayGames(CCObject* sender)
 
 void MenuLayer::willClose()
 {
-	// binary compares against this's GooglePlayDelegate subobject (this + 0x110), see header TODO
-	if (GooglePlayManager::sharedState()->getDelegate() == m_gpDelegate)
+	if (GooglePlayManager::sharedState()->getDelegate() == this)
 		GooglePlayManager::sharedState()->setDelegate(NULL);
 	GameManager::sharedState()->setMainMenuActive(false);
 }
@@ -228,7 +228,7 @@ bool MenuLayer::init() {
     this->addChild(bottomMenu);
 
 	// the 1.71 binary always adds the Google Play button here (no platform check)
-	GooglePlayManager::sharedState()->setDelegate(m_gpDelegate);
+	GooglePlayManager::sharedState()->setDelegate(this);
 	m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gpBtn_001.png");
 	CCMenuItemSpriteExtra* gplusExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGooglePlayGames));
 	bottomMenu->addChild(gplusExtra);

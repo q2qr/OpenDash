@@ -86,6 +86,12 @@ SOURCES = main.cpp \
         ../Classes/ObjectManager.cpp \
         ../Classes/SpriteAnimationManager.cpp \
         ../Classes/SpriteDescription.cpp \
+        ../Classes/BonusDropdown.cpp \
+        ../Classes/GameStoreManager.cpp \
+        ../Classes/PriceLabel.cpp \
+        ../Classes/PromoInterstitial.cpp \
+        ../Classes/StoreToolbox.cpp \
+        ../Classes/JniToCpp.cpp \
         ../Classes/AppDelegate.cpp \
         ../Classes/BoomListView.cpp \
         ../Classes/BoomScrollLayer.cpp \

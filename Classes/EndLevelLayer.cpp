@@ -6,6 +6,8 @@
 #include "LevelEditorLayer.h"
 #include "TextArea.h"
 #include "CCCircleWave.h"
+#include "AdToolbox.h"
+#include "PlatformToolbox.h"
 #include "SimpleAudioEngine.h"
 USING_NS_CC;
 using namespace CocosDenshion;
@@ -172,8 +174,7 @@ void EndLevelLayer::customSetup()
 		}
 	}
 
-	// TODO(PlatformToolbox::tryShowRateDialog): needed here
-	// PlatformToolbox::tryShowRateDialog("Geometry Dash");
+	PlatformToolbox::tryShowRateDialog("Geometry Dash");
 }
 
 char const* EndLevelLayer::getEndText()
@@ -223,8 +224,7 @@ void EndLevelLayer::enterAnimFinished()
 
 void EndLevelLayer::tryShowBanner(float dt)
 {
-	// TODO(AdToolbox::enableBanner): needed here
-	// AdToolbox::enableBanner();
+	AdToolbox::enableBanner();
 	this->unschedule(schedule_selector(EndLevelLayer::tryShowBanner));
 }
 

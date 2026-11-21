@@ -1,5 +1,6 @@
 #include "GameCell.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
+#include "PlatformToolbox.h"
 USING_NS_CC;
 
 GameCell::GameCell(const char* identifier, float width, float height) : CCTableViewCell(identifier, width, height)
@@ -27,9 +28,7 @@ void GameCell::loadFromString(std::string game)
 
 	m_url = CCString::createWithFormat("http://www.robtopgames.com/download/%s%i", game.c_str(), 1)->getCString();
 
-	// TODO(PlatformToolbox::spriteFromSavedFile): needed here; the binary does
-	// sprite = PlatformToolbox::spriteFromSavedFile(std::string(CCString::createWithFormat("promo_%s.png", game.c_str())->getCString()));
-	CCSprite* sprite = NULL;
+	CCSprite* sprite = PlatformToolbox::spriteFromSavedFile(CCString::createWithFormat("promo_%s.png", game.c_str())->getCString());
 	if (!sprite)
 		return;
 

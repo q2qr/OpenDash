@@ -107,8 +107,7 @@ void SupportLayer::onEmail(CCObject* sender)
 	std::string body = CCString::createWithFormat("\n\nGame: %s\n\nUserID: %s\n\nPlatform: %i\n\nVersion: %i - %i",
 		"Geometry Dash", GM->getPlayerUDID().c_str(), platform, 10, 11)->getCString();
 
-	// TODO(PlatformToolbox::sendMail): needed here
-	// PlatformToolbox::sendMail("Geometry Dash Support", body.c_str(), "support@robtopgames.com");
+	PlatformToolbox::sendMail("Geometry Dash Support", body.c_str(), "support@robtopgames.com");
 }
 
 void SupportLayer::onLowDetail(CCObject* sender)

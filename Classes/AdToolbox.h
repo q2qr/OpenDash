@@ -9,7 +9,11 @@
 class AdToolbox {
 public:
     static void setupAds();
-    void showInterstitial();
+	static void enableBanner();
+	static void disableBanner();
+    static void showInterstitial();
+	static void cacheInterstitial();
+	static bool hasCachedInterstitial();
 };
 
 #endif

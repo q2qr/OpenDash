@@ -8,6 +8,12 @@
 #include "RT_COCOS/CCMenuItemToggler.h"
 USING_NS_CC;
 
+OptionsLayer::~OptionsLayer()
+{
+	if (GooglePlayManager::sharedState()->getDelegate2() == this)
+		GooglePlayManager::sharedState()->setDelegate2(NULL);
+}
+
 OptionsLayer* OptionsLayer::create()
 {
 	OptionsLayer* pRet = new OptionsLayer();
@@ -112,7 +118,7 @@ void OptionsLayer::customSetup()
 	createToggleButton("Auto-Checkpoints", menu_selector(OptionsLayer::onAutoCheckpoints), !GM->getAutoCheckpoints(), toggleMenu, ccp(leftX, midY - 40.0f));
 	createToggleButton("Auto-Retry", menu_selector(OptionsLayer::onAutoRetry), !GM->getAutoRetryLevel(), toggleMenu, ccp(rightX, midY - 40.0f));
 
-	// TODO(GooglePlayDelegate): binary (0x2285d9) does GooglePlayManager::sharedState()->setDelegate2(this /* GooglePlayDelegate subobject at 0x1ac */);
+	GooglePlayManager::sharedState()->setDelegate2(this);
 
 	CCSprite* signInSpr = CCSprite::createWithSpriteFrameName("gplusSignIn_001.png");
 	CCSprite* signOutSpr = CCSprite::createWithSpriteFrameName("gplusSignOut_001.png");
