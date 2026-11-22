@@ -923,7 +923,6 @@ void EditorUI::toggleGuideButton()
 		int key = atoi(ObjectToolbox::sharedState()->frameToKey(m_selectedObject->getFrame().c_str()));
 		if (key == 13 || key == 47 || key == 111 || (key >= 200 && key <= 203)) {
 			m_guideToggle->setVisible(true);
-			// TODO: the binary toggles with !GameObject vtable slot 0x3d8, which annotate.py resolves to getEditorSelected()
 			m_guideToggle->toggle(!m_selectedObject->getEditorSelected());
 			return;
 		}

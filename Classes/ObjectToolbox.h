@@ -5,6 +5,8 @@
 
 class ObjectToolbox : public cocos2d::CCNode {
 public:
+	ObjectToolbox();
+	virtual ~ObjectToolbox();
 	static ObjectToolbox* sharedState();
 	virtual bool init();
     static cocos2d::CCDictionary* stringSetupToDict(std::string str);

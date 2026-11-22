@@ -1,4 +1,5 @@
 #include "ObjectToolbox.h"
+#include "GameLevelManager.h"
 USING_NS_CC;
 
 // thank you smjs for that reddit post: https://www.reddit.com/r/geometrydash/comments/s80t96/how_50_of_gd_is_duplicate_code/
@@ -296,6 +297,7 @@ bool ObjectToolbox::init()
 	return true;
 }
 
+// @0x248ea0 (the ctor is inlined here)
 ObjectToolbox* ObjectToolbox::sharedState()
 {
 	static ObjectToolbox* pObjectToolbox = NULL;
@@ -308,25 +310,36 @@ ObjectToolbox* ObjectToolbox::sharedState()
 	return pObjectToolbox;
 }
 
-CCDictionary* ObjectToolbox::stringSetupToDict(std::string str)
+ObjectToolbox::ObjectToolbox()
 {
-    CCDictionary* dict = CCDictionary::create();
-    
-    std::stringstream strStream(str);
-    std::string currentKey;
-    std::string keyID;
-    
-    unsigned int i = 0;
-    while(getline(strStream, currentKey, ',')){
-        
-        if(i % 2 == 0) keyID = currentKey;
-		else dict->setObject(CCString::create(currentKey.c_str()), keyID);
-        i++;
-    }
-    
-    return dict;
+	m_objects = NULL;
+	m_keys = NULL;
 }
 
+// @0x237c90
+ObjectToolbox::~ObjectToolbox()
+{
+	CC_SAFE_RELEASE(m_objects);
+	CC_SAFE_RELEASE(m_keys);
+}
+
+// @0x248f40 (the comma split is inlined splitToCCArray)
+CCDictionary* ObjectToolbox::stringSetupToDict(std::string str)
+{
+	CCDictionary* dict = CCDictionary::create();
+	CCArray* arr = splitToCCArray(str, ",");
+
+	for (unsigned int i = 0; i < arr->count(); i += 2)
+	{
+		if (arr->count() < i + 2) return NULL;
+		const char* key = static_cast<CCString*>(arr->objectAtIndex(i))->getCString();
+		dict->setObject(arr->objectAtIndex(i + 1), std::string(key));
+	}
+
+	return dict;
+}
+
+// @0x249260
 char const* ObjectToolbox::keyToFrame(char const* key)
 {
 	return m_keys->valueForKey(atoi(key))->getCString();
