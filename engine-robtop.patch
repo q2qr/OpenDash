@@ -2889,3 +2889,261 @@ index 9af2566..32d66a4 100644
      CCTouchHandler *pHandler = CCTargetedTouchHandler::handlerWithDelegate(pDelegate, nPriority, bSwallowsTouches);
      if (! m_bLocked)
      {
+diff --git a/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp b/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
+index 11b419f..54263af 100644
+--- a/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
++++ b/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
+@@ -36,76 +36,37 @@
+ 
+ NS_CC_EXT_BEGIN
+ 
+-CCControlColourPicker::CCControlColourPicker()
+-: m_colourPicker(NULL)
+-, m_huePicker(NULL)
+-, m_background(NULL)
+-{
+-
+-}
+-
++// 0x2540f0 (RobTop: empty; no user ctor, create() value-initialises the members)
+ CCControlColourPicker::~CCControlColourPicker()
+ {
+-    if (m_background)
+-    {
+-        m_background->removeFromParentAndCleanup(true);
+-    }
+-    
+-    if (m_huePicker)
+-    {
+-        m_huePicker->removeFromParentAndCleanup(true);
+-    }
+-    
+-    if (m_colourPicker)
+-    {
+-        m_colourPicker->removeFromParentAndCleanup(true);
+-    }
+-    
+-    m_background     = NULL;
+-    m_huePicker      = NULL;
+-    m_colourPicker   = NULL;
+ }
+ 
++// 0x254780
+ bool CCControlColourPicker::init()
+ {
+     if (CCControl::init())
+     {
+         setTouchEnabled(true);
+-        // Cache the sprites
+-        CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile("extensions/CCControlColourPickerSpriteSheet.plist");
+-        
+-        // Create the sprite batch node
+-        CCSpriteBatchNode *spriteSheet  = CCSpriteBatchNode::create("extensions/CCControlColourPickerSpriteSheet.png");
++        // RobTop: no addSpriteFramesWithFile here (LoadingLayer loads the plist) and no "extensions/" prefix
++        CCSpriteBatchNode *spriteSheet  = CCSpriteBatchNode::create("CCControlColourPickerSpriteSheet.png");
+         addChild(spriteSheet);
+-        
+-        // MIPMAP
+-//        ccTexParams params  = {GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT};
+-		/* Comment next line to avoid something like mosaic in 'CCControlExtensionTest',
+-		   especially the display of 'huePickerBackground.png' when in 800*480 window size with 480*320 design resolution and hd(960*640) resources.
+-	    */
+-//        spriteSheet->getTexture()->setAliasTexParameters();
+-//         spriteSheet->getTexture()->setTexParameters(&params);
+-//         spriteSheet->getTexture()->generateMipmap();
+ 
+         // Init default color
+         m_hsv.h = 0;
+         m_hsv.s = 0;
+         m_hsv.v = 0;
+         
+-        // Add image
++        // Add image (RobTop: not retained)
+         m_background=CCControlUtils::addSpriteToTargetWithPosAndAnchor("menuColourPanelBackground.png", spriteSheet, CCPointZero, ccp(0.5f, 0.5f));
+-        CC_SAFE_RETAIN(m_background);
+         
+-        CCPoint backgroundPointZero = ccpSub(m_background->getPosition(), ccp (m_background->getContentSize().width / 2, m_background->getContentSize().height / 2));
++        CCPoint backgroundPointZero = ccpSub(m_background->getPosition(), ccp (m_background->getContentSize().width * 0.5f, m_background->getContentSize().height * 0.5f));
+         
+-        // Setup panels
+-        float hueShift                = 8;
+-        float colourShift             = 28;
++        // Setup panels (RobTop: per-axis shifts, stock used 8 and 28 on both axes)
++        CCPoint hueShift              = ccp(14, 8);
++        CCPoint colourShift           = ccp(33, 28);
+         
+-        m_huePicker = new CCControlHuePicker();
+-        m_huePicker->initWithTargetAndPos(spriteSheet, ccp(backgroundPointZero.x + hueShift, backgroundPointZero.y + hueShift));
+-        m_colourPicker = new CCControlSaturationBrightnessPicker();
+-        m_colourPicker->initWithTargetAndPos(spriteSheet, ccp(backgroundPointZero.x + colourShift, backgroundPointZero.y + colourShift));
++        m_huePicker = CCControlHuePicker::create(spriteSheet, ccp(backgroundPointZero.x + hueShift.x, backgroundPointZero.y + hueShift.y));
++        m_colourPicker = CCControlSaturationBrightnessPicker::create(spriteSheet, ccp(backgroundPointZero.x + colourShift.x, backgroundPointZero.y + colourShift.y));
+         
+         // Setup events
+         m_huePicker->addTargetWithActionForControlEvents(this, cccontrol_selector(CCControlColourPicker::hueSliderValueChanged), CCControlEventValueChanged);
+@@ -124,6 +85,7 @@ bool CCControlColourPicker::init()
+         return false;
+ }
+ 
++// 0x254310
+ CCControlColourPicker* CCControlColourPicker::create()
+ {
+     CCControlColourPicker *pRet = new CCControlColourPicker();
+@@ -132,43 +94,48 @@ CCControlColourPicker* CCControlColourPicker::create()
+     return pRet;
+ }
+ 
++// 0x2543c0
++CCControlColourPicker* CCControlColourPicker::colourPicker()
++{
++    return CCControlColourPicker::create();
++}
+ 
+-void CCControlColourPicker::setColor(const ccColor3B& color)
++// 0x254070
++const ccColor3B& CCControlColourPicker::getColorValue() const
+ {
+-    // XXX fixed me if not correct
+-    CCControl::setColor(color);
++    return m_colorValue;
++}
++
++// 0x254640
++void CCControlColourPicker::setColorValue(const ccColor3B& colorValue)
++{
++    m_colorValue = colorValue;
+     
+     RGBA rgba;
+-    rgba.r      = color.r / 255.0f;
+-    rgba.g      = color.g / 255.0f;
+-    rgba.b      = color.b / 255.0f;
++    rgba.r      = colorValue.r / 255.0f;
++    rgba.g      = colorValue.g / 255.0f;
++    rgba.b      = colorValue.b / 255.0f;
+     rgba.a      = 1.0f;
+     
+     m_hsv=CCControlUtils::HSVfromRGB(rgba);
+     updateHueAndControlPicker();
+-}
+ 
+-void CCControlColourPicker::setEnabled(bool enabled)
+-{
+-    CCControl::setEnabled(enabled);
+-    if (m_huePicker != NULL)
++    if (m_colorTarget)
+     {
+-        m_huePicker->setEnabled(enabled);
++        m_colorTarget->setColor(m_colorValue);
+     }
+-    if (m_colourPicker)
+-    {
+-        m_colourPicker->setEnabled(enabled);
+-    } 
+ }
+ 
+ 
+ //need two events to prevent an infinite loop! (can't update huePicker when the huePicker triggers the callback due to CCControlEventValueChanged)
++// 0x2543e0
+ void CCControlColourPicker::updateControlPicker()
+ {
+     m_huePicker->setHue(m_hsv.h);
+     m_colourPicker->updateWithHSV(m_hsv);
+ }
+ 
++// 0x254570
+ void CCControlColourPicker::updateHueAndControlPicker()
+ {
+     m_huePicker->setHue(m_hsv.h);
+@@ -177,20 +144,26 @@ void CCControlColourPicker::updateHueAndControlPicker()
+ }
+ 
+ 
++// 0x254460
+ void CCControlColourPicker::hueSliderValueChanged(CCObject * sender, CCControlEvent controlEvent)
+ {
+     m_hsv.h      = ((CCControlHuePicker*)sender)->getHue();
+ 
+     // Update the value
+     RGBA rgb    = CCControlUtils::RGBfromHSV(m_hsv);
+-    // XXX fixed me if not correct
+-    CCControl::setColor(ccc3((GLubyte)(rgb.r * 255.0f), (GLubyte)(rgb.g * 255.0f), (GLubyte)(rgb.b * 255.0f)));
++    m_colorValue = ccc3((GLubyte)(rgb.r * 255.0f), (GLubyte)(rgb.g * 255.0f), (GLubyte)(rgb.b * 255.0f));
+     
+     // Send CCControl callback
+     sendActionsForControlEvents(CCControlEventValueChanged);
+     updateControlPicker();
++
++    if (m_colorTarget)
++    {
++        m_colorTarget->setColor(m_colorValue);
++    }
+ }
+ 
++// 0x254150
+ void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCControlEvent controlEvent)
+ {
+     m_hsv.s=((CCControlSaturationBrightnessPicker*)sender)->getSaturation();
+@@ -199,14 +172,19 @@ void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCContro
+ 
+      // Update the value
+     RGBA rgb    = CCControlUtils::RGBfromHSV(m_hsv);
+-    // XXX fixed me if not correct
+-    CCControl::setColor(ccc3((GLubyte)(rgb.r * 255.0f), (GLubyte)(rgb.g * 255.0f), (GLubyte)(rgb.b * 255.0f)));
++    m_colorValue = ccc3((GLubyte)(rgb.r * 255.0f), (GLubyte)(rgb.g * 255.0f), (GLubyte)(rgb.b * 255.0f));
+     
+     // Send CCControl callback
+     sendActionsForControlEvents(CCControlEventValueChanged);
++
++    if (m_colorTarget)
++    {
++        m_colorTarget->setColor(m_colorValue);
++    }
+ }
+ 
+ //ignore all touches, handled by children
++// 0x2540d0
+ bool CCControlColourPicker::ccTouchBegan(CCTouch* touch, CCEvent* pEvent)
+ {
+     return false;
+diff --git a/extensions/GUI/CCControlExtension/CCControlColourPicker.h b/extensions/GUI/CCControlExtension/CCControlColourPicker.h
+index b9445f3..cf639f2 100644
+--- a/extensions/GUI/CCControlExtension/CCControlColourPicker.h
++++ b/extensions/GUI/CCControlExtension/CCControlColourPicker.h
+@@ -50,22 +50,28 @@ NS_CC_EXT_BEGIN
+ class CCControlColourPicker: public CCControl
+ {
+ public:
+-    CCControlColourPicker();
++    // RobTop 1.71: no user ctor (create() value-initialises), empty dtor,
++    // no setColor/setEnabled overrides; the picked colour lives in m_colorValue.
+     virtual ~CCControlColourPicker();
+-    virtual void setColor(const ccColor3B& colorValue);
+-    virtual void setEnabled(bool bEnabled);
+ protected:
+-    HSV m_hsv;
+-    CC_SYNTHESIZE_RETAIN(CCControlSaturationBrightnessPicker*, m_colourPicker, colourPicker)
+-    CC_SYNTHESIZE_RETAIN(CCControlHuePicker*, m_huePicker, HuePicker)
+-    CC_SYNTHESIZE_RETAIN(CCSprite*, m_background, Background)
+-    
++    ccColor3B m_colorValue;                             // 0x140
++    HSV m_hsv;                                          // 0x144
++    CCControlSaturationBrightnessPicker* m_colourPicker; // 0x15c
++    CCControlHuePicker* m_huePicker;                    // 0x160
++
++public:
++    virtual const ccColor3B& getColorValue() const;    // vtable 0x27c
++    virtual void setColorValue(const ccColor3B& colorValue); // vtable 0x280
++    CC_SYNTHESIZE_READONLY(CCSprite*, m_background, Background) // 0x164
++    // sprite whose setColor() follows the picked colour
++    CC_SYNTHESIZE(CCSprite*, m_colorTarget, ColorTarget) // 0x168
++
+ public:
+ 
+     static CCControlColourPicker* create();
++    static CCControlColourPicker* colourPicker();
+ 
+     virtual bool init();
+-    //virtual ~CCControlColourPicker();
+     void hueSliderValueChanged(CCObject * sender, CCControlEvent controlEvent);
+     void colourSliderValueChanged(CCObject * sender, CCControlEvent controlEvent);
+ 

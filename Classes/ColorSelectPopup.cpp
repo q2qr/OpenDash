@@ -170,14 +170,12 @@ void ColorSelectPopup::sliderChanged(CCObject* sender) {
 
 // 0x213ae0
 void ColorSelectPopup::selectColor(ccColor3B color) {
-	// TODO(CCControlColourPicker::setColorValue): binary calls vtable 0x280 setColorValue(ccColor3B const&), which the fork lacks; setColor is the fork's equivalent
-	m_colorPicker->setColor(color);
+	m_colorPicker->setColorValue(color);
 }
 
 // 0x214a50
 ccColor3B ColorSelectPopup::getColorValue() {
-	// TODO(CCControlColourPicker::getColorValue): binary calls vtable 0x27c getColorValue() const, which the fork lacks; getColor is the fork's equivalent
-	return m_colorPicker->getColor();
+	return m_colorPicker->getColorValue();
 }
 
 // 0x214ba0

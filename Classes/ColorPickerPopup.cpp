@@ -181,15 +181,13 @@ void ColorPickerPopup::onToggleTintMode(CCObject* sender)
 // 0x215de0
 void ColorPickerPopup::selectColor(ccColor3B color)
 {
-	// TODO(CCControlColourPicker::setColorValue): binary calls vtable 0x280 setColorValue(ccColor3B const&), which the fork lacks; setColor is the fork's equivalent
-	m_colorPicker->setColor(color);
+	m_colorPicker->setColorValue(color);
 }
 
 // 0x215e70
 ccColor3B ColorPickerPopup::getColorValue()
 {
-	// TODO(CCControlColourPicker::getColorValue): binary calls vtable 0x27c getColorValue() const, which the fork lacks; getColor is the fork's equivalent
-	return m_colorPicker->getColor();
+	return m_colorPicker->getColorValue();
 }
 
 // 0x215eb0
