@@ -3,6 +3,11 @@ USING_NS_CC;
 
 // ---------------------------------------------------------------- SliderThumb
 
+// @0x1804e0: releases nothing, only chains to the base destructors
+SliderThumb::~SliderThumb()
+{
+}
+
 SliderThumb* SliderThumb::create(CCNode* target, SEL_MenuHandler selector, const char* normal, const char* selected)
 {
 	SliderThumb* pRet = new SliderThumb;
@@ -31,6 +36,11 @@ void SliderThumb::setValue(float value)
 }
 
 // ---------------------------------------------------------------- SliderTouchLogic
+
+// @0x180370: releases nothing (m_thumb is a child, not retained), only chains to the base destructors
+SliderTouchLogic::~SliderTouchLogic()
+{
+}
 
 SliderTouchLogic* SliderTouchLogic::create(CCNode* target, SEL_MenuHandler selector, const char* thumb, const char* thumbSelected)
 {

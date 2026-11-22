@@ -1546,7 +1546,7 @@ index 5764c12..c611aad 100644
 +class FileOperation
 +{
 +public:
-+	static std::string getFilePath();
++	static CC_DLL std::string getFilePath(); // exported: the GD side (FileOperation.cpp) calls it too
 +};
 +
 +// @0x171d50

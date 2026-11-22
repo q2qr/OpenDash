@@ -129,6 +129,8 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\FileSaveManager.cpp" />
+    <ClCompile Include="..\Classes\FileOperation.cpp" />
     <ClCompile Include="..\Classes\JniToCpp.cpp" />
     <ClCompile Include="..\Classes\StoreToolbox.cpp" />
     <ClCompile Include="..\Classes\PromoInterstitial.cpp" />
@@ -280,6 +282,8 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\FileSaveManager.h" />
+    <ClInclude Include="..\Classes\FileOperation.h" />
     <ClInclude Include="..\Classes\StoreToolbox.h" />
     <ClInclude Include="..\Classes\PromoInterstitial.h" />
     <ClInclude Include="..\Classes\PriceLabel.h" />

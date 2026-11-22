@@ -8,6 +8,7 @@ class Slider;
 // size 0x114, no members of its own
 class SliderThumb : public cocos2d::CCMenuItemImage {
 public:
+	virtual ~SliderThumb();
 	static SliderThumb* create(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* normal, const char* selected);
 	bool init(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* normal, const char* selected);
 
@@ -18,6 +19,7 @@ public:
 // size 0x130
 class SliderTouchLogic : public cocos2d::CCMenu {
 public:
+	virtual ~SliderTouchLogic();
 	static SliderTouchLogic* create(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* thumb, const char* thumbSelected);
 	bool init(cocos2d::CCNode* target, cocos2d::SEL_MenuHandler selector, const char* thumb, const char* thumbSelected);
 

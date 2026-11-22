@@ -92,6 +92,8 @@ SOURCES = main.cpp \
         ../Classes/PromoInterstitial.cpp \
         ../Classes/StoreToolbox.cpp \
         ../Classes/JniToCpp.cpp \
+        ../Classes/FileOperation.cpp \
+        ../Classes/FileSaveManager.cpp \
         ../Classes/AppDelegate.cpp \
         ../Classes/BoomListView.cpp \
         ../Classes/BoomScrollLayer.cpp \
