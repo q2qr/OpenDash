@@ -1244,7 +1244,7 @@ void PlayLayer::switchToFlyMode(GameObject* portal, bool instant)
 	unk_0x11c = unk_0x118 + 320 - 20;
 	unk_0x110 = unk_0x118 + 160 - 10;
 	unk_0x1a0 = winSize.height * 0.5f - 160 + 10;
-	unk_0x1a4 = unk_0x1a0 + 160 - 10;
+	unk_0x1a4 = winSize.height * 0.5f + 160 - 10;
 	animateInFlyGround(instant);
 	unk_0x114 = winSize.height * -0.5f + unk_0x110;
 	if (instant) {
