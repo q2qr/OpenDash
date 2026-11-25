@@ -101,6 +101,9 @@ void CCScrollLayerExt::preVisitWithClippingRect(CCRect rect)
 	if (!isVisible())
 		return;
 
+	// 1.3 binary: cocos2d-x 2.0.1 has no CCEGLView::setScissorInPoints; it calls glScissor itself, converting the
+	// rect with an AppDelegate::get() virtual (vtable +0x44, likely getIsIOS), CCDirector::getContentScaleFactorHD()/getContentScaleFactor() and the
+	// GL view's getScreenScaleFactor(). setScissorInPoints is the 2.2.3 equivalent (it applies the view scale itself).
 	glEnable(GL_SCISSOR_TEST);
 	CCPoint worldPos = getParent()->convertToWorldSpace(getPosition());
 	CCEGLView::sharedOpenGLView()->setScissorInPoints(worldPos.x, worldPos.y, rect.size.width, rect.size.height);
@@ -249,7 +252,7 @@ void CCScrollLayerExt::ccTouchEnded(CCTouch* pTouch, CCEvent* pEvent)
 			if (m_scrollDelegate)
 				m_scrollDelegate->scrllViewWillBeginDecelerating(this);
 
-			constraintContent();
+			// 1.3 binary: cocos2d-x 2.0.1 CCSequence::actionOneTwo / CCEaseOut::actionWithAction / CCMoveBy::actionWithDuration / CCCallFunc::actionWithTarget
 			m_contentLayer->runAction(CCSequence::create(
 				CCEaseOut::create(CCMoveBy::create(duration, delta), 2.0f),
 				CCCallFunc::create(this, callfunc_selector(CCScrollLayerExt::constraintContent)),

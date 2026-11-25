@@ -14,9 +14,9 @@ public:
 	virtual void firstLoad();
     void save();
 	void load();
-	void saveData(DS_Dictionary* dict, std::string file);
-	void saveGMTo(std::string file);
-	void loadDataFromFile(std::string file);
+	void saveData(DS_Dictionary* dict, char const* file);
+	void saveGMTo(char const* file);
+	void loadDataFromFile(char const* file);
 
 	std::string m_saveFile; // 0xe8
 	

@@ -67,7 +67,7 @@ void SavedLevelsLayer::keyBackClicked()
 	onBack(nullptr);
 }
 
-void SavedLevelsLayer::onBack(cocos2d::CCObject* sender)
+void SavedLevelsLayer::onBack(cocos2d::CCObject*)
 {
 	// 0x1e9040
 	setKeypadEnabled(false);

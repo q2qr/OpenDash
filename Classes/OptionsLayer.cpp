@@ -6,6 +6,7 @@
 #include "GameManager.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemToggler.h"
+#include "AppDelegate.h"
 USING_NS_CC;
 
 OptionsLayer::~OptionsLayer()
@@ -39,9 +40,15 @@ void OptionsLayer::layerHidden()
 {
 	GJDropDownLayer* layer = NULL;
 	if (m_openSupport)
+	{
+		CCLog("Open Support");
 		layer = SupportLayer::create();
+	}
 	else if (m_openSongs)
+	{
+		CCLog("Open Songs");
 		layer = SongsLayer::create();
+	}
 
 	if (layer)
 	{
@@ -118,24 +125,34 @@ void OptionsLayer::customSetup()
 	createToggleButton("Auto-Checkpoints", menu_selector(OptionsLayer::onAutoCheckpoints), !GM->getAutoCheckpoints(), toggleMenu, ccp(leftX, midY - 40.0f));
 	createToggleButton("Auto-Retry", menu_selector(OptionsLayer::onAutoRetry), !GM->getAutoRetryLevel(), toggleMenu, ccp(rightX, midY - 40.0f));
 
-	GooglePlayManager::sharedState()->setDelegate2(this);
+	// 1.3 binary calls AppDelegate::get()->getIsIOS() (vtable 0x44) once here and discards the result.
+	// TODO: unclear what source construct produced this (an if with an empty body?).
+	AppDelegate::get()->getIsIOS();
 
-	CCSprite* signInSpr = CCSprite::createWithSpriteFrameName("gplusSignIn_001.png");
-	CCSprite* signOutSpr = CCSprite::createWithSpriteFrameName("gplusSignOut_001.png");
-	m_gpSignIn = CCMenuItemSpriteExtra::create(signInSpr, NULL, this, menu_selector(OptionsLayer::onGPSignIn));
-	m_gpSignOut = CCMenuItemSpriteExtra::create(signOutSpr, NULL, this, menu_selector(OptionsLayer::onGPSignOut));
-	toggleMenu->addChild(m_gpSignIn);
-	toggleMenu->addChild(m_gpSignOut);
-	m_gpSignIn->setPosition(toggleMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, midY - 80.0f)));
-	m_gpSignOut->setPosition(m_gpSignIn->getPosition());
+	if (AppDelegate::get()->getIsIOS())
+		createToggleButton("GameCenter", menu_selector(OptionsLayer::onGC), !GM->getGameCenterEnabled(), toggleMenu, ccp(rightX, midY - 80.0f));
 
-	this->toggleGP();
+	if (!AppDelegate::get()->getIsIOS())
+	{
+		GooglePlayManager::sharedState()->setDelegate2(this);
+
+		CCSprite* signInSpr = CCSprite::createWithSpriteFrameName("gplusSignIn_001.png");
+		CCSprite* signOutSpr = CCSprite::createWithSpriteFrameName("gplusSignOut_001.png");
+		m_gpSignIn = CCMenuItemSpriteExtra::create(signInSpr, NULL, this, menu_selector(OptionsLayer::onGPSignIn));
+		m_gpSignOut = CCMenuItemSpriteExtra::create(signOutSpr, NULL, this, menu_selector(OptionsLayer::onGPSignOut));
+		toggleMenu->addChild(m_gpSignIn);
+		toggleMenu->addChild(m_gpSignOut);
+		m_gpSignIn->setPosition(toggleMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, midY - 80.0f)));
+		m_gpSignOut->setPosition(m_gpSignIn->getPosition());
+
+		this->toggleGP();
+	}
 	m_internalLayer->addChild(toggleMenu);
 }
 
-void OptionsLayer::exitLayer()
+void OptionsLayer::exitLayer(CCObject*)
 {
-	GJDropDownLayer::exitLayer(NULL);
+	GJDropDownLayer::exitLayer();
 }
 
 void OptionsLayer::toggleGP()
@@ -157,14 +174,14 @@ void OptionsLayer::googlePlaySignedIn()
 	this->toggleGP();
 }
 
-void OptionsLayer::onGC(CCObject* sender)
+void OptionsLayer::onGC(CCObject*)
 {
 	GM->setGameCenterEnabled(!GM->getGameCenterEnabled());
 	if (GM->getGameCenterEnabled())
 		PlatformToolbox::activateGameCenter();
 }
 
-void OptionsLayer::onGPSignIn(CCObject* sender)
+void OptionsLayer::onGPSignIn(CCObject*)
 {
 	if (PlatformToolbox::isSignedInGooglePlay())
 		this->toggleGP();
@@ -172,7 +189,7 @@ void OptionsLayer::onGPSignIn(CCObject* sender)
 		PlatformToolbox::signInGooglePlay();
 }
 
-void OptionsLayer::onGPSignOut(CCObject* sender)
+void OptionsLayer::onGPSignOut(CCObject*)
 {
 	if (!PlatformToolbox::isSignedInGooglePlay())
 	{
@@ -186,56 +203,51 @@ void OptionsLayer::onGPSignOut(CCObject* sender)
 	m_gpSignOut->setVisible(false);
 }
 
-void OptionsLayer::onSupport(CCObject* sender)
+void OptionsLayer::onSupport(CCObject*)
 {
 	m_openSupport = true;
 	m_openSongs = false;
 	this->exitLayer();
 }
 
-void OptionsLayer::onSoundtracks(CCObject* sender)
+void OptionsLayer::onSoundtracks(CCObject*)
 {
 	m_openSongs = true;
 	m_openSupport = false;
 	this->exitLayer();
 }
 
-void OptionsLayer::onHelp(CCObject* sender)
+void OptionsLayer::onHelp(CCObject*)
 {
 	TutorialLayer::create()->show();
 }
 
-void OptionsLayer::onRate(CCObject* sender)
+void OptionsLayer::onRate(CCObject*)
 {
 	GM->rateGame();
 }
 
-void OptionsLayer::onMusic(CCObject* sender)
+void OptionsLayer::onMusic(CCObject*)
 {
 	GM->toggleMusic();
 }
 
-void OptionsLayer::onFX(CCObject* sender)
+void OptionsLayer::onFX(CCObject*)
 {
 	GM->toggleFX();
 }
 
-void OptionsLayer::onAutoCheckpoints(CCObject* sender)
+void OptionsLayer::onAutoCheckpoints(CCObject*)
 {
 	GM->setAutoCheckpoints(!GM->getAutoCheckpoints());
 }
 
-void OptionsLayer::onAutoRetry(CCObject* sender)
+void OptionsLayer::onAutoRetry(CCObject*)
 {
 	GM->setAutoRetryLevel(!GM->getAutoRetryLevel());
 }
 
-void OptionsLayer::onProgressBar(CCObject* sender)
-{
-	GM->setShowProgressBar(!GM->getShowProgressBar());
-}
-
-void OptionsLayer::onRecordReplays(CCObject* sender)
+void OptionsLayer::onRecordReplays(CCObject*)
 {
 	GM->setRecordGameplay(!GM->getRecordGameplay());
 	GM->getRecordGameplay();

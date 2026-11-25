@@ -4,6 +4,7 @@ USING_NS_CC;
 TutorialPopup::TutorialPopup()
 {
 	m_internalLayer = NULL;
+	m_fileName = NULL;
 	m_hasCallback = false;
 	m_callback = NULL;
 	m_nextBtn = NULL;
@@ -12,10 +13,10 @@ TutorialPopup::TutorialPopup()
 TutorialPopup::~TutorialPopup()
 {
 	this->removeAllChildrenWithCleanup(true);
-	CCTextureCache::sharedTextureCache()->removeTextureForKey(m_fileName.c_str());
+	CCTextureCache::sharedTextureCache()->removeTextureForKey(m_fileName);
 }
 
-TutorialPopup* TutorialPopup::create(std::string file)
+TutorialPopup* TutorialPopup::create(const char* file)
 {
 	TutorialPopup* pRet = new TutorialPopup();
 	if (pRet->init(file))
@@ -27,7 +28,7 @@ TutorialPopup* TutorialPopup::create(std::string file)
 	return NULL;
 }
 
-bool TutorialPopup::init(std::string file)
+bool TutorialPopup::init(const char* file)
 {
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
@@ -42,7 +43,7 @@ bool TutorialPopup::init(std::string file)
 	m_internalLayer = CCLayer::create();
 	this->addChild(m_internalLayer);
 
-	CCSprite* image = CCSprite::create(file.c_str());
+	CCSprite* image = CCSprite::create(file);
 	image->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 30.0f));
 	m_internalLayer->addChild(image, 1);
 
@@ -69,7 +70,7 @@ void TutorialPopup::registerForCallback(SEL_MenuHandler callback, CCNode* target
 	m_pParent = reinterpret_cast<FLAlertLayerProtocol*>(target);
 }
 
-void TutorialPopup::closeTutorial(CCObject* sender)
+void TutorialPopup::closeTutorial(CCObject*)
 {
 	this->setKeypadEnabled(false);
 	if (m_hasCallback)

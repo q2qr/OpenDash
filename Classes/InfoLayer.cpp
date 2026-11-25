@@ -16,7 +16,7 @@
 USING_NS_CC;
 USING_NS_CC_EXT;
 
-// inlined into create in the binary (0x1d4 / 0x1d8 aren't zeroed there)
+// inlined into create in the binary
 InfoLayer::InfoLayer()
 {
 	m_level = nullptr;
@@ -25,13 +25,10 @@ InfoLayer::InfoLayer()
 	m_commentList = nullptr;
 	m_nextPageBtn = nullptr;
 	m_prevPageBtn = nullptr;
-	m_commentModeBtn1 = nullptr;
-	m_commentModeBtn2 = nullptr;
 	m_itemCount = 0;
 	m_offset = 0;
 	m_perPage = 0;
 	m_page = 0;
-	m_waitingForUserScore = false;
 }
 
 InfoLayer::~InfoLayer()
@@ -81,7 +78,7 @@ bool InfoLayer::init(GJGameLevel* level)
 
 	CCScale9Sprite* bg = CCScale9Sprite::create("GJ_square01.png", CCRect(0, 0, 80, 80));
 	bg->setOpacity(255);
-	bg->setContentSize(CCSize(440, 290));
+	bg->setContentSize(CCSize(420, 290));
 	m_internalLayer->addChild(bg, -1);
 	bg->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
 
@@ -138,7 +135,7 @@ bool InfoLayer::init(GJGameLevel* level)
 	CCMenuItemSpriteExtra* closeBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png"), nullptr, this, menu_selector(InfoLayer::onClose));
 	closeBtn->setSizeMult(2.0f);
 	m_buttonMenu = CCMenu::create(closeBtn, nullptr);
-	m_buttonMenu->setPosition(ccp(winSize.width * 0.5f - 220.0f + 10.0f, winSize.height * 0.5f + 145.0f - 10.0f));
+	m_buttonMenu->setPosition(ccp(winSize.width * 0.5f - 210.0f + 10.0f, winSize.height * 0.5f + 145.0f - 10.0f));
 	m_internalLayer->addChild(m_buttonMenu, 10);
 
 	ButtonSprite* moreSpr = ButtonSprite::create("More", 220, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 25.0f);
@@ -153,16 +150,7 @@ bool InfoLayer::init(GJGameLevel* level)
 	CCMenuItemSpriteExtra* commentBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_chatBtn_001.png"), nullptr, this, menu_selector(InfoLayer::onComment));
 	commentBtn->setSizeMult(1.5f);
 	m_buttonMenu->addChild(commentBtn);
-	commentBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f + 220.0f - 10.0f, winSize.height * 0.5f - 145.0f + 10.0f)));
-
-	m_reportBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_reportBtn_001.png"), nullptr, this, menu_selector(InfoLayer::confirmReport));
-	m_reportBtn->setSizeMult(1.5f);
-	m_buttonMenu->addChild(m_reportBtn);
-	m_reportBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f - 220.0f + 10.0f, winSize.height * 0.5f - 145.0f + 10.0f)));
-
-	bool reported = GameLevelManager::sharedState()->hasReportedLevel(m_level->getLevelID());
-	static_cast<CCSprite*>(m_reportBtn->getNormalImage())->setColor(reported ? ccc3(166, 166, 166) : ccc3(255, 255, 255));
-	m_reportBtn->setEnabled(!reported);
+	commentBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f + 210.0f - 10.0f, winSize.height * 0.5f - 145.0f + 10.0f)));
 
 	m_loadingCircle = LoadingCircle::create();
 	m_loadingCircle->setTargetScene(m_internalLayer);
@@ -179,7 +167,7 @@ bool InfoLayer::init(GJGameLevel* level)
 	prevSpr->setScale(0.8f);
 	m_prevPageBtn = CCMenuItemSpriteExtra::create(prevSpr, nullptr, this, menu_selector(InfoLayer::onPrevPage));
 	pageMenu->addChild(m_prevPageBtn);
-	m_prevPageBtn->setPosition(pageMenu->convertToNodeSpace(ccp(winSize.width * 0.5f - 195.0f, winSize.height * 0.5f - 53.0f)));
+	m_prevPageBtn->setPosition(pageMenu->convertToNodeSpace(ccp(winSize.width * 0.5f - 190.0f, winSize.height * 0.5f - 53.0f)));
 	m_prevPageBtn->setSizeMult(2.0f);
 
 	CCSprite* nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
@@ -187,17 +175,11 @@ bool InfoLayer::init(GJGameLevel* level)
 	nextSpr->setScale(0.8f);
 	m_nextPageBtn = CCMenuItemSpriteExtra::create(nextSpr, nullptr, this, menu_selector(InfoLayer::onNextPage));
 	pageMenu->addChild(m_nextPageBtn);
-	m_nextPageBtn->setPosition(pageMenu->convertToNodeSpace(ccp(winSize.width * 0.5f + 195.0f, winSize.height * 0.5f - 53.0f)));
+	m_nextPageBtn->setPosition(pageMenu->convertToNodeSpace(ccp(winSize.width * 0.5f + 190.0f, winSize.height * 0.5f - 53.0f)));
 	m_nextPageBtn->setSizeMult(2.0f);
 
 	m_prevPageBtn->setVisible(false);
 	m_nextPageBtn->setVisible(false);
-
-	ButtonSprite* loadSpr = ButtonSprite::create("Load Comments", 220, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 25.0f);
-	m_getCommentsBtn = CCMenuItemSpriteExtra::create(loadSpr, nullptr, this, menu_selector(InfoLayer::onGetComments));
-	m_buttonMenu->addChild(m_getCommentsBtn);
-	m_getCommentsBtn->setSizeMult(2.0f);
-	m_getCommentsBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 53.0f)));
 
 	m_noCommentsLabel = CCLabelBMFont::create(PlatformToolbox::isNetworkAvailable() ? "No comments" : "No Internet connection!", "goldFont.fnt");
 	m_internalLayer->addChild(m_noCommentsLabel, 10);
@@ -205,21 +187,7 @@ bool InfoLayer::init(GJGameLevel* level)
 	m_noCommentsLabel->setScale(0.8f);
 	m_noCommentsLabel->setVisible(false);
 
-	if (!PlatformToolbox::isNetworkAvailable()) {
-		m_noCommentsLabel->setVisible(true);
-		m_getCommentsBtn->setVisible(false);
-	}
-
-	const char* key = GameLevelManager::sharedState()->getCommentKey(m_level->getLevelID(), 0);
-	if (GameLevelManager::sharedState()->getStoredLevelComments(key))
-		loadPage(0);
-	else
-		setupCommentsBrowser(nullptr);
-
-	CCMenuItemSpriteExtra* infoBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png"), nullptr, this, menu_selector(InfoLayer::onLevelInfo));
-	infoBtn->setSizeMult(2.0f);
-	m_buttonMenu->addChild(infoBtn);
-	infoBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f + 220.0f - 17.0f, winSize.height * 0.5f + 145.0f - 17.0f)));
+	loadPage(0);
 
 	return true;
 }
@@ -244,19 +212,7 @@ void InfoLayer::setupLevelInfo()
 	idLabel->setScale(0.6f);
 }
 
-CCMenuItemSpriteExtra* InfoLayer::getSpriteButton(char const* frameName, SEL_MenuHandler selector, CCMenu* menu, float scale)
-{
-	// the binary calls the 7 argument ButtonSprite::create(CCSprite*, int, int, float, float, bool, char const*)
-	ButtonSprite* spr = ButtonSprite::create(CCSprite::createWithSpriteFrameName(frameName), 32, 0, 32.0f, 1.0f, true, "GJ_button_01.png");
-	CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(spr, nullptr, this, selector);
-	btn->setScale(scale);
-	btn->setOriginalScale(scale);
-	if (menu)
-		menu->addChild(btn);
-	return btn;
-}
-
-void InfoLayer::onClose(CCObject* sender)
+void InfoLayer::onClose(CCObject*)
 {
 	setKeypadEnabled(false);
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
@@ -293,15 +249,15 @@ void InfoLayer::registerWithTouchDispatcher()
 	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, -2147483645, true);
 }
 
-void InfoLayer::onMore(CCObject* sender)
+void InfoLayer::onMore(CCObject*)
 {
 	// SearchType 5 (the level's author's levels) has no name in GJSearchObject.h
-	GJSearchObject* search = GJSearchObject::create((SearchType)5, CCString::createWithFormat("%i", m_level->getUserID())->getCString());
+	GJSearchObject* search = GJSearchObject::create((SearchType)5, CCString::createWithFormat("%i", m_level->getUserID())->getCString(), "-", "-", 0, false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(search)));
 	m_buttonMenu->setEnabled(false);
 }
 
-void InfoLayer::onComment(CCObject* sender)
+void InfoLayer::onComment(CCObject*)
 {
 	const char* key = GameLevelManager::sharedState()->getPostCommentKey(m_level->getLevelID());
 	int timeLeft = GameLevelManager::sharedState()->getTimeLeft(key, 30.0f);
@@ -310,38 +266,6 @@ void InfoLayer::onComment(CCObject* sender)
 		return;
 	}
 	ShareCommentLayer::create(m_level)->show(); // 0x22fc39
-}
-
-void InfoLayer::onLevelInfo(CCObject* sender)
-{
-	const char* uploadDate = m_level->getUploadDate().c_str();
-	const char* updateDate = m_level->getUpdateDate().c_str();
-	if (std::string(uploadDate) == std::string(""))
-		uploadDate = "NA";
-	if (std::string(updateDate) == std::string(""))
-		updateDate = "NA";
-	std::string text = CCString::createWithFormat("Uploaded: <cy>%s</c>\nUpdated: <cy>%s</c>", uploadDate, updateDate)->getCString();
-	FLAlertLayer::create(nullptr, "Level Info", text.c_str(), "OK", nullptr, 300.0f)->show();
-}
-
-void InfoLayer::confirmReport(CCObject* sender)
-{
-	if (GameLevelManager::sharedState()->hasReportedLevel(m_level->getLevelID()))
-		return;
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Report Level",
-		"Do you want to <cr>report</c> this level for <cy>Hacking</c>/<cy>Cheating</c>/<cy>Exploit</c>/<cy>Abuse</c>?",
-		"NO", "YES", 300.0f);
-	alert->setTag(2);
-	alert->show();
-}
-
-void InfoLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
-{
-	if (layer->getTag() != 2 || !button2Clicked)
-		return;
-	GameLevelManager::sharedState()->reportLevel(m_level->getLevelID());
-	static_cast<CCSprite*>(m_reportBtn->getNormalImage())->setColor(ccc3(166, 166, 166));
-	m_reportBtn->setEnabled(false);
 }
 
 bool InfoLayer::isCorrect(char const* key)
@@ -382,6 +306,7 @@ void InfoLayer::loadCommentsFailed(char const* key)
 		return;
 	m_loadingCircle->setVisible(false);
 	m_noCommentsLabel->setVisible(true);
+	CCLog("Load comments failed!");
 }
 
 void InfoLayer::updateLevelsLabel()
@@ -408,8 +333,6 @@ void InfoLayer::setupCommentsBrowser(CCArray* comments)
 
 void InfoLayer::loadPage(int page)
 {
-	m_getCommentsBtn->setVisible(false);
-
 	const char* key = GameLevelManager::sharedState()->getCommentKey(m_level->getLevelID(), page);
 	m_commentKey.assign(key, strlen(key));
 
@@ -425,45 +348,10 @@ void InfoLayer::loadPage(int page)
 	} else {
 		setupCommentsBrowser(nullptr);
 		GameLevelManager::sharedState()->setCommentDelegate(this);
-		if (GameManager::sharedState()->getPlayerUserID()) {
-			GameLevelManager::sharedState()->getLevelComments(m_level->getLevelID(), page, m_itemCount);
-		} else {
-			m_waitingForUserScore = true;
-			GameLevelManager::sharedState()->updateUserScore();
-		}
+		GameLevelManager::sharedState()->getLevelComments(m_level->getLevelID(), page);
 	}
 
 	m_page = page;
-}
-
-void InfoLayer::updateUserScoreFinished()
-{
-	if (!m_waitingForUserScore)
-		return;
-	m_waitingForUserScore = false;
-	GameLevelManager::sharedState()->getLevelComments(m_level->getLevelID(), m_page, m_itemCount);
-}
-
-void InfoLayer::updateCommentModeButtons()
-{
-	bool recent = GameManager::sharedState()->getCommentSortRecent();
-	ButtonSprite* spr1 = static_cast<ButtonSprite*>(m_commentModeBtn1->getNormalImage());
-	if (!recent) {
-		spr1->updateBGImage("GJ_button_02.png");
-		static_cast<ButtonSprite*>(m_commentModeBtn2->getNormalImage())->updateBGImage("GJ_button_01.png");
-	} else {
-		spr1->updateBGImage("GJ_button_01.png");
-		static_cast<ButtonSprite*>(m_commentModeBtn2->getNormalImage())->updateBGImage("GJ_button_02.png");
-	}
-	m_commentModeBtn1->setEnabled(recent);
-	m_commentModeBtn2->setEnabled(!recent);
-}
-
-void InfoLayer::toggleCommentMode(CCNode* sender)
-{
-	GameManager::sharedState()->setCommentSortRecent(sender->getTag() != 0);
-	updateCommentModeButtons();
-	loadPage(0);
 }
 
 void InfoLayer::commentUploadFinished(int levelID)
@@ -474,21 +362,16 @@ void InfoLayer::commentUploadFinished(int levelID)
 
 void InfoLayer::commentUploadFailed(int levelID)
 {
-	// the binary only calls m_level->getLevelID() and discards the result
-	m_level->getLevelID();
+	if (m_level->getLevelID() == levelID)
+		CCLog("Comment upload failed!");
 }
 
-void InfoLayer::onPrevPage(CCObject* sender)
+void InfoLayer::onPrevPage(CCObject*)
 {
 	loadPage(m_page - 1);
 }
 
-void InfoLayer::onNextPage(CCObject* sender)
+void InfoLayer::onNextPage(CCObject*)
 {
 	loadPage(m_page + 1);
-}
-
-void InfoLayer::onGetComments(CCObject* sender)
-{
-	loadPage(0);
 }

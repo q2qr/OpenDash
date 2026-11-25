@@ -11,11 +11,10 @@ public:
     static cocos2d::CCScene* scene(int page);
     static LevelSelectLayer* create(int page);
     bool init(int page);
-    void onDownload(CCObject* sender);
-    void onBack(CCObject* sender);
-    void onInfo(CCObject* sender);
-    void onPrev(CCObject* sender);
-    void onNext(CCObject* sender);
+    void onDownload(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onBack(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onPrev(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onNext(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
     virtual void keyBackClicked();
     cocos2d::ccColor3B colorForPage(int page);
     cocos2d::ccColor3B getColorValue(int page1, int page2, float progress);

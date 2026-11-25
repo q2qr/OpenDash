@@ -19,7 +19,6 @@ public:
 	int percentageForCount(int count, int total);
 	cocos2d::CCArray* getAllAchievements();
 	cocos2d::CCDictionary* getAchievementsWithID(char const* achID);
-	void resetAchievement(char const* achID);
 	void resetAchievements();
 	void checkAchFromUnlock(char const* achID);
 

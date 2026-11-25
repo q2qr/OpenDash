@@ -48,6 +48,7 @@ void CCLightStrip::draw()
 	if (!this->isVisible())
 		return;
 
+	// 1.3 binary: glBlendFunc (both calls); kept on ccGLBlendFunc so the 2.2.3 GL state cache stays in sync
 	ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE);
 	ccDrawColor4B(m_color.r, m_color.g, m_color.b, static_cast<GLubyte>(static_cast<int>(m_opacity)));
 

@@ -14,8 +14,10 @@ static const char* replaceString(const char* str, const char* find, const char* 
 	return CCString::create(std::string(s.c_str()))->getCString();
 }
 
-// inlined into create @0x16a3b0 / createWithSpriteFrameName @0x16a2f0
+// 1.3 @0x1084b8 (an out-of-line constructor in 1.3)
 CCSpritePart::CCSpritePart() {
+	// TODO: the 1.3 constructor does not write m_beingUsed (0x26a) and operator new is not memset; kept false here
+	// so hideInactive never reads an indeterminate value
 	m_beingUsed = false;
 	m_darkSprite = nullptr;
 	m_lightSprite = nullptr;
@@ -62,9 +64,9 @@ bool CCSpritePart::getBeingUsed() {
 	return m_beingUsed;
 }
 
-// @0x16a4c0
-void CCSpritePart::setBeingUsed(bool used) {
-	m_beingUsed = used;
+// 1.3 @0x108380 CCSpritePart::setBeingUsed(float)
+void CCSpritePart::setBeingUsed(float used) {
+	m_beingUsed = used != 0.0f;
 }
 
 // @0x16a820

@@ -39,6 +39,8 @@ bool GameSoundManager::init() {
 	m_uniqueEffects = CCDictionary::create();
 	m_uniqueEffects->retain();
 	s_didSetup = false;
+	// 1.3 @0x113ec0 preloads here
+	preload();
 	return true;
 }
 
@@ -79,6 +81,12 @@ void GameSoundManager::fadeOutMusic(bool)
 void GameSoundManager::fadeInMusic(bool)
 {
 	SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
+}
+
+// 1.3 @0x11384c
+void GameSoundManager::playEffect(char const* filename)
+{
+	playEffect(filename, 1.0f, 0.0f, 1.0f);
 }
 
 void GameSoundManager::playEffect(char const* filename, float pitch, float pan, float gain) {

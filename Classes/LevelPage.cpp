@@ -46,10 +46,6 @@ bool LevelPage::init(GJGameLevel* level)
 	m_level = level;
 	m_level->retain();
 
-	int userCoins = GameStatsManager::sharedState()->getStat("8");
-	int reqCoins = m_level->getRequiredCoins();
-	bool locked = userCoins < reqCoins;
-
 	m_levelMenu = CCMenu::create();
 	this->addChild(m_levelMenu, -1);
 	m_levelMenu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 60.0f));
@@ -70,7 +66,7 @@ bool LevelPage::init(GJGameLevel* level)
 
 	float barOffset = 30.0f;
 
-	if (!locked) {
+	{
 		CCLabelBMFont* nameLabel = CCLabelBMFont::create(m_level->getLevelName().c_str(), "bigFont.fnt");
 		nameLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 		button->addChild(nameLabel);
@@ -80,7 +76,7 @@ bool LevelPage::init(GJGameLevel* level)
 			nameLabel->setScale(250.0f / nameLabel->getContentSize().width);
 		nameLabel->setScale(MIN(nameLabel->getScale(), 1.0f));
 
-		int diff = m_level->getDifficulty() > 0 && m_level->getDifficulty() > 6 ? 6 : m_level->getDifficulty();
+		int diff = m_level->getDifficulty() > 0 && m_level->getDifficulty() > 5 ? 5 : m_level->getDifficulty();
 		if (diff <= 0)
 			diff = 1;
 
@@ -92,8 +88,8 @@ bool LevelPage::init(GJGameLevel* level)
 		float diffWidth = diffSpr->getTextureRect().size.width * diffSpr->getScale();
 		float nameWidth = nameLabel->getContentSize().width * nameLabel->getScale();
 		float halfDiff = diffWidth * 0.5f;
-		diffSpr->setPosition(ccp(170.0f - (nameWidth + 5.0f + halfDiff + 30.0f) * 0.5f + halfDiff, 50.5f));
-		nameLabel->setPosition(ccp(diffSpr->getPosition().x + 30.0f, 50.5f));
+		diffSpr->setPosition(ccp(170.0f - (nameWidth + 5.0f + halfDiff + 30.0f) * 0.5f + halfDiff, 47.5f));
+		nameLabel->setPosition(ccp(diffSpr->getPosition().x + 30.0f, 47.5f));
 
 		if (m_level->getStars() > 0) {
 			int stars = m_level->getStars();
@@ -113,23 +109,6 @@ bool LevelPage::init(GJGameLevel* level)
 				starLabel->setColor(ccc3(255, 255, 50));
 		}
 	}
-	else {
-		CCSprite* lockSpr = CCSprite::createWithSpriteFrameName("GJLargeLock_001.png");
-		button->addChild(lockSpr);
-		lockSpr->setPosition(ccp(170.0f, 47.5f));
-
-		CCSprite* coinIcon = CCSprite::createWithSpriteFrameName("GJ_coinsIcon_001.png");
-		button->addChild(coinIcon);
-		coinIcon->setScale(1.0f);
-		coinIcon->setPosition(ccp(325.0f, 15.0f));
-
-		CCLabelBMFont* coinLabel = CCLabelBMFont::create(CCString::createWithFormat("%i/%i", userCoins, reqCoins)->getCString(), "bigFont.fnt");
-		button->addChild(coinLabel);
-		coinLabel->setAnchorPoint(ccp(1.0f, 0.5f));
-		coinLabel->setPosition(coinIcon->getPosition() + ccp(-15.0f, 0.5f));
-		coinLabel->setScale(0.7f);
-	}
-
 	// normal mode bar
 	CCSprite* normalBar = CCSprite::create("GJ_progressBar_001.png");
 	normalBar->setColor(ccc3(0, 0, 0));
@@ -196,54 +175,11 @@ bool LevelPage::init(GJGameLevel* level)
 
 	m_isBusy = false;
 
-	if (m_level->getCoins() > 0 && !locked) {
-		int coinCount = m_level->getCoins();
-		CCPoint basePos = ccp(324.0f, 16.0f);
-
-		for (int i = 1; i <= coinCount; i++) {
-			bool hasCoin = GameStatsManager::sharedState()->hasUniqueItem(m_level->getCoinKey(i));
-
-			CCSprite* coin = CCSprite::createWithSpriteFrameName(hasCoin ? "GJ_coinsIcon_001.png" : "GJ_coinsIcon_gray_001.png");
-			button->addChild(coin);
-			coin->setScale(1.0f);
-			coin->setPosition(basePos + ccp((coinCount - i) * -26.0f, 0.0f));
-
-			if (!hasCoin)
-				coin->setColor(ccc3(225, 225, 225));
-		}
-	}
-
 	return true;
-}
-
-void LevelPage::onInfo(cocos2d::CCObject* sender)
-{
-	CCString* text = CCString::createWithFormat(
-		"<cy>%s</c>\n"
-		"<cg>Total Attempts</c>: %i\n"
-		"<cl>Total Jumps</c>: %i\n"
-		"<cp>Normal</c>: %i%%\n"
-		"<co>Practice</c>: %i%%",
-		m_level->getLevelName().c_str(),
-		m_level->getAttempts(),
-		m_level->getJumps(),
-		m_level->getNormalPercent(),
-		m_level->getPracticePercent());
-
-	FLAlertLayer::create(nullptr, "Level Stats", text->getCString(), "OK", nullptr, 300.0f)->show();
 }
 
 void LevelPage::onPlay(cocos2d::CCObject* sender)
 {
-	int userCoins = GameStatsManager::sharedState()->getStat("8");
-	if (userCoins < m_level->getRequiredCoins()) {
-		CCString* text = CCString::createWithFormat(
-			"Collect %i more <cy>Secret Coins</c> to unlock this <cl>level</c>!",
-			m_level->getRequiredCoins() - userCoins);
-		FLAlertLayer::create(nullptr, "Locked", text->getCString(), "OK", nullptr, 300.0f)->show();
-		return;
-	}
-
 	if (m_isBusy)
 		return;
 	m_isBusy = true;

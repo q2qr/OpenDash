@@ -3,7 +3,6 @@
 
 #include "cocos2d.h"
 #include "GManager.h"
-#include "SimplePlayer.h"
 #include <stdio.h>
 // layers
 #include "PlayLayer.h"
@@ -24,7 +23,7 @@ enum class UnlockType {
     Ship = 4,
     Ball = 5,
     Bird = 6,
-    Special = 7 // GJGarageLayer::checkSpecial / GaragePage (streaks)
+    Special = 7
 };
 
 // i'll figure these values out when i can
@@ -56,14 +55,6 @@ public:
     GameManager();
     // ~GameManager();
     static GameManager* sharedState();
-    /**
-    @returns A background texture file depending on the value in the id field.
-    */
-    char const* getBGTexture(int bgID);
-    /**
-    @returns A ground texture file depending on the value in the id field.
-    */
-    char const* getGTexture(int gID);
     virtual bool init();
     void applicationDidEnterBackground();
     void applicationWillEnterForeground();
@@ -76,29 +67,20 @@ public:
     void completedAchievement(char const* ach_ID);
     void verifyAchievementUnlocks();
     void verifyStarUnlocks();
-    void verifyCoinUnlocks();
-    int getValidationNumber();
     /**
     @param fileName The file of the music which will be faded in.
     */
     void fadeInMusic(char const* fileName);
-    char const* iconKey(int id, IconType type);
-    bool isIconUnlocked(int id, IconType type);
-    void unlockIcon(int id, IconType type);
-    void lockIcon(int id, IconType type);
+    char const* iconKey(int id);
+    bool isIconUnlocked(int id);
+    void unlockIcon(int id);
     bool isColorUnlocked(int col, bool first);
     void unlockColor(int col, bool first);
-    void lockColor(int col, bool first);
-    void loadBackground(int param_1);
-    void loadGround(int gID);
     void syncPlatformAchievements();
-    void followTwitter();
-    void likeFacebook();
 	void rateGame();
     void toggleFX();
     void toggleMusic();
 	void resetMusic();
-    int colorForPos(int color);
     char const* colorKey(int col, bool first);
 	void returnToLastScene(GJGameLevel* level);
 	void reportPercentageForLevel(int levelID, int percent, bool practiceMode);
@@ -107,7 +89,6 @@ public:
 	// Win32 port: the binary has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 	void updateMusicVolume(float = 0.0f);
 	void showTutorial(cocos2d::CCObject* = nullptr); // Win32 port: see updateMusicVolume
-	void resetAchievement(char const* ach_ID);
 	char const* getLevelKey(int levelID, int type);
 	int getResultForLevel(int levelID, int type);
 	int getNextLevel(int levelID, int type);
@@ -120,8 +101,6 @@ public:
 	bool levelIsPremium(int levelID, int type);
 	void claimItemsResponse(std::string response);
 	bool showMainMenuAd();
-	bool hasShownAdRecently();
-	void tryCacheAd();
 	bool shouldShowInterstitial();
 	bool showInterstitialForced();
 	bool shouldShowTutorial(int tutorial);
@@ -137,82 +116,59 @@ public:
     */
     cocos2d::ccColor3B colorForIdx(int col);
 
-	bool unk_0xee; // 0xee
-	bool unk_0xef; // 0xef
+	// 1.3 offsets (cocos2d-x 2.0.1 base); ours differ
+	bool unk_0xee; // 0x12e
+	bool unk_0xef; // 0x12f
     
-	cocos2d::CCDictionary* m_scoreKeeper; // 0xf0
-	cocos2d::CCDictionary* m_valueKeeper; // 0xf4
+	cocos2d::CCDictionary* m_scoreKeeper; // 0x130
+	cocos2d::CCDictionary* m_valueKeeper; // 0x134
 	
-	float unk_0xf8; // 0xf8, compared against the ftime clock in hasShownAdRecently (< 240s)
-	float m_lastAdCacheTime; // 0xfc, tryCacheAd (not zeroed by the ctor)
-	int m_tutorialStep; // 0x100, showTutorial
-	std::string m_currentMusic; // 0x104, fadeInMusic
-	float m_musicFadeVolume; // 0x108, fadeInMusic / updateMusicVolume
-	float m_musicTargetVolume; // 0x10c, fadeInMusic / updateMusicVolume
+	float unk_0xf8; // 0x138, zeroed in init
+	int m_tutorialStep; // 0x13c, showTutorial
+	std::string m_currentMusic; // 0x140, fadeInMusic
+	float m_musicFadeVolume; // 0x144, fadeInMusic / updateMusicVolume
+	float m_musicTargetVolume; // 0x148, fadeInMusic / updateMusicVolume
 
-	CC_SYNTHESIZE(bool, m_didSyncAchievements, DidSyncAchievements); // 0x110
-	CC_SYNTHESIZE(PlayLayer*, m_playLayer, PlayLayer); // 0x114
-	CC_SYNTHESIZE(LevelSelectLayer*, m_levelSelectLayer, LevelSelectLayer); // 0x118
-	CC_SYNTHESIZE(bool, m_mainMenuActive, MainMenuActive); // 0x11c
-	CC_SYNTHESIZE(PremiumPopup*, m_premiumPopup, PremiumPopup); // 0x120
-	CC_SYNTHESIZE(bool, m_gameCenterEnabled, GameCenterEnabled); // 0x124
-	CC_SYNTHESIZE(bool, m_firstSetup, FirstSetup); // 0x125
-	CC_SYNTHESIZE(bool, m_showedFirstTutorial, ShowedFirstTutorial); // 0x126
-	CC_SYNTHESIZE(std::string, m_playerUDID, PlayerUDID); // 0x128
-	CC_SYNTHESIZE(std::string, m_playerName, PlayerName); // 0x12c
+	CC_SYNTHESIZE(bool, m_didSyncAchievements, DidSyncAchievements); // 0x14c
+	CC_SYNTHESIZE(PlayLayer*, m_playLayer, PlayLayer); // 0x150
+	CC_SYNTHESIZE(LevelSelectLayer*, m_levelSelectLayer, LevelSelectLayer); // 0x154
+	CC_SYNTHESIZE(bool, m_mainMenuActive, MainMenuActive); // 0x158
+	CC_SYNTHESIZE(PremiumPopup*, m_premiumPopup, PremiumPopup); // 0x15c
+	CC_SYNTHESIZE(bool, m_gameCenterEnabled, GameCenterEnabled); // 0x160
+	CC_SYNTHESIZE(bool, m_firstSetup, FirstSetup); // 0x161
+	CC_SYNTHESIZE(bool, m_showedFirstTutorial, ShowedFirstTutorial); // 0x162
+	CC_SYNTHESIZE(std::string, m_playerUDID, PlayerUDID); // 0x164
+	CC_SYNTHESIZE(std::string, m_playerName, PlayerName); // 0x168
 
-	CC_SYNTHESIZE(int, m_playerUserID, PlayerUserID); // 0x130
-	CC_SYNTHESIZE(bool, m_playerScoreValid, PlayerScoreValid); // 0x134
-	CC_SYNTHESIZE_READONLY(bool, m_musicEnabled, MusicEnabled); // 0x135
-	CC_SYNTHESIZE_READONLY(bool, m_fxEnabled, FxEnabled); // 0x136
-	CC_SYNTHESIZE(bool, m_didRateGame, DidRateGame); // 0x137
-	CC_SYNTHESIZE(bool, m_didLikeFacebook, DidLikeFacebook); // 0x138
-	CC_SYNTHESIZE(bool, m_didFollowTwitter, DidFollowTwitter); // 0x139
-	CC_SYNTHESIZE(bool, m_wasHigh, WasHigh); // 0x13a
-	CC_SYNTHESIZE(bool, m_editMode, EditMode); // 0x13b
-	CC_SYNTHESIZE(LastGameScene, m_lastScene, LastScene); // 0x13c
-	CC_SYNTHESIZE(LastGameScene, m_lastScene2, LastScene2); // 0x140
-	CC_SYNTHESIZE(bool, m_returnToSearch, ReturnToSearch); // 0x144
+	CC_SYNTHESIZE(bool, m_playerScoreValid, PlayerScoreValid); // 0x16c
+	CC_SYNTHESIZE_READONLY(bool, m_musicEnabled, MusicEnabled); // 0x16d
+	CC_SYNTHESIZE_READONLY(bool, m_fxEnabled, FxEnabled); // 0x16e
+	CC_SYNTHESIZE(bool, m_didRateGame, DidRateGame); // 0x16f
+	CC_SYNTHESIZE(bool, m_wasHigh, WasHigh); // 0x170
+	CC_SYNTHESIZE(bool, m_editMode, EditMode); // 0x171
+	CC_SYNTHESIZE(LastGameScene, m_lastScene, LastScene); // 0x174
+	CC_SYNTHESIZE(LastGameScene, m_lastScene2, LastScene2); // 0x178
+	CC_SYNTHESIZE(bool, m_returnToSearch, ReturnToSearch); // 0x17c
 
     // icons
-	CC_SYNTHESIZE(int, m_playerFrame, PlayerFrame); // 0x148
-	CC_SYNTHESIZE(int, m_playerShip, PlayerShip); // 0x14c
-    CC_SYNTHESIZE(int, m_playerBall, PlayerBall); // 0x150
-	CC_SYNTHESIZE(int, m_playerBird, PlayerBird); // 0x154
-	CC_SYNTHESIZE(int, m_playerColor, PlayerColor); // 0x158
-	CC_SYNTHESIZE(int, m_playerColor2, PlayerColor2); // 0x15c
-	CC_SYNTHESIZE(int, m_playerStreak, PlayerStreak); // 0x160
-	CC_SYNTHESIZE(IconType, m_playerIconType, PlayerIconType); // 0x164
+	CC_SYNTHESIZE(int, m_playerFrame, PlayerFrame); // 0x180
+	CC_SYNTHESIZE(int, m_playerColor, PlayerColor); // 0x184
+	CC_SYNTHESIZE(int, m_playerColor2, PlayerColor2); // 0x188
 
 	// the great boolean wall
-	CC_SYNTHESIZE(bool, m_autoCheckpoints, AutoCheckpoints); // 0x168
-	CC_SYNTHESIZE(bool, m_showSongMarkers, ShowSongMarkers); // 0x169
-	CC_SYNTHESIZE(bool, m_showBPMMarkers, ShowBPMMarkers); // 0x16a
-	CC_SYNTHESIZE(bool, m_recordGameplay, RecordGameplay); // 0x16b
-	CC_SYNTHESIZE(bool, m_autoRetryLevel, AutoRetryLevel); // 0x16c
-	CC_SYNTHESIZE(bool, m_showProgressBar, ShowProgressBar) // 0x16d
-	CC_SYNTHESIZE(bool, m_performanceMode, PerformanceMode); // 0x16e
-	CC_SYNTHESIZE(bool, m_commentSortRecent, CommentSortRecent); // 0x16f
-	CC_SYNTHESIZE(bool, m_showedPirate, ShowedPirate); // 0x170
-	CC_SYNTHESIZE(bool, m_clickedGarage, ClickedGarage); // 0x171
-	CC_SYNTHESIZE(bool, m_clickedEditor, ClickedEditor); // 0x172
-	CC_SYNTHESIZE(bool, m_clickedName, ClickedName); // 0x173
-	CC_SYNTHESIZE(bool, m_clickedPractice, ClickedPractice); // 0x174
-
-	CC_SYNTHESIZE(bool, m_showedEditorGuide, ShowedEditorGuide); // 0x175
-	CC_SYNTHESIZE(bool, m_showedRateDiffDialog, ShowedRateDiffDialog); // 0x176
-	CC_SYNTHESIZE(bool, m_showedRateStarDialog, ShowedRateStarDialog); // 0x177
-	CC_SYNTHESIZE(bool, m_showedLowDetailDialog, ShowedLowDetailDialog); // 0x178
+	CC_SYNTHESIZE(bool, m_autoCheckpoints, AutoCheckpoints); // 0x18c
+	CC_SYNTHESIZE(bool, m_showSongMarkers, ShowSongMarkers); // 0x18d
+	CC_SYNTHESIZE(bool, m_showBPMMarkers, ShowBPMMarkers); // 0x18e
+	CC_SYNTHESIZE(bool, m_recordGameplay, RecordGameplay); // 0x18f
+	CC_SYNTHESIZE(bool, m_autoRetryLevel, AutoRetryLevel); // 0x190
+	CC_SYNTHESIZE(bool, m_clickedGarage, ClickedGarage); // 0x191
+	CC_SYNTHESIZE(bool, m_clickedEditor, ClickedEditor); // 0x192
+	CC_SYNTHESIZE(bool, m_clickedName, ClickedName); // 0x193
+	CC_SYNTHESIZE(bool, m_showedEditorGuide, ShowedEditorGuide); // 0x194
     
-	CC_SYNTHESIZE(GameRateDelegate*, m_rateDelegate, RateDelegate); // 0x17c
-	CC_SYNTHESIZE(cocos2d::ccColor3B, m_storedColor, StoredColor); // 0x180
-	CC_SYNTHESIZE(int, m_lastLevelID, LastLevelID); // 0x184
-	CC_SYNTHESIZE_READONLY(int, m_loadedBGIdx, LoadedBGIdx); // 0x188
-	CC_SYNTHESIZE_READONLY(int, m_loadedGIdx, LoadedGIdx); // 0x18c
-	CC_SYNTHESIZE(int, m_totalAttempts, TotalAttempts); // 0x190
-	CC_SYNTHESIZE_READONLY(bool, m_fullUnlocked, FullUnlocked); // 0x194
-protected:
-    bool m_enableTutorial;
+	CC_SYNTHESIZE(GameRateDelegate*, m_rateDelegate, RateDelegate); // 0x198
+	CC_SYNTHESIZE(cocos2d::ccColor3B, m_storedColor, StoredColor); // 0x19c
+	CC_SYNTHESIZE_READONLY(bool, m_fullUnlocked, FullUnlocked); // 0x19f, saved as "kEnableTutorial"
 };
 
 #endif /* defined(__GeometryDash__GameManager__) */

@@ -24,74 +24,45 @@ public:
 
 	virtual void encodeWithCoder(DS_Dictionary* dict);
 	virtual bool canEncode();
-	void dataLoaded(DS_Dictionary* dict);
 
-	char const* getCoinKey(int coinNumber);
 	void savePercentage(int percent, bool practiceMode);
 	int getAverageDifficulty();
 	static int getLengthKey(int length);
 	static std::string lengthKeyToString(int key);
 	void levelWasSubmitted();
 	void levelWasAltered();
-	void updateLevelSize();
-	bool levelIsValid();
-	int getLastBuildPageForTab(int tab);
-	void setLastBuildPageForTab(int page, int tab);
 
     // le wall of CC_SYNTHESIZE
     // declaration order = vtable order = member order, don't shuffle
-	CC_SYNTHESIZE_RETAIN(cocos2d::CCDictionary*, m_lastBuildSave, LastBuildSave); // 0xe8
-    CC_SYNTHESIZE(int, m_levelID, LevelID); // 0xec
-    CC_SYNTHESIZE(std::string, m_levelName, LevelName); // 0xf0
-    CC_SYNTHESIZE(std::string, m_levelDesc, LevelDesc); // 0xf4
-    CC_SYNTHESIZE(std::string, m_levelString, LevelString); // 0xf8
-	CC_SYNTHESIZE(std::string, m_userName, UserName); // 0xfc
-	CC_SYNTHESIZE(std::string, m_recordString, RecordString); // 0x100
-	CC_SYNTHESIZE(std::string, m_uploadDate, UploadDate); // 0x104
-	CC_SYNTHESIZE(std::string, m_updateDate, UpdateDate); // 0x108
-	CC_SYNTHESIZE(int, m_userID, UserID); // 0x10c
-    CC_SYNTHESIZE(int, m_difficulty, Difficulty); // 0x110
-    CC_SYNTHESIZE(int, m_audioTrack, AudioTrack); // 0x114
-	CC_SYNTHESIZE(int, m_ratings, Ratings); // 0x118
-	CC_SYNTHESIZE(int, m_ratingsSum, RatingsSum); // 0x11c
-    CC_SYNTHESIZE(int, m_downloads, Downloads); // 0x120
-	CC_SYNTHESIZE(int, m_completes, Completes); // 0x124
-	CC_SYNTHESIZE(bool, m_isEditable, IsEditable); // 0x128
-	CC_SYNTHESIZE(bool, m_isVerified, IsVerified); // 0x129
-	CC_SYNTHESIZE(bool, m_isUploaded, IsUploaded); // 0x12a
-	CC_SYNTHESIZE(int, m_levelVersion, LevelVersion); // 0x12c
-	CC_SYNTHESIZE(int, m_gameVersion, GameVersion); // 0x130
-	CC_SYNTHESIZE(int, m_buildVersion, BuildVersion); // 0x134
-	CC_SYNTHESIZE(int, m_attempts, Attempts); // 0x138
-	CC_SYNTHESIZE(int, m_jumps, Jumps); // 0x13c
-    CC_SYNTHESIZE(int, m_normalPercent, NormalPercent); // 0x140
-	CC_SYNTHESIZE(int, m_practicePercent, PracticePercent); // 0x144
-	CC_SYNTHESIZE(int, m_likes, Likes); // 0x148
-	CC_SYNTHESIZE(int, m_dislikes, Dislikes); // 0x14c
-	CC_SYNTHESIZE(int, m_levelLength, LevelLength); // 0x150
-	CC_SYNTHESIZE(int, m_featured, Featured); // 0x154
-	CC_SYNTHESIZE(bool, m_demon, Demon); // 0x158
-    CC_SYNTHESIZE(int, m_stars, Stars); // 0x15c
-    CC_SYNTHESIZE(bool, m_autoLevel, AutoLevel); // 0x160
-    CC_SYNTHESIZE(int, m_coins, Coins); // 0x164
-	CC_SYNTHESIZE(int, m_levelSize, LevelSize); // 0x168
-	CC_SYNTHESIZE(int, m_password, Password); // 0x16c
-	CC_SYNTHESIZE(int, m_failedPasswordAttempts, FailedPasswordAttempts); // 0x170
-	CC_SYNTHESIZE(int, m_starRatings, StarRatings); // 0x174
-	CC_SYNTHESIZE(int, m_starRatingsSum, StarRatingsSum); // 0x178
-	CC_SYNTHESIZE(int, m_maxStarRatings, MaxStarRatings); // 0x17c
-	CC_SYNTHESIZE(int, m_minStarRatings, MinStarRatings); // 0x180
-	CC_SYNTHESIZE(int, m_demonVotes, DemonVotes); // 0x184
-	CC_SYNTHESIZE(bool, m_dontSave, DontSave); // 0x188
-	CC_SYNTHESIZE(bool, m_isHidden, IsHidden); // 0x189
-	CC_SYNTHESIZE(int, m_requiredCoins, RequiredCoins); // 0x18c
-	CC_SYNTHESIZE(bool, m_isUnlocked, IsUnlocked); // 0x190
-	CC_SYNTHESIZE(cocos2d::CCPoint, m_lastCameraPos, LastCameraPos); // 0x194
-	CC_SYNTHESIZE(float, m_lastEditorZoom, LastEditorZoom); // 0x19c
-	CC_SYNTHESIZE(int, m_lastBuildTab, LastBuildTab); // 0x1a0
-	CC_SYNTHESIZE(int, m_lastBuildPage, LastBuildPage); // 0x1a4
-	CC_SYNTHESIZE(GJLevelType, m_levelType, LevelType); // 0x1a8
-	CC_SYNTHESIZE_READONLY(int, m_M_ID, M_ID); // 0x1ac
+    CC_SYNTHESIZE(int, m_levelID, LevelID);
+    CC_SYNTHESIZE(std::string, m_levelName, LevelName);
+    CC_SYNTHESIZE(std::string, m_levelDesc, LevelDesc);
+    CC_SYNTHESIZE(std::string, m_levelString, LevelString);
+	CC_SYNTHESIZE(std::string, m_userName, UserName);
+	CC_SYNTHESIZE(int, m_userID, UserID);
+    CC_SYNTHESIZE(int, m_difficulty, Difficulty);
+    CC_SYNTHESIZE(int, m_audioTrack, AudioTrack);
+	CC_SYNTHESIZE(int, m_ratings, Ratings);
+	CC_SYNTHESIZE(int, m_ratingsSum, RatingsSum);
+    CC_SYNTHESIZE(int, m_downloads, Downloads);
+	CC_SYNTHESIZE(int, m_completes, Completes);
+	CC_SYNTHESIZE(bool, m_isEditable, IsEditable);
+	CC_SYNTHESIZE(bool, m_isVerified, IsVerified);
+	CC_SYNTHESIZE(bool, m_isUploaded, IsUploaded);
+	CC_SYNTHESIZE(int, m_levelVersion, LevelVersion);
+	CC_SYNTHESIZE(int, m_gameVersion, GameVersion);
+	CC_SYNTHESIZE(int, m_attempts, Attempts);
+    CC_SYNTHESIZE(int, m_normalPercent, NormalPercent);
+	CC_SYNTHESIZE(int, m_practicePercent, PracticePercent);
+	CC_SYNTHESIZE(int, m_likes, Likes);
+	CC_SYNTHESIZE(int, m_dislikes, Dislikes);
+	CC_SYNTHESIZE(int, m_levelLength, LevelLength);
+	CC_SYNTHESIZE(bool, m_demon, Demon);
+    CC_SYNTHESIZE(int, m_stars, Stars);
+	CC_SYNTHESIZE(cocos2d::CCPoint, m_lastCameraPos, LastCameraPos);
+	CC_SYNTHESIZE(float, m_lastEditorZoom, LastEditorZoom);
+	CC_SYNTHESIZE(GJLevelType, m_levelType, LevelType);
+	CC_SYNTHESIZE_READONLY(int, m_M_ID, M_ID);
 };
 
 #endif /* defined(__GeometryDash__GJGameLevel__) */

@@ -33,6 +33,7 @@ public:
 	static void setKeyboardState(bool open);
 
 	static std::string getUniqueUserID();
+	static void startFlurry(char const* key);
 	static std::string getUserID();
 
 	// files

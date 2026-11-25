@@ -66,13 +66,13 @@ bool UploadPopup::init(GJGameLevel* level)
 	CCScale9Sprite* bg = CCScale9Sprite::create("square04_001.png", CCRect(0, 0, 80, 80));
 	bg->setOpacity(255);
 	bg->setColor(ccc3(0, 0, 0));
-	bg->setContentSize(CCSize(420, 260));
+	bg->setContentSize(CCSize(400, 240));
 	m_internalLayer->addChild(bg, -1);
 	bg->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
 
 	CCLabelBMFont* nameLabel = CCLabelBMFont::create(m_level->getLevelName().c_str(), "goldFont.fnt");
 	m_internalLayer->addChild(nameLabel);
-	nameLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 130.0f - 25.0f));
+	nameLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 120.0f - 25.0f));
 
 	m_buttonMenu = CCMenu::create();
 	m_internalLayer->addChild(m_buttonMenu, 10);
@@ -127,7 +127,7 @@ void UploadPopup::keyBackClicked()
 }
 
 // 0x1f6d30
-void UploadPopup::onClose(CCObject* sender)
+void UploadPopup::onClose(CCObject*)
 {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 	setKeypadEnabled(false);
@@ -135,7 +135,7 @@ void UploadPopup::onClose(CCObject* sender)
 }
 
 // 0x1f6e20
-void UploadPopup::onBack(CCObject* sender)
+void UploadPopup::onBack(CCObject*)
 {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 	setKeypadEnabled(false);
@@ -155,7 +155,7 @@ void UploadPopup::levelUploadFinished(GJGameLevel* level)
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("Back"), nullptr, this, menu_selector(UploadPopup::onReturnToLevel));
 	m_buttonMenu->addChild(backBtn);
-	backBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 130.0f + 25.0f)));
+	backBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 120.0f + 25.0f)));
 
 	m_backBtn->setVisible(false);
 	m_backBtn->setEnabled(false);
@@ -173,20 +173,16 @@ void UploadPopup::levelUploadFailed(GJGameLevel* level)
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 	CCMenuItemSpriteExtra* closeBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("Close"), nullptr, this, menu_selector(UploadPopup::onClose));
 	m_buttonMenu->addChild(closeBtn);
-	closeBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 130.0f + 25.0f)));
+	closeBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 120.0f + 25.0f)));
 
 	m_backBtn->setVisible(false);
 	m_backBtn->setEnabled(false);
 }
 
 // 0x1f7230
-void UploadPopup::onReturnToLevel(CCObject* sender)
+void UploadPopup::onReturnToLevel(CCObject*)
 {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 	setKeypadEnabled(false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, EditLevelLayer::scene(m_level)));
-	if (!GameManager::sharedState()->getPlayerUserID() && !GameManager::sharedState()->getPlayerScoreValid())
-	{
-		GameLevelManager::sharedState()->updateUserScore();
-	}
 }

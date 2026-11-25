@@ -1,10 +1,7 @@
 #include "CommentCell.h"
 #include "GJComment.h"
-#include "GJGameLevel.h"
 #include "GameLevelManager.h"
-#include "GameManager.h"
 #include "TextArea.h"
-#include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 #include "LikeItemLayer.h"
 #include "cocos-ext.h"
@@ -52,17 +49,9 @@ void CommentCell::loadFromComment(GJComment* comment)
 
 	m_mainLayer->removeAllChildrenWithCleanup(true);
 
-	// deleted comments (onDelete sets the ID to -1) leave an empty cell
-	if (m_comment->getCommentID() == -1)
-		return;
-
 	std::string userName = GameLevelManager::sharedState()->userNameForID(CCString::createWithFormat("%i", m_comment->getUserID())->getCString());
 	CCLabelBMFont* nameLabel = CCLabelBMFont::create(userName.c_str(), "goldFont.fnt");
 	m_mainLayer->addChild(nameLabel);
-
-	bool isRobTop = false;
-	if (m_comment->getUserID() == 13 || m_comment->getUserID() == 16)
-		isRobTop = std::string(userName) == std::string("RobTop");
 
 	if (nameLabel->getContentSize().width > 100.0f)
 		nameLabel->setScale(MIN(1.0f, 100.0f / nameLabel->getContentSize().width));
@@ -92,34 +81,11 @@ void CommentCell::loadFromComment(GJComment* comment)
 	if (text.size() > 69)
 		scale = 0.7f + (100 - text.size()) / 30.0f * 0.3f;
 
-	if (m_comment->getIsHidden())
-		text.assign("<cy>Comment flagged as spam</c>", 31);
-
 	TextArea* textArea = TextArea::create(text.c_str(), (m_width - 10.0f - 40.0f) / scale, 0, ccp(0.0f, 1.0f), "chatFont.fnt");
 	m_mainLayer->addChild(textArea);
 	textArea->setAnchorPoint(ccp(0.0f, 0.5f));
 	textArea->setPosition(ccp(10.0f, m_height * 0.5f - 1.0f));
 	textArea->setScale(scale);
-
-	if (isRobTop) {
-		textArea->colorAllCharactersTo(ccc3(50, 255, 255));
-	} else {
-		GJGameLevel* level = GameLevelManager::sharedState()->getSavedLevel(m_comment->getLevelID());
-		if (level && level->getUserID() == m_comment->getUserID())
-			textArea->colorAllCharactersTo(ccc3(255, 255, 75));
-	}
-
-	if (m_comment->getIsHidden()) {
-		CCMenu* menu = CCMenu::create();
-		m_mainLayer->addChild(menu);
-
-		ButtonSprite* showSpr = ButtonSprite::create("Show", 40, 0, 0.6f, true, "goldFont.fnt", "GJ_button_04.png", 30.0f);
-		CCMenuItemSpriteExtra* showBtn = CCMenuItemSpriteExtra::create(showSpr, nullptr, this, menu_selector(CommentCell::onUnhide));
-		showBtn->setSizeMult(2.0f);
-		menu->addChild(showBtn);
-		menu->setPosition(ccp(m_width - showSpr->getContentSize().width * 0.5f - 9.0f, m_height * 0.5f));
-		return;
-	}
 
 	m_likeSprite = CCSprite::createWithSpriteFrameName("GJ_likesIcon_001.png");
 	m_likeSprite->setPosition(ccp(m_width - 35.0f, m_height - 20.0f));
@@ -147,16 +113,7 @@ void CommentCell::loadFromComment(GJComment* comment)
 	CCMenuItemSpriteExtra* likeBtn = CCMenuItemSpriteExtra::create(m_likeSprite, nullptr, this, menu_selector(CommentCell::onLike));
 	likeBtn->setSizeMult(2.0f);
 	menu->addChild(likeBtn);
-	likeBtn->setPosition(menu->convertToNodeSpace(m_mainLayer->convertToWorldSpace(likePos)));
-
-	if (GameManager::sharedState()->getPlayerUserID() == m_comment->getUserID()) {
-		CCSprite* deleteSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
-		deleteSpr->setScale(0.75f);
-		CCMenuItemSpriteExtra* deleteBtn = CCMenuItemSpriteExtra::create(deleteSpr, nullptr, this, menu_selector(CommentCell::onConfirmDelete));
-		deleteBtn->setSizeMult(2.0f);
-		menu->addChild(deleteBtn);
-		deleteBtn->setPosition(likeBtn->getPosition() + ccp(-24.0f, -1.0f));
-	}
+	likeBtn->setPosition(menu->convertToNodeSpace(likePos));
 }
 
 void CommentCell::updateBGColor(int index)
@@ -199,46 +156,13 @@ void CommentCell::likedItem(LikeItemType type, int itemID, bool like)
 		incrementDislikes();
 }
 
-void CommentCell::onLike(CCObject* sender)
+void CommentCell::onLike(CCObject*)
 {
 	if (!m_comment)
 		return;
 	if (GameLevelManager::sharedState()->hasLikedItem(LikeItemType::Comment, m_comment->getCommentID()))
 		return;
-	if (m_comment->getUserID() == GameManager::sharedState()->getPlayerUserID())
-		return;
-	// 0x1b4dc1
 	LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Comment, m_comment->getCommentID());
 	layer->setDelegate(this);
 	layer->show();
-}
-
-void CommentCell::onUnhide(CCObject* sender)
-{
-	m_comment->setIsHidden(false);
-	loadFromComment(m_comment);
-}
-
-void CommentCell::onConfirmDelete(CCObject* sender)
-{
-	if (!m_comment)
-		return;
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Delete Comment", "Are you sure you want to <cr>delete</c> this comment?", "NO", "YES", 300.0f);
-	alert->setTag(0);
-	alert->show();
-}
-
-void CommentCell::onDelete()
-{
-	if (!m_comment)
-		return;
-	GameLevelManager::sharedState()->deleteComment(m_comment->getLevelID(), m_comment->getCommentID());
-	m_comment->setCommentID(-1);
-	loadFromComment(m_comment);
-}
-
-void CommentCell::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
-{
-	if (layer->getTag() == 0 && button2Clicked)
-		onDelete();
 }

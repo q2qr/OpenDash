@@ -214,5 +214,5 @@ void CCPartAnimSprite::transformSprite(frameValues values)
 	if (part->getZOrder() != values.zValue)
 		reorderChild(part, values.zValue);
 	part->setVisible(true);
-	part->setBeingUsed(true);
+	part->setBeingUsed(1.0f);
 }

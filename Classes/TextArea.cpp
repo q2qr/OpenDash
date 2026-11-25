@@ -67,7 +67,7 @@ void TextArea::setString(char const* text)
 		m_label = NULL;
 	}
 
-	std::string from = "\n";
+	std::string from = "\\n"; // literal backslash-n (1.3 and 1.71 binaries)
 	std::string to = "\n";
 	std::string str = text;
 	size_t pos = 0;

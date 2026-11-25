@@ -3,15 +3,12 @@
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 #include "GameLevelManager.h"
 #include "GameManager.h"
-#include "LocalLevelManager.h"
 #include "PlatformToolbox.h"
 #include "TextArea.h"
 #include "LoadingCircle.h"
 #include "CustomListView.h"
 #include "GJListLayer.h"
-#include "GJMapPack.h"
 #include "CreatorLayer.h"
-#include "EditLevelLayer.h"
 #include "LevelSearchLayer.h"
 #include "LeaderboardsLayer.h"
 USING_NS_CC;
@@ -67,7 +64,6 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 	if (!CCLayer::init())
 		return false;
 
-	GameLevelManager::sharedState()->setLastSearchType(searchObject->getType());
 	setKeypadEnabled(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -135,26 +131,6 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 
 	loadPage(searchObject);
 
-	if (m_searchObject && m_searchObject->getType() == SearchType::MyLevels)
-	{
-		CCMenu* newMenu = CCMenu::create();
-		addChild(newMenu, 2);
-
-		CCSprite* newSpr = CCSprite::createWithSpriteFrameName("GJ_newBtn_001.png");
-		newMenu->addChild(CCMenuItemSpriteExtra::create(newSpr, nullptr, this, menu_selector(LevelBrowserLayer::onNew)));
-		// the binary positions the menu twice; the second position wins
-		newMenu->setPosition(ccp(winSize.width * 0.5f, (winSize.height - 220.0f) * 0.5f - 4.0f));
-		float offset = newSpr->getTextureRect().size.width * 0.5f + 4.0f;
-		newMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - offset, CCDirector::sharedDirector()->getScreenBottom() + offset));
-
-		if (GameManager::sharedState()->getPlayerUserID())
-		{
-			CCMenuItemSpriteExtra* myServerBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_myServerBtn_001.png"), nullptr, this, menu_selector(LevelBrowserLayer::onMyOnlineLevels));
-			newMenu->addChild(myServerBtn);
-			myServerBtn->setPosition(newMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + offset, CCDirector::sharedDirector()->getScreenBottom() + offset)));
-		}
-	}
-
 	return true;
 }
 
@@ -181,79 +157,23 @@ void LevelBrowserLayer::loadPage(GJSearchObject* searchObject)
 	m_circle->setVisible(true);
 	m_prevBtn->setVisible(m_searchObject->getPage() > 0);
 
-	SearchType type = m_searchObject->getType();
-	if (type == SearchType::MyLevels || type == SearchType::SavedLevels)
+	m_nextBtn->setVisible(GameLevelManager::sharedState()->getStoredOnlineLevels(m_searchObject->getNextPageKey()) != nullptr);
+
+	CCArray* stored = GameLevelManager::sharedState()->getStoredOnlineLevels(key.c_str());
+	if (stored)
 	{
-		CCArray* levels;
-		if (type == SearchType::MyLevels)
-			levels = LocalLevelManager::sharedState()->getLocalLevels();
-		else
-			levels = GameLevelManager::sharedState()->getSavedLevels();
-
-		CCArray* pageLevels = CCArray::create();
-		int page = m_searchObject->getPage();
-		int total = levels->count();
-		unsigned int offset = page * 10;
-		if (levels && levels->count())
-		{
-			unsigned int i = offset;
-			for (int n = 10; n && i <= levels->count() - 1; n--, i++)
-				pageLevels->addObject(levels->objectAtIndex(i));
-		}
-		m_nextBtn->setVisible(pageLevels->count() + offset < levels->count());
-
-		setupPageInfo(GameLevelManager::sharedState()->createPageInfo(total, offset, 10), key.c_str());
-		loadLevelsFinished(pageLevels, key.c_str());
-
-		if (m_itemCount == 0)
-		{
-			m_countText->setVisible(false);
-			CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-			TextArea* text;
-			if (type == SearchType::SavedLevels)
-			{
-				text = TextArea::create(" ", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
-				text->setLineSpace(40.0f);
-				text->setString("You have not <cg>downloaded</c> any <cl>levels</c> yet!");
-			}
-			else
-			{
-				text = TextArea::create("Tap <cg>New</c> to create a <cl>level</c>!", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
-			}
-			text->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 10.0f));
-			text->setScale(0.6f);
-			addChild(text);
-		}
-		else
-		{
-			m_countText->setVisible(true);
-		}
+		setupPageInfo(GameLevelManager::sharedState()->getPageInfo(key.c_str()), key.c_str());
+		loadLevelsFinished(stored, key.c_str());
 	}
 	else
 	{
-		m_nextBtn->setVisible(GameLevelManager::sharedState()->getStoredOnlineLevels(m_searchObject->getNextPageKey()) != nullptr);
-
-		CCArray* stored = GameLevelManager::sharedState()->getStoredOnlineLevels(key.c_str());
-		if (stored)
-		{
-			setupPageInfo(GameLevelManager::sharedState()->getPageInfo(key.c_str()), key.c_str());
-			loadLevelsFinished(stored, key.c_str());
-		}
-		else
-		{
-			setupLevelBrowser(nullptr);
-			GameLevelManager::sharedState()->setDelegate(this);
-			if (type == SearchType::MapPack)
-				GameLevelManager::sharedState()->getMapPacks(searchObject);
-			else
-				GameLevelManager::sharedState()->getOnlineLevels(searchObject);
-			m_countText->setString(" ");
-		}
+		setupLevelBrowser(nullptr);
+		GameLevelManager::sharedState()->setDelegate(this);
+		GameLevelManager::sharedState()->getOnlineLevels(searchObject);
+		m_countText->setString(" ");
 	}
 
 	GameLevelManager::sharedState()->setLastSearchKey(key);
-	if (m_searchObject->getType() == SearchType::MapPack)
-		GameLevelManager::sharedState()->setLastSearchKey2(key);
 }
 
 void LevelBrowserLayer::setupLevelBrowser(CCArray* levels)
@@ -266,56 +186,11 @@ void LevelBrowserLayer::setupLevelBrowser(CCArray* levels)
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	BoomListType listType = m_searchObject->getType() == SearchType::MapPack ? kBoomListTypeMapPack : kBoomListTypeLevel;
 	CustomListView* listView = nullptr;
 	if (levels)
-		listView = CustomListView::create(levels, 220.0f, 356.0f, 0, listType);
+		listView = CustomListView::create(levels, 220.0f, 356.0f, 0, kBoomListTypeLevel);
 
-	// the binary keeps the pack name's c_str() after its temporary string dies (COW keeps it alive)
-	std::string title;
-	if (!m_searchObject)
-		title = "Online Levels";
-	else if (m_searchObject->getType() == SearchType::SavedLevels)
-		title = "Saved Levels";
-	else if (m_searchObject->getType() == SearchType::MyLevels)
-		title = "My Levels";
-	else if (m_searchObject->getType() == SearchType::MapPack)
-		title = "Map Packs";
-	else
-	{
-		bool found = false;
-		// SearchType 5 (geode: UsersLevels)
-		if (m_searchObject->getType() == (SearchType)5
-			&& atoi(m_searchObject->getString().c_str()) == GameManager::sharedState()->getPlayerUserID())
-		{
-			title = "My Online Levels";
-			found = true;
-		}
-		if (!found && m_searchObject->getType() == (SearchType)5
-			&& std::string("-") != GameLevelManager::sharedState()->userNameForID(m_searchObject->getString().c_str()))
-		{
-			title = CCString::createWithFormat("%ss Levels", GameLevelManager::sharedState()->userNameForID(m_searchObject->getString().c_str()).c_str())->getCString();
-			found = true;
-		}
-		if (!found)
-		{
-			if (m_searchObject->getType() == SearchType::Featured)
-				title = "Featured Levels";
-			else
-			{
-				title = "Online Levels";
-				// SearchType 10 (geode: MapPackOnClick)
-				if (m_searchObject->getType() == (SearchType)10)
-				{
-					GJMapPack* pack = GameLevelManager::sharedState()->getSavedMapPack(GameLevelManager::sharedState()->getLastMapPackID());
-					if (pack)
-						title = pack->getPackName();
-				}
-			}
-		}
-	}
-
-	m_list = GJListLayer::create(listView, title.c_str(), ccc4(191, 114, 62, 255), 356.0f, 220.0f);
+	m_list = GJListLayer::create(listView, "Online Levels", ccc4(191, 114, 62, 255), 356.0f, 220.0f);
 	addChild(m_list);
 	m_list->setPosition(ccp((winSize.width - 356.0f) * 0.5f, (winSize.height - 220.0f) * 0.5f - 10.0f + 5.0f));
 }
@@ -337,6 +212,7 @@ void LevelBrowserLayer::loadLevelsFailed(char const* key)
 	if (!isCorrect(key))
 		return;
 	m_circle->setVisible(false);
+	CCLog("Load levels failed!");
 	if (!PlatformToolbox::isNetworkAvailable())
 		m_noInternet->setVisible(true);
 }
@@ -357,8 +233,6 @@ void LevelBrowserLayer::setupPageInfo(std::string pageInfo, char const* key)
 	m_prevBtn->setVisible(m_offset != 0);
 	m_nextBtn->setVisible(m_offset + m_perPage < m_itemCount);
 	updateLevelsLabel();
-	if (m_searchObject)
-		m_searchObject->setTotal(m_itemCount);
 }
 
 void LevelBrowserLayer::updateLevelsLabel()
@@ -369,58 +243,25 @@ void LevelBrowserLayer::updateLevelsLabel()
 	m_countText->setString(CCString::createWithFormat("%i to %i of %i", m_offset + 1, last, m_itemCount)->getCString());
 }
 
-void LevelBrowserLayer::onNew(CCObject* sender)
-{
-	GJGameLevel* level = GameLevelManager::sharedState()->createNewLevel();
-	GameLevelManager::sharedState()->setCreatedNewLevel(true);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, EditLevelLayer::scene(level)));
-}
-
-void LevelBrowserLayer::onMyOnlineLevels(CCObject* sender)
-{
-	GameManager::sharedState()->setLastScene2(LastGameScene::EditorLevels);
-	std::string userID = CCString::createWithFormat("%i", GameManager::sharedState()->getPlayerUserID())->getCString();
-	// SearchType 5 (geode: UsersLevels)
-	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create((SearchType)5, userID));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
-}
-
-void LevelBrowserLayer::onBack(CCObject* sender)
+void LevelBrowserLayer::onBack(CCObject*)
 {
 	setKeypadEnabled(false);
 
 	GameManager* gm = GameManager::sharedState();
-	CCScene* scene;
-	if (gm->getLastScene() == LastGameScene::SearchScene
-		|| (m_searchObject && (m_searchObject->getType() == SearchType::MyLevels
-			|| m_searchObject->getType() == SearchType::SavedLevels
-			|| m_searchObject->getType() == SearchType::Featured
-			|| m_searchObject->getType() == SearchType::MapPack)))
+	if (gm->getLastScene() == LastGameScene::SearchScene)
 	{
-		scene = CreatorLayer::scene();
+		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, CreatorLayer::scene()));
 	}
-	else if (gm->getLastScene() == LastGameScene::CreatorsScores || gm->getLastScene2() == LastGameScene::CreatorsScores)
+	else if (GameManager::sharedState()->getLastScene() == LastGameScene::CreatorsScores
+		|| GameManager::sharedState()->getLastScene2() == LastGameScene::CreatorsScores)
 	{
 		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LeaderboardsLayer::scene(LeaderboardState::Creator)));
-		gm->setLastScene2(LastGameScene::unk0);
-		return;
-	}
-	else if (gm->getLastScene2() == LastGameScene::PreviousSearch)
-	{
-		gm->setLastScene2(LastGameScene::unk0);
-		std::string key = GameLevelManager::sharedState()->getLastSearchKey2();
-		scene = GameLevelManager::sharedState()->getSearchScene(key.c_str());
-	}
-	else if (gm->getLastScene2() == LastGameScene::EditorLevels)
-	{
-		gm->setLastScene2(LastGameScene::unk0);
-		scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
+		GameManager::sharedState()->setLastScene2(LastGameScene::unk0);
 	}
 	else
 	{
-		scene = LevelSearchLayer::scene();
+		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelSearchLayer::scene()));
 	}
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
 }
 
 void LevelBrowserLayer::keyBackClicked()
@@ -428,14 +269,12 @@ void LevelBrowserLayer::keyBackClicked()
 	onBack(nullptr);
 }
 
-void LevelBrowserLayer::onNextPage(CCObject* sender)
+void LevelBrowserLayer::onNextPage(CCObject*)
 {
-	GameManager::sharedState()->setLastLevelID(0);
 	loadPage(m_searchObject->getNextPageObject());
 }
 
-void LevelBrowserLayer::onPrevPage(CCObject* sender)
+void LevelBrowserLayer::onPrevPage(CCObject*)
 {
-	GameManager::sharedState()->setLastLevelID(0);
 	loadPage(m_searchObject->getPrevPageObject());
 }

@@ -18,7 +18,7 @@ public:
 	void setupFormatter(FormatterType formatType);
 	void enableCounter();
 	void disableCounter();
-	void updateCounter(float dt);
+	void updateCounter(float dt); // 1.3: updateCounter(double); float here to match the SEL_SCHEDULE type it is scheduled through (Win32 port)
 	void calculateStepSize();
 	void updateString();
 	void fastUpdateCounter();

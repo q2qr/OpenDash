@@ -115,7 +115,7 @@ bool SongInfoLayer::init(SongObject* songObject)
 	return true;
 }
 
-void SongInfoLayer::onClose(CCObject* sender)
+void SongInfoLayer::onClose(CCObject*)
 {
 	setKeypadEnabled(false);
 	removeFromParentAndCleanup(true);
@@ -126,22 +126,22 @@ void SongInfoLayer::keyBackClicked()
 	onClose(nullptr);
 }
 
-void SongInfoLayer::onFB(CCObject* sender)
+void SongInfoLayer::onFB(CCObject*)
 {
 	CCApplication::sharedApplication()->openURL(LevelTools::fbURLForArtist(LevelTools::artistForAudio(m_songObject->getAudioTrack())));
 }
 
-void SongInfoLayer::onYT(CCObject* sender)
+void SongInfoLayer::onYT(CCObject*)
 {
 	CCApplication::sharedApplication()->openURL(LevelTools::ytURLForArtist(LevelTools::artistForAudio(m_songObject->getAudioTrack())));
 }
 
-void SongInfoLayer::onNG(CCObject* sender)
+void SongInfoLayer::onNG(CCObject*)
 {
 	CCApplication::sharedApplication()->openURL(LevelTools::ngURLForArtist(LevelTools::artistForAudio(m_songObject->getAudioTrack())));
 }
 
-void SongInfoLayer::onDownload(CCObject* sender)
+void SongInfoLayer::onDownload(CCObject*)
 {
 	CCApplication::sharedApplication()->openURL(LevelTools::urlForAudio(m_songObject->getAudioTrack()));
 }

@@ -11,8 +11,6 @@
 #include "GJComment.h"
 #include "GJScoreCell.h"
 #include "GJUserScore.h"
-#include "MapPackCell.h"
-#include "GJMapPack.h"
 USING_NS_CC;
 
 CustomListView::CustomListView()
@@ -36,7 +34,7 @@ CustomListView* CustomListView::create(CCArray* entries, float height, float wid
 
 void CustomListView::setupList()
 {
-	// set when the list should scroll to a remembered row (last played level / own score)
+	// set when the list should scroll to a remembered row (own score)
 	bool scrollToRow = false;
 	int prevIndex = -1;
 	int row = 0;
@@ -45,29 +43,10 @@ void CustomListView::setupList()
 	case kBoomListTypeAchievement:
 		m_itemSeparation = 80.0f;
 		m_tableView->reloadData();
-		m_tableView->setTopPadding(2.0f);
+		m_tableView->setTopPadding(15.0f);
 		break;
 	case kBoomListTypeLevel:
 		m_itemSeparation = 70.0f;
-		m_tableView->reloadData();
-		m_tableView->setTopPadding(2.0f);
-		if (!GameManager::sharedState()->getLastLevelID())
-			break;
-		{
-			int lastLevelID = GameManager::sharedState()->getLastLevelID();
-			while ((unsigned int)(prevIndex + 1) < m_entries->count()) {
-				GJGameLevel* level = static_cast<GJGameLevel*>(m_entries->objectAtIndex(prevIndex + 1));
-				if (lastLevelID == level->getLevelID() || lastLevelID == level->getM_ID()) {
-					scrollToRow = true;
-					row = prevIndex + 2;
-					break;
-				}
-				prevIndex++;
-			}
-		}
-		break;
-	case kBoomListTypeMapPack:
-		m_itemSeparation = 100.0f;
 		m_tableView->reloadData();
 		m_tableView->setTopPadding(2.0f);
 		break;
@@ -121,9 +100,6 @@ void CustomListView::setupList()
 	if (prevIndex * m_itemSeparation > m_height * 0.5f) {
 		float y = row * m_itemSeparation - m_height * 0.5f - m_itemSeparation * 0.5f
 			+ m_tableView->getContentLayer()->getPosition().y;
-		// only the level list clamps the offset
-		if (m_type == kBoomListTypeLevel && y > m_tableView->getMaxY())
-			y = m_tableView->getMaxY();
 		m_tableView->setContentOffset(ccp(m_tableView->getContentLayer()->getPosition().x, y), false);
 	}
 }
@@ -143,8 +119,6 @@ CCTableViewCell* CustomListView::getListCell(const char* identifier)
 		return new CommentCell(identifier, m_width, 78.0f);
 	case kBoomListTypeScore:
 		return new GJScoreCell(identifier, m_width, 50.0f);
-	case kBoomListTypeMapPack:
-		return new MapPackCell(identifier, m_width, 100.0f);
 	default:
 		return BoomListView::getListCell(identifier);
 	}
@@ -180,10 +154,6 @@ void CustomListView::loadCell(CCTableViewCell* cell, int index)
 		static_cast<GJScoreCell*>(cell)->updateBGColor(index);
 		static_cast<GJScoreCell*>(cell)->loadFromScore(score);
 	}
-		break;
-	case kBoomListTypeMapPack:
-		static_cast<MapPackCell*>(cell)->loadFromMapPack(static_cast<GJMapPack*>(m_entries->objectAtIndex(index)));
-		static_cast<MapPackCell*>(cell)->updateBGColor(index);
 		break;
 	default:
 		BoomListView::loadCell(cell, index);

@@ -57,11 +57,14 @@ bool AudioEffectsLayer::init(std::string audioString)
 	this->resetAudioVars();
 
 	CCTexture2D* texture = CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet.png");
+	// 1.3 binary: cocos2d-x 2.0.1 CCSpriteBatchNode::create(CCTexture2D*, unsigned int)
 	m_batchNode = CCSpriteBatchNode::createWithTexture(texture, 29);
 	this->addChild(m_batchNode);
 	ccBlendFunc blendFunc = { GL_SRC_ALPHA, GL_ONE };
 	m_batchNode->setBlendFunc(blendFunc);
 
+	// 1.3 fetches the win size here and never uses it
+	CCDirector::sharedDirector()->getWinSize();
 	m_audioScale = 0.1f;
 	return true;
 }
@@ -89,25 +92,29 @@ void AudioEffectsLayer::resetAudioVars()
 		m_remainingArray->release();
 		m_remainingArray = NULL;
 	}
+	// 1.3 binary: cocos2d-x 2.0.1 CCArray::create(CCArray*)
 	m_remainingArray = CCArray::createWithArray(m_audioArray);
 	m_remainingArray->retain();
 	m_audioTime = 0.0f;
 }
 
+// 1.3 @0x170c80
 void AudioEffectsLayer::triggerEffect(float value)
 {
-	float strength;
-	if (value == 1.0f)
-		strength = 0.8f;
-	else if (value == 0.9f)
-		strength = 0.6f;
-	else if (value == 0.8f)
-		strength = 0.5f;
-	else
-		strength = value * 0.2f;
+	// 1.3 fetches the win size here and never uses it
+	CCDirector::sharedDirector()->getWinSize();
 
-	float target = MIN(strength + m_audioScale, 1.1f);
-	if (!m_goingDown && target < m_targetScale)
+	if (value == 1.0f)
+		value = 4.0f;
+	else if (value == 0.9f)
+		value = 3.0f;
+	else if (value == 0.8f)
+		value = 2.5f;
+
+	float target = value * 0.2f + m_audioScale;
+	if (!(target < 1.1f))
+		target = 1.1f;
+	if (!m_goingDown && !(target >= m_targetScale))
 		return;
 
 	m_targetScale = target;

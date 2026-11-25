@@ -40,7 +40,7 @@ bool MenuGameLayer::init()
     m_groundLayer = CCLayer::create();
     this->addChild(m_groundLayer, 3);
 
-	m_bgSprite = CCSprite::create(GameManager::sharedState()->getBGTexture(GameManager::sharedState()->getLoadedBGIdx()));
+	m_bgSprite = CCSprite::create("game_bg_01_001.png");
     ccTexParams bgTexParams = {GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT};
     m_bgSprite->getTexture()->setTexParameters(&bgTexParams);
     this->addChild(m_bgSprite, -1);
@@ -58,8 +58,7 @@ bool MenuGameLayer::init()
 	m_bgSprite->setTextureRect(bgTexRect);
     
 #pragma region Ground
-	char const* gIdx = GameManager::sharedState()->getGTexture(GameManager::sharedState()->getLoadedGIdx());
-	m_groundSprite = CCSprite::create(gIdx);
+	m_groundSprite = CCSprite::create("groundSquare_001.png");
 	ccTexParams gTexParams = { GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT };
     m_groundSprite->getTexture()->setTexParameters(&gTexParams);
     m_groundLayer->addChild(m_groundSprite, 2);
@@ -104,20 +103,13 @@ bool MenuGameLayer::init()
 #pragma endregion
 
 #pragma region Player
-	float cube = ceilf(CCRANDOM_0_1() * 37.0);
-	float ship = ceilf(CCRANDOM_0_1() * 13.0);
-
-	int tmpStreak = GameManager::sharedState()->getPlayerStreak();
-	GameManager::sharedState()->setPlayerStreak(1);
-	m_playerObject = PlayerObject::create((cube + 1), (ship + 1), this);
+	m_playerObject = PlayerObject::create((int)(ceilf(CCRANDOM_0_1() * 11.0f) + 1.0f), this);
 	this->addChild(m_playerObject, 0);
 
 	m_playerObject->setPosition(ccp(0.0f, 105.0f));
 
-	m_playerObject->setColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 18));
-	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 18));
-
-	GameManager::sharedState()->setPlayerStreak(tmpStreak);
+	m_playerObject->setColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 11.0f));
+	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 11.0f));
 #pragma endregion
 
     scheduleUpdate();
@@ -138,14 +130,7 @@ void MenuGameLayer::update(float delta)
 	if (m_playerObject->getFlyMode())
 		m_playerObject->updateShipRotation(step);
 
-	float balancer;
-	float playerScale = m_playerObject->getPlayerScale();
-	if (playerScale == 1.0f)
-		balancer = 0.0f;
-	else
-		balancer = ((1.0f - playerScale) * 30.0f) * 0.5f;
-
-	float groundY = (CCDirector::sharedDirector()->getScreenBottom() + 90.0f) + 15.0f - balancer;
+	float groundY = (CCDirector::sharedDirector()->getScreenBottom() + 90.0f) + 15.0f;
 	if (m_playerObject->getPosition().y < groundY)
 	{
 		m_playerObject->setPosition(ccp(m_playerObject->getPosition().x, groundY));
@@ -158,35 +143,25 @@ void MenuGameLayer::update(float delta)
 
 		m_playerObject->setPosition(ccp(-100.0f - (CCRANDOM_0_1() * 5.0f * 100.0f), m_playerObject->getPosition().y));
 
-		m_playerObject->setColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 18.0f)));
-		m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 18.0f)));
+		m_playerObject->setColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 11.0f)));
+		m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 11.0f)));
 
-		m_playerObject->updatePlayerFrame((int)roundf(CCRANDOM_0_1() * 38.0f));
+		m_playerObject->updatePlayerFrame((int)(ceilf(CCRANDOM_0_1() * 11.0f) + 1.0f));
 		m_playerObject->update(0);
 
-		if (CCRANDOM_0_1() < 0.2f && !m_playerObject->getFlyMode())
+		if (CCRANDOM_0_1() > 0.5f && !m_playerObject->getFlyMode())
 		{
 			m_playerObject->toggleFlyMode(true);
-			m_playerObject->updatePlayerShipFrame((int)roundf(CCRANDOM_0_1() * 14.0f));
 		}
-		else if (CCRANDOM_0_1() < 0.4f && !m_playerObject->getRollMode())
+		else if (CCRANDOM_0_1() > 0.6f && !m_playerObject->getRollMode())
 		{
 			m_playerObject->toggleRollMode(true);
-			m_playerObject->updatePlayerRollFrame((int)roundf(CCRANDOM_0_1() * 7.0f));
-		}
-		else if (CCRANDOM_0_1() < 0.6f && !m_playerObject->getBirdMode())
-		{
-			m_playerObject->toggleBirdMode(true);
-			m_playerObject->updatePlayerBirdFrame((int)roundf(CCRANDOM_0_1() * 7.0f));
 		}
 		else
 		{
 			m_playerObject->toggleFlyMode(false);
 			m_playerObject->toggleRollMode(false);
-			m_playerObject->toggleBirdMode(false);
 		}
-
-		m_playerObject->updateGlowColor();
 	}
 
 	m_backgroundPosition = ccp(m_backgroundPosition.x + (step * 5.77f) * 0.9f, 0.0f);
@@ -215,18 +190,13 @@ void MenuGameLayer::tryJump(float dt)
 	{
 		jumpChance = -1.0f;
 	}
-	else if (m_playerObject->getBirdMode())
-	{
-		bool belowCeiling = m_playerObject->getPosition().y < CCDirector::sharedDirector()->getScreenBottom() + 90.0f + 15.0f + 200.0f;
-		jumpChance = belowCeiling ? 0.4f : 0.0f;
-	}
 	else
 	{
 		jumpChance = 0.2f;
 	}
 
 	if (CCRANDOM_0_1() <= jumpChance
-		&& (m_playerObject->getOnGround() || m_playerObject->isFlying()))
+		&& (m_playerObject->getOnGround() || m_playerObject->getFlyMode()))
 	{
 		m_playerObject->pushButton(PlayerButton::Jump);
 	}

@@ -15,10 +15,8 @@ public:
 	virtual void firstLoad();
 	virtual void dataLoaded(DS_Dictionary* dict);
 	virtual void encodeDataTo(DS_Dictionary* dict);
-	std::string getMainLevelString(int level);
 
-	cocos2d::CCDictionary* m_mainLevels; // 0xf0
-	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_localLevels, LocalLevels); // 0xf4
+	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_localLevels, LocalLevels);
 };
 
 #endif /* defined(__GeometryDash__LocalLevelManager__) */

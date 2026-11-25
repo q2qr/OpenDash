@@ -8,7 +8,7 @@
 class LevelEditorLayer;
 class CCMenuItemSpriteExtra;
 
-// size 0x1a8 (operator new in EditorPauseLayer::create @0x217a90); FLAlertLayerProtocol vptr at 0x18c
+// 1.3: size 0x1cc (operator new in EditorPauseLayer::create); offsets below are the 1.3 ones
 class EditorPauseLayer : public CCBlockLayer, public FLAlertLayerProtocol {
 public:
 	EditorPauseLayer();
@@ -19,25 +19,33 @@ public:
 	virtual void keyBackClicked();
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool btn2);
 
-	void onHelp(cocos2d::CCObject* sender);
-	void onExitNoSave(cocos2d::CCObject* sender);
-	void onResume(cocos2d::CCObject* sender);
-	void onSong(cocos2d::CCObject* sender);
-	void onBPM(cocos2d::CCObject* sender);
-	void onExitEditor(cocos2d::CCObject* sender);
-	void onSaveAndExit(cocos2d::CCObject* sender);
-	void onSaveAndPlay(cocos2d::CCObject* sender);
-	void onSaveAndTest(cocos2d::CCObject* sender);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onHelp(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onExitNoSave(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onResume(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onSong(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onBPM(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onExitEditor(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onSaveAndExit(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onSaveAndPlay(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onSaveAndTest(cocos2d::CCObject* = nullptr);
 	void saveLevel();
 	void updateSongButton();
 	void updateBPMButton();
 
-	bool m_saved; // 0x190 (set once a save button was pressed; blocks further saves)
-	CCMenuItemSpriteExtra* m_songOnBtn; // 0x194
-	CCMenuItemSpriteExtra* m_songOffBtn; // 0x198
-	CCMenuItemSpriteExtra* m_bpmOnBtn; // 0x19c
-	CCMenuItemSpriteExtra* m_bpmOffBtn; // 0x1a0
-	LevelEditorLayer* m_editorLayer; // 0x1a4
+	CCMenuItemSpriteExtra* m_songOnBtn; // 0x1b8
+	CCMenuItemSpriteExtra* m_songOffBtn; // 0x1bc
+	CCMenuItemSpriteExtra* m_bpmOnBtn; // 0x1c0
+	CCMenuItemSpriteExtra* m_bpmOffBtn; // 0x1c4
+	LevelEditorLayer* m_editorLayer; // 0x1c8
 };
 
 #endif /* defined(__GeometryDash__EditorPauseLayer__) */

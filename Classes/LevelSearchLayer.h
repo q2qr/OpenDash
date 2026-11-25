@@ -2,11 +2,10 @@
 #define _LEVEL_SEARCH_LAYER_H_
 
 #include "cocos2d.h"
-#include "FLAlertLayer.h"
 #include "GJSearchObject.h"
 #include "RT_COCOS/CCTextInputNode.h"
 
-class LevelSearchLayer : public cocos2d::CCLayer, public TextInputDelegate, public FLAlertLayerProtocol {
+class LevelSearchLayer : public cocos2d::CCLayer, public TextInputDelegate {
 public:
 	LevelSearchLayer();
 	virtual ~LevelSearchLayer();
@@ -19,25 +18,19 @@ public:
 	virtual void textInputOpened(CCTextInputNode* input);
 	virtual void textInputClosed(CCTextInputNode* input);
 	virtual void textChanged(CCTextInputNode* input);
-	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
 	void updateSearchLabel(const char* text);
-	void onClose(cocos2d::CCObject* sender);
-	void onBack(cocos2d::CCObject* sender);
-	void onSearch(cocos2d::CCObject* sender);
-	void onMoreOptions(cocos2d::CCObject* sender);
-	void onStarAward(cocos2d::CCObject* sender);
-	void onMostRecent(cocos2d::CCObject* sender);
-	void onMagic(cocos2d::CCObject* sender);
-	void onTrending(cocos2d::CCObject* sender);
-	void onMostLikes(cocos2d::CCObject* sender);
-	void onMostDownloaded(cocos2d::CCObject* sender);
-	void confirmClearFilters(cocos2d::CCObject* sender);
-	void clearFilters();
-	void toggleStar(cocos2d::CCObject* sender);
-	void toggleDifficulty(cocos2d::CCObject* sender);
+	void onClose(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onBack(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onSearch(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onMostRecent(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onTrending(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onMostLikes(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onMostDownloaded(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void toggleStar(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void toggleDifficulty(cocos2d::CCNode* sender);
 	void toggleDifficultyNum(int diff, bool on);
-	void toggleTime(cocos2d::CCObject* sender);
+	void toggleTime(cocos2d::CCNode* sender);
 	void toggleTimeNum(int time, bool on);
 	const char* getDiffKey(int diff);
 	const char* getTimeKey(int time);
@@ -45,7 +38,6 @@ public:
 	bool checkTime(int time);
 	std::string getSearchDiffKey();
 	std::string getLevelLenKey();
-	GJSearchObject* getSearchObject(SearchType type, std::string string);
 
 	CCTextInputNode* m_searchInput; // 0x114
 	cocos2d::CCSprite* m_starSprite; // 0x118

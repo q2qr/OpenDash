@@ -4,11 +4,10 @@
 #include "cocos2d.h"
 #include "GameObject.h"
 
-// sizeof 0x2c0 (EndPortalObject::create @0x217220)
+// 1.3: sizeof 0x330 (EndPortalObject::create @0x16fd50, which memsets the object to 0 and inlines the constructor,
+// so there is no user-provided constructor here: `new EndPortalObject()` value-initializes)
 class EndPortalObject : public GameObject {
 public:
-	// inlined into create @0x217220: only 0x2bc is set beyond GameObject's ctor
-	EndPortalObject() : m_gradientBar(nullptr) {}
 	CREATE_FUNC(EndPortalObject);
 	virtual bool init();
 
@@ -19,7 +18,7 @@ public:
 
 	void updateColors(cocos2d::ccColor3B color);
 
-	cocos2d::CCSprite* m_gradientBar; // 0x2bc
+	cocos2d::CCSprite* m_gradientBar; // 0x32c
 };
 
 #endif /* defined(__GeometryDash__EndPortalObject__) */

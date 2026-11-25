@@ -12,32 +12,31 @@ public:
 	virtual ~MenuLayer();
     bool init();
 
-    void onPlay(cocos2d::CCObject* sender);
-    void onGarage(cocos2d::CCObject* sender);
-    void onCreator(cocos2d::CCObject* sender);
-    void onOptions(cocos2d::CCObject* sender);
-    void onAchievements(cocos2d::CCObject* sender);
-    void onStats(cocos2d::CCObject* sender);
-    void onRobTop(cocos2d::CCObject* sender);
-    void onFacebook(cocos2d::CCObject* sender);
-    void onTwitter(cocos2d::CCObject* sender);
-    void onTrailer(cocos2d::CCObject* sender);
-    void onGooglePlayGames(cocos2d::CCObject* sender);
-    void onGameCenter(cocos2d::CCObject* sender);
-	void onFullVersion(cocos2d::CCObject* sender);
-	void onEveryplay(cocos2d::CCObject* sender);
+    void onPlay(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onGarage(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onCreator(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onOptions(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onAchievements(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onStats(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onRobTop(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onFacebook(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onTwitter(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onTrailer(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onGooglePlayGames(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onGameCenter(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onFullVersion(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onEveryplay(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 
     void showGCQuestion();
     void willClose();
     /**
      @brief Runs when the "More Games" button is pressed in the main menu
      */
-    void onMoreGames(cocos2d::CCObject* sender);
+    void onMoreGames(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 	void endGame();
-	void syncPlatformAchievements(float dt);
-	void tryShowAd(float dt);
+	void syncPlatformAchievements(float = 0.0f); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void tryShowAd(float = 0.0f); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 	virtual void keyBackClicked();
-	void showPirateMessage();
 	virtual void googlePlaySignedIn();
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 

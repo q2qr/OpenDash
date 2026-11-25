@@ -23,28 +23,22 @@ enum class SearchType {
 class GJSearchObject : public cocos2d::CCNode {
 public:
 	GJSearchObject();
-	static GJSearchObject* create(SearchType type);
-	static GJSearchObject* create(SearchType type, std::string string);
-	static GJSearchObject* create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	static GJSearchObject* create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star);
 	static GJSearchObject* createFromKey(char const* key);
-	bool init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	bool init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star);
 
-	static char const* getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	static char const* getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star);
 	char const* getKey();
 	char const* getNextPageKey();
 	GJSearchObject* getNextPageObject();
 	GJSearchObject* getPrevPageObject();
 
-	CC_SYNTHESIZE(SearchType, m_type, Type); // 0xe8
-	CC_SYNTHESIZE(std::string, m_string, String); // 0xec
-	CC_SYNTHESIZE(std::string, m_difficultyStr, DifficultyStr); // 0xf0
-	CC_SYNTHESIZE(std::string, m_lengthStr, LengthStr); // 0xf4
-	CC_SYNTHESIZE(int, m_page, Page); // 0xf8
-	CC_SYNTHESIZE(bool, m_star, Star); // 0xfc
-	CC_SYNTHESIZE(int, m_total, Total); // 0x100
-	CC_SYNTHESIZE(bool, m_uncompleted, Uncompleted); // 0x104
-	CC_SYNTHESIZE(bool, m_featured, Featured); // 0x105
-	CC_SYNTHESIZE(int, m_song, Song); // 0x108
+	CC_SYNTHESIZE(SearchType, m_type, Type);
+	CC_SYNTHESIZE(std::string, m_string, String);
+	CC_SYNTHESIZE(std::string, m_difficultyStr, DifficultyStr);
+	CC_SYNTHESIZE(std::string, m_lengthStr, LengthStr);
+	CC_SYNTHESIZE(int, m_page, Page);
+	CC_SYNTHESIZE(bool, m_star, Star);
 
 };
 

@@ -5,17 +5,17 @@
 #include "cocos-ext.h"
 #include "FLAlertLayer.h"
 #include "GameObject.h"
-#include "RT_COCOS/CCMenuItemToggler.h"
 
 class ColorSelectPopup;
 class Slider;
+class SliderThumb;
 
 class ColorSelectDelegate {
 public:
 	virtual void colorSelectClosed(ColorSelectPopup* popup) {}
 };
 
-// size 0x1c8
+// 1.3: size 0x1e8 (operator new in ColorSelectPopup::create @0x16e758); offsets below are the 1.3 ones
 class ColorSelectPopup : public FLAlertLayer {
 public:
 	ColorSelectPopup();
@@ -25,29 +25,24 @@ public:
 	virtual void keyBackClicked();
 	virtual void show();
 
-	void closeColorSelect(cocos2d::CCObject* sender);
-	CCMenuItemToggler* createToggleButton(std::string label, cocos2d::SEL_MenuHandler selector, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint pos);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void closeColorSelect(cocos2d::CCObject* = nullptr);
 	cocos2d::ccColor3B getColorValue();
-	void onCopy(cocos2d::CCObject* sender);
-	void onPaste(cocos2d::CCObject* sender);
-	void onPlayerColor1(cocos2d::CCObject* sender);
-	void onPlayerColor2(cocos2d::CCObject* sender);
-	void onTintGround(cocos2d::CCObject* sender);
-	void onToggleTintMode(cocos2d::CCObject* sender);
-	void onTouchTriggered(cocos2d::CCObject* sender);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onCopy(cocos2d::CCObject* = nullptr);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onPaste(cocos2d::CCObject* = nullptr);
 	void selectColor(cocos2d::ccColor3B color);
-	void sliderChanged(cocos2d::CCObject* sender);
+	void sliderChanged(SliderThumb* thumb);
 	void updateDurLabel();
 
-	cocos2d::extension::CCControlColourPicker* m_colorPicker; // 0x1a4
-	bool m_unk1a8; // 0x1a8 TODO: only zeroed in the ctor, no other use in ColorSelectPopup
-	cocos2d::CCLabelBMFont* m_durLabel; // 0x1ac
-	Slider* m_durSlider; // 0x1b0
-	GameObject* m_targetObject; // 0x1b4 (retained)
-	CCMenuItemToggler* m_playerColor1Toggle; // 0x1b8
-	CCMenuItemToggler* m_playerColor2Toggle; // 0x1bc
-	CC_SYNTHESIZE(ColorSelectDelegate*, m_delegate, Delegate); // 0x1c0
-	CC_SYNTHESIZE_READONLY(float, m_duration, Duration); // 0x1c4
+	cocos2d::extension::CCControlColourPicker* m_colorPicker; // 0x1cc
+	bool m_unk1a8; // 0x1d0 TODO: only zeroed by the memset in create, no other use in ColorSelectPopup
+	cocos2d::CCLabelBMFont* m_durLabel; // 0x1d4
+	Slider* m_durSlider; // 0x1d8
+	GameObject* m_targetObject; // 0x1dc (retained)
+	CC_SYNTHESIZE(ColorSelectDelegate*, m_delegate, Delegate); // 0x1e0
+	CC_SYNTHESIZE_READONLY(float, m_duration, Duration); // 0x1e4
 };
 
 #endif /* defined(__GeometryDash__ColorSelectPopup__) */

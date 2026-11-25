@@ -143,6 +143,7 @@ void MoreGamesManager::handleMoreGamesResponse(std::string response)
 	std::string oldString = m_moreGamesString;
 	CCArray* oldGames = splitMoreGamesString(oldString.c_str());
 	m_moreGamesString = response;
+	CCLog("%s", response.c_str());
 	CCArray* newGames = splitMoreGamesString(response.c_str());
 
 	for (unsigned int i = 0; i < newGames->count(); i++)
@@ -159,6 +160,7 @@ void MoreGamesManager::handleMoreGamesResponse(std::string response)
 
 		if (PlatformToolbox::doesFileExist(fileName))
 		{
+			CCLog("File exists! %s", fileName);
 			bool isOldGame = false;
 			for (unsigned int j = 0; j < oldGames->count(); j++)
 			{
@@ -173,6 +175,7 @@ void MoreGamesManager::handleMoreGamesResponse(std::string response)
 		}
 		else
 		{
+			CCLog("File does NOT exists! %s", fileName);
 			PlatformToolbox::downloadAndSavePromoImage(fileName, game);
 		}
 	}
@@ -180,6 +183,7 @@ void MoreGamesManager::handleMoreGamesResponse(std::string response)
 
 void MoreGamesManager::promoImageDownloaded(std::string fileName)
 {
+	CCLog("Downloaded %s", fileName.c_str());
 	m_hasNewGames = true;
 }
 

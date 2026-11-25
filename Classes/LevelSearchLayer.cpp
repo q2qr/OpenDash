@@ -6,7 +6,6 @@
 #include "GJGameLevel.h"
 #include "CreatorLayer.h"
 #include "LevelBrowserLayer.h"
-#include "MoreSearchLayer.h"
 #include "SearchButton.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
@@ -76,23 +75,6 @@ bool LevelSearchLayer::init()
 
 	CCRect rect = CCRect(0, 0, 80, 80);
 
-	CCMenu* menu = CCMenu::create();
-	addChild(menu, 2);
-
-	CCPoint clearPos = CCPoint(CCDirector::sharedDirector()->getScreenRight() - 25.0f, CCDirector::sharedDirector()->getScreenTop() - 25.0f);
-	CCSprite* clearSpr = CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png");
-	clearSpr->setScale(0.8f);
-	CCMenuItemSpriteExtra* clearBtn = CCMenuItemSpriteExtra::create(clearSpr, nullptr, this, menu_selector(LevelSearchLayer::confirmClearFilters));
-	menu->addChild(clearBtn);
-	clearBtn->setPosition(menu->convertToNodeSpace(clearPos));
-
-	CCSprite* plusSpr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
-	plusSpr->setScale(0.8f);
-	CCMenuItemSpriteExtra* plusBtn = CCMenuItemSpriteExtra::create(plusSpr, nullptr, this, menu_selector(LevelSearchLayer::onMoreOptions));
-	menu->addChild(plusBtn);
-	plusBtn->setSizeMult(1.5f);
-	plusBtn->setPosition(clearBtn->getPosition() + CCPoint(0.0f, -50.0f));
-
 	// search bar
 	CCPoint searchPos = CCPoint(winSize.width * 0.5f, winSize.height * 0.5f + 120.0f);
 
@@ -120,7 +102,7 @@ bool LevelSearchLayer::init()
 	m_searchInput->setMaxLabelWidth(240.0f);
 	m_searchInput->getTextField()->setVisible(false);
 	m_searchInput->setCharLimit(20);
-	m_searchInput->setAllowedChars(" abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.");
+	m_searchInput->setAllowedChars(" abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-!?");
 	updateSearchLabel("Search for a level or id");
 
 	CCMenu* searchMenu = CCMenu::create();
@@ -150,23 +132,20 @@ bool LevelSearchLayer::init()
 
 	CCMenuItemSpriteExtra* downloadsBtn = CCMenuItemSpriteExtra::create(SearchButton::create("GJ_longBtn03_001.png", "Most Downloaded", 0.45f, "GJ_sDownloadIcon_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onMostDownloaded));
 	quickMenu->addChild(downloadsBtn);
-	downloadsBtn->setPosition(quickMenuPos + CCPoint(-90.0f, 20.0f));
 
 	CCMenuItemSpriteExtra* likesBtn = CCMenuItemSpriteExtra::create(SearchButton::create("GJ_longBtn03_001.png", "Most Liked", 0.6f, "GJ_sLikeIcon_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onMostLikes));
 	quickMenu->addChild(likesBtn);
-	likesBtn->setPosition(quickMenuPos + CCPoint(90.0f, 20.0f));
 
-	CCMenuItemSpriteExtra* trendingBtn = CCMenuItemSpriteExtra::create(SearchButton::create("GJ_longBtn04_001.png", "Trending", 0.5f, "GJ_sTrendingIcon_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onTrending));
+	CCMenuItemSpriteExtra* trendingBtn = CCMenuItemSpriteExtra::create(SearchButton::create("GJ_longBtn03_001.png", "Trending", 0.6f, "GJ_sTrendingIcon_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onTrending));
 	quickMenu->addChild(trendingBtn);
-	trendingBtn->setPosition(quickMenuPos + CCPoint(-119.0f, -20.0f));
 
-	CCMenuItemSpriteExtra* recentBtn = CCMenuItemSpriteExtra::create(SearchButton::create("GJ_longBtn04_001.png", "Recent", 0.5f, "GJ_sRecentIcon_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onMostRecent));
+	CCMenuItemSpriteExtra* recentBtn = CCMenuItemSpriteExtra::create(SearchButton::create("GJ_longBtn03_001.png", "Most Recent", 0.6f, "GJ_sRecentIcon_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onMostRecent));
 	quickMenu->addChild(recentBtn);
-	recentBtn->setPosition(quickMenuPos + CCPoint(0.0f, -20.0f));
 
-	CCMenuItemSpriteExtra* magicBtn = CCMenuItemSpriteExtra::create(SearchButton::create("GJ_longBtn04_001.png", "Magic", 0.5f, "GJ_sMagicIcon_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onMagic));
-	quickMenu->addChild(magicBtn);
-	magicBtn->setPosition(quickMenuPos + CCPoint(119.0f, -20.0f));
+	downloadsBtn->setPosition(quickMenuPos + CCPoint(-90.0f, 20.0f));
+	likesBtn->setPosition(quickMenuPos + CCPoint(90.0f, 20.0f));
+	trendingBtn->setPosition(quickMenuPos + CCPoint(-90.0f, -20.0f));
+	recentBtn->setPosition(quickMenuPos + CCPoint(90.0f, -20.0f));
 
 	// filters
 	CCPoint filterPos = CCPoint(winSize.width * 0.5f, winSize.height * 0.5f - 70.0f);
@@ -190,31 +169,24 @@ bool LevelSearchLayer::init()
 	CCMenu* diffMenu = CCMenu::create();
 	addChild(diffMenu, 10);
 
-	for (int i = 0; i < 8; i++)
+	for (int i = 0; i < 7; i++)
 	{
-		const char* frame;
-		if (i == 7)
-			frame = "difficulty_auto_btn_001.png";
-		else
-			frame = CCString::createWithFormat("difficulty_%02d_btn_001.png", i)->getCString();
-
-		CCSprite* diffSpr = CCSprite::createWithSpriteFrameName(frame);
+		CCSprite* diffSpr = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("difficulty_%02d_btn_001.png", i)->getCString());
 		diffSpr->setColor(ccc3(125, 125, 125));
 		m_difficultySprites->addObject(diffSpr);
-		diffSpr->setScale(0.8f);
+		diffSpr->setScale(0.9f);
 
-		CCMenuItemSpriteExtra* diffBtn = CCMenuItemSpriteExtra::create(diffSpr, nullptr, this, menu_selector(LevelSearchLayer::toggleDifficulty));
+		CCMenuItemSpriteExtra* diffBtn = CCMenuItemSpriteExtra::create(diffSpr, nullptr, this, menu_selector_t(LevelSearchLayer, toggleDifficulty));
 		diffBtn->setTag(i);
 		diffMenu->addChild(diffBtn);
 		items->addObject(diffBtn);
 	}
 
-	GameToolbox::alignItemsHorisontally(items, 18.0f, diffMenu->convertToNodeSpace(filterPos));
+	GameToolbox::alignItemsHorisontally(items, 20.0f, diffMenu->convertToNodeSpace(filterPos));
 
-	CCObject* obj;
-	CCARRAY_FOREACH(diffMenu->getChildren(), obj)
+	for (unsigned int i = 0; i < diffMenu->getChildrenCount(); i++)
 	{
-		static_cast<CCMenuItemSpriteExtra*>(obj)->setSizeMult(1.5f);
+		static_cast<CCMenuItemSpriteExtra*>(diffMenu->getChildren()->objectAtIndex(i))->setSizeMult(1.5f);
 	}
 
 	// length filters
@@ -246,7 +218,7 @@ bool LevelSearchLayer::init()
 		m_lengthLabels->addObject(timeLabel);
 		timeLabel->setScale(0.6f);
 
-		CCMenuItemSpriteExtra* timeBtn = CCMenuItemSpriteExtra::create(timeLabel, nullptr, this, menu_selector(LevelSearchLayer::toggleTime));
+		CCMenuItemSpriteExtra* timeBtn = CCMenuItemSpriteExtra::create(timeLabel, nullptr, this, menu_selector_t(LevelSearchLayer, toggleTime));
 		timeBtn->setTag(i);
 		timeMenu->addChild(timeBtn);
 		items->addObject(timeBtn);
@@ -259,9 +231,9 @@ bool LevelSearchLayer::init()
 
 	GameToolbox::alignItemsHorisontally(items, 15.0f, timeMenu->convertToNodeSpace(timePos));
 
-	CCARRAY_FOREACH(timeMenu->getChildren(), obj)
+	for (unsigned int i = 0; i < timeMenu->getChildrenCount(); i++)
 	{
-		static_cast<CCMenuItemSpriteExtra*>(obj)->setSizeMult(1.5f);
+		static_cast<CCMenuItemSpriteExtra*>(timeMenu->getChildren()->objectAtIndex(i))->setSizeMult(1.5f);
 	}
 
 	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onBack));
@@ -270,7 +242,8 @@ bool LevelSearchLayer::init()
 	addChild(backMenu, 1);
 	backMenu->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenLeft() + 24.0f, CCDirector::sharedDirector()->getScreenTop() - 23.0f));
 
-	for (int i = 0; i < 8; i++)
+	// 1.3 binary restores only difficulties 0-5 here (not 6)
+	for (int i = 0; i < 6; i++)
 		toggleDifficultyNum(i, GameLevelManager::sharedState()->getDiffVal(i));
 
 	for (int i = 0; i < 4; i++)
@@ -284,44 +257,11 @@ bool LevelSearchLayer::init()
 	return true;
 }
 
-void LevelSearchLayer::toggleStar(CCObject* sender)
+void LevelSearchLayer::toggleStar(CCObject*)
 {
 	bool on = !GameLevelManager::sharedState()->getBoolForKey("star_filter");
 	m_starSprite->setColor(on ? ccc3(255, 255, 255) : ccc3(125, 125, 125));
 	GameLevelManager::sharedState()->setBoolForKey(on, "star_filter");
-}
-
-void LevelSearchLayer::confirmClearFilters(CCObject* sender)
-{
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Clear Filters", "Do you want to <cr>reset</c> all search <cy>filters</c>?", "NO", "YES", 300.0f);
-	alert->setTag(0);
-	alert->show();
-}
-
-void LevelSearchLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
-{
-	if (layer->getTag() == 0 && button2Clicked)
-		clearFilters();
-}
-
-void LevelSearchLayer::clearFilters()
-{
-	if (GameLevelManager::sharedState()->getBoolForKey("star_filter"))
-		toggleStar(nullptr);
-
-	for (int i = 0; i < 8; i++)
-		toggleDifficultyNum(i, false);
-	for (int i = 0; i < 4; i++)
-		toggleTimeNum(i, false);
-
-	GameLevelManager::sharedState()->setBoolForKey(false, "uncompleted_filter");
-	GameLevelManager::sharedState()->setBoolForKey(false, "featured_filter");
-	GameLevelManager::sharedState()->setIntForKey(0, "song_filter");
-}
-
-void LevelSearchLayer::onMoreOptions(CCObject* sender)
-{
-	MoreSearchLayer::create()->show();
 }
 
 void LevelSearchLayer::textInputOpened(CCTextInputNode* input)
@@ -354,21 +294,21 @@ void LevelSearchLayer::updateSearchLabel(const char* text)
 	}
 }
 
-void LevelSearchLayer::onClose(CCObject* sender)
+void LevelSearchLayer::onClose(CCObject*)
 {
 	m_searchInput->onClickTrackNode(false);
 	setKeypadEnabled(false);
 }
 
-void LevelSearchLayer::onBack(CCObject* sender)
+void LevelSearchLayer::onBack(CCObject*)
 {
-	onClose(nullptr);
+	onClose();
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, CreatorLayer::scene()));
 }
 
 void LevelSearchLayer::keyBackClicked()
 {
-	onBack(nullptr);
+	onBack();
 }
 
 const char* LevelSearchLayer::getDiffKey(int diff)
@@ -383,7 +323,7 @@ bool LevelSearchLayer::checkDiff(int diff)
 
 std::string LevelSearchLayer::getSearchDiffKey()
 {
-	return GameLevelManager::sharedState()->getDifficultyStr(checkDiff(0), checkDiff(1), checkDiff(2), checkDiff(3), checkDiff(4), checkDiff(5), checkDiff(6), checkDiff(7));
+	return GameLevelManager::sharedState()->getDifficultyStr(checkDiff(0), checkDiff(1), checkDiff(2), checkDiff(3), checkDiff(4), checkDiff(5), checkDiff(6));
 }
 
 void LevelSearchLayer::toggleDifficultyNum(int diff, bool on)
@@ -393,34 +333,27 @@ void LevelSearchLayer::toggleDifficultyNum(int diff, bool on)
 	GameLevelManager::sharedState()->setDiffVal(diff, on);
 }
 
-void LevelSearchLayer::toggleDifficulty(CCObject* sender)
+void LevelSearchLayer::toggleDifficulty(CCNode* sender)
 {
-	int tag = static_cast<CCNode*>(sender)->getTag();
+	int tag = sender->getTag();
 	bool on = !checkDiff(tag);
 	m_filterDict->setObject(CCString::createWithFormat("%i", on), getDiffKey(tag));
 	static_cast<CCSprite*>(m_difficultySprites->objectAtIndex(tag))->setColor(on ? ccc3(255, 255, 255) : ccc3(125, 125, 125));
 
 	if (tag == 0 && on)
 	{
-		for (int i = 1; i < 8; i++)
+		for (int i = 1; i < 7; i++)
 			toggleDifficultyNum(i, false);
 	}
 	else if (tag == 6 && on)
 	{
 		for (int i = 0; i < 6; i++)
 			toggleDifficultyNum(i, false);
-		toggleDifficultyNum(7, false);
-	}
-	else if (tag == 7 && on)
-	{
-		for (int i = 0; i < 7; i++)
-			toggleDifficultyNum(i, false);
 	}
 	else
 	{
 		toggleDifficultyNum(0, false);
 		toggleDifficultyNum(6, false);
-		toggleDifficultyNum(7, false);
 	}
 
 	GameLevelManager::sharedState()->setDiffVal(tag, on);
@@ -448,66 +381,52 @@ void LevelSearchLayer::toggleTimeNum(int time, bool on)
 	GameLevelManager::sharedState()->setLenVal(time, on);
 }
 
-void LevelSearchLayer::toggleTime(CCObject* sender)
+void LevelSearchLayer::toggleTime(CCNode* sender)
 {
-	int tag = static_cast<CCNode*>(sender)->getTag();
+	int tag = sender->getTag();
 	bool on = !checkTime(tag);
 	m_filterDict->setObject(CCString::createWithFormat("%i", on), getTimeKey(tag));
 	static_cast<CCLabelBMFont*>(m_lengthLabels->objectAtIndex(tag))->setColor(on ? ccc3(255, 255, 255) : ccc3(125, 125, 125));
 	GameLevelManager::sharedState()->setLenVal(tag, on);
 }
 
-GJSearchObject* LevelSearchLayer::getSearchObject(SearchType type, std::string string)
+void LevelSearchLayer::onSearch(CCObject*)
 {
-	GameLevelManager* glm = GameLevelManager::sharedState();
-	return GJSearchObject::create(type, string, getSearchDiffKey(), getLevelLenKey(), 0,
-		glm->getBoolForKey("star_filter"), glm->getBoolForKey("uncompleted_filter"), glm->getBoolForKey("featured_filter"), glm->getIntForKey("song_filter"));
-}
-
-void LevelSearchLayer::onSearch(CCObject* sender)
-{
-	onClose(nullptr);
+	onClose();
 	std::string str = m_searchInput->getString();
 	if (str == "")
 	{
-		onMostLikes(nullptr);
+		onMostLikes();
 		return;
 	}
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::Search, str))));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(
+		GJSearchObject::create(SearchType::Search, str, getSearchDiffKey(), getLevelLenKey(), 0, GameLevelManager::sharedState()->getBoolForKey("star_filter")))));
 }
 
-void LevelSearchLayer::onStarAward(CCObject* sender)
+void LevelSearchLayer::onMostRecent(CCObject*)
 {
-	onClose(nullptr);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::StarAward, ""))));
+	onClose();
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(
+		GJSearchObject::create(SearchType::Recent, "", getSearchDiffKey(), getLevelLenKey(), 0, GameLevelManager::sharedState()->getBoolForKey("star_filter")))));
 }
 
-void LevelSearchLayer::onMostRecent(CCObject* sender)
+void LevelSearchLayer::onTrending(CCObject*)
 {
-	onClose(nullptr);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::Recent, ""))));
+	onClose();
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(
+		GJSearchObject::create(SearchType::Trending, "", getSearchDiffKey(), getLevelLenKey(), 0, GameLevelManager::sharedState()->getBoolForKey("star_filter")))));
 }
 
-void LevelSearchLayer::onMagic(CCObject* sender)
+void LevelSearchLayer::onMostLikes(CCObject*)
 {
-	onClose(nullptr);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::Magic, ""))));
+	onClose();
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(
+		GJSearchObject::create(SearchType::MostLiked, "", getSearchDiffKey(), getLevelLenKey(), 0, GameLevelManager::sharedState()->getBoolForKey("star_filter")))));
 }
 
-void LevelSearchLayer::onTrending(CCObject* sender)
+void LevelSearchLayer::onMostDownloaded(CCObject*)
 {
-	onClose(nullptr);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::Trending, ""))));
-}
-
-void LevelSearchLayer::onMostLikes(CCObject* sender)
-{
-	onClose(nullptr);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::MostLiked, ""))));
-}
-
-void LevelSearchLayer::onMostDownloaded(CCObject* sender)
-{
-	onClose(nullptr);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::MostDownloaded, ""))));
+	onClose();
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(
+		GJSearchObject::create(SearchType::MostDownloaded, "", getSearchDiffKey(), getLevelLenKey(), 0, GameLevelManager::sharedState()->getBoolForKey("star_filter")))));
 }

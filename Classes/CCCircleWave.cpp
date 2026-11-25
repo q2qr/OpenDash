@@ -1,34 +1,18 @@
 #include "CCCircleWave.h"
 USING_NS_CC;
 
-CCCircleWave::CCCircleWave()
-{
-	m_target = NULL;
-	m_width = 0;
-	m_radius = 0;
-	m_opacity = 0;
-	m_circleMode = CircleMode::Filled;
-	m_lineWidth = 0;
-	m_opacityMod = 0;
-	m_blendAdditive = false;
-	m_delegate = NULL;
-}
-
+// 1.3 @0x134b98
 CCCircleWave::~CCCircleWave()
 {
 	CC_SAFE_RELEASE(m_target);
 }
 
+// 1.3 @0x1351a4
 CCCircleWave* CCCircleWave::create(float startRadius, float endRadius, float duration, bool fadeIn)
-{
-	return CCCircleWave::create(startRadius, endRadius, duration, fadeIn, true);
-}
-
-CCCircleWave* CCCircleWave::create(float startRadius, float endRadius, float duration, bool fadeIn, bool easeOut)
 {
 	CCCircleWave* pRet = new CCCircleWave();
 
-	if (pRet && pRet->init(startRadius, endRadius, duration, fadeIn, easeOut)) {
+	if (pRet && pRet->init(startRadius, endRadius, duration, fadeIn)) {
 		pRet->autorelease();
 		return pRet;
 	}
@@ -37,25 +21,19 @@ CCCircleWave* CCCircleWave::create(float startRadius, float endRadius, float dur
 	return NULL;
 }
 
-bool CCCircleWave::init(float startRadius, float endRadius, float duration, bool fadeIn, bool easeOut)
+// 1.3 @0x135078
+bool CCCircleWave::init(float startRadius, float endRadius, float duration, bool fadeIn)
 {
 	baseSetup(startRadius);
 
 	CCFiniteTimeAction* action;
 	if (!fadeIn) {
-		CCActionInterval* radiusTween = CCActionTween::create(duration, "radius", m_radius, endRadius);
-		CCActionInterval* opacityTween;
-		if (easeOut) {
-			radiusTween = CCEaseOut::create(radiusTween, 2.0f);
-			opacityTween = CCEaseOut::create(CCActionTween::create(duration, "opacity", m_opacity, 0), 2.0f);
-		}
-		else {
-			opacityTween = CCActionTween::create(duration, "opacity", m_opacity, 0);
-		}
+		CCActionInterval* radiusTween = CCEaseOut::create(CCActionTween::create(duration, "radius", m_radius, endRadius), 2.0f);
+		CCActionInterval* opacityTween = CCEaseOut::create(CCActionTween::create(duration, "opacity", m_opacity, 0), 2.0f);
 
 		action = CCSequence::create(
 			CCSpawn::create(radiusTween, opacityTween, NULL),
-			CCCallFunc::create(this, callfunc_selector(CCCircleWave::removeMeAndCleanup)),
+			CCCallFunc::create(this, callfunc_selector(CCNode::removeMeAndCleanup)),
 			NULL);
 	}
 	else {
@@ -66,7 +44,7 @@ bool CCCircleWave::init(float startRadius, float endRadius, float duration, bool
 
 		action = CCSpawn::create(
 			radiusTween,
-			CCSequence::create(fadeInTween, fadeOutTween, CCCallFunc::create(this, callfunc_selector(CCCircleWave::removeMeAndCleanup)), NULL),
+			CCSequence::create(fadeInTween, fadeOutTween, CCCallFunc::create(this, callfunc_selector(CCNode::removeMeAndCleanup)), NULL),
 			NULL);
 	}
 
@@ -74,6 +52,7 @@ bool CCCircleWave::init(float startRadius, float endRadius, float duration, bool
 	return true;
 }
 
+// 1.3 @0x134a70
 void CCCircleWave::baseSetup(float radius)
 {
 	m_radius = radius;
@@ -83,24 +62,21 @@ void CCCircleWave::baseSetup(float radius)
 	m_circleMode = CircleMode::Filled;
 	m_lineWidth = 2;
 	m_target = NULL;
-	m_blendAdditive = true;
 }
 
+// 1.3 @0x134f4c
 void CCCircleWave::draw()
 {
-	if (m_blendAdditive)
-		ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE);
+	// 1.3 binary: glBlendFunc (raw GL); ccGLBlendFunc keeps the 2.2.3 engine's blend state cache in sync
+	ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE);
 
-	float lineWidth = 1.0f;
-	glGetFloatv(GL_LINE_WIDTH, &lineWidth);
-	if ((float)m_lineWidth != lineWidth)
-		glLineWidth((float)m_lineWidth);
+	glLineWidth((float)m_lineWidth);
 
 	float opacity = m_opacity * m_opacityMod;
 	GLubyte alpha = opacity > 0 ? (opacity < 255 ? (GLubyte)opacity : 255) : 0;
 	ccDrawColor4B(m_color.r, m_color.g, m_color.b, alpha);
 
-	unsigned int segments = m_radius > 200 ? 50 : 30;
+	unsigned int segments = m_radius > 200 ? 60 : 30;
 	if (m_circleMode == CircleMode::Filled) {
 		ccDrawFilledCircle(m_position, m_radius, 0, segments);
 	}
@@ -108,36 +84,32 @@ void CCCircleWave::draw()
 		ccDrawCircle(m_position, m_radius, 0, segments, false);
 	}
 
-	if (m_blendAdditive)
-		ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	// 1.3 binary: glBlendFunc (raw GL)
+	ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
 
-void CCCircleWave::followObject(CCNode* target, bool onlyOnce)
+// 1.3 @0x135024
+void CCCircleWave::followObject(CCNode* target)
 {
-	CC_SAFE_RELEASE(m_target);
+	if (m_target) {
+		m_target->release();
+		m_target = NULL;
+	}
 	m_target = target;
 	target->retain();
 
 	unschedule(schedule_selector(CCCircleWave::updatePosition));
-	if (!onlyOnce)
-		schedule(schedule_selector(CCCircleWave::updatePosition));
-
-	setPosition(m_target->getPosition());
+	schedule(schedule_selector(CCCircleWave::updatePosition));
 }
 
+// 1.3 @0x134ad8
 void CCCircleWave::updatePosition(float dt)
 {
 	if (m_target)
 		setPosition(m_target->getPosition());
 }
 
-void CCCircleWave::removeMeAndCleanup()
-{
-	if (m_delegate)
-		m_delegate->circleWaveWillBeRemoved(this);
-	CCNode::removeMeAndCleanup();
-}
-
+// 1.3 @0x1352ec
 void CCCircleWave::updateTweenAction(float value, const char* key)
 {
 	if (std::string(key) == std::string("opacity"))

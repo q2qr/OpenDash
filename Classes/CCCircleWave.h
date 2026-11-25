@@ -3,49 +3,40 @@
 
 #include "cocos2d.h"
 
-class CCCircleWave;
-
 // draw(): 0 -> ccDrawFilledCircle, anything else -> ccDrawCircle (callers only ever set 1)
 enum class CircleMode {
 	Filled = 0,
 	Outline = 1
 };
 
-class CCCircleWaveDelegate {
-public:
-	virtual void circleWaveWillBeRemoved(CCCircleWave* wave) {}
-};
-
+// 1.3: sizeof == 0x168 (operator new in CCCircleWave::create @0x1351a4, which memsets the object to 0 and inlines
+// the constructor, so there is no user-provided constructor here: `new CCCircleWave()` value-initializes).
 class CCCircleWave : public cocos2d::CCNode {
 public:
-	CCCircleWave();
 	virtual ~CCCircleWave();
 
 	static CCCircleWave* create(float startRadius, float endRadius, float duration, bool fadeIn);
-	static CCCircleWave* create(float startRadius, float endRadius, float duration, bool fadeIn, bool easeOut);
-	bool init(float startRadius, float endRadius, float duration, bool fadeIn, bool easeOut);
+	bool init(float startRadius, float endRadius, float duration, bool fadeIn);
 	void baseSetup(float radius);
 
 	virtual void draw();
-	void followObject(cocos2d::CCNode* target, bool onlyOnce);
-	void updatePosition(float dt);
-	void removeMeAndCleanup();
+	void followObject(cocos2d::CCNode* target);
+	// Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void updatePosition(float dt = 0.0f);
 
 	virtual void updateTweenAction(float value, const char* key);
 
 protected:
-	cocos2d::CCNode* m_target; // 0xe8
+	cocos2d::CCNode* m_target; // 0x128
 
-	CC_SYNTHESIZE(float, m_width, Width); // 0xec
-	CC_SYNTHESIZE(float, m_radius, Radius); // 0xf0
-	CC_SYNTHESIZE(float, m_opacity, Opacity); // 0xf4
-	CC_SYNTHESIZE(cocos2d::ccColor3B, m_color, Color); // 0xf8
-	CC_SYNTHESIZE(cocos2d::CCPoint, m_position, Position); // 0xfc
-	CC_SYNTHESIZE(CircleMode, m_circleMode, CircleMode); // 0x104
-	CC_SYNTHESIZE(int, m_lineWidth, LineWidth); // 0x108
-	CC_SYNTHESIZE(float, m_opacityMod, OpacityMod); // 0x10c
-	CC_SYNTHESIZE(bool, m_blendAdditive, BlendAdditive); // 0x110
-	CC_SYNTHESIZE(CCCircleWaveDelegate*, m_delegate, Delegate); // 0x114
+	CC_SYNTHESIZE(float, m_width, Width); // 0x12c
+	CC_SYNTHESIZE(float, m_radius, Radius); // 0x130
+	CC_SYNTHESIZE(float, m_opacity, Opacity); // 0x134
+	CC_SYNTHESIZE(cocos2d::ccColor3B, m_color, Color); // 0x138
+	CC_SYNTHESIZE(cocos2d::CCPoint, m_position, Position); // 0x13c
+	CC_SYNTHESIZE(CircleMode, m_circleMode, CircleMode); // 0x15c
+	CC_SYNTHESIZE(int, m_lineWidth, LineWidth); // 0x160
+	CC_SYNTHESIZE(float, m_opacityMod, OpacityMod); // 0x164
 };
 
 #endif

@@ -73,26 +73,14 @@ bool TutorialLayer::init()
 	m_exitBtn->setPosition(m_nextBtn->getPosition());
 	m_exitBtn->setVisible(false);
 
-	m_currentPage = 0;
 	this->loadPage(1);
 	return true;
 }
 
-void TutorialLayer::removeTutorialTexture()
-{
-	if (m_currentPage)
-	{
-		const char* name = CCString::createWithFormat("tutorial_%02d.png", m_currentPage)->getCString();
-		CCTextureCache::sharedTextureCache()->removeTextureForKey(name);
-	}
-}
-
-void TutorialLayer::onClose(CCObject* sender)
+void TutorialLayer::onClose(CCObject*)
 {
 	this->setKeypadEnabled(false);
-	m_pageLayer->removeAllChildrenWithCleanup(true);
 	this->removeFromParentAndCleanup(true);
-	this->removeTutorialTexture();
 }
 
 void TutorialLayer::keyBackClicked()
@@ -102,13 +90,12 @@ void TutorialLayer::keyBackClicked()
 
 void TutorialLayer::loadPage(int page)
 {
-	m_pageLayer->removeAllChildrenWithCleanup(true);
-	this->removeTutorialTexture();
 	m_currentPage = page;
+	m_pageLayer->removeAllChildrenWithCleanup(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	CCSprite* image = CCSprite::create(CCString::createWithFormat("tutorial_%02d.png", page)->getCString());
+	CCSprite* image = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("tutorial_%02d_001.png", page)->getCString());
 	image->setAnchorPoint(ccp(0.0f, 0.0f));
 	m_pageLayer->addChild(image);
 	image->setPosition(ccp(winSize.width * 0.5f - 210.0f + 10.0f, winSize.height * 0.5f - 130.0f + 10.0f));
@@ -169,7 +156,7 @@ void TutorialLayer::loadPage(int page)
 	}
 }
 
-void TutorialLayer::onNext(CCObject* sender)
+void TutorialLayer::onNext(CCObject*)
 {
 	if (m_currentPage > 4)
 		this->onClose(NULL);

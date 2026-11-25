@@ -8,8 +8,6 @@ GJComment::GJComment()
 	m_userID = 0;
 	m_likes = 0;
 	m_dislikes = 0;
-	m_levelID = 0;
-	m_isHidden = false;
 }
 
 GJComment* GJComment::create()
@@ -30,8 +28,7 @@ GJComment* GJComment::create(CCDictionary* dict)
 	int userID = dict->valueForKey("3")->intValue();
 	int likes = dict->valueForKey("4")->intValue();
 	int dislikes = dict->valueForKey("5")->intValue();
-	long commentID = atol(dict->valueForKey("6")->getCString());
-	bool isHidden = dict->valueForKey("7")->boolValue();
+	int commentID = dict->valueForKey("6")->intValue();
 
 	GJComment* ret = GJComment::create();
 	ret->setComment(comment);
@@ -39,7 +36,6 @@ GJComment* GJComment::create(CCDictionary* dict)
 	ret->setLikes(likes);
 	ret->setDislikes(dislikes);
 	ret->setCommentID(commentID);
-	ret->setIsHidden(isHidden);
 	return ret;
 }
 

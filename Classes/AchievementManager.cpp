@@ -1,4 +1,5 @@
 #include "AchievementManager.h"
+#include "GameToolbox.h"
 #include "AchievementNotifier.h"
 #include "PlatformToolbox.h"
 
@@ -37,6 +38,7 @@ bool AchievementManager::init()
 {
 	m_reportedAchievements = CCDictionary::create();
 	m_reportedAchievements->retain();
+	// 1.3 binary: cocos2d-x 2.0.1 CCDictionary::createWithContentsOfFileThreadSafe(CCFileUtils::fullPathFromRelativePath(...))
 	m_allAchievements = CCContentManager::sharedManager()->addDict("AchievementsDesc.plist", false);
 	m_allAchievements->retain();
 	return true;
@@ -81,6 +83,11 @@ void AchievementManager::reportAchievementWithID(char const* achID, int percenta
 
 void AchievementManager::reportPlatformAchievementWithID(char const* achID, int percentage)
 {
+	if (GameToolbox::isIOS()) {
+		PlatformToolbox::reportAchievementWithID(achID, percentage);
+		return;
+	}
+
 	CCDictionary* ach = (CCDictionary*)m_allAchievements->objectForKey(achID);
 	if (!ach)
 		return;
@@ -90,6 +97,7 @@ void AchievementManager::reportPlatformAchievementWithID(char const* achID, int 
 		return;
 
 	if (std::string(googleID) != std::string("")) {
+		CCLog("Reporting achievement: %s = %s", achID, googleID);
 		PlatformToolbox::reportAchievementWithID(googleID, percentage);
 	}
 }
@@ -148,11 +156,6 @@ CCArray* AchievementManager::getAllAchievements()
 CCDictionary* AchievementManager::getAchievementsWithID(char const* achID)
 {
 	return (CCDictionary*)m_allAchievements->objectForKey(achID);
-}
-
-void AchievementManager::resetAchievement(char const* achID)
-{
-	m_reportedAchievements->removeObjectForKey(achID);
 }
 
 void AchievementManager::resetAchievements()

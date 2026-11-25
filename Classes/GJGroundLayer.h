@@ -3,33 +3,23 @@
 
 #include "cocos2d.h"
 
+// 1.3: sizeof == 0x144 (operator new in GJGroundLayer::create @0x181e10, which memsets the object to 0 and inlines
+// the constructor, so there is no user-provided constructor here: `new GJGroundLayer()` value-initializes).
+// showGround/fadeInGround/fadeOutGround are not virtual in 1.3 (the vtable has only draw and the two getters).
 class GJGroundLayer : public cocos2d::CCLayer {
 public:
-    GJGroundLayer();
-    ~GJGroundLayer();
-    static GJGroundLayer* create(int gID);
-    bool init(int gID);
-    void draw();
-
-	virtual void showGround();
-    virtual void fadeInGround(float duration);
-    void fadeInFinished();
-    virtual void fadeOutGround(float duration);
-
-	void deactivateGround();
-
-    // variables
-	CC_SYNTHESIZE_READONLY(cocos2d::CCSprite*, m_groundSprite, GroundSprite); // 0x10c
-	CC_SYNTHESIZE_READONLY(float, m_groundWidth, GroundWidth); // 0x110
-	CC_SYNTHESIZE_READONLY(cocos2d::CCSprite*, m_line, Line); // 0x114
-	CC_SYNTHESIZE_READONLY(bool, m_isActive, IsActive); // 0x118
-};
-
-class GJFlyGroundLayer : public GJGroundLayer {
-public:
-	~GJFlyGroundLayer();
-	static GJFlyGroundLayer* create();
+	~GJGroundLayer();
+	static GJGroundLayer* create();
 	bool init();
+	void draw();
+
+	void showGround();
+	void fadeInGround(float duration);
+	void fadeOutGround(float duration);
+
+	// variables
+	CC_SYNTHESIZE_READONLY(cocos2d::CCSprite*, m_groundSprite, GroundSprite); // 0x13c
+	CC_SYNTHESIZE_READONLY(float, m_groundWidth, GroundWidth); // 0x140
 };
 
 #endif

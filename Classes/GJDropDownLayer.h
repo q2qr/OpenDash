@@ -26,7 +26,7 @@ public:
 	// vtable 0x25c..0x280
 	virtual void customSetup();
 	virtual void enterLayer();
-	virtual void exitLayer(cocos2d::CCObject* sender);
+	virtual void exitLayer(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 	virtual void showLayer(bool instantShow);
 	virtual void hideLayer(bool instantHide);
 	virtual void layerVisible();

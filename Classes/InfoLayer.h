@@ -11,8 +11,8 @@ class LoadingCircle;
 class GJCommentListLayer;
 class CCMenuItemSpriteExtra;
 
-// size 0x1f0
-class InfoLayer : public FLAlertLayer, public LevelCommentDelegate, public CommentUploadDelegate, public FLAlertLayerProtocol {
+// size 0x200 in 1.3
+class InfoLayer : public FLAlertLayer, public LevelCommentDelegate, public CommentUploadDelegate {
 public:
 	InfoLayer();
 	virtual ~InfoLayer();
@@ -28,26 +28,18 @@ public:
 	virtual void setupPageInfo(std::string pageInfo, char const* key);
 	virtual void commentUploadFinished(int levelID);
 	virtual void commentUploadFailed(int levelID);
-	virtual void updateUserScoreFinished();
-	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
 	bool isCorrect(char const* key);
 	void setupLevelInfo();
 	void setupCommentsBrowser(cocos2d::CCArray* comments);
 	void loadPage(int page);
 	void updateLevelsLabel();
-	void updateCommentModeButtons();
-	void toggleCommentMode(cocos2d::CCNode* sender);
-	CCMenuItemSpriteExtra* getSpriteButton(char const* frameName, cocos2d::SEL_MenuHandler selector, cocos2d::CCMenu* menu, float scale);
 
-	void onClose(cocos2d::CCObject* sender);
-	void onMore(cocos2d::CCObject* sender);
-	void onComment(cocos2d::CCObject* sender);
-	void onLevelInfo(cocos2d::CCObject* sender);
-	void confirmReport(cocos2d::CCObject* sender);
-	void onGetComments(cocos2d::CCObject* sender);
-	void onPrevPage(cocos2d::CCObject* sender);
-	void onNextPage(cocos2d::CCObject* sender);
+	void onClose(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onMore(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onComment(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onPrevPage(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onNextPage(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 
 	GJGameLevel* m_level; // 0x1b0
 	std::string m_commentKey; // 0x1b4
@@ -56,16 +48,10 @@ public:
 	GJCommentListLayer* m_commentList; // 0x1c0
 	CCMenuItemSpriteExtra* m_nextPageBtn; // 0x1c4
 	CCMenuItemSpriteExtra* m_prevPageBtn; // 0x1c8
-	// TODO: the two comment sort buttons; only read by updateCommentModeButtons, nothing in 1.71 creates them
-	CCMenuItemSpriteExtra* m_commentModeBtn1; // 0x1cc
-	CCMenuItemSpriteExtra* m_commentModeBtn2; // 0x1d0
-	CCMenuItemSpriteExtra* m_reportBtn; // 0x1d4
-	CCMenuItemSpriteExtra* m_getCommentsBtn; // 0x1d8
 	int m_itemCount; // 0x1dc (page info field 0)
 	int m_offset; // 0x1e0 (page info field 1)
 	int m_perPage; // 0x1e4 (page info field 2)
 	int m_page; // 0x1e8
-	bool m_waitingForUserScore; // 0x1ec
 };
 
 #endif

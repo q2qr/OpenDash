@@ -17,10 +17,14 @@ std::string PlatformToolbox::getUniqueUserID()
 		jstring str = (jstring)t.env->CallStaticObjectMethod(t.classID, t.methodID);
 		return std::string(t.env->GetStringUTFChars(str, NULL));
 	}
-	// binary (0x159780): no return on this path, it falls off the end with the result unconstructed
+	return "noUID";
 #else
 	return "1"; // Win32 port: no device ID on desktop, keeps the fixed placeholder the port already used
 #endif
+}
+
+void PlatformToolbox::startFlurry(char const* key)
+{
 }
 
 std::string PlatformToolbox::getUserID()
@@ -286,17 +290,34 @@ std::string PlatformToolbox::loadAndDecryptFileToString(char const* fileName, ch
 
 bool PlatformToolbox::isHD()
 {
-	return false;
+	// TODO: 1.3 calls CCDirector::getContentScaleFactorHD() (RobTop's cocos2d-x 2.0.1), which our 2.2.3 fork
+	// lacks; getContentScaleFactor() is used in its place, unclear whether the two return the same value
+	return CCDirector::sharedDirector()->getContentScaleFactor() > 1.0f;
 }
 
 bool PlatformToolbox::doesFileExist(std::string path)
 {
-	return CCFileUtils::sharedFileUtils()->isFileExist(path.c_str());
+	// 1.3 binary: cocos2d-x 2.0.1 CCFileUtils::existFileData
+	if (CCFileUtils::sharedFileUtils()->isFileExist(path.c_str()))
+		return true;
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
+	std::string fullPath = "";
+	fullPath.append("/data/data/com.robtopx.geometryjump/", 0x24);
+	fullPath.append(path);
+	JniMethodInfo t;
+	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "doesFileExist", "(Ljava/lang/String;)Z"))
+	{
+		jstring jPath = t.env->NewStringUTF(fullPath.c_str());
+		return t.env->CallStaticBooleanMethod(t.classID, t.methodID, jPath) != 0;
+	}
+#endif
+	return false;
 }
 
 void PlatformToolbox::downloadAndSavePromoImage(std::string fileName, std::string gameName)
 {
 	// gameName is unused in the binary
+	CCLog("Starting download %s", fileName.c_str());
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
 	std::string url = CCString::createWithFormat("http://www.robtopgames.com/promo/%s", fileName.c_str())->getCString();
 	JniMethodInfo t;

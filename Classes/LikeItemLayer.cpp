@@ -87,7 +87,7 @@ bool LikeItemLayer::init(LikeItemType type, int itemID)
 }
 
 // 0x2349f0
-void LikeItemLayer::onClose(CCObject* sender)
+void LikeItemLayer::onClose(CCObject*)
 {
 	setKeypadEnabled(false);
 	removeFromParentAndCleanup(true);
@@ -100,13 +100,13 @@ void LikeItemLayer::keyBackClicked()
 }
 
 // 0x2352d0
-void LikeItemLayer::onLike(CCObject* sender)
+void LikeItemLayer::onLike(CCObject*)
 {
 	triggerLike(true);
 }
 
 // 0x2352a0
-void LikeItemLayer::onDislike(CCObject* sender)
+void LikeItemLayer::onDislike(CCObject*)
 {
 	triggerLike(false);
 }

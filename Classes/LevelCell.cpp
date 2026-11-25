@@ -44,8 +44,6 @@ void LevelCell::loadCustomLevelCell()
 	if (m_level->getDemon())
 		difficulty = 6;
 	const char* frame = CCString::createWithFormat("difficulty_%02d_btn_001.png", difficulty)->getCString();
-	if (m_level->getAutoLevel())
-		frame = "difficulty_auto_btn_001.png";
 
 	CCSprite* diffIcon = CCSprite::createWithSpriteFrameName(frame);
 	diffIcon->setPosition(ccp(26.0f, m_height * 0.5f));
@@ -69,13 +67,6 @@ void LevelCell::loadCustomLevelCell()
 			starLabel->setColor(ccc3(255, 255, 50));
 	}
 
-	if (m_level->getFeatured() > 0)
-	{
-		CCSprite* featured = CCSprite::createWithSpriteFrameName("GJ_featuredCoin_001.png");
-		m_mainLayer->addChild(featured, 1);
-		featured->setPosition(diffIcon->getPosition());
-	}
-
 	CCLabelBMFont* nameLabel = CCLabelBMFont::create(m_level->getLevelName().c_str(), "bigFont.fnt");
 	m_mainLayer->addChild(nameLabel);
 	nameLabel->setAnchorPoint(ccp(0.0f, 0.5f));
@@ -94,7 +85,7 @@ void LevelCell::loadCustomLevelCell()
 	{
 		if (m_level->getLevelString() == std::string(""))
 		{
-			if (!savedLevel || savedLevel->getIsHidden())
+			if (!savedLevel)
 				downloaded = false;
 			else
 				downloaded = savedLevel->getLevelVersion() == m_level->getLevelVersion();
@@ -105,7 +96,7 @@ void LevelCell::loadCustomLevelCell()
 		btnTexture = "GJ_button_01.png";
 		btnText = "View";
 	}
-	else if (m_level->getGameVersion() > 10)
+	else if (m_level->getGameVersion() > 4)
 	{
 		btnTexture = "GJ_button_04.png";
 		btnText = "NA";
@@ -256,10 +247,11 @@ void LevelCell::loadLocalLevelCell()
 	statusLabel->setScale(100.0f / statusLabel->getContentSize().width > 0.4f ? 0.4f : 100.0f / statusLabel->getContentSize().width);
 }
 
-void LevelCell::onClick(CCObject* sender)
+void LevelCell::onClick(CCObject*)
 {
-	if (m_level->getGameVersion() > 10)
+	if (m_level->getGameVersion() > 4)
 	{
+		CCLog("Game version is to old");
 		FLAlertLayer::create(nullptr, "Unavailable", "Please update your application to download this level.", "Close", nullptr)->show();
 		return;
 	}

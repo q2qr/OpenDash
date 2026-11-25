@@ -12,7 +12,7 @@ public:
 	static MenuGameLayer* create();
     bool init();
     void update(float delta);
-	void tryJump(float dt);
+	void tryJump(float = 0.0f); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 
 protected:
 	cocos2d::CCPoint m_backgroundPosition; // 0x10c

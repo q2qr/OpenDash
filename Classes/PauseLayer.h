@@ -12,22 +12,20 @@ public:
 	void createToggleButton(std::string text, cocos2d::SEL_MenuHandler callback, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint position);
 	void setupProgressBars();
 
-    void onAutoCheckpoints(cocos2d::CCObject* sender);
-    void onAutoRetry(cocos2d::CCObject* sender);
-    void onEdit(cocos2d::CCObject* sender);
-    void onFX(cocos2d::CCObject* sender);
-    void onHelp(cocos2d::CCObject* sender);
-    void onMusic(cocos2d::CCObject* sender);
-    void onNormalMode(cocos2d::CCObject* sender);
-    void onPracticeMode(cocos2d::CCObject* sender);
-	void onProgressBar(cocos2d::CCObject* sender);
-    void onQuit(cocos2d::CCObject* sender);
-    void onRecordReplays(cocos2d::CCObject* sender);
-    void onRestart(cocos2d::CCObject* sender);
-	void onResume(cocos2d::CCObject* sender);
+    void onAutoCheckpoints(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onAutoRetry(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onEdit(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onFX(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onHelp(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onMusic(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onNormalMode(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onPracticeMode(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onQuit(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onRecordReplays(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+    void onRestart(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onResume(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 
 	void keyBackClicked();
-	void tryShowBanner(float dt);
 };
 
 #endif /* defined(__PAUSE_LAYER_H__) */

@@ -12,6 +12,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\LevelConfigLayer.cpp">
+      <Filter>Classes</Filter>
+    </ClCompile>
     <ClCompile Include="..\Classes\FileSaveManager.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
@@ -57,16 +60,10 @@
     <ClCompile Include="..\Classes\ShareCommentLayer.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
-    <ClCompile Include="..\Classes\RateStarsLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
     <ClCompile Include="..\Classes\RateLevelLayer.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\LikeItemLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\SelectArtLayer.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\LevelSettingsLayer.cpp">
@@ -96,19 +93,7 @@
     <ClCompile Include="..\Classes\UploadPopup.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
-    <ClCompile Include="..\Classes\ShareLevelSettingsLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
     <ClCompile Include="..\Classes\ShareLevelLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\SetIDLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\NumberInputLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\MapPackCell.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\LeaderboardsLayer.cpp">
@@ -136,9 +121,6 @@
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\RingObject.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\SpeedObject.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\GhostTrailEffect.cpp">
@@ -180,9 +162,6 @@
     <ClCompile Include="..\Classes\SearchButton.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
-    <ClCompile Include="..\Classes\MoreSearchLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
     <ClCompile Include="..\Classes\MoreGamesLayer.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
@@ -195,13 +174,7 @@
     <ClCompile Include="..\Classes\LevelSearchLayer.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
-    <ClCompile Include="..\Classes\LevelFeatureLayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
     <ClCompile Include="..\Classes\GameCell.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\GJMapPack.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\EditLevelLayer.cpp">
@@ -366,9 +339,6 @@
     <ClCompile Include="..\Classes\PlayLayer.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
-    <ClCompile Include="..\Classes\SimplePlayer.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
     <ClCompile Include="..\Classes\Slider.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
@@ -379,9 +349,6 @@
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\RT_COCOS\CCMenuItemSpriteExtra.cpp">
-      <Filter>Classes\RT_COCOS</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\RT_COCOS\CCSpritePlus.cpp">
       <Filter>Classes\RT_COCOS</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\RT_COCOS\CCTextInputNode.cpp">
@@ -406,9 +373,6 @@
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\BoomListView.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Classes\ColorAction.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
     <ClCompile Include="..\Classes\ColoredSection.cpp">
@@ -447,9 +411,6 @@
     <ClCompile Include="..\Classes\MoreGamesManager.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
-    <ClCompile Include="..\Classes\GaragePage.cpp">
-      <Filter>Classes</Filter>
-    </ClCompile>
     <ClCompile Include="..\Classes\RetryLevelLayer.cpp">
       <Filter>Classes</Filter>
     </ClCompile>
@@ -467,6 +428,12 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\MainLevelStrings.h">
+      <Filter>Classes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Classes\LevelConfigLayer.h">
+      <Filter>Classes</Filter>
+    </ClInclude>
     <ClInclude Include="..\Classes\FileSaveManager.h">
       <Filter>Classes</Filter>
     </ClInclude>
@@ -518,9 +485,6 @@
     <ClInclude Include="..\Classes\ServerConfig.h">
       <Filter>Classes</Filter>
     </ClInclude>
-    <ClInclude Include="..\Classes\RateStarsLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
     <ClInclude Include="..\Classes\RateLevelLayer.h">
       <Filter>Classes</Filter>
     </ClInclude>
@@ -545,19 +509,7 @@
     <ClInclude Include="..\Classes\UploadPopup.h">
       <Filter>Classes</Filter>
     </ClInclude>
-    <ClInclude Include="..\Classes\ShareLevelSettingsLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
     <ClInclude Include="..\Classes\ShareLevelLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\SetIDLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\NumberInputLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\MapPackCell.h">
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\LikeItemDelegate.h">
@@ -593,9 +545,6 @@
     <ClInclude Include="..\Classes\UndoObject.h">
       <Filter>Classes</Filter>
     </ClInclude>
-    <ClInclude Include="..\Classes\SelectArtLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
     <ClInclude Include="..\Classes\RingObject.h">
       <Filter>Classes</Filter>
     </ClInclude>
@@ -612,9 +561,6 @@
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\ColorPickerPopup.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\SpeedObject.h">
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\GhostTrailEffect.h">
@@ -656,9 +602,6 @@
     <ClInclude Include="..\Classes\SearchButton.h">
       <Filter>Classes</Filter>
     </ClInclude>
-    <ClInclude Include="..\Classes\MoreSearchLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
     <ClInclude Include="..\Classes\MoreGamesLayer.h">
       <Filter>Classes</Filter>
     </ClInclude>
@@ -680,19 +623,10 @@
     <ClInclude Include="..\Classes\LevelManagerDelegate.h">
       <Filter>Classes</Filter>
     </ClInclude>
-    <ClInclude Include="..\Classes\LevelFeatureLayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
     <ClInclude Include="..\Classes\LevelDownloadDelegate.h">
       <Filter>Classes</Filter>
     </ClInclude>
-    <ClInclude Include="..\Classes\LevelDeleteDelegate.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
     <ClInclude Include="..\Classes\GameCell.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\GJMapPack.h">
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\EditLevelLayer.h">
@@ -860,9 +794,6 @@
     <ClInclude Include="..\Classes\PlayLayer.h">
       <Filter>Classes</Filter>
     </ClInclude>
-    <ClInclude Include="..\Classes\SimplePlayer.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
     <ClInclude Include="..\Classes\Slider.h">
       <Filter>Classes</Filter>
     </ClInclude>
@@ -873,9 +804,6 @@
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\RT_COCOS\CCMenuItemSpriteExtra.h">
-      <Filter>Classes\RT_COCOS</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\RT_COCOS\CCSpritePlus.h">
       <Filter>Classes\RT_COCOS</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\RT_COCOS\CCTextInputNode.h">
@@ -900,9 +828,6 @@
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\BoomListView.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\ColorAction.h">
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\ColoredSection.h">
@@ -939,9 +864,6 @@
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\MoreGamesManager.h">
-      <Filter>Classes</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Classes\GaragePage.h">
       <Filter>Classes</Filter>
     </ClInclude>
     <ClInclude Include="..\Classes\RetryLevelLayer.h">

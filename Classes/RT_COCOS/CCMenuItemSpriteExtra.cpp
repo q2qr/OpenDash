@@ -10,6 +10,7 @@ CCMenuItemSpriteExtra::CCMenuItemSpriteExtra()
 	m_shouldAnimate = false;
 	m_darkenClick = false;
 	m_volume = 0.0f;
+	m_clickSound = NULL;
 }
 
 CCMenuItemSpriteExtra::~CCMenuItemSpriteExtra()
@@ -40,7 +41,7 @@ bool CCMenuItemSpriteExtra::init(CCNode* normalSprite, CCNode* selectedSprite, C
 	normalSprite->setPosition(normalSprite->getParent()->convertToNodeSpace(CCPointZero));
 
 	m_shouldAnimate = true;
-	this->setClickSound("");
+	this->setClickSound(NULL);
 	m_volume = 0.6f;
 	m_scaleVar = 1.26f;
 	return true;
@@ -54,8 +55,8 @@ void CCMenuItemSpriteExtra::activate()
 	this->stopAllActions();
 	this->setScale(m_originalScale);
 
-	if (!m_clickSound.empty())
-		GameSoundManager::sharedManager()->playEffect(m_clickSound.c_str(), 1.0f, 0.0f, m_volume);
+	if (m_clickSound)
+		GameSoundManager::sharedManager()->playEffect(m_clickSound, 1.0f, 0.0f, m_volume);
 
 	CCMenuItem::activate();
 }

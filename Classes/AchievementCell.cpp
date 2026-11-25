@@ -1,7 +1,6 @@
 #include "AchievementCell.h"
 #include "AchievementManager.h"
 #include "GameManager.h"
-#include "SimplePlayer.h"
 #include "TextArea.h"
 #include <string>
 USING_NS_CC;
@@ -61,9 +60,33 @@ void AchievementCell::loadFromDict(CCDictionary* dict)
 			const char* iconType = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
 			int iconID = static_cast<CCString*>(parts->objectAtIndex(1))->intValue();
 
-			bool isColor = std::string(iconType) == "color";
-			if (!isColor)
-				isColor = std::string(iconType) == "color2";
+			bool isColor = false;
+			if (std::string(iconType) == "icon") {
+				if (!earned) {
+					icon = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
+					CCSprite* lock = CCSprite::createWithSpriteFrameName("GJ_lock_001.png");
+					icon->addChild(lock);
+					lock->setPosition(ccp(icon->getTextureRect().size.width * 0.5f, icon->getTextureRect().size.height * 0.5f));
+					icon->setColor(ccc3(175, 175, 175));
+				}
+				else {
+					CCSprite* player = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("player_%02d_001.png", iconID)->getCString());
+					CCSprite* secondLayer = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("player_%02d_2_001.png", iconID)->getCString());
+					player->addChild(secondLayer, -1);
+					secondLayer->setPosition(ccp(player->getTextureRect().size.width * 0.5f, player->getTextureRect().size.height * 0.5f));
+					player->setColor(ccc3(175, 175, 175));
+					secondLayer->setColor(ccc3(255, 255, 255));
+					icon = player;
+				}
+			}
+			else {
+				isColor = std::string(iconType) == "color";
+				if (!isColor)
+					isColor = std::string(iconType) == "color2";
+				// 1.3 binary: any other type gets the gk-icon, darkened like an icon-less entry
+				if (!isColor)
+					hasIcon = true;
+			}
 
 			if (isColor) {
 				icon = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
@@ -74,28 +97,6 @@ void AchievementCell::loadFromDict(CCDictionary* dict)
 					icon->addChild(lock);
 					lock->setPosition(ccp(icon->getTextureRect().size.width * 0.5f, icon->getTextureRect().size.height * 0.5f));
 				}
-			}
-			else if (!earned) {
-				icon = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
-				CCSprite* lock = CCSprite::createWithSpriteFrameName("GJ_lock_001.png");
-				icon->addChild(lock);
-				lock->setPosition(ccp(icon->getTextureRect().size.width * 0.5f, icon->getTextureRect().size.height * 0.5f));
-				icon->setColor(ccc3(175, 175, 175));
-			}
-			else {
-				int type;
-				if (std::string(iconType) == "ship")
-					type = 1;
-				else if (std::string(iconType) == "ball")
-					type = 2;
-				else
-					type = std::string(iconType) == "bird" ? 3 : 0;
-
-				SimplePlayer* player = SimplePlayer::create(1);
-				player->updatePlayerFrame(iconID, static_cast<IconType>(type));
-				player->setColor(ccc3(175, 175, 175));
-				player->setSecondColor(ccc3(255, 255, 255));
-				icon = player;
 			}
 		}
 		else {

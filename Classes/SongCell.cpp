@@ -59,7 +59,7 @@ void SongCell::loadFromObject(SongObject* song)
 	artistLabel->setScale(artistLabel->getScale() > 0.7f ? 0.7f : artistLabel->getScale());
 }
 
-void SongCell::onClick(CCObject* sender)
+void SongCell::onClick(CCObject*)
 {
 	SongInfoLayer::create(m_songObject)->show();
 }

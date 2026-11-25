@@ -238,6 +238,7 @@ void CCTextInputNode::textChanged()
 
 void CCTextInputNode::setString(const char* str)
 {
+	CCLog("Set string! %s", str);
 	m_textField->setString(str);
 	updateLabel(str);
 	if (m_delegate)
@@ -265,6 +266,7 @@ bool CCTextInputNode::ccTouchBegan(CCTouch* touch, CCEvent* event)
 	location = convertToNodeSpace(location);
 
 	CCRect rect = getNodeRect(this, m_textField->getAnchorPoint());
+	CCLog("Point: %f %f, Rect: %f %f %f %f", location.x, location.y, rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
 	if (rect.containsPoint(location))
 	{
 		onClickTrackNode(true);
@@ -279,10 +281,14 @@ void CCTextInputNode::ccTouchCancelled(CCTouch* touch, CCEvent* event) {}
 
 void CCTextInputNode::onClickTrackNode(bool selected)
 {
-	if (selected)
+	if (selected) {
+		CCLog("TextFieldTTFDefaultTest:CCTextFieldTTF attachWithIME");
 		m_textField->attachWithIME();
-	else
+	}
+	else {
+		CCLog("TextFieldTTFDefaultTest:CCTextFieldTTF detachWithIME");
 		m_textField->detachWithIME();
+	}
 }
 
 void CCTextInputNode::keyboardWillShow(CCIMEKeyboardNotificationInfo& info)
@@ -291,11 +297,14 @@ void CCTextInputNode::keyboardWillShow(CCIMEKeyboardNotificationInfo& info)
 		return;
 
 	CCRect rect = getNodeRect(this, m_textField->getAnchorPoint());
+	CCLog("TextInputTest:trackingNodeAt(origin:%f,%f, size:%f,%f)", rect.origin.x, rect.origin.y, rect.size.width, rect.size.height);
+	CCLog("Info end: %f", info.end.getMaxY());
 	if (!rect.intersectsRect(info.end))
 		return;
 
-	m_keyboardPresent = true;
 	m_keyboardOffset = info.end.getMaxY() - rect.getMinY();
+	CCLog("TextInputTest:needAdjustVerticalPosition(%f)", m_keyboardOffset);
+	m_keyboardPresent = true;
 
 	CCArray* children = getChildren();
 	int count = children->count();
@@ -365,6 +374,7 @@ bool CCTextInputNode::onTextFieldInsertText(CCTextFieldTTF* sender, const char* 
 
 bool CCTextInputNode::onTextFieldAttachWithIME(CCTextFieldTTF* sender)
 {
+	CCLog("Show!");
 	m_selected = true;
 	PlatformToolbox::setKeyboardState(true);
 	if (m_delegate)
@@ -374,6 +384,7 @@ bool CCTextInputNode::onTextFieldAttachWithIME(CCTextFieldTTF* sender)
 
 bool CCTextInputNode::onTextFieldDetachWithIME(CCTextFieldTTF* sender)
 {
+	CCLog("Hide!");
 	if (m_profanityFilter)
 	{
 		std::string text = sender->getString();
@@ -406,6 +417,7 @@ bool CCTextInputNode::onTextFieldDetachWithIME(CCTextFieldTTF* sender)
 		std::string result = found ? lower : "";
 		if (std::string(result) != std::string(""))
 			setString(result.c_str());
+		CCLog("Filtered %s", result.c_str());
 	}
 
 	m_selected = false;

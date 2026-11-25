@@ -15,7 +15,6 @@ enum BoomListType {
 	kBoomListTypeGame = 8,
 	kBoomListTypeSong = 9,
 	kBoomListTypeScore = 10,
-	kBoomListTypeMapPack = 11,
 };
 
 class BoomListView : public cocos2d::CCLayer, public CCTableViewDelegate, public CCTableViewDataSource {

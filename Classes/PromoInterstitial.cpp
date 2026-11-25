@@ -1,6 +1,7 @@
 #include "PromoInterstitial.h"
 #include "PlatformToolbox.h"
 #include "AdToolbox.h"
+#include "AppDelegate.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
@@ -42,7 +43,7 @@ bool PromoInterstitial::init()
 
 void PromoInterstitial::setup()
 {
-	m_url = CCString::createWithFormat("http://www.robtopgames.com/download/gj%i", 0)->getCString();
+	m_url = CCString::createWithFormat("http://www.robtopgames.com/download/gj%i", AppDelegate::get()->getIsIOS())->getCString();
 
 	m_internalLayer = CCLayer::create();
 	addChild(m_internalLayer);

@@ -14,7 +14,7 @@ public:
 
 	void hideInactive();
 	bool getBeingUsed();
-	void setBeingUsed(bool used);
+	void setBeingUsed(float used);
 	void resetTextureRect();
 	void updateColorFrames(char const* frame);
 	void useColorModeWithFrame(char const* frame);

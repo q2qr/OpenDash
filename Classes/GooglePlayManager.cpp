@@ -26,6 +26,7 @@ bool GooglePlayManager::init()
 
 void GooglePlayManager::googlePlaySignedIn()
 {
+	CCLog("Google Play Signed In");
 	if (m_delegate)
 		m_delegate->googlePlaySignedIn();
 	if (m_delegate2)

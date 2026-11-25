@@ -6,12 +6,13 @@
 #include "UndoObject.h"
 #include "ObjectToolbox.h"
 #include "LevelTools.h"
+#include <cstdlib>
 
 #include "SimpleAudioEngine.h"
 using namespace CocosDenshion;
 USING_NS_CC;
 
-// 0x1cee00 (static helper without a symbol; splits on ';')
+// 0x1520e4 (static helper without a symbol; splits on ';')
 static CCArray* splitToCCArray(std::string str)
 {
 	CCArray* arr = CCArray::create();
@@ -30,10 +31,9 @@ static CCArray* splitToCCArray(std::string str)
 	return arr;
 }
 
-// inlined into LevelEditorLayer::create @0x1d6640
+// inlined into LevelEditorLayer::create @0x153b78
 LevelEditorLayer::LevelEditorLayer()
 {
-	m_bgSprite = nullptr;
 	m_batchNode = nullptr;
 	m_sections = nullptr;
 	m_undoList = nullptr;
@@ -46,9 +46,10 @@ LevelEditorLayer::LevelEditorLayer()
 	m_levelDistance = 0;
 }
 
-// 0x1ce3d0
+// 0x151304
 LevelEditorLayer::~LevelEditorLayer()
 {
+	CCLog("Level Editor released!");
 	CC_SAFE_RELEASE(m_sections);
 	CC_SAFE_RELEASE(m_undoList);
 	CC_SAFE_RELEASE(m_redoList);
@@ -57,7 +58,7 @@ LevelEditorLayer::~LevelEditorLayer()
 	GameManager::sharedState()->setEditMode(false);
 }
 
-// 0x1d6770
+// 0x153bf8
 CCScene* LevelEditorLayer::scene(GJGameLevel* level)
 {
 	CCScene* scene = CCScene::create();
@@ -68,7 +69,7 @@ CCScene* LevelEditorLayer::scene(GJGameLevel* level)
 	return scene;
 }
 
-// 0x1d6640
+// 0x153b78
 LevelEditorLayer* LevelEditorLayer::create(GJGameLevel* level)
 {
 	LevelEditorLayer* pRet = new LevelEditorLayer();
@@ -81,7 +82,7 @@ LevelEditorLayer* LevelEditorLayer::create(GJGameLevel* level)
 	return nullptr;
 }
 
-// 0x1d61b0
+// 0x1537e4
 bool LevelEditorLayer::init(GJGameLevel* level)
 {
 	if (!CCLayer::init())
@@ -102,22 +103,28 @@ bool LevelEditorLayer::init(GJGameLevel* level)
 	m_redoList = CCArray::create();
 	m_redoList->retain();
 
-	CCSize winSize = CCDirector::sharedDirector()->getWinSize(); // unused in the binary
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	m_gameLayer = CCLayer::create();
 	addChild(m_gameLayer, 1);
 
 	m_batchNode = CCSpriteBatchNode::createWithTexture(
-		CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet.png"), 29);
+		CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet.png"), 29); // 1.3 binary: cocos2d-x 2.0.1 CCSpriteBatchNode::create(CCTexture2D*, unsigned int)
 	m_gameLayer->addChild(m_batchNode);
 
-	m_gridLayer = DrawGridLayer::create(m_gameLayer, this);
+	CCSprite* bg = CCSprite::create("game_bg_01_001.png");
+	bg->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
+	addChild(bg, 0);
+	bg->setScale(CCDirector::sharedDirector()->getScreenScaleFactorMax() / CCDirector::sharedDirector()->getScreenScaleFactor());
+
+	m_gridLayer = DrawGridLayer::create(m_gameLayer);
 	m_gameLayer->addChild(m_gridLayer, -1);
+	m_gridLayer->loadTimeMarkers(LevelTools::getAudioString(m_level->getAudioTrack()));
+	m_gridLayer->loadBPM((float)LevelTools::getAudioBPM(m_level->getAudioTrack()));
 
 	EditorUI* editorUI = EditorUI::create(this);
 	addChild(editorUI, 100);
 
-	m_gridLayer->setBlockTimeMarkers(true);
 	createObjectsFromSetup(m_level->getLevelString());
 
 	if (!m_levelSettings) {
@@ -125,65 +132,31 @@ bool LevelEditorLayer::init(GJGameLevel* level)
 		m_levelSettings->retain();
 	}
 
-	m_gridLayer->setBlockTimeMarkers(false);
-	m_gridLayer->sortSpeedObjects();
-	createBackground();
-
 	if (m_level->getLastCameraPos().x != CCPointZero.x || m_level->getLastCameraPos().y != CCPointZero.y) {
 		m_gameLayer->setPosition(m_level->getLastCameraPos());
 		editorUI->updateSlider();
 	}
 
-	if (m_level->getLastEditorZoom() != 0.f) {
+	if (m_level->getLastEditorZoom() != 0.f)
 		m_gameLayer->setScale(m_level->getLastEditorZoom());
-		editorUI->updateSlider();
-	}
-
-	m_gridLayer->loadTimeMarkers(LevelTools::getAudioString(m_level->getAudioTrack()));
-	m_gridLayer->loadBPM((float)LevelTools::getAudioBPM(m_level->getAudioTrack()));
-	m_gridLayer->setBpmOffset(LevelTools::offsetBPMForTrack(m_level->getAudioTrack()));
 
 	return true;
 }
 
-// 0x1cf000
-void LevelEditorLayer::createBackground()
-{
-	if (m_bgSprite)
-		removeBackground();
-
-	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-	CCSprite* bgSprite = CCSprite::create(GameManager::sharedState()->getBGTexture(m_levelSettings->getBGIdx()));
-	bgSprite->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
-	addChild(bgSprite, -1);
-	bgSprite->setScale(CCDirector::sharedDirector()->getScreenScaleFactorMax());
-	// TODO: the binary never assigns bgSprite to m_bgSprite (0x110), so removeBackground never removes it
-}
-
-// 0x1cefd0
-void LevelEditorLayer::removeBackground()
-{
-	if (m_bgSprite) {
-		m_bgSprite->removeFromParent();
-		m_bgSprite = nullptr;
-	}
-}
-
-// 0x1d33c0
+// 0x15238c
 void LevelEditorLayer::levelSettingsUpdated()
 {
 	m_gridLayer->loadTimeMarkers(LevelTools::getAudioString(m_levelSettings->getAudioTrack()));
 	m_gridLayer->loadBPM((float)LevelTools::getAudioBPM(m_level->getAudioTrack()));
-	m_gridLayer->setBpmOffset(LevelTools::offsetBPMForTrack(m_level->getAudioTrack()));
 }
 
-// 0x1cf2d0
+// 0x1515b4
 int LevelEditorLayer::sectionForPos(CCPoint pos)
 {
 	return (int)floorf(pos.x / 100.f);
 }
 
-// 0x1cf310
+// 0x1515cc
 void LevelEditorLayer::addToSection(GameObject* obj)
 {
 	int section = sectionForPos(obj->getPosition());
@@ -199,16 +172,9 @@ void LevelEditorLayer::addToSection(GameObject* obj)
 		m_levelDistance = x;
 }
 
-// 0x1cf400
-CCPoint LevelEditorLayer::getGridPos(CCPoint pos)
-{
-	return CCPoint(pos.x / 30.f, pos.y / 30.f);
-}
-
-// 0x1cf460
+// 0x151e14
 bool LevelEditorLayer::typeExistsAtPosition(std::string frame, CCPoint pos, bool flipX, bool flipY, float rotation)
 {
-	CCPoint gridPos = getGridPos(pos);
 	int section = sectionForPos(pos);
 
 	for (int i = section - 1; i <= section + 1; i++) {
@@ -217,17 +183,16 @@ bool LevelEditorLayer::typeExistsAtPosition(std::string frame, CCPoint pos, bool
 		CCArray* objects = (CCArray*)m_sections->objectAtIndex(i);
 		for (unsigned int j = 0; j < objects->count(); j++) {
 			GameObject* obj = (GameObject*)objects->objectAtIndex(j);
-			if (obj->getFrame() == frame
-				&& obj->getRotation() == rotation
-				&& obj->isFlipX() == flipX
-				&& obj->isFlipY() == flipY) {
+			if (obj->getFrame() == frame) {
 				CCSize size(obj->getTextureRect().size.width * obj->getScaleX(),
 					obj->getTextureRect().size.height * obj->getScaleY());
 				CCRect rect(obj->getPosition().x - size.width * 0.5f,
 					obj->getPosition().y - size.height * 0.5f,
 					size.width, size.height);
-				CCPoint objGridPos = getGridPos(obj->getPosition());
-				if (rect.containsPoint(pos) && gridPos.x == objGridPos.x && gridPos.y == objGridPos.y)
+				if (rect.containsPoint(pos)
+					&& obj->getRotation() == rotation
+					&& obj->isFlipX() == flipX
+					&& obj->isFlipY() == flipY)
 					return true;
 			}
 		}
@@ -235,7 +200,7 @@ bool LevelEditorLayer::typeExistsAtPosition(std::string frame, CCPoint pos, bool
 	return false;
 }
 
-// 0x1cf910
+// 0x151bf0
 GameObject* LevelEditorLayer::objectAtPosition(CCPoint pos)
 {
 	int section = sectionForPos(pos);
@@ -265,7 +230,7 @@ GameObject* LevelEditorLayer::objectAtPosition(CCPoint pos)
 	return nullptr;
 }
 
-// 0x1cfb90
+// 0x1519a0
 CCArray* LevelEditorLayer::objectsInRect(CCRect rect)
 {
 	int startSection = sectionForPos(CCPoint(rect.origin.x, 0.f)) - 1;
@@ -297,21 +262,21 @@ CCArray* LevelEditorLayer::objectsInRect(CCRect rect)
 	return result;
 }
 
-// 0x1cfe90
+// 0x1510d0
 void LevelEditorLayer::removeObjectFromSection(GameObject* obj)
 {
 	((CCArray*)m_sections->objectAtIndex(obj->getSectionIdx()))->removeObject(obj, true);
 	m_objectCount--;
 }
 
-// 0x1cff00
+// 0x151828
 void LevelEditorLayer::reorderObjectSection(GameObject* obj)
 {
 	removeObjectFromSection(obj);
 	addToSection(obj);
 }
 
-// 0x1cff50
+// 0x1514e4
 void LevelEditorLayer::removeAllObjects()
 {
 	for (unsigned int i = 0; i < m_sections->count(); i++) {
@@ -323,7 +288,7 @@ void LevelEditorLayer::removeAllObjects()
 	m_objectCount = 0;
 }
 
-// 0x1d0000
+// 0x1514b8
 void LevelEditorLayer::addToRedoList(UndoObject* obj)
 {
 	if (m_redoList->count() > 99)
@@ -331,7 +296,7 @@ void LevelEditorLayer::addToRedoList(UndoObject* obj)
 	m_redoList->addObject(obj);
 }
 
-// 0x1d0070
+// 0x15148c
 void LevelEditorLayer::addToUndoList(UndoObject* obj)
 {
 	if (m_undoList->count() > 99)
@@ -339,40 +304,13 @@ void LevelEditorLayer::addToUndoList(UndoObject* obj)
 	m_undoList->addObject(obj);
 }
 
-// 0x1d00e0
+// 0x1508a0
 int LevelEditorLayer::getSectionCount()
 {
 	return m_sections->count() > 1 ? m_sections->count() : 1;
 }
 
-// 0x1d2620
-void LevelEditorLayer::removeSpecial(GameObject* obj)
-{
-	if (obj->getHasColor())
-		obj->getColorSprite()->removeFromParentAndCleanup(true);
-
-	if (obj->getType() == Decoration && obj->getShouldSpawn()) { // type 7
-		m_gridLayer->removeFromEffects(obj);
-	}
-	else if (obj->getEditorSelected()) {
-		int key = atoi(ObjectToolbox::sharedState()->frameToKey(obj->getFrame().c_str()));
-		switch (key) {
-		case 13:
-		case 47:
-		case 111:
-			m_gridLayer->removeFromGuides(obj);
-			break;
-		case 200:
-		case 201:
-		case 202:
-		case 203:
-			m_gridLayer->removeFromSpeedObjects(obj);
-			break;
-		}
-	}
-}
-
-// 0x1d27d0
+// 0x151550
 void LevelEditorLayer::removeObject(GameObject* obj)
 {
 	if (!obj)
@@ -380,54 +318,12 @@ void LevelEditorLayer::removeObject(GameObject* obj)
 	m_redoList->removeAllObjects();
 	addToUndoList(UndoObject::create(obj, kUndoCommandDelete));
 	removeObjectFromSection(obj);
-	removeSpecial(obj);
+	if (obj->getType() == Decoration && obj->getShouldSpawn()) // type 7
+		m_gridLayer->removeFromEffects(obj);
 	obj->removeFromParentAndCleanup(true);
 }
 
-// 0x1d2860
-void LevelEditorLayer::removeAllObjectsOfType(int type)
-{
-	CCArray* toRemove = CCArray::create();
-	for (unsigned int i = 0; i < m_sections->count(); i++) {
-		CCArray* objects = (CCArray*)m_sections->objectAtIndex(i);
-		for (unsigned int j = 0; j < objects->count(); j++) {
-			GameObject* obj = (GameObject*)objects->objectAtIndex(j);
-			if (obj->getObjectKey() == type)
-				toRemove->addObject(obj);
-		}
-	}
-	for (unsigned int i = 0; i < toRemove->count(); i++)
-		removeObject((GameObject*)toRemove->objectAtIndex(i));
-}
-
-// 0x1d29d0
-void LevelEditorLayer::addSpecial(GameObject* obj)
-{
-	if (obj->getHasColor())
-		m_batchNode->addChild(obj->getColorSprite());
-
-	if (obj->getType() == Decoration && obj->getShouldSpawn()) { // type 7
-		m_gridLayer->addToEffects(obj);
-	}
-	else if (obj->getEditorSelected()) {
-		int key = atoi(ObjectToolbox::sharedState()->frameToKey(obj->getFrame().c_str()));
-		switch (key) {
-		case 13:
-		case 47:
-		case 111:
-			m_gridLayer->addToGuides(obj);
-			break;
-		case 200:
-		case 201:
-		case 202:
-		case 203:
-			m_gridLayer->addToSpeedObjects(obj);
-			break;
-		}
-	}
-}
-
-// 0x1d2b80
+// 0x151670
 void LevelEditorLayer::undoLastAction()
 {
 	if (m_undoList->count() == 0)
@@ -435,23 +331,24 @@ void LevelEditorLayer::undoLastAction()
 
 	UndoObject* undo = (UndoObject*)m_undoList->lastObject();
 	if (undo->getCommand() == kUndoCommandDelete) {
+		// 1.3 doesn't put a restored trigger back into the grid layer's effect list
 		GameObject* obj = undo->getObject();
 		m_batchNode->addChild(obj);
 		addToSection(obj);
 		addToRedoList(undo);
-		addSpecial(obj);
 	}
 	else if (undo->getCommand() == kUndoCommandNew) {
 		GameObject* obj = undo->getObject();
 		removeObjectFromSection(obj);
-		removeSpecial(obj);
+		if (obj->getType() == Decoration && obj->getShouldSpawn()) // type 7
+			m_gridLayer->removeFromEffects(obj);
 		obj->removeFromParentAndCleanup(true);
 		addToRedoList(undo);
 	}
 	m_undoList->removeLastObject(true);
 }
 
-// 0x1d2cb0
+// 0x15174c
 void LevelEditorLayer::redoLastAction()
 {
 	if (m_redoList->count() == 0)
@@ -461,21 +358,22 @@ void LevelEditorLayer::redoLastAction()
 	if (redo->getCommand() == kUndoCommandDelete) {
 		GameObject* obj = redo->getObject();
 		removeObjectFromSection(obj);
-		removeSpecial(obj);
+		if (obj->getType() == Decoration && obj->getShouldSpawn()) // type 7
+			m_gridLayer->removeFromEffects(obj);
 		obj->removeFromParentAndCleanup(true);
 		addToUndoList(redo);
 	}
 	else if (redo->getCommand() == kUndoCommandNew) {
+		// 1.3 doesn't put a re-added trigger back into the grid layer's effect list
 		GameObject* obj = redo->getObject();
 		m_batchNode->addChild(obj);
 		addToSection(obj);
 		addToUndoList(redo);
-		addSpecial(obj);
 	}
 	m_redoList->removeLastObject(true);
 }
 
-// 0x1d2de0
+// 0x15183c
 GameObject* LevelEditorLayer::createObject(char const* frame, CCPoint pos)
 {
 	GameObject* obj = GameObject::createObject(frame);
@@ -486,44 +384,14 @@ GameObject* LevelEditorLayer::createObject(char const* frame, CCPoint pos)
 	if (obj->getObjectKey() == 9)
 		obj->setObjectZ(2);
 	obj->customSetup();
-	obj->addColorSprite();
-	addSpecial(obj);
+	if (obj->getType() == Decoration && obj->getShouldSpawn()) // type 7
+		m_gridLayer->addToEffects(obj);
 	m_redoList->removeAllObjects();
 	addToUndoList(UndoObject::create(obj, kUndoCommandNew));
 	return obj;
 }
 
-// 0x1d2f00
-GameObject* LevelEditorLayer::addObjectFromString(std::string str)
-{
-	GameObject* obj = GameObject::objectFromString(str);
-	if (obj) {
-		m_batchNode->addChild(obj);
-		addToSection(obj);
-		addSpecial(obj);
-	}
-	return obj;
-}
-
-// 0x1d2fd0
-CCArray* LevelEditorLayer::createObjectsFromString(std::string str)
-{
-	if (str == " " || str == "")
-		return nullptr;
-
-	m_redoList->removeAllObjects();
-	CCArray* result = CCArray::create();
-	CCArray* objectStrings = splitToCCArray(str);
-	for (unsigned int i = 0; i < objectStrings->count(); i++) {
-		// note: the binary adds the result even if addObjectFromString returned NULL
-		GameObject* obj = addObjectFromString(((CCString*)objectStrings->objectAtIndex(i))->getCString());
-		result->addObject(obj);
-		addToUndoList(UndoObject::create(obj, kUndoCommandNew));
-	}
-	return result;
-}
-
-// 0x1d4b00
+// 0x15278c
 std::string LevelEditorLayer::getLevelString()
 {
 	std::string levelString = "";
@@ -545,7 +413,7 @@ std::string LevelEditorLayer::getLevelString()
 	return levelString;
 }
 
-// 0x1d5dd0
+// 0x153568
 void LevelEditorLayer::createObjectsFromSetup(std::string str)
 {
 	if (str == " " || str == "")
@@ -555,6 +423,13 @@ void LevelEditorLayer::createObjectsFromSetup(std::string str)
 	m_levelSettings = LevelSettingsObject::objectFromString(((CCString*)objectStrings->objectAtIndex(0))->getCString());
 	m_levelSettings->retain();
 
-	for (unsigned int i = 1; i < objectStrings->count(); i++)
-		addObjectFromString(((CCString*)objectStrings->objectAtIndex(i))->getCString());
+	for (unsigned int i = 1; i < objectStrings->count(); i++) {
+		GameObject* obj = GameObject::objectFromString(((CCString*)objectStrings->objectAtIndex(i))->getCString());
+		if (obj) {
+			m_batchNode->addChild(obj);
+			addToSection(obj);
+			if (obj->getType() == Decoration && obj->getShouldSpawn()) // type 7
+				m_gridLayer->addToEffects(obj);
+		}
+	}
 }

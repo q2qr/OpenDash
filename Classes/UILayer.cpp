@@ -3,15 +3,7 @@
 #include "GameToolbox.h"
 USING_NS_CC;
 
-UILayer::UILayer()
-{
-	m_unk188 = 0;
-	m_checkpointMenu = nullptr;
-	m_pauseBtn = nullptr;
-	m_unk194 = false;
-	m_clkTimer = 0.0f;
-}
-
+// 1.3 @0x13878c
 bool UILayer::init()
 {
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 0)))
@@ -29,6 +21,7 @@ bool UILayer::init()
 	m_pauseBtn->setSizeMult(4.0f);
 	CCMenu* pauseMenu = CCMenu::create(m_pauseBtn, nullptr);
 	this->addChild(pauseMenu, 16);
+	// 1.3 binary: cocos2d-x 2.0.1 CCEGLView::getScreenRight / getScreenTop / getScreenBottom
 	float screenTop = CCDirector::sharedDirector()->getScreenTop();
 	pauseMenu->setPosition(CCDirector::sharedDirector()->getScreenRight() - 15.0f, screenTop - 15.0f);
 
@@ -105,17 +98,20 @@ void UILayer::disableMenu()
 	m_pauseBtn->setEnabled(false);
 }
 
+// 1.3 @0x1386d4 UILayer::onPause()
 void UILayer::onPause(CCObject* sender)
 {
 	PLAY_LAYER->pauseGame();
 }
 
+// 1.3 @0x1386a4 UILayer::onCheck()
 void UILayer::onCheck(CCObject* sender)
 {
 	PLAY_LAYER->markCheckpoint();
 	PLAY_LAYER->getPlayer()->removePendingCheckpoint();
 }
 
+// 1.3 @0x13868c UILayer::onDeleteCheck()
 void UILayer::onDeleteCheck(CCObject* sender)
 {
 	PLAY_LAYER->removeLastCheckpoint();
@@ -124,7 +120,7 @@ void UILayer::onDeleteCheck(CCObject* sender)
 void UILayer::keyBackClicked()
 {
 	if (m_pauseBtn->isEnabled())
-		this->onPause(nullptr);
+		this->onPause();
 }
 
 void UILayer::registerWithTouchDispatcher()

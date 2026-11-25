@@ -10,10 +10,8 @@
 #include "LevelDownloadDelegate.h"
 #include "LevelUploadDelegate.h"
 #include "LevelUpdateDelegate.h"
-#include "LevelDeleteDelegate.h"
 
 class DS_Dictionary;
-class GJMapPack;
 class LevelCommentDelegate;
 class CommentUploadDelegate;
 class LeaderboardManagerDelegate;
@@ -44,25 +42,17 @@ public:
 	GJGameLevel* getLocalLevel(int levelID);
 	GJGameLevel* getSavedLevel(int levelID);
 	cocos2d::CCArray* getSavedLevels();
-	cocos2d::CCArray* getCompletedLevels();
 	void saveLevel(GJGameLevel* level);
-	void limitSavedLevels();
 	void gotoLevelPage(GJGameLevel* level);
-	void saveMapPack(GJMapPack* pack);
-	GJMapPack* getSavedMapPack(int packID);
 
 	// keys
 	char const* getLevelKey(int levelID);
 	char const* getLikeKey(int levelID);
 	char const* getRateKey(int levelID);
-	char const* getRateStarsKey(int levelID);
-	char const* getReportKey(int levelID);
 	char const* getDiffKey(int diff);
 	char const* getLenKey(int len);
-	char const* getMapPackKey(int packID);
 	char const* getCommentKey(int levelID, int page);
 	char const* getPostCommentKey(int levelID);
-	char const* getDeleteCommentKey(int levelID, long commentID);
 	char const* getLikeItemKey(LikeItemType type, int itemID, bool like);
 	int itemIDFromLikeKey(char const* key);
 	LikeItemType typeFromLikeKey(char const* key);
@@ -73,13 +63,11 @@ public:
 	// stored values
 	bool getBoolForKey(char const* key);
 	void setBoolForKey(bool value, char const* key);
-	int getIntForKey(char const* key);
-	void setIntForKey(int value, char const* key);
 	bool getDiffVal(int diff);
 	void setDiffVal(int diff, bool value);
 	bool getLenVal(int len);
 	void setLenVal(int len, bool value);
-	std::string getDifficultyStr(bool na, bool easy, bool normal, bool hard, bool harder, bool insane, bool demon, bool autoDiff);
+	std::string getDifficultyStr(bool na, bool easy, bool normal, bool hard, bool harder, bool insane, bool demon);
 	std::string getLengthStr(bool tiny, bool shortLen, bool medium, bool longLen);
 
 	bool hasDownloadedLevel(int levelID);
@@ -88,10 +76,6 @@ public:
 	void markLevelAsLiked(int levelID);
 	bool hasRatedLevel(int levelID);
 	void markLevelAsRated(int levelID);
-	bool hasRatedLevelStars(int levelID);
-	void markLevelAsRatedStars(int levelID);
-	bool hasReportedLevel(int levelID);
-	void markLevelAsReported(int levelID);
 	bool hasLikedItem(LikeItemType type, int itemID);
 	bool hasLikedItem(LikeItemType type, int itemID, bool like);
 	void markItemAsLiked(LikeItemType type, int itemID, bool like);
@@ -113,91 +97,66 @@ public:
 	void storeSearchResult(cocos2d::CCArray* levels, std::string pageInfo, char const* key);
 	void storeCommentsResult(cocos2d::CCArray* comments, std::string pageInfo, char const* key);
 	char const* getPageInfo(char const* key);
-	std::string createPageInfo(int total, int offset, int count);
 	cocos2d::CCScene* getSearchScene(char const* key);
 	void storeUserNames(std::string userNames);
 	std::string userNameForID(char const* userID);
 
 	// online
 	cocos2d::CCArray* createAndGetLevels(std::string levels);
-	cocos2d::CCArray* createAndGetMapPacks(std::string packs);
-	cocos2d::CCArray* createAndGetComments(std::string comments, int levelID);
+	cocos2d::CCArray* createAndGetComments(std::string comments);
 	cocos2d::CCArray* createAndGetScores(std::string scores, GJScoreType type);
-	void parseRestoreData(std::string data);
 	// takes the string by value and returns nothing in the binary, so callers' strings are left unchanged
 	void removeDelimiterChars(std::string str, bool tilde);
 
 	void getOnlineLevels(GJSearchObject* searchObject);
-	void getMapPacks(GJSearchObject* searchObject);
 	void downloadLevel(int levelID);
 	void uploadLevel(GJGameLevel* level);
 	void updateLevel(GJGameLevel* level);
-	void deleteServerLevel(int levelID);
 	void likeLevel(int levelID);
 	void likeItem(LikeItemType type, int itemID, bool like);
 	void rateLevel(int levelID, int rating);
-	void rateStars(int levelID, int stars);
-	void reportLevel(int levelID);
-	void setLevelFeatured(int levelID, int featured);
 	void setLevelStars(int levelID, int stars);
-	void getLevelComments(int levelID, int page, int total);
+	void getLevelComments(int levelID, int page);
 	void uploadComment(int levelID, std::string comment);
-	void deleteComment(int levelID, long commentID);
 	void getLeaderboardScores(char const* type);
 	void updateUserScore();
-	void submitUserInfo();
-	void restoreItems();
 
 	void onGetOnlineLevelsCompleted(cocos2d::CCNode* sender, void* data);
-	void onGetMapPacksCompleted(cocos2d::CCNode* sender, void* data);
 	void onDownloadLevelCompleted(cocos2d::CCNode* sender, void* data);
 	void onUploadLevelCompleted(cocos2d::CCNode* sender, void* data);
 	void onUpdateLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onDeleteServerLevelCompleted(cocos2d::CCNode* sender, void* data);
 	void onLikeLevelCompleted(cocos2d::CCNode* sender, void* data);
 	void onLikeItemCompleted(cocos2d::CCNode* sender, void* data);
 	void onRateLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onRateStarsCompleted(cocos2d::CCNode* sender, void* data);
-	void onReportLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onSetLevelFeaturedCompleted(cocos2d::CCNode* sender, void* data);
 	void onSetLevelStarsCompleted(cocos2d::CCNode* sender, void* data);
 	void onGetLevelCommentsCompleted(cocos2d::CCNode* sender, void* data);
 	void onUploadCommentCompleted(cocos2d::CCNode* sender, void* data);
-	void onDeleteCommentCompleted(cocos2d::CCNode* sender, void* data);
 	void onGetLeaderboardScoresCompleted(cocos2d::CCNode* sender, void* data);
 	void onUpdateUserScoreCompleted(cocos2d::CCNode* sender, void* data);
-	void onSubmitUserInfoCompleted(cocos2d::CCNode* sender, void* data);
-	void onRestoreItemsCompleted(cocos2d::CCNode* sender, void* data);
 
 	static cocos2d::CCDictionary* responseToDict(std::string response, bool p0);
 
-	cocos2d::CCDictionary* m_mainLevels; // 0xe8 (GLM_01)
-	cocos2d::CCDictionary* m_valueDict; // 0xec (GLM_04: downloaded/liked/rated flags, search filters)
-	cocos2d::CCDictionary* m_timerDict; // 0xf0
-	cocos2d::CCDictionary* m_knownUsers; // 0xf4
-	cocos2d::CCDictionary* m_storedLevels; // 0xf8
-	cocos2d::CCDictionary* m_pageInfo; // 0xfc
-	cocos2d::CCDictionary* unk_0x100; // 0x100
-	cocos2d::CCDictionary* m_onlineLevels; // 0x104 (GLM_03: saved levels)
-	cocos2d::CCDictionary* m_mapPacks; // 0x108
-	cocos2d::CCDictionary* m_downloadsActive; // 0x10c
-	cocos2d::CCDictionary* m_uploadsActive; // 0x110
+	cocos2d::CCDictionary* m_mainLevels; // (GLM_01)
+	cocos2d::CCDictionary* m_valueDict; // (GLM_04: downloaded/liked/rated flags, search filters)
+	cocos2d::CCDictionary* m_timerDict;
+	cocos2d::CCDictionary* m_knownUsers;
+	cocos2d::CCDictionary* m_storedLevels;
+	cocos2d::CCDictionary* m_pageInfo;
+	cocos2d::CCDictionary* unk_0x100;
+	cocos2d::CCDictionary* m_onlineLevels; // (GLM_03: saved levels)
+	cocos2d::CCDictionary* m_downloadsActive;
+	cocos2d::CCDictionary* m_uploadsActive;
 
-	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_localLevels, LocalLevels); // 0x114 (GLM_02)
-	CC_SYNTHESIZE(std::string, m_lastSearchKey, LastSearchKey); // 0x118
-	CC_SYNTHESIZE(std::string, m_lastSearchKey2, LastSearchKey2); // 0x11c
-	CC_SYNTHESIZE(int, m_lastLeaderboard, LastLeaderboard); // 0x120
-	CC_SYNTHESIZE(bool, m_createdNewLevel, CreatedNewLevel); // 0x124
-	CC_SYNTHESIZE(LevelManagerDelegate*, m_delegate, Delegate); // 0x128
-	CC_SYNTHESIZE(LevelDownloadDelegate*, m_dlDelegate, DlDelegate); // 0x12c
-	CC_SYNTHESIZE(LevelCommentDelegate*, m_commentDelegate, CommentDelegate); // 0x130
-	CC_SYNTHESIZE(CommentUploadDelegate*, m_commentUpDelegate, CommentUpDelegate); // 0x134
-	CC_SYNTHESIZE(LevelUploadDelegate*, m_upDelegate, UpDelegate); // 0x138
-	CC_SYNTHESIZE(LevelUpdateDelegate*, m_updateDelegate, UpdateDelegate); // 0x13c
-	CC_SYNTHESIZE(LeaderboardManagerDelegate*, m_leaderboardDelegate, LeaderboardDelegate); // 0x140
-	CC_SYNTHESIZE(LevelDeleteDelegate*, m_lvlDelDelegate, LvlDelDelegate); // 0x144
-	CC_SYNTHESIZE(SearchType, m_lastSearchType, LastSearchType); // 0x148
-	CC_SYNTHESIZE(int, m_lastMapPackID, LastMapPackID); // 0x14c
+	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_localLevels, LocalLevels); // (GLM_02)
+	CC_SYNTHESIZE(std::string, m_lastSearchKey, LastSearchKey);
+	CC_SYNTHESIZE(int, m_lastLeaderboard, LastLeaderboard);
+	CC_SYNTHESIZE(LevelManagerDelegate*, m_delegate, Delegate);
+	CC_SYNTHESIZE(LevelDownloadDelegate*, m_dlDelegate, DlDelegate);
+	CC_SYNTHESIZE(LevelCommentDelegate*, m_commentDelegate, CommentDelegate);
+	CC_SYNTHESIZE(CommentUploadDelegate*, m_commentUpDelegate, CommentUpDelegate);
+	CC_SYNTHESIZE(LevelUploadDelegate*, m_upDelegate, UpDelegate);
+	CC_SYNTHESIZE(LevelUpdateDelegate*, m_updateDelegate, UpdateDelegate);
+	CC_SYNTHESIZE(LeaderboardManagerDelegate*, m_leaderboardDelegate, LeaderboardDelegate);
 };
 
 #endif

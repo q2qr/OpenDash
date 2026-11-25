@@ -22,7 +22,6 @@ LeaderboardsLayer::LeaderboardsLayer()
 	m_topTab = NULL;
 	m_globalTab = NULL;
 	m_creatorsTab = NULL;
-	m_weekTab = NULL;
 	m_infoButton = NULL;
 	m_loadingCircle = NULL;
 	m_noInternet = NULL;
@@ -30,9 +29,7 @@ LeaderboardsLayer::LeaderboardsLayer()
 
 LeaderboardsLayer::~LeaderboardsLayer()
 {
-	// the binary releases neither m_scores nor m_loadingCircle here
-	if (GameLevelManager::sharedState()->getLeaderboardDelegate() == this)
-		GameLevelManager::sharedState()->setLeaderboardDelegate(NULL);
+	// the 1.3 binary releases neither m_scores nor m_loadingCircle here and doesn't clear the leaderboard delegate
 }
 
 LeaderboardsLayer* LeaderboardsLayer::create(LeaderboardState state)
@@ -69,7 +66,6 @@ bool LeaderboardsLayer::init(LeaderboardState state)
 	if (!GameManager::sharedState()->getPlayerScoreValid())
 	{
 		GameLevelManager::sharedState()->resetTimerForKey("leaderboard_top");
-		GameLevelManager::sharedState()->resetTimerForKey("leaderboard_week");
 		GameLevelManager::sharedState()->resetTimerForKey("leaderboard_global");
 	}
 
@@ -141,17 +137,6 @@ void LeaderboardsLayer::setupTabs()
 	m_topTab->setSizeMult(1.2f);
 	topMenu->addChild(m_topTab);
 
-	CCMenu* weekMenu = CCMenu::create();
-	addChild(weekMenu, 2);
-	CCSprite* weekMenuOn = CCSprite::createWithSpriteFrameName("week_tab_on_001.png");
-	m_weekTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("week_tab_off_001.png"), weekMenuOn, this, menu_selector(LeaderboardsLayer::onWeek));
-	m_weekTab->toggle(true);
-	m_weekTab->getNormalButton()->setShouldAnimate(false);
-	m_weekTab->getNormalButton()->setDarkenClick(true);
-	m_weekTab->getSelectedButton()->setShouldAnimate(false);
-	m_weekTab->setSizeMult(1.2f);
-	weekMenu->addChild(m_weekTab);
-
 	CCMenu* globalMenu = CCMenu::create();
 	addChild(globalMenu, -1);
 	CCSprite* globalMenuOn = CCSprite::createWithSpriteFrameName("global_tab_on_001.png");
@@ -175,10 +160,9 @@ void LeaderboardsLayer::setupTabs()
 	creatorsMenu->addChild(m_creatorsTab);
 
 	float y = winSize.height * 0.5f + 110.0f + 13.0f + 10.0f;
-	topMenu->setPosition(ccp(winSize.width * 0.5f - 142.5f, y));
-	weekMenu->setPosition(ccp(winSize.width * 0.5f - 47.5f, y));
-	globalMenu->setPosition(ccp(winSize.width * 0.5f + 47.5f, y));
-	creatorsMenu->setPosition(ccp(winSize.width * 0.5f + 142.5f, y));
+	topMenu->setPosition(ccp(winSize.width * 0.5f - 116.0f, y));
+	globalMenu->setPosition(ccp(winSize.width * 0.5f, y));
+	creatorsMenu->setPosition(ccp(winSize.width * 0.5f + 116.0f, y));
 }
 
 void LeaderboardsLayer::setupLevelBrowser(CCArray* scores)
@@ -203,17 +187,14 @@ void LeaderboardsLayer::setupLevelBrowser(CCArray* scores)
 void LeaderboardsLayer::toggleTabButtons()
 {
 	m_topTab->toggle(m_state == LeaderboardState::Top);
-	m_weekTab->toggle(m_state == LeaderboardState::Week);
 	m_globalTab->toggle(m_state == LeaderboardState::Global);
 	m_creatorsTab->toggle(m_state == LeaderboardState::Creator);
 
 	m_topTab->setEnabled(m_state != LeaderboardState::Top);
-	m_weekTab->setEnabled(m_state != LeaderboardState::Week);
 	m_globalTab->setEnabled(m_state != LeaderboardState::Global);
 	m_creatorsTab->setEnabled(m_state != LeaderboardState::Creator);
 
 	m_topTab->getParent()->getParent()->reorderChild(m_topTab->getParent(), m_state == LeaderboardState::Top ? 2 : -1);
-	m_weekTab->getParent()->getParent()->reorderChild(m_weekTab->getParent(), m_state == LeaderboardState::Week ? 2 : -1);
 	m_globalTab->getParent()->getParent()->reorderChild(m_globalTab->getParent(), m_state == LeaderboardState::Global ? 2 : -1);
 	m_creatorsTab->getParent()->getParent()->reorderChild(m_creatorsTab->getParent(), m_state == LeaderboardState::Creator ? 2 : -1);
 
@@ -242,8 +223,6 @@ void LeaderboardsLayer::selectLeaderboard(LeaderboardState state)
 	const char* key;
 	if (state == LeaderboardState::Creator)
 		key = "leaderboard_creator";
-	else if (state == LeaderboardState::Week)
-		key = "leaderboard_week";
 	else if (state == LeaderboardState::Global)
 		key = "leaderboard_global";
 	else
@@ -265,8 +244,6 @@ void LeaderboardsLayer::selectLeaderboard(LeaderboardState state)
 bool LeaderboardsLayer::isCorrect(char const* key)
 {
 	if (m_state == LeaderboardState::Top && std::string("leaderboard_top") == std::string(key))
-		return true;
-	if (m_state == LeaderboardState::Week && std::string("leaderboard_week") == std::string(key))
 		return true;
 	if (m_state == LeaderboardState::Global && std::string("leaderboard_global") == std::string(key))
 		return true;
@@ -295,6 +272,7 @@ void LeaderboardsLayer::loadLeaderboardFailed(char const* key)
 		return;
 
 	m_loadingCircle->setVisible(false);
+	CCLog("Load leaderboard failed!");
 	if (!PlatformToolbox::isNetworkAvailable())
 		m_noInternet->setVisible(true);
 }
@@ -316,38 +294,32 @@ void LeaderboardsLayer::updateUserScoreFailed()
 		m_noInternet->setVisible(true);
 }
 
-void LeaderboardsLayer::onTop(CCObject* sender)
+void LeaderboardsLayer::onTop(CCObject*)
 {
 	if (m_state != LeaderboardState::Top)
 		selectLeaderboard(LeaderboardState::Top);
 }
 
-void LeaderboardsLayer::onWeek(CCObject* sender)
-{
-	if (m_state != LeaderboardState::Week)
-		selectLeaderboard(LeaderboardState::Week);
-}
-
-void LeaderboardsLayer::onGlobal(CCObject* sender)
+void LeaderboardsLayer::onGlobal(CCObject*)
 {
 	if (m_state != LeaderboardState::Global)
 		selectLeaderboard(LeaderboardState::Global);
 }
 
-void LeaderboardsLayer::onCreators(CCObject* sender)
+void LeaderboardsLayer::onCreators(CCObject*)
 {
 	if (m_state != LeaderboardState::Creator)
 		selectLeaderboard(LeaderboardState::Creator);
 }
 
-void LeaderboardsLayer::onInfo(CCObject* sender)
+void LeaderboardsLayer::onInfo(CCObject*)
 {
 	FLAlertLayer::create(NULL, "Info",
-		"The <cg>Creators leaderboard</c> is calculated by counting the number of a creators levels that have been given a <cy>star</c> value plus one for every level that has been <cl>featured</c>.",
+		"The <cg>Creators leaderboard</c> is calculated by counting the number of a creators levels that have been given a <cy>star</c> value.",
 		"OK", NULL, 300.0f)->show();
 }
 
-void LeaderboardsLayer::onBack(CCObject* sender)
+void LeaderboardsLayer::onBack(CCObject*)
 {
 	setKeypadEnabled(false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, CreatorLayer::scene()));

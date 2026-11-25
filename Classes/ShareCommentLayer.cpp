@@ -117,7 +117,7 @@ void ShareCommentLayer::registerWithTouchDispatcher()
 }
 
 // 0x233380
-void ShareCommentLayer::onClose(CCObject* sender)
+void ShareCommentLayer::onClose(CCObject*)
 {
 	m_commentInput->onClickTrackNode(false);
 	setKeypadEnabled(false);
@@ -131,7 +131,7 @@ void ShareCommentLayer::keyBackClicked()
 }
 
 // 0x2336e0
-void ShareCommentLayer::onShare(CCObject* sender)
+void ShareCommentLayer::onShare(CCObject*)
 {
 	if (m_commentText != "")
 		GameLevelManager::sharedState()->uploadComment(m_level->getLevelID(), m_commentText);

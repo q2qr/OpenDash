@@ -2,7 +2,7 @@
 #include "GameManager.h"
 USING_NS_CC;
 
-// 0x216e30
+// 1.3 @0x16faa4
 bool EndPortalObject::init() {
 	if (!GameObject::init("edit_eLevelEndBtn_001.png"))
 		return false;
@@ -18,15 +18,11 @@ bool EndPortalObject::init() {
 	m_type = Decoration;
 
 	CCParticleSystemQuad* particle = createAndAddParticle(7, "endEffectPortal.plist", 3, kCCPositionTypeGrouped);
-	if (particle) {
-		particle->setStartRadius(winSize.height * 0.5f);
-		unk_0x1ec = CCPoint(-15.0f, 0.0f);
-
-		ccColor3B startColor = GameManager::sharedState()->getPlayLayer()->getPlayer()->getGlowColor1();
-		particle->setStartColor(ccc4f(startColor.r / 255.0f, startColor.g / 255.0f, startColor.b / 255.0f, 1.0f));
-		ccColor3B endColor = GameManager::sharedState()->getPlayLayer()->getPlayer()->getGlowColor1();
-		particle->setEndColor(ccc4f(endColor.r / 255.0f, endColor.g / 255.0f, endColor.b / 255.0f, 1.0f));
-	}
+	// the binary does not null-check the particle here
+	particle->setStartRadius(winSize.height * 0.5f);
+	unk_0x1ec = CCPoint(-15.0f, 0.0f);
+	particle->setStartColor(ccc4FFromccc3B(GameManager::sharedState()->getPlayLayer()->getPlayer()->getColor()));
+	particle->setEndColor(ccc4FFromccc3B(GameManager::sharedState()->getPlayLayer()->getPlayer()->getColor()));
 
 	m_gradientBar = CCSprite::createWithSpriteFrameName("gradientBar.png");
 	GameManager::sharedState()->getPlayLayer()->getBatchNodeAdd()->addChild(m_gradientBar);
@@ -42,16 +38,15 @@ bool EndPortalObject::init() {
 		square->setPosition(CCPoint(0.0f, (count / 2) * 30.0f - i * 30.0f));
 	}
 
-	m_ignoreScreenCheck = true;
 	return true;
 }
 
-// 0x2167c0
+// 1.3 @0x16f58c
 void EndPortalObject::calculateSpawnXPos() {
 	m_spawnXPos = m_startPos.x - 300.0f;
 }
 
-// 0x216840
+// 1.3 @0x16f77c
 void EndPortalObject::setPosition(CCPoint const& position) {
 	GameObject::setPosition(position);
 
@@ -62,7 +57,7 @@ void EndPortalObject::setPosition(CCPoint const& position) {
 		m_particleSystem->setPosition(getPosition() + unk_0x1ec);
 }
 
-// 0x216930
+// 1.3 @0x16f5e4
 void EndPortalObject::setVisible(bool visible) {
 	bool wasVisible = isVisible();
 	GameObject::setVisible(visible);
@@ -83,11 +78,9 @@ void EndPortalObject::setVisible(bool visible) {
 		m_particleSystem->update(1.0f);
 }
 
-// 0x216b20
+// 1.3 @0x16f864
 void EndPortalObject::triggerObject() {
-	if (GameManager::sharedState()->getPlayLayer()->getPlayer()->getIsDead())
-		return;
-
+	CCLog("Play end level effect!");
 	GameManager::sharedState()->getPlayLayer()->setEndTriggered(true);
 	GameManager::sharedState()->getPlayLayer()->getUILayer()->disableMenu();
 
@@ -109,11 +102,11 @@ void EndPortalObject::triggerObject() {
 	player->runAction(CCEaseIn::create(CCRotateBy::create(1.0f, 360.0f), 1.5f));
 }
 
-// 0x217590
+// 1.3 @0x16f528
 void EndPortalObject::updateColors(ccColor3B color) {
 	if (m_particleSystem) {
-		m_particleSystem->setStartColor(ccc4f(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, 1.0f));
-		m_particleSystem->setEndColor(ccc4f(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, 1.0f));
+		m_particleSystem->setStartColor(ccc4FFromccc3B(color));
+		m_particleSystem->setEndColor(ccc4FFromccc3B(color));
 	}
 	m_gradientBar->setColor(color);
 }

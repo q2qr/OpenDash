@@ -38,10 +38,6 @@ const char* StatsCell::getTitleFromKey(const char* key)
 		return "Completed Demon Levels:";
 	if (std::string(key) == "6")
 		return "Collected Stars:";
-	if (std::string(key) == "8")
-		return "Collected Secret Coins:";
-	if (std::string(key) == "7")
-		return "Completed Map Packs:";
 	return key;
 }
 

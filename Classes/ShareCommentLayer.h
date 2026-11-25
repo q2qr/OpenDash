@@ -23,8 +23,8 @@ public:
 	virtual void textInputClosed(CCTextInputNode* input);
 	virtual void textChanged(CCTextInputNode* input);
 
-	void onClose(cocos2d::CCObject* sender);
-	void onShare(cocos2d::CCObject* sender);
+	void onClose(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onShare(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 	void updateDescText(const char* text);
 
 	GJGameLevel* m_level; // 0x1a8

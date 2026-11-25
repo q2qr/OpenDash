@@ -33,7 +33,7 @@ void GJDropDownLayer::enterLayer() {
     this->showLayer(false);
 }
 
-void GJDropDownLayer::exitLayer(CCObject* sender) {
+void GJDropDownLayer::exitLayer(CCObject*) {
     this->setKeypadEnabled(false);
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
     this->disableUI();

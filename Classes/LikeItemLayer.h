@@ -15,9 +15,9 @@ public:
 
 	virtual void keyBackClicked();
 
-	void onClose(cocos2d::CCObject* sender);
-	void onLike(cocos2d::CCObject* sender);
-	void onDislike(cocos2d::CCObject* sender);
+	void onClose(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onLike(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onDislike(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 	void triggerLike(bool like);
 
 	LikeItemType m_itemType; // 0x1a4

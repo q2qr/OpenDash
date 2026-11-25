@@ -7,6 +7,8 @@
 #include "GameManager.h"
 #include "GManager.h"
 #include "LocalLevelManager.h"
+#include "GameStoreManager.h"
+#include "GameSoundManager.h"
 #include "AchievementNotifier.h"
 USING_NS_CC;
 using namespace CocosDenshion;
@@ -28,6 +30,8 @@ bool AppDelegate::applicationDidFinishLaunching() {
     CCEGLView* pEGLView = CCEGLView::sharedOpenGLView();
 
     pDirector->setOpenGLView(pEGLView);
+	// 1.3 binary: cocos2d-x 2.0.1 `if (!sharedApplication()->isIpad()) pDirector->enableRetinaDisplay(true);`
+	// (2.2.3 has no enableRetinaDisplay; the engine's own screen setup below is kept)
 	pDirector->setProjection(kCCDirectorProjection2D);
 	pDirector->setupScreenScale(CCSizeMake(480.0f, 320.0f));
     
@@ -47,8 +51,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
 	#endif
 
 	CCContentManager::sharedManager();
+	GameSoundManager::sharedManager()->setup();
     // check performance with this: pDirector->setDisplayStats(true);
 	AdToolbox::setupAds();
+	PlatformToolbox::startFlurry("Y5WTMMNF9HH7S9ZCCHFQ");
     
 	// run
     CCScene *pScene = LoadingLayer::scene();
@@ -155,6 +161,7 @@ void AppDelegate::pauseGame(){
 void AppDelegate::trySaveGame(){
 	if (m_loadingFinished) {
 		GameManager::sharedState()->save();
+		GameStoreManager::sharedState()->save();
 		LocalLevelManager::sharedState()->save();
 	}
 }
@@ -168,4 +175,3 @@ void AppDelegate::loadingIsFinished()
 
 void AppDelegate::showLoadingCircle(bool, bool, bool) {}
 void AppDelegate::hideLoadingCircle() {}
-void AppDelegate::setIdleTimerDisabled(bool) {}

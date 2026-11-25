@@ -83,16 +83,13 @@ void RingObject::powerOffObject()
 		m_poweredOn = false;
 }
 
-// @0x2160d0
+// 1.3 @0x16f1bc
 void RingObject::spawnCircle()
 {
 	CCCircleWave* wave = CCCircleWave::create(5.0f, 55.0f, 0.25f, false);
 	wave->setPosition(getPosition());
 	GameManager::sharedState()->getPlayLayer()->getGameLayer()->addChild(wave, 0);
 	wave->setCircleMode(CircleMode::Outline);
-	wave->followObject(this, false);
-	wave->setDelegate(GameManager::sharedState()->getPlayLayer());
-	GameManager::sharedState()->getPlayLayer()->addCircle(wave);
 }
 
 // @0x216720 (empty in the binary)

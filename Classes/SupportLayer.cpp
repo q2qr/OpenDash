@@ -1,13 +1,9 @@
 #include "SupportLayer.h"
-#include "GameManager.h"
-#include "GameLevelManager.h"
 #include "GameToolbox.h"
 #include "AppDelegate.h"
 #include "PlatformToolbox.h"
-#include "FLAlertLayer.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
-#include "RT_COCOS/CCMenuItemToggler.h"
 USING_NS_CC;
 
 SupportLayer* SupportLayer::create()
@@ -22,35 +18,9 @@ SupportLayer* SupportLayer::create()
 	return NULL;
 }
 
-void SupportLayer::exitLayer()
+void SupportLayer::exitLayer(CCObject*)
 {
-	GJDropDownLayer::exitLayer(NULL);
-}
-
-void SupportLayer::createToggleButton(std::string text, SEL_MenuHandler callback, bool toggled, CCMenu* menu, CCPoint position)
-{
-	// identical to OptionsLayer::createToggleButton in the binary
-	CCSprite* onSprite = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
-	CCSprite* offSprite = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-
-	onSprite->setScale(0.8f);
-	offSprite->setScale(0.8f);
-
-	CCMenuItemToggler* toggler = CCMenuItemToggler::create(onSprite, offSprite, this, callback);
-	toggler->toggle(toggled);
-	menu->addChild(toggler);
-	toggler->setPosition(menu->convertToNodeSpace(position));
-	toggler->setSizeMult(1.5f);
-
-	CCLabelBMFont* label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
-	m_internalLayer->addChild(label);
-	label->setAnchorPoint(ccp(0.0f, 0.5f));
-	label->setPosition(position + ccp(onSprite->getContentSize().width * 0.5f * 0.8f + 8.0f, 0.0f));
-
-	if (label->getContentSize().width > 120.0f)
-		label->setScale(120.0f / label->getContentSize().width);
-
-	label->setScale(label->getScale() > 0.5f ? 0.5f : label->getScale());
+	GJDropDownLayer::exitLayer();
 }
 
 void SupportLayer::customSetup()
@@ -60,16 +30,7 @@ void SupportLayer::customSetup()
 	ButtonSprite* emailSpr = ButtonSprite::create("Email Support", 220, 0, 1.0f, true);
 	CCMenuItemSpriteExtra* emailBtn = CCMenuItemSpriteExtra::create(emailSpr, NULL, this, menu_selector(SupportLayer::onEmail));
 	CCMenu* menu = CCMenu::create(emailBtn, NULL);
-	menu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 60.0f));
-
-	createToggleButton("Low Detail Mode", menu_selector(SupportLayer::onLowDetail), !GM->getPerformanceMode(), menu,
-		ccp(winSize.width * 0.5f - 160.0f, winSize.height * 0.5f - 90.0f));
-
-	ButtonSprite* restoreSpr = ButtonSprite::create("Restore", 220, 0, 0.4f, false, "bigFont.fnt", "GJ_button_04.png", 25.0f);
-	CCMenuItemSpriteExtra* restoreBtn = CCMenuItemSpriteExtra::create(restoreSpr, NULL, this, menu_selector(SupportLayer::onRestore));
-	menu->addChild(restoreBtn);
-	restoreBtn->setPosition(menu->convertToNodeSpace(ccp(winSize.width * 0.5f + 135.0f, winSize.height * 0.5f - 90.0f)));
-
+	menu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 50.0f));
 	m_internalLayer->addChild(menu, 1);
 
 	float leftX = winSize.width * 0.5f - 55.0f;
@@ -79,7 +40,7 @@ void SupportLayer::customSetup()
 
 	CCSprite* developedBy = CCSprite::createWithSpriteFrameName("developedBy_001.png");
 	m_internalLayer->addChild(developedBy);
-	developedBy->setPosition(ccp(leftX, winSize.height * 0.5f));
+	developedBy->setPosition(ccp(leftX, winSize.height * 0.5f - 20.0f));
 
 	CCSprite* robtopSpr = CCSprite::createWithSpriteFrameName("robtoplogo_small.png");
 	CCMenuItemSpriteExtra* robtopBtn = CCMenuItemSpriteExtra::create(robtopSpr, NULL, this, menu_selector(SupportLayer::onRobTop));
@@ -88,7 +49,7 @@ void SupportLayer::customSetup()
 
 	CCSprite* poweredBy = CCSprite::createWithSpriteFrameName("poweredBy_001.png");
 	m_internalLayer->addChild(poweredBy);
-	poweredBy->setPosition(ccp(leftX, developedBy->getPosition().y - 40.0f));
+	poweredBy->setPosition(ccp(leftX, developedBy->getPosition().y - 50.0f));
 
 	CCSprite* cocosSpr = CCSprite::createWithSpriteFrameName("cocos2DxLogo.png");
 	CCMenuItemSpriteExtra* cocosBtn = CCMenuItemSpriteExtra::create(cocosSpr, NULL, this, menu_selector(SupportLayer::onCocos2d));
@@ -98,41 +59,25 @@ void SupportLayer::customSetup()
 	m_internalLayer->addChild(logoMenu, 2);
 }
 
-void SupportLayer::onEmail(CCObject* sender)
+void SupportLayer::onEmail(CCObject*)
 {
 	if (!GameToolbox::doWeHaveInternet())
 		return;
 
+	std::string userID = PlatformToolbox::getUniqueUserID();
 	int platform = AppDelegate::get()->getIsIOS();
 	std::string body = CCString::createWithFormat("\n\nGame: %s\n\nUserID: %s\n\nPlatform: %i\n\nVersion: %i - %i",
-		"Geometry Dash", GM->getPlayerUDID().c_str(), platform, 10, 11)->getCString();
+		"Geometry Dash", userID.c_str(), platform, 4, 4)->getCString();
 
 	PlatformToolbox::sendMail("Geometry Dash Support", body.c_str(), "support@robtopgames.com");
 }
 
-void SupportLayer::onLowDetail(CCObject* sender)
-{
-	GM->setPerformanceMode(!GM->getPerformanceMode());
-
-	if (!GM->getShowedLowDetailDialog())
-	{
-		GM->setShowedLowDetailDialog(true);
-		FLAlertLayer::create(NULL, "Low Detail Mode", "Low detail mode disables a lot of visual effects to increase performance.", "OK", NULL, 300.0f)->show();
-	}
-}
-
-void SupportLayer::onRestore(CCObject* sender)
-{
-	if (GameToolbox::doWeHaveInternet())
-		GameLevelManager::sharedState()->restoreItems(); // 0x22d7f0
-}
-
-void SupportLayer::onRobTop(CCObject* sender)
+void SupportLayer::onRobTop(CCObject*)
 {
 	CCApplication::sharedApplication()->openURL("http://www.robtopgames.com");
 }
 
-void SupportLayer::onCocos2d(CCObject* sender)
+void SupportLayer::onCocos2d(CCObject*)
 {
 	CCApplication::sharedApplication()->openURL("http://www.cocos2d-x.org");
 }

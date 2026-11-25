@@ -11,6 +11,11 @@
 #include "EditLevelLayer.h"
 USING_NS_CC;
 
+MyLevelsLayer::~MyLevelsLayer()
+{
+	CCLog("My levels released!");
+}
+
 CCScene* MyLevelsLayer::scene()
 {
 	CCScene* scene = CCScene::create();
@@ -93,13 +98,13 @@ void MyLevelsLayer::keyBackClicked()
 	onBack(nullptr);
 }
 
-void MyLevelsLayer::onBack(CCObject* sender)
+void MyLevelsLayer::onBack(CCObject*)
 {
 	setKeypadEnabled(false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, CreatorLayer::scene()));
 }
 
-void MyLevelsLayer::onNew(CCObject* sender)
+void MyLevelsLayer::onNew(CCObject*)
 {
 	GameManager::sharedState()->setLastScene(LastGameScene::EditorLevels);
 	GJGameLevel* level = GameLevelManager::sharedState()->createNewLevel();

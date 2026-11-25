@@ -5,6 +5,8 @@
 #include "GameLevelManager.h"
 #include "GJSearchObject.h"
 #include "LevelBrowserLayer.h"
+#include "MyLevelsLayer.h"
+#include "SavedLevelsLayer.h"
 #include "LevelSearchLayer.h"
 #include "GameManager.h"
 #include "LeaderboardsLayer.h"
@@ -51,9 +53,6 @@ bool CreatorLayer::init()
 	CCMenuItemSpriteExtra* featuredBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_featuredBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onFeaturedLevels));
 	menu->addChild(featuredBtn);
 
-	CCMenuItemSpriteExtra* mapPacksBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_mapPacksBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onMapPacks));
-	menu->addChild(mapPacksBtn);
-
 	CCMenuItemSpriteExtra* searchBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_searchBtn_001.png"), nullptr, this, menu_selector(CreatorLayer::onOnlineLevels));
 	menu->addChild(searchBtn);
 
@@ -62,8 +61,7 @@ bool CreatorLayer::init()
 	savedBtn->setPosition(center + ccp(0.0f, 65.0f));
 	scoresBtn->setPosition(center + ccp(120.0f, 65.0f));
 	featuredBtn->setPosition(center + ccp(-120.0f, -65.0f));
-	mapPacksBtn->setPosition(center + ccp(0.0f, -65.0f));
-	searchBtn->setPosition(center + ccp(120.0f, -65.0f));
+	searchBtn->setPosition(center + ccp(0.0f, -65.0f));
 
 	CCSprite* sideArtBL = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
 	sideArtBL->setAnchorPoint(ccp(0.0f, 0.0f));
@@ -95,7 +93,6 @@ bool CreatorLayer::init()
 	addChild(backMenu, 1);
 	backMenu->setPosition(ccp(director->getScreenLeft() + 24.0f, director->getScreenTop() - 23.0f));
 
-	GameManager::sharedState()->setLastLevelID(0);
 	return true;
 }
 
@@ -104,50 +101,40 @@ void CreatorLayer::keyBackClicked()
 	onBack(nullptr);
 }
 
-void CreatorLayer::onBack(CCObject* sender)
+void CreatorLayer::onBack(CCObject*)
 {
 	setKeypadEnabled(false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene()));
 }
 
-void CreatorLayer::onMyLevels(CCObject* sender)
+void CreatorLayer::onMyLevels(CCObject*)
 {
 	setKeypadEnabled(false);
-	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MyLevelsLayer::scene()));
 }
 
-void CreatorLayer::onSavedLevels(CCObject* sender)
+void CreatorLayer::onSavedLevels(CCObject*)
 {
 	setKeypadEnabled(false);
-	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::SavedLevels));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, SavedLevelsLayer::scene()));
 }
 
-void CreatorLayer::onLeaderboards(CCObject* sender)
+void CreatorLayer::onLeaderboards(CCObject*)
 {
 	setKeypadEnabled(false);
 	CCScene* scene = LeaderboardsLayer::scene((LeaderboardState)GameLevelManager::sharedState()->getLastLeaderboard());
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
 }
 
-void CreatorLayer::onFeaturedLevels(CCObject* sender)
+void CreatorLayer::onFeaturedLevels(CCObject*)
 {
 	setKeypadEnabled(false);
-	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::Featured));
+	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::Featured, "", "-", "-", 0, false));
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
 	GameManager::sharedState()->setLastScene(LastGameScene::SearchScene);
 }
 
-void CreatorLayer::onMapPacks(CCObject* sender)
-{
-	setKeypadEnabled(false);
-	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MapPack));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
-	GameManager::sharedState()->setLastScene(LastGameScene::SearchScene);
-}
-
-void CreatorLayer::onOnlineLevels(CCObject* sender)
+void CreatorLayer::onOnlineLevels(CCObject*)
 {
 	setKeypadEnabled(false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelSearchLayer::scene()));

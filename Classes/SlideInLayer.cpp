@@ -42,8 +42,10 @@ bool SlideInLayer::init() {
 	bg->setAnchorPoint(ccp(0.5f, 0));
 	bg->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 240));
 	m_mainLayer->addChild(bg, -2);
+	// 1.3 binary: cocos2d-x 2.0.1 getOpenGLView()->getScreenScaleFactorW() / getOpenGLView()->getScreenScaleFactor()
 	bg->setScaleX(CCDirector::sharedDirector()->getScreenScaleFactorW());
 
+	// 1.3 binary: cocos2d-x 2.0.1 getOpenGLView()->getScreenScaleFactorMax() / getOpenGLView()->getScreenScaleFactor() != 1
 	if (CCDirector::sharedDirector()->getScreenScaleFactorMax() != 1.0f) {
 		float height = winSize.height - 320 + 4;
 
@@ -102,7 +104,7 @@ void SlideInLayer::enterLayer() {
 	this->showLayer(false);
 }
 
-void SlideInLayer::exitLayer(CCObject* sender) {
+void SlideInLayer::exitLayer(CCObject*) {
 	this->setKeypadEnabled(false);
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 

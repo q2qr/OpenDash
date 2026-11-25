@@ -78,7 +78,7 @@ bool LevelSelectLayer::init(int page)
 	CCLayer* groundLayer = CCLayer::create();
 	this->addChild(groundLayer, 0);
 
-	m_ground = CCSprite::create(GameManager::sharedState()->getGTexture(GameManager::sharedState()->getLoadedGIdx()));
+	m_ground = CCSprite::create("groundSquare_001.png");
 	ccTexParams texParams = { GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT };
 	m_ground->getTexture()->setTexParameters(&texParams);
 	groundLayer->addChild(m_ground, 2);
@@ -92,8 +92,6 @@ bool LevelSelectLayer::init(int page)
 	m_ground->setTextureRect(groundRect);
 
 	float refYPos = (winSize.height * 0.5f) - 110.0f;
-	if (refYPos > groundRect.size.height)
-		refYPos = groundRect.size.height;
 
 	m_ground->setPosition(ccp(0.0f, refYPos));
 
@@ -147,7 +145,7 @@ bool LevelSelectLayer::init(int page)
 		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
 		i++;
 		pages->addObject(LevelPage::create(level));
-    } while (i != 16);
+    } while (i != 11);
     
     // coming soon!
     CCLayer* csLayer = CCLayer::create();
@@ -166,8 +164,8 @@ bool LevelSelectLayer::init(int page)
 		this->scrollLayerMoved(CCPointZero);
 	}
 	else {
-		if (page == 15)
-			m_scrollLayer->instantMoveToPage(14);
+		if (page == 10)
+			m_scrollLayer->instantMoveToPage(9);
 		m_scrollLayer->instantMoveToPage(page);
 	}
 
@@ -203,15 +201,6 @@ bool LevelSelectLayer::init(int page)
     this->addChild(backMenu, 1);
 	backMenu->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenLeft() + 25.0f, CCDirector::sharedDirector()->getScreenTop() - 22.0f));
 
-    CCMenu* infoMenu = CCMenu::create();
-    this->addChild(infoMenu);
-    
-    CCSprite* infoBtnSprite = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
-    CCMenuItemSpriteExtra* infoBtn = CCMenuItemSpriteExtra::create(infoBtnSprite, NULL, this, menu_selector(LevelSelectLayer::onInfo));
-    infoBtn->setSizeMult(2.0f);
-    infoMenu->addChild(infoBtn);
-	infoMenu->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenRight() - 20.0f, CCDirector::sharedDirector()->getScreenTop() - 20.0f));
-
     return true;
 }
 
@@ -231,13 +220,6 @@ void LevelSelectLayer::onBack(CCObject* sender)
 void LevelSelectLayer::keyBackClicked()
 {
 	onBack(nullptr);
-}
-
-void LevelSelectLayer::onInfo(CCObject* sender)
-{
-	int pageNum = m_scrollLayer->getRelativePageForNum(m_scrollLayer->getCurrentScreen());
-	if (pageNum != m_scrollLayer->getTotalPages() + -1)
-		((LevelPage*)m_scrollLayer->getPage(pageNum))->onInfo(nullptr);
 }
 
 void LevelSelectLayer::onPrev(CCObject* sender)
@@ -296,12 +278,12 @@ void LevelSelectLayer::scrollLayerMoved(CCPoint pos)
 {
 	float pageFloat = -pos.x / m_windowWidth;
 	while (pageFloat < 0.0f)
-		pageFloat += 16.0f;
+		pageFloat += 11.0f;
 
 	int page = (int)floor(pageFloat);
-	int page1 = page % 16;
+	int page1 = page % 11;
 	int page2 = page1 + 1;
-	if (page2 == 16)
+	if (page2 == 11)
 		page2 = 0;
 
 	ccColor3B col = getColorValue(page1, page2, pageFloat - page);

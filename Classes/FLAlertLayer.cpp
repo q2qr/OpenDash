@@ -124,13 +124,13 @@ void FLAlertLayer::show() {
 	this->setVisible(true);
 }
 
-void FLAlertLayer::onBtn1(CCObject* sender) {
+void FLAlertLayer::onBtn1(CCObject*) {
 	if (m_pParent)
 		m_pParent->FLAlert_Clicked(this, false);
 	this->removeFromParentAndCleanup(true);
 }
 
-void FLAlertLayer::onBtn2(CCObject* sender) {
+void FLAlertLayer::onBtn2(CCObject*) {
 	if (m_pParent)
 		m_pParent->FLAlert_Clicked(this, true);
 	this->removeFromParentAndCleanup(true);

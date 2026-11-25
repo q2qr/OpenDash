@@ -26,7 +26,6 @@ bool GhostTrailEffect::init()
 	m_blendFunc.src = GL_ONE;
 	m_blendFunc.dst = GL_ONE_MINUS_SRC_ALPHA;
 	m_startAlpha = 255.0f;
-	m_scaleMod = 1.0f;
 	return true;
 }
 
@@ -54,11 +53,12 @@ void GhostTrailEffect::runWithTarget(CCSprite* target, float snapshotInterval, f
 	}
 }
 
-// @0x1924a0
+// 1.3 @0x13454c GhostTrailEffect::trailSnapshot()
 void GhostTrailEffect::trailSnapshot(float dt)
 {
 	CCSprite* posTarget = m_posTarget ? m_posTarget : m_target;
 
+	// 1.3 binary: cocos2d-x 2.0.1 CCSprite::create(CCTexture2D*)
 	CCSprite* ghost = CCSprite::createWithTexture(m_target->getTexture());
 	if (m_target->displayFrame())
 		ghost->setDisplayFrame(m_target->displayFrame());
@@ -68,7 +68,7 @@ void GhostTrailEffect::trailSnapshot(float dt)
 	ghost->setFlipY(posTarget->isFlipY());
 	ghost->setRotation(posTarget->getRotation());
 	ghost->setColor(m_ghostColor);
-	ghost->setScale(m_target->getScale() * m_scaleMod);
+	ghost->setScale(m_target->getScale());
 
 	CCNode* parent = m_pTarget ? m_pTarget : posTarget->getParent();
 	parent->addChild(ghost, posTarget->getZOrder() - 1);
@@ -80,10 +80,10 @@ void GhostTrailEffect::trailSnapshot(float dt)
 			CCCallFunc::create(ghost, callfunc_selector(CCNode::removeMeAndCleanup)),
 			nullptr));
 		if (m_targetScale != 1.0f)
-			ghost->runAction(CCScaleTo::create(m_fadeTime, ghost->getScale() * m_targetScale * m_scaleMod));
+			ghost->runAction(CCScaleTo::create(m_fadeTime, ghost->getScale() * m_targetScale));
 	} else {
 		ghost->setOpacity(0);
-		ghost->setScale(m_targetScale * m_scaleMod);
+		ghost->setScale(m_targetScale);
 		ghost->runAction(CCSequence::create(
 			CCFadeTo::create(m_fadeTime * 0.5f, (GLubyte)(int)m_startAlpha),
 			CCFadeTo::create(m_fadeTime * 0.5f, 0),
@@ -92,7 +92,7 @@ void GhostTrailEffect::trailSnapshot(float dt)
 		if (m_targetScale != 1.0f) {
 			ghost->runAction(CCSequence::create(
 				CCScaleTo::create(m_fadeTime * 0.5f, 1.0f),
-				CCScaleTo::create(m_fadeTime * 0.5f, m_targetScale * m_scaleMod),
+				CCScaleTo::create(m_fadeTime * 0.5f, m_targetScale),
 				nullptr));
 		}
 	}

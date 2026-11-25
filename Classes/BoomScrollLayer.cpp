@@ -239,7 +239,7 @@ void BoomScrollLayer::cancelAndStoleTouch(cocos2d::CCTouch* pTouch, cocos2d::CCE
 	claimTouch(pTouch);
 }
 
-void BoomScrollLayer::updateDots(float dt)
+void BoomScrollLayer::updateDots(float)
 {
 	if (!m_dotsArray)
 		return;
@@ -305,18 +305,18 @@ void BoomScrollLayer::moveToPage(int page)
 	m_targetPos = positionForPageWithNumber(page);
 	m_internalLayer->stopActionByTag(2);
 
-	float speed;
+	float duration;
 	if (m_touchSpeed > m_touchSpeedFast)
-		speed = 0.4f;
+		duration = 0.48f;
 	else if (m_touchSpeed > m_touchSpeedMid)
-		speed = 0.6f;
+		duration = 0.72f;
 	else
-		speed = 0.8f;
+		duration = 0.96f;
 
 	m_touchSpeed = 0.0f;
 
 	CCSequence* sequence = CCSequence::create(
-		CCEaseElasticOut::create(CCMoveTo::create(speed * 1.2f, m_targetPos), 0.5f),
+		CCEaseElasticOut::create(CCMoveTo::create(duration, m_targetPos), 0.5f),
 		CCCallFunc::create(this, callfunc_selector(BoomScrollLayer::moveToPageEnded)),
 		nullptr);
 	m_internalLayer->runAction(sequence);

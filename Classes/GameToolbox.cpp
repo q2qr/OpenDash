@@ -1,5 +1,6 @@
 #include "GameToolbox.h"
 #include "PlatformToolbox.h"
+#include "FLAlertLayer.h"
 USING_NS_CC;
 
 bool GameToolbox::isIOS(){
@@ -11,7 +12,12 @@ bool GameToolbox::isIOS(){
 }
 
 bool GameToolbox::doWeHaveInternet(){
-    return true;
+    bool available = PlatformToolbox::isNetworkAvailable();
+    if (!available) {
+        std::string caption = "No Internet Connection.";
+        FLAlertLayer::create(nullptr, "Error", caption.c_str(), "OK", nullptr)->show();
+    }
+    return available;
 }
 
 // --- decompiled from GD 1.71 (x86 libcocos2dcpp.so) ---
@@ -110,17 +116,31 @@ void GameToolbox::postClipVisit(){
 }
 
 void GameToolbox::openRateURL(std::string a, std::string b){
-    // The Android binary only builds this string and discards it (no open-URL call follows).
     std::string url = CCString::createWithFormat("http://www.robtopgames.com/download/%s%s", a.c_str(), b.c_str())->getCString();
+    CCApplication::sharedApplication()->openURL(url.c_str());
 }
 
 std::string GameToolbox::getResponse(extension::CCHttpResponse* response){
-    if (!response || !response->isSucceed())
+    if (!response)
         return "-1";
+    char const* tag = response->getHttpRequest()->getTag();
+    if (tag[0] != 0)
+        CCLog("%s completed", tag);
+    int statusCode = response->getResponseCode();
+    char statusString[64] = {0};
+    sprintf(statusString, "HTTP Status Code: %d, tag = %s", statusCode, tag);
+    CCLog("response code: %d", statusCode);
+    if (!response->isSucceed()) {
+        CCLog("response failed");
+        CCLog("error buffer: %s", response->getErrorBuffer());
+        return "-1";
+    }
     std::vector<char>* data = response->getResponseData();
     std::string str(data->begin(), data->end());
-    if (str.empty() || str == "-1")
+    if (str.empty() || str == "-1") {
+        CCLog("%s", str.c_str());
         return "-1";
+    }
     return str;
 }
 

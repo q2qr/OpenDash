@@ -7,11 +7,10 @@
 #include "GameStatsManager.h"
 #include "GameToolbox.h"
 #include "LoadingCircle.h"
-#include "LevelFeatureLayer.h"
 #include "InfoLayer.h"
 #include "LikeItemLayer.h"
 #include "RateLevelLayer.h"
-#include "RateStarsLayer.h"
+#include "LevelConfigLayer.h"
 #include "EditLevelLayer.h"
 #include "SimpleAudioEngine.h"
 using namespace CocosDenshion;
@@ -20,31 +19,25 @@ USING_NS_CC;
 // inlined into create in the binary
 LevelInfoLayer::LevelInfoLayer()
 {
-	m_isBusy = false;
 	m_playMenu = nullptr;
 	m_level = nullptr;
 	m_rateBtn = nullptr;
 	m_likeBtn = nullptr;
-	m_starRateBtn = nullptr;
-	unk_0x140 = nullptr;
 	m_lengthLabel = nullptr;
 	m_downloadsLabel = nullptr;
 	m_likesLabel = nullptr;
-	unk_0x150 = nullptr;
 	m_likesIcon = nullptr;
 	m_levelType = 0;
-	m_isUpdating = false;
 	m_loadingCircle = nullptr;
 	m_difficultySprite = nullptr;
 	m_starsIcon = nullptr;
 	m_starsLabel = nullptr;
-	m_featuredSprite = nullptr;
 }
 
 LevelInfoLayer::~LevelInfoLayer()
 {
+	// 1.3 binary releases only m_level here (the retained loading circle is not released)
 	CC_SAFE_RELEASE(m_level);
-	CC_SAFE_RELEASE(m_loadingCircle);
 
 	GameLevelManager* glm = GameLevelManager::sharedState();
 	if (glm->getDlDelegate() && glm->getDlDelegate() == this)
@@ -84,9 +77,7 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 
 	m_level = level;
 	m_level->retain();
-	m_level->setIsHidden(false);
 	m_levelType = (int)level->getLevelType();
-	GameManager::sharedState()->setLastLevelID(m_level->getLevelID());
 
 	m_loadingCircle = LoadingCircle::create();
 	m_loadingCircle->setTargetScene(this);
@@ -141,22 +132,10 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 
 	if (m_level->getLevelType() == GJLevelType::SearchResult)
 	{
-		downloadLevel();
-	}
-	else if (m_level->getLevelString() == "" && GameLevelManager::sharedState()->getLastSearchType() != SearchType::SavedLevels)
-	{
-		downloadLevel();
-	}
-	else if (m_level->getLevelString().compare("") == 0)
-	{
-		m_isUpdating = true;
 		m_playMenu->setVisible(false);
 		m_loadingCircle->setVisible(true);
-		GameLevelManager::sharedState()->setUpdateDelegate(this);
-		int version = m_level->getLevelVersion();
-		m_level->setLevelVersion(-1);
-		GameLevelManager::sharedState()->updateLevel(m_level);
-		level->setLevelVersion(version);
+		GameLevelManager::sharedState()->downloadLevel(m_level->getLevelID());
+		GameLevelManager::sharedState()->setDlDelegate(this);
 	}
 
 	setupLevelInfo();
@@ -188,34 +167,7 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	m_likeBtn->setPosition(lastPos + ccp(0, -50));
 	lastPos = m_likeBtn->getPosition();
 
-	m_starRateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_starBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onRateStars));
-	sideMenu->addChild(m_starRateBtn);
-	m_starRateBtn->setPosition(lastPos + ccp(0, -50));
-	lastPos = m_starRateBtn->getPosition();
-
 	updateSideButtons();
-
-	lastPos = sideMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, winSize.height * 0.5f + 50.0f + 25.0f));
-	if (GameManager::sharedState()->getPlayerUserID() == m_level->getUserID())
-	{
-		CCMenuItemSpriteExtra* ownerDeleteBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_deleteServerBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::confirmOwnerDelete));
-		sideMenu->addChild(ownerDeleteBtn);
-		ownerDeleteBtn->setPosition(lastPos + ccp(0, -50));
-		lastPos = ownerDeleteBtn->getPosition();
-
-		CCMenuItemSpriteExtra* cloneBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_duplicateBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::confirmClone));
-		sideMenu->addChild(cloneBtn);
-		cloneBtn->setPosition(lastPos + ccp(0, -50));
-		lastPos = cloneBtn->getPosition();
-	}
-	else if (level->getPassword() != 0)
-	{
-		const char* frame = level->getPassword() == 1 ? "GJ_duplicateBtn_001.png" : "GJ_duplicateLockedBtn_001.png";
-		CCMenuItemSpriteExtra* cloneBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName(frame), nullptr, this, menu_selector(LevelInfoLayer::tryCloneLevel));
-		sideMenu->addChild(cloneBtn);
-		cloneBtn->setPosition(lastPos + ccp(0, -50));
-		lastPos = cloneBtn->getPosition();
-	}
 
 	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onBack));
 	backBtn->setSizeMult(2.0f);
@@ -230,13 +182,6 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 		if (m_level->getStars() > 0)
 			GameStatsManager::sharedState()->completedStarLevel(m_level);
 	}
-
-	CCMenu* infoMenu = CCMenu::create();
-	addChild(infoMenu, 2);
-	CCMenuItemSpriteExtra* levelInfoBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onLevelInfo));
-	levelInfoBtn->setSizeMult(2.0f);
-	infoMenu->addChild(levelInfoBtn);
-	infoMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, CCDirector::sharedDirector()->getScreenBottom() + 30.0f));
 
 	return true;
 }
@@ -307,10 +252,6 @@ void LevelInfoLayer::setupLevelInfo()
 	m_difficultySprite->setPosition(ccp(winSize.width * 0.5f - 120.0f, winSize.height * 0.5f + 35.0f));
 	addChild(m_difficultySprite, 2);
 
-	m_featuredSprite = CCSprite::createWithSpriteFrameName("GJ_featuredCoin_001.png");
-	addChild(m_featuredSprite, 1);
-	m_featuredSprite->setPosition(m_difficultySprite->getPosition());
-
 	m_starsIcon = CCSprite::createWithSpriteFrameName("star_small01_001.png");
 	addChild(m_starsIcon);
 	m_starsIcon->setPosition(m_difficultySprite->getPosition() + ccp(8, -30));
@@ -338,8 +279,6 @@ void LevelInfoLayer::updateLabelValues()
 	if (m_level->getDemon())
 		difficulty = 6;
 	const char* diffFrame = CCString::createWithFormat("difficulty_%02d_btn_001.png", difficulty)->getCString();
-	if (m_level->getAutoLevel())
-		diffFrame = "difficulty_auto_btn_001.png";
 	m_difficultySprite->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(diffFrame));
 
 	m_starsLabel->setString(CCString::createWithFormat("%i", m_level->getStars())->getCString());
@@ -356,8 +295,6 @@ void LevelInfoLayer::updateLabelValues()
 		m_starsLabel->setVisible(false);
 		m_starsIcon->setVisible(false);
 	}
-
-	m_featuredSprite->setVisible(m_level->getFeatured() > 0);
 }
 
 void LevelInfoLayer::setupProgressBars()
@@ -434,11 +371,6 @@ void LevelInfoLayer::updateSideButtons()
 		m_rateBtn->setEnabled(false);
 		static_cast<CCSprite*>(m_rateBtn->getNormalImage())->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_rateDiffBtn2_001.png"));
 	}
-	if (GameLevelManager::sharedState()->hasRatedLevelStars(levelID))
-	{
-		m_starRateBtn->setEnabled(false);
-		static_cast<CCSprite*>(m_starRateBtn->getNormalImage())->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_starBtn2_001.png"));
-	}
 }
 
 void LevelInfoLayer::incrementLikes()
@@ -469,24 +401,6 @@ void LevelInfoLayer::rateLevelClosed()
 	updateSideButtons();
 }
 
-bool LevelInfoLayer::shouldDownloadLevel()
-{
-	if (m_level->getLevelType() == GJLevelType::SearchResult)
-		return true;
-	if (m_level->getLevelString() == "")
-		return true;
-	return !m_level->levelIsValid();
-}
-
-void LevelInfoLayer::downloadLevel()
-{
-	m_playMenu->setVisible(false);
-	m_loadingCircle->setVisible(true);
-	GameLevelManager::sharedState()->saveLevel(m_level);
-	GameLevelManager::sharedState()->downloadLevel(m_level->getLevelID());
-	GameLevelManager::sharedState()->setDlDelegate(this);
-}
-
 void LevelInfoLayer::levelDownloadFinished(GJGameLevel* level)
 {
 	if (m_level && m_level->getLevelID() != level->getLevelID())
@@ -503,6 +417,7 @@ void LevelInfoLayer::levelDownloadFinished(GJGameLevel* level)
 
 void LevelInfoLayer::levelDownloadFailed(int levelID)
 {
+	CCLog("Download failed!");
 	m_loadingCircle->setVisible(false);
 	FLAlertLayer* alert = FLAlertLayer::create(nullptr, "Error", "Level download failed, please try again later.", "OK", nullptr, 300.0f);
 	alert->setTargetScene(AppDelegate::get()->getScenePointer());
@@ -534,68 +449,26 @@ void LevelInfoLayer::levelUpdateFinished(GJGameLevel* level, UpdateResponse resp
 	if (m_level && m_level->getLevelID() != level->getLevelID())
 		return;
 
-	if (!m_isUpdating)
-		showUpdateAlert(response);
+	showUpdateAlert(response);
 	levelDownloadFinished(level);
-	m_isUpdating = false;
+	updateLabelValues();
 }
 
 void LevelInfoLayer::levelUpdateFailed(int levelID)
 {
+	CCLog("Update failed!");
 	FLAlertLayer::create(nullptr, "Error", "Level update failed, please try again later.", "OK", nullptr, 300.0f)->show();
 }
 
-void LevelInfoLayer::levelDeleteFinished(int levelID)
+void LevelInfoLayer::onPlay(CCObject*)
 {
-	if (levelID != m_level->getLevelID())
-		return;
-	FLAlertLayer::create(nullptr, "Level Deleted", "The level has been removed from the server.", "OK", nullptr, 300.0f)->show();
-	m_loadingCircle->setVisible(false);
-}
-
-void LevelInfoLayer::levelDeleteFailed(int levelID)
-{
-	if (levelID != m_level->getLevelID())
-		return;
-	FLAlertLayer::create(nullptr, "Error", "Level delete failed, please try again later.", "OK", nullptr, 300.0f)->show();
-	m_loadingCircle->setVisible(false);
-}
-
-void LevelInfoLayer::onPlay(CCObject* sender)
-{
-	if (shouldDownloadLevel())
-	{
-		downloadLevel();
-		return;
-	}
-	if (m_isBusy)
-		return;
-
-	setKeypadEnabled(false);
-	m_isBusy = true;
 	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
 	GameSoundManager::sharedManager()->playEffect("playSound_01.ogg", 1.0f, 0.0f, 0.3f);
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
 }
 
-void LevelInfoLayer::onPlayReplay(CCObject* sender)
-{
-	if (shouldDownloadLevel())
-	{
-		downloadLevel();
-		return;
-	}
-
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
-	GameSoundManager::sharedManager()->playEffect("playSound_01.ogg", 1.0f, 0.0f, 0.3f);
-	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
-	GameManager::sharedState()->getPlayLayer()->setPlaybackMode(true);
-	GameManager::sharedState()->getPlayLayer()->setupReplay(m_level->getRecordString());
-}
-
-void LevelInfoLayer::onBack(CCObject* sender)
+void LevelInfoLayer::onBack(CCObject*)
 {
 	setKeypadEnabled(false);
 	GameManager* gm = GameManager::sharedState();
@@ -606,204 +479,75 @@ void LevelInfoLayer::onBack(CCObject* sender)
 
 void LevelInfoLayer::keyBackClicked()
 {
-	onBack(nullptr);
+	onBack();
 }
 
-void LevelInfoLayer::onUpdate(CCObject* sender)
+void LevelInfoLayer::onUpdate(CCObject*)
 {
-	if (shouldDownloadLevel())
-	{
-		downloadLevel();
-	}
-	else if (GameLevelManager::sharedState()->isUpdateValid(m_level->getLevelID()))
-	{
-		showUpdateAlert(UpdateResponse::UpToDate);
-	}
-	else
+	if (!GameLevelManager::sharedState()->isUpdateValid(m_level->getLevelID()))
 	{
 		GameLevelManager::sharedState()->setUpdateDelegate(this);
 		GameLevelManager::sharedState()->updateLevel(m_level);
 	}
+	else
+	{
+		CCLog("Update is still valid...");
+		showUpdateAlert(UpdateResponse::UpToDate);
+	}
 }
 
-void LevelInfoLayer::onInfo(CCObject* sender)
+void LevelInfoLayer::onInfo(CCObject*)
 {
 	InfoLayer::create(m_level)->show();
 }
 
-void LevelInfoLayer::onLevelInfo(CCObject* sender)
+void LevelInfoLayer::onLike(CCObject*)
 {
-	const char* text = CCString::createWithFormat("<cy>%s</c>\n<cg>Total Attempts</c>: %i\n<cl>Total Jumps</c>: %i\n<cp>Normal</c>: %i%%\n<co>Practice</c>: %i%%",
-		m_level->getLevelName().c_str(), m_level->getAttempts(), m_level->getJumps(), m_level->getNormalPercent(), m_level->getPracticePercent())->getCString();
-	FLAlertLayer::create(nullptr, "Level Stats", text, "OK", nullptr, 300.0f)->show();
-}
-
-void LevelInfoLayer::onLike(CCObject* sender)
-{
-	LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Level, m_level->getLevelID()); // 0x1ef1c1
-	layer->setDelegate(this); // 0x1ef1d1
+	LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Level, m_level->getLevelID());
+	layer->setDelegate(this);
 	layer->show();
 }
 
-void LevelInfoLayer::onRate(CCObject* sender)
+void LevelInfoLayer::onRate(CCObject*)
 {
-	if (GameManager::sharedState()->getShowedRateDiffDialog())
-	{
-		RateLevelLayer* layer = RateLevelLayer::create(m_level->getLevelID()); // 0x1ef7bd
-		layer->setDelegate(this); // 0x1ef7cd
-		layer->show();
-	}
-	else
-	{
-		GameManager::sharedState()->setShowedRateDiffDialog(true);
-		FLAlertLayer* alert = FLAlertLayer::create(this, "Rate Difficulty",
-			"Please <cg>rate</c> the <cl>difficulty</c> as fairly as possible. \n<cy>(Demon and Auto levels are manually verified before accepted)</c>",
-			"OK", nullptr, 300.0f);
-		alert->setTag(7);
-		alert->show();
-	}
+	RateLevelLayer* layer = RateLevelLayer::create(m_level->getLevelID());
+	layer->setDelegate(this);
+	layer->show();
 }
 
-void LevelInfoLayer::onRateStars(CCObject* sender)
+// not referenced by any button in the 1.3 binary
+void LevelInfoLayer::onStars(CCObject*)
 {
-	if (GameManager::sharedState()->getShowedRateStarDialog())
-	{
-		RateStarsLayer* layer = RateStarsLayer::create(m_level->getLevelID()); // 0x1ef6bd
-		layer->setDelegate(this); // 0x1ef6cd
-		layer->show();
-	}
-	else
-	{
-		GameManager::sharedState()->setShowedRateStarDialog(true);
-		FLAlertLayer* alert = FLAlertLayer::create(this, "Star rating guide",
-			"Auto: 1 Star\n<cl>Easy</c>: 1-2 Stars\n<cg>Normal</c>: 2-3 Stars\n<cy>Hard</c>: 3-5 Stars\n<co>Harder</c>: 5-7 Stars\n<cr>Insane</c>: 7-9 Stars\n<cp>Demon</c>: 10 Stars\n<cy>(All star values are manually verified before accepted)</c>",
-			"OK", nullptr, 300.0f);
-		alert->setTag(8);
-		alert->show();
-	}
+	LevelConfigLayer::create(m_level->getLevelID())->show();
 }
 
-void LevelInfoLayer::onFeatured(CCObject* sender)
+void LevelInfoLayer::confirmDelete(CCObject*)
 {
-	LevelFeatureLayer::create(m_level->getLevelID())->show();
+	FLAlertLayer::create(this, "Delete Level", "Are you sure you want to <cr>delete</c> this level?", "NO", "YES", 300.0f)->show();
 }
 
-void LevelInfoLayer::tryCloneLevel(CCObject* sender)
+// not referenced by any button in the 1.3 binary
+void LevelInfoLayer::onClone(CCObject*)
 {
-	if (m_level->getPassword() == 1)
-	{
-		confirmClone(nullptr);
-	}
-	else if (m_level->getFailedPasswordAttempts() > 4)
-	{
-		FLAlertLayer::create(nullptr, "Error", "Too many failed attempts!", "OK", nullptr, 300.0f)->show();
-	}
-	else
-	{
-		NumberInputLayer* layer = NumberInputLayer::create(); // 0x1ef8bf
-		layer->setDelegate(this);
-		layer->show();
-	}
-}
-
-void LevelInfoLayer::numberInputClosed(NumberInputLayer* layer)
-{
-	std::string number = layer->getNumberString();
-	int password = atoi(CCString::createWithFormat("1%s", number.c_str())->getCString());
-	if (password == m_level->getPassword())
-	{
-		confirmClone(nullptr);
-	}
-	else
-	{
-		FLAlertLayer::create(nullptr, "Error", "Incorrect password!", "OK", nullptr, 300.0f)->show();
-		m_level->setFailedPasswordAttempts(m_level->getFailedPasswordAttempts() + 1);
-	}
-}
-
-void LevelInfoLayer::confirmClone(CCObject* sender)
-{
-	const char* text = "Create a <cl>copy</c> of this <cg>level</c>?";
-	if (m_level->getUserID() == GameManager::sharedState()->getPlayerUserID())
-		text = "Create a <cl>copy</c> of this <cg>level</c>?\n<cy>(Creator enabled)</c>";
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Clone Level", text, "NO", "YES", 300.0f);
-	alert->setTag(6);
-	alert->show();
-}
-
-void LevelInfoLayer::confirmDelete(CCObject* sender)
-{
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Delete Level", "Are you sure you want to <cr>delete</c> this level?", "NO", "YES", 300.0f);
-	alert->setTag(4);
-	alert->show();
-}
-
-void LevelInfoLayer::confirmOwnerDelete(CCObject* sender)
-{
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Remove Server Level",
-		"Do you want to <cr>delete</c> this <cg>level</c> from the <cl>server</c>? <cy>(Your map will no longer be available online)</c>",
-		"NO", "YES", 300.0f);
-	alert->setTag(5);
-	alert->show();
-}
-
-void LevelInfoLayer::onClone(CCObject* sender)
-{
-	if (shouldDownloadLevel() || m_isBusy)
-		return;
-
-	setKeypadEnabled(false);
-	m_isBusy = true;
 	GameManager::sharedState()->setLastScene(LastGameScene::EditorLevels);
 
 	GJGameLevel* newLevel = GameLevelManager::sharedState()->createNewLevel();
 	newLevel->setLevelString(m_level->getLevelString());
-
-	std::string levelName = m_level->getLevelName();
-	const char* name = levelName.c_str();
-	if (strlen(name) <= 18)
-		name = CCString::createWithFormat("%s 2", m_level->getLevelName().c_str())->getCString();
-	newLevel->setLevelName(name);
+	newLevel->setLevelName(m_level->getLevelName());
 	newLevel->setAudioTrack(m_level->getAudioTrack());
 
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, EditLevelLayer::scene(newLevel)));
 }
 
-void LevelInfoLayer::onDelete(CCObject* sender)
+void LevelInfoLayer::onDelete(CCObject*)
 {
 	m_playMenu->setEnabled(false);
 	GameLevelManager::sharedState()->deleteLevel(m_level);
-	onBack(nullptr);
-}
-
-void LevelInfoLayer::onOwnerDelete(CCObject* sender)
-{
-	GameLevelManager::sharedState()->setLvlDelDelegate(this);
-	GameLevelManager::sharedState()->deleteServerLevel(m_level->getLevelID());
-	m_loadingCircle->setVisible(true);
+	onBack();
 }
 
 void LevelInfoLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 {
-	switch (layer->getTag())
-	{
-	case 4:
-		if (button2Clicked)
-			onDelete(nullptr);
-		break;
-	case 5:
-		if (button2Clicked)
-			onOwnerDelete(nullptr);
-		break;
-	case 6:
-		if (button2Clicked)
-			onClone(nullptr);
-		break;
-	case 7:
-		onRate(nullptr);
-		break;
-	case 8:
-		onRateStars(nullptr);
-		break;
-	}
+	if (button2Clicked)
+		onDelete();
 }

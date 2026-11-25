@@ -129,6 +129,7 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\LevelConfigLayer.cpp" />
     <ClCompile Include="..\Classes\FileSaveManager.cpp" />
     <ClCompile Include="..\Classes\FileOperation.cpp" />
     <ClCompile Include="..\Classes\JniToCpp.cpp" />
@@ -144,10 +145,8 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\CCAnimatedSprite.cpp" />
     <ClCompile Include="..\Classes\CCAnimateFrameCache.cpp" />
     <ClCompile Include="..\Classes\ShareCommentLayer.cpp" />
-    <ClCompile Include="..\Classes\RateStarsLayer.cpp" />
     <ClCompile Include="..\Classes\RateLevelLayer.cpp" />
     <ClCompile Include="..\Classes\LikeItemLayer.cpp" />
-    <ClCompile Include="..\Classes\SelectArtLayer.cpp" />
     <ClCompile Include="..\Classes\LevelSettingsLayer.cpp" />
     <ClCompile Include="..\Classes\ColorSelectPopup.cpp" />
     <ClCompile Include="..\Classes\ColorPickerPopup.cpp" />
@@ -157,11 +156,7 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\CreateMenuItem.cpp" />
     <ClCompile Include="..\Classes\ButtonPage.cpp" />
     <ClCompile Include="..\Classes\UploadPopup.cpp" />
-    <ClCompile Include="..\Classes\ShareLevelSettingsLayer.cpp" />
     <ClCompile Include="..\Classes\ShareLevelLayer.cpp" />
-    <ClCompile Include="..\Classes\SetIDLayer.cpp" />
-    <ClCompile Include="..\Classes\NumberInputLayer.cpp" />
-    <ClCompile Include="..\Classes\MapPackCell.cpp" />
     <ClCompile Include="..\Classes\LeaderboardsLayer.cpp" />
     <ClCompile Include="..\Classes\InfoLayer.cpp" />
     <ClCompile Include="..\Classes\GJUserScore.cpp" />
@@ -171,7 +166,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\DrawGridLayer.cpp" />
     <ClCompile Include="..\Classes\CommentCell.cpp" />
     <ClCompile Include="..\Classes\RingObject.cpp" />
-    <ClCompile Include="..\Classes\SpeedObject.cpp" />
     <ClCompile Include="..\Classes\GhostTrailEffect.cpp" />
     <ClCompile Include="..\Classes\GameEffectsManager.cpp" />
     <ClCompile Include="..\Classes\CCSpritePart.cpp" />
@@ -185,14 +179,11 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\SongCell.cpp" />
     <ClCompile Include="..\Classes\SlideInLayer.cpp" />
     <ClCompile Include="..\Classes\SearchButton.cpp" />
-    <ClCompile Include="..\Classes\MoreSearchLayer.cpp" />
     <ClCompile Include="..\Classes\MoreGamesLayer.cpp" />
     <ClCompile Include="..\Classes\LoadingCircle.cpp" />
     <ClCompile Include="..\Classes\ListCell.cpp" />
     <ClCompile Include="..\Classes\LevelSearchLayer.cpp" />
-    <ClCompile Include="..\Classes\LevelFeatureLayer.cpp" />
     <ClCompile Include="..\Classes\GameCell.cpp" />
-    <ClCompile Include="..\Classes\GJMapPack.cpp" />
     <ClCompile Include="..\Classes\EditLevelLayer.cpp" />
     <ClCompile Include="..\Classes\CustomListView.cpp" />
     <ClCompile Include="..\Classes\CCTableViewCell.cpp" />
@@ -217,7 +208,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\BoomScrollLayer.cpp" />
     <ClCompile Include="..\Classes\ButtonSprite.cpp" />
     <ClCompile Include="..\Classes\CheckpointObject.cpp" />
-    <ClCompile Include="..\Classes\ColorAction.cpp" />
     <ClCompile Include="..\Classes\ColoredSection.cpp" />
     <ClCompile Include="..\Classes\CreatorLayer.cpp" />
     <ClCompile Include="..\Classes\EditorUI.cpp" />
@@ -231,7 +221,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\GameSoundManager.cpp" />
     <ClCompile Include="..\Classes\GameStatsManager.cpp" />
     <ClCompile Include="..\Classes\GameToolbox.cpp" />
-    <ClCompile Include="..\Classes\GaragePage.cpp" />
     <ClCompile Include="..\Classes\GJComment.cpp" />
     <ClCompile Include="..\Classes\GJDropDownLayer.cpp" />
     <ClCompile Include="..\Classes\GJGameLevel.cpp" />
@@ -266,10 +255,8 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\RT_COCOS\CCBlockLayer.cpp" />
     <ClCompile Include="..\Classes\RT_COCOS\CCMenuItemSpriteExtra.cpp" />
     <ClCompile Include="..\Classes\RT_COCOS\CCMenuItemToggler.cpp" />
-    <ClCompile Include="..\Classes\RT_COCOS\CCSpritePlus.cpp" />
     <ClCompile Include="..\Classes\RT_COCOS\CCTextInputNode.cpp" />
     <ClCompile Include="..\Classes\SavedLevelsLayer.cpp" />
-    <ClCompile Include="..\Classes\SimplePlayer.cpp" />
     <ClCompile Include="..\Classes\Slider.cpp" />
     <ClCompile Include="..\Classes\SongInfoLayer.cpp" />
     <ClCompile Include="..\Classes\SongObject.cpp" />
@@ -282,6 +269,8 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\MainLevelStrings.h" />
+    <ClInclude Include="..\Classes\LevelConfigLayer.h" />
     <ClInclude Include="..\Classes\FileSaveManager.h" />
     <ClInclude Include="..\Classes\FileOperation.h" />
     <ClInclude Include="..\Classes\StoreToolbox.h" />
@@ -299,7 +288,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\AnimatedSpriteDelegate.h" />
     <ClInclude Include="..\Classes\ShareCommentLayer.h" />
     <ClInclude Include="..\Classes\ServerConfig.h" />
-    <ClInclude Include="..\Classes\RateStarsLayer.h" />
     <ClInclude Include="..\Classes\RateLevelLayer.h" />
     <ClInclude Include="..\Classes\RateLevelDelegate.h" />
     <ClInclude Include="..\Classes\LikeItemLayer.h" />
@@ -308,11 +296,7 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\CreateMenuItem.h" />
     <ClInclude Include="..\Classes\ButtonPage.h" />
     <ClInclude Include="..\Classes\UploadPopup.h" />
-    <ClInclude Include="..\Classes\ShareLevelSettingsLayer.h" />
     <ClInclude Include="..\Classes\ShareLevelLayer.h" />
-    <ClInclude Include="..\Classes\SetIDLayer.h" />
-    <ClInclude Include="..\Classes\NumberInputLayer.h" />
-    <ClInclude Include="..\Classes\MapPackCell.h" />
     <ClInclude Include="..\Classes\LikeItemDelegate.h" />
     <ClInclude Include="..\Classes\LevelCommentDelegate.h" />
     <ClInclude Include="..\Classes\LeaderboardsLayer.h" />
@@ -324,14 +308,12 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\CommentUploadDelegate.h" />
     <ClInclude Include="..\Classes\CommentCell.h" />
     <ClInclude Include="..\Classes\UndoObject.h" />
-    <ClInclude Include="..\Classes\SelectArtLayer.h" />
     <ClInclude Include="..\Classes\RingObject.h" />
     <ClInclude Include="..\Classes\LevelSettingsLayer.h" />
     <ClInclude Include="..\Classes\EditorPauseLayer.h" />
     <ClInclude Include="..\Classes\DrawGridLayer.h" />
     <ClInclude Include="..\Classes\ColorSelectPopup.h" />
     <ClInclude Include="..\Classes\ColorPickerPopup.h" />
-    <ClInclude Include="..\Classes\SpeedObject.h" />
     <ClInclude Include="..\Classes\GhostTrailEffect.h" />
     <ClInclude Include="..\Classes\GameEffectsManager.h" />
     <ClInclude Include="..\Classes\CCSpritePart.h" />
@@ -345,7 +327,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\SongCell.h" />
     <ClInclude Include="..\Classes\SlideInLayer.h" />
     <ClInclude Include="..\Classes\SearchButton.h" />
-    <ClInclude Include="..\Classes\MoreSearchLayer.h" />
     <ClInclude Include="..\Classes\MoreGamesLayer.h" />
     <ClInclude Include="..\Classes\LoadingCircle.h" />
     <ClInclude Include="..\Classes\ListCell.h" />
@@ -353,11 +334,8 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\LevelUpdateDelegate.h" />
     <ClInclude Include="..\Classes\LevelSearchLayer.h" />
     <ClInclude Include="..\Classes\LevelManagerDelegate.h" />
-    <ClInclude Include="..\Classes\LevelFeatureLayer.h" />
     <ClInclude Include="..\Classes\LevelDownloadDelegate.h" />
-    <ClInclude Include="..\Classes\LevelDeleteDelegate.h" />
     <ClInclude Include="..\Classes\GameCell.h" />
-    <ClInclude Include="..\Classes\GJMapPack.h" />
     <ClInclude Include="..\Classes\EditLevelLayer.h" />
     <ClInclude Include="..\Classes\CustomListView.h" />
     <ClInclude Include="..\Classes\CCTableViewCell.h" />
@@ -383,7 +361,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\BoomScrollLayer.h" />
     <ClInclude Include="..\Classes\ButtonSprite.h" />
     <ClInclude Include="..\Classes\CheckpointObject.h" />
-    <ClInclude Include="..\Classes\ColorAction.h" />
     <ClInclude Include="..\Classes\ColoredSection.h" />
     <ClInclude Include="..\Classes\CreatorLayer.h" />
     <ClInclude Include="..\Classes\EditorUI.h" />
@@ -397,7 +374,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\GameSoundManager.h" />
     <ClInclude Include="..\Classes\GameStatsManager.h" />
     <ClInclude Include="..\Classes\GameToolbox.h" />
-    <ClInclude Include="..\Classes\GaragePage.h" />
     <ClInclude Include="..\Classes\GJComment.h" />
     <ClInclude Include="..\Classes\GJDropDownLayer.h" />
     <ClInclude Include="..\Classes\GJGameLevel.h" />
@@ -432,10 +408,8 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\RT_COCOS\CCBlockLayer.h" />
     <ClInclude Include="..\Classes\RT_COCOS\CCMenuItemSpriteExtra.h" />
     <ClInclude Include="..\Classes\RT_COCOS\CCMenuItemToggler.h" />
-    <ClInclude Include="..\Classes\RT_COCOS\CCSpritePlus.h" />
     <ClInclude Include="..\Classes\RT_COCOS\CCTextInputNode.h" />
     <ClInclude Include="..\Classes\SavedLevelsLayer.h" />
-    <ClInclude Include="..\Classes\SimplePlayer.h" />
     <ClInclude Include="..\Classes\Slider.h" />
     <ClInclude Include="..\Classes\SongInfoLayer.h" />
     <ClInclude Include="..\Classes\SongObject.h" />

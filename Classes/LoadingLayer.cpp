@@ -8,7 +8,10 @@
 #include "TextArea.h"
 #include "PlatformToolbox.h"
 #include "LocalLevelManager.h"
-#include "AchievementManager.h"
+#include "GameStoreManager.h"
+#include "MoreGamesManager.h"
+#include "MultilineBitmapFont.h"
+#include "network/HttpClient.h"
 #include <stdio.h>
 USING_NS_CC;
 
@@ -48,21 +51,20 @@ bool LoadingLayer::init() {
     if (!CCLayer::init())
         return false;
     
+	// 1.3 binary: srand48(time(0)) twice (getLoadingString uses arc4random there); kept srand/rand for Win32
 	srand(time(0));
-
-    GameSoundManager::sharedManager()->setup();
-	GameManager::sharedState()->setup();
-	LocalLevelManager::sharedState()->setup();
+	srand(time(0));
 
 	CCTextureCache::sharedTextureCache()->addImage("GJ_LaunchSheet.png");
 	CCSpriteFrameCache::sharedSpriteFrameCache()->addSpriteFramesWithFile("GJ_LaunchSheet.plist");
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	CCSprite* bgSprite = CCSprite::create(GameManager::sharedState()->getBGTexture(1));
+	CCSprite* bgSprite = CCSprite::create("game_bg_01_001.png");
     this->addChild(bgSprite);
     
     bgSprite->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
+	// 1.3 binary: scale = (director+0x30)->vfunc 0x34 / vfunc 0x30 (cocos2d-x 2.0.1 screen ratio); kept the 2.2.3 engine call
 	bgSprite->setScale(CCDirector::sharedDirector()->getScreenScaleFactorMax());
 
 	// i dont even come CLOSE to understanding what rob was smoking when he wrote this
@@ -120,8 +122,20 @@ bool LoadingLayer::init() {
 	CCSequence* sequence = CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(LoadingLayer::loadAssets)), NULL);
 	CCDirector::sharedDirector()->getActionManager()->addAction(sequence, this, false);
 
+	srand(time(0));
+	srand(time(0));
+	GameManager::sharedState()->setup();
+	GameStoreManager::sharedState()->setup();
+	LocalLevelManager::sharedState()->setup();
+	extension::CCHttpClient::getInstance()->setTimeoutForConnect(20);
+	extension::CCHttpClient::getInstance()->setTimeoutForRead(20);
+
 	if (GameManager::sharedState()->getGameCenterEnabled())
         PlatformToolbox::activateGameCenter();
+
+	MoreGamesManager::sharedState()->checkMoreGames();
+	CCLog("Network access: %i", PlatformToolbox::isNetworkAvailable());
+	CCLog("PlayerID: %s, PlayerUID: %s", PlatformToolbox::getUserID().c_str(), PlatformToolbox::getUniqueUserID().c_str());
 
     return true;
 }
@@ -130,17 +144,14 @@ void LoadingLayer::loadAssets() {
     CCTextureCache* pTextureCache = CCTextureCache::sharedTextureCache();
     CCSpriteFrameCache* pSpriteFrameCache = CCSpriteFrameCache::sharedSpriteFrameCache();
 
-    switch (m_loadStep <= 0 ? 0 : m_loadStep) // binary's first branch is m_loadStep <= 0 (jle)
+    // 1.3 binary calls ftime() here and never reads the result
+    switch (m_loadStep <= 0 ? 0 : m_loadStep) // binary's first branch is m_loadStep <= 0 (ble)
     {
         case 0:
             pTextureCache->addImage("GJ_GameSheet.png");
             pSpriteFrameCache->addSpriteFramesWithFile("GJ_GameSheet.plist");
             break;
         case 1:
-            pTextureCache->addImage("GJ_GameSheet02.png");
-            pSpriteFrameCache->addSpriteFramesWithFile("GJ_GameSheet02.plist");
-            break;
-        case 2:
         {
             CCTexture2DPixelFormat oldFormat = CCTexture2D::defaultAlphaPixelFormat();
             CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA8888);
@@ -149,30 +160,20 @@ void LoadingLayer::loadAssets() {
             pTextureCache->addImage("GJ_gradientBG.png");
             pTextureCache->addImage("edit_barBG_001.png");
             pTextureCache->addImage("GJ_button_01.png");
-            pTextureCache->addImage("GJ_square01.png");
-            pTextureCache->addImage("slidergroove2.png");
-            pTextureCache->addImage("sliderBar2.png");
             CCTexture2D::setDefaultAlphaPixelFormat(oldFormat);
             break;
         }
-        case 3:
+        case 2:
             pTextureCache->addImage("gravityOverlay.png");
             break;
-        case 4:
-            CCLabelBMFont::create(" ", "chatFont.fnt");
-            TextArea::create("temp", 200.0f, 0, ccp(0.0f, 1.0f), "chatFont.fnt");
+        case 3:
+            BitmapFontCache::sharedFontCache()->fontWithConfigFile("chatFont.fnt", 1.0f);
             pTextureCache->addImage("goldFont.png");
             pTextureCache->addImage("bigFont.png");
             CCLabelBMFont::create(" ", "goldFont.fnt");
             CCLabelBMFont::create(" ", "bigFont.fnt");
             break;
-        case 5:
-            CCContentManager::sharedManager()->addDict("glassDestroy01.plist", false);
-            CCContentManager::sharedManager()->addDict("coinPickupEffect.plist", false);
-            CCContentManager::sharedManager()->addDict("explodeEffect.plist", false);
-            AchievementManager::sharedState();
-            break;
-        case 7:
+        case 6:
             // the binary calls this and discards the result
             GameManager::sharedState()->getRecordGameplay();
             break;
@@ -183,7 +184,7 @@ void LoadingLayer::loadAssets() {
             GameManager::sharedState()->syncPlatformAchievements();
             loadingFinished();
             return;
-        default: // 6, 8-12 and anything past 13 only advance the step
+        default: // 4, 5, 7-12 and anything past 13 only advance the step
             break;
     }
     unk_0x10d = true;
@@ -203,6 +204,7 @@ void LoadingLayer::updateProgress(int progress)
 }
 
 void LoadingLayer::loadingFinished() {
+    CCLog("Load Finished");
     CCScene *pScene = MenuLayer::scene();
     CCDirector::sharedDirector()->replaceScene(pScene);
     return;

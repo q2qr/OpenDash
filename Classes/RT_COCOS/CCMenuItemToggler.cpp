@@ -33,7 +33,6 @@ bool CCMenuItemToggler::init(CCNode* normalSprite, CCNode* selectedSprite, CCObj
 	m_normalButton->getNormalImage()->setPosition(m_normalButton->convertToNodeSpace(CCPointZero));
 	m_selectedButton->getNormalImage()->setPosition(m_selectedButton->convertToNodeSpace(CCPointZero));
 
-	m_dontToggle = false;
 	toggle(false);
 
 	return true;
@@ -80,16 +79,14 @@ void CCMenuItemToggler::toggle(bool active)
 	m_selectedButton->setPosition(pos);
 }
 
-void CCMenuItemToggler::normalTouch(CCObject* sender)
+void CCMenuItemToggler::normalTouch(CCObject*)
 {
-	if (!m_dontToggle)
-		toggle(true);
+	toggle(true);
 }
 
-void CCMenuItemToggler::selectedTouch(CCObject* sender)
+void CCMenuItemToggler::selectedTouch(CCObject*)
 {
-	if (!m_dontToggle)
-		toggle(false);
+	toggle(false);
 }
 
 void CCMenuItemToggler::setEnabled(bool enabled)

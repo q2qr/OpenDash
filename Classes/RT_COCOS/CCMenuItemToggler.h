@@ -6,7 +6,7 @@
 
 class CCMenuItemToggler : public cocos2d::CCMenuItem {
 public:
-	CCMenuItemToggler() : m_normalButton(NULL), m_selectedButton(NULL), m_isActive(false), m_dontToggle(false) {}
+	CCMenuItemToggler() : m_normalButton(NULL), m_selectedButton(NULL), m_isActive(false) {}
 
 	static CCMenuItemToggler* create(cocos2d::CCNode* normalSprite, cocos2d::CCNode* selectedSprite, cocos2d::CCObject* target, cocos2d::SEL_MenuHandler selector);
 	bool init(cocos2d::CCNode* normalSprite, cocos2d::CCNode* selectedSprite, cocos2d::CCObject* target, cocos2d::SEL_MenuHandler selector);
@@ -19,8 +19,8 @@ public:
 
 	void toggle(bool active);
 
-	void normalTouch(cocos2d::CCObject* sender);
-	void selectedTouch(cocos2d::CCObject* sender);
+	void normalTouch(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void selectedTouch(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 
 	virtual void setEnabled(bool enabled);
 	void setSizeMult(float sizeMult);
@@ -28,6 +28,5 @@ public:
 	CC_SYNTHESIZE_READONLY(CCMenuItemSpriteExtra*, m_normalButton, NormalButton); // 0x108
 	CC_SYNTHESIZE_READONLY(CCMenuItemSpriteExtra*, m_selectedButton, SelectedButton); // 0x10c
 	CC_SYNTHESIZE_READONLY(bool, m_isActive, IsActive); // 0x110
-	CC_SYNTHESIZE(bool, m_dontToggle, DontToggle); // 0x111
 };
 #endif

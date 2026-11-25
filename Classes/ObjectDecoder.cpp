@@ -5,10 +5,9 @@ USING_NS_CC;
 // GD 1.71 @0x2126c0; key is the "kCEK" value stored with the encoded object
 CCObject* ObjectDecoder::getDecodedObject(int key, DS_Dictionary* dict)
 {
+	// 1.3 @0x16d3f0: only key 4 (GJGameLevel) is decoded
 	if (key == 4)
 		return GJGameLevel::createWithCoder(dict);
-	if (key == 5)
-		return CCObject::createWithCoder(dict);
 	return NULL;
 }
 

@@ -30,8 +30,8 @@ public:
 	virtual void keyBackClicked();
 	virtual void show(); // 0x25c
 
-	void onBtn1(cocos2d::CCObject* sender);
-	void onBtn2(cocos2d::CCObject* sender);
+	void onBtn1(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
+	void onBtn2(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 
 	cocos2d::CCMenu* m_buttonMenu; // 0x188
 	int m_controlTouchID; // 0x18c

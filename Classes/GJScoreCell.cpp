@@ -3,7 +3,6 @@
 #include "GJSearchObject.h"
 #include "LevelBrowserLayer.h"
 #include "GameManager.h"
-#include "SimplePlayer.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
@@ -40,16 +39,25 @@ void GJScoreCell::loadFromScore(GJUserScore* score)
 		rankLabel->setScale(30.0f / rankLabel->getContentSize().width);
 	rankLabel->setScale(rankLabel->getScale() > 0.8f ? 0.8f : rankLabel->getScale());
 
-	float playerScale = m_score->getIconType() == 1 ? 0.9f : 1.0f;
-	SimplePlayer* player = SimplePlayer::create(1);
+	int iconID;
+	if (m_score->getIcon() > 26)
+		iconID = 26;
+	else if (m_score->getIcon() <= 0)
+		iconID = 1;
+	else
+		iconID = m_score->getIcon();
+	std::string frame1 = CCString::createWithFormat("player_%02d_001.png", iconID)->getCString();
+	std::string frame2 = CCString::createWithFormat("player_%02d_2_001.png", iconID)->getCString();
+	CCSprite* player = CCSprite::createWithSpriteFrameName(frame1.c_str());
 	m_mainLayer->addChild(player, 1);
-	player->setScale(playerScale);
+	CCSprite* secondLayer = CCSprite::createWithSpriteFrameName(frame2.c_str());
+	player->addChild(secondLayer, -1);
+	// 1.3 binary: positions the second layer at player->convertToNodeSpace of a static CCPoint (the one also used as the label offset, CCPointZero)
+	secondLayer->setPosition(player->convertToNodeSpace(CCPointZero));
 	player->setPosition(ccp(56.0f, m_height * 0.5f));
+	player->setScale(1.0f);
 	player->setColor(GameManager::sharedState()->colorForIdx(m_score->getColor1()));
-	player->setSecondColor(GameManager::sharedState()->colorForIdx(m_score->getColor2()));
-	player->setSpecial(m_score->getSpecial());
-	player->updatePlayerFrame(m_score->getIcon(), (IconType)m_score->getIconType());
-	player->updateColors();
+	secondLayer->setColor(GameManager::sharedState()->colorForIdx(m_score->getColor2()));
 
 	CCLabelBMFont* nameLabel = CCLabelBMFont::create(m_score->getUserName().c_str(), "bigFont.fnt");
 	m_mainLayer->addChild(nameLabel);
@@ -65,14 +73,9 @@ void GJScoreCell::loadFromScore(GJUserScore* score)
 
 	if ((int)score->getScoreType() == 0)
 	{
-		float width = m_width;
-		CCPoint starPos = ccp(m_width - 82.0f, m_height * 0.5f);
-		if (m_score->getDemons() == -1)
-			starPos = ccp(m_width - 30.0f, m_height * 0.5f);
-
 		CCSprite* starIcon = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
 		m_mainLayer->addChild(starIcon);
-		starIcon->setPosition(starPos);
+		starIcon->setPosition(ccp(m_width - 90.0f, m_height * 0.5f));
 
 		CCLabelBMFont* starLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", m_score->getStars())->getCString(), "bigFont.fnt");
 		m_mainLayer->addChild(starLabel);
@@ -80,32 +83,15 @@ void GJScoreCell::loadFromScore(GJUserScore* score)
 		starLabel->setPosition(starIcon->getPosition() + ccp(-18.0f, 0.0f));
 		starLabel->setScale(0.5f);
 
-		if (m_score->getDemons() != -1)
-		{
-			float x = width - 23.0f;
+		CCSprite* demonIcon = CCSprite::createWithSpriteFrameName("GJ_demonIcon_001.png");
+		m_mainLayer->addChild(demonIcon);
+		demonIcon->setPosition(ccp(m_width - 30.0f, m_height * 0.5f));
 
-			CCSprite* demonIcon = CCSprite::createWithSpriteFrameName("GJ_demonIcon_001.png");
-			m_mainLayer->addChild(demonIcon);
-			demonIcon->setScale(0.7f);
-			demonIcon->setPosition(ccp(x, m_height * 0.5f + 9.0f));
-
-			CCLabelBMFont* demonLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", m_score->getDemons())->getCString(), "bigFont.fnt");
-			m_mainLayer->addChild(demonLabel);
-			demonLabel->setAnchorPoint(ccp(1.0f, 0.5f));
-			demonLabel->setPosition(demonIcon->getPosition() + ccp(-15.0f, 0.0f));
-			demonLabel->setScale(0.5f);
-
-			CCSprite* coinIcon = CCSprite::createWithSpriteFrameName("GJ_coinsIcon_001.png");
-			m_mainLayer->addChild(coinIcon);
-			coinIcon->setScale(0.7f);
-			coinIcon->setPosition(ccp(x, m_height * 0.5f - 9.0f));
-
-			CCLabelBMFont* coinLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", m_score->getCoins())->getCString(), "bigFont.fnt");
-			m_mainLayer->addChild(coinLabel);
-			coinLabel->setAnchorPoint(ccp(1.0f, 0.5f));
-			coinLabel->setPosition(coinIcon->getPosition() + ccp(-15.0f, 0.0f));
-			coinLabel->setScale(0.5f);
-		}
+		CCLabelBMFont* demonLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", m_score->getDemons())->getCString(), "bigFont.fnt");
+		m_mainLayer->addChild(demonLabel);
+		demonLabel->setAnchorPoint(ccp(1.0f, 0.5f));
+		demonLabel->setPosition(demonIcon->getPosition() + ccp(-20.0f, 0.0f));
+		demonLabel->setScale(0.5f);
 	}
 	else if (m_score->getScoreType() == GJScoreType::Creator)
 	{
@@ -128,11 +114,11 @@ void GJScoreCell::loadFromScore(GJUserScore* score)
 	}
 }
 
-void GJScoreCell::onMoreLevels(CCObject* sender)
+void GJScoreCell::onMoreLevels(CCObject*)
 {
 	GameManager::sharedState()->setLastScene2(LastGameScene::CreatorsScores);
-	// SearchType 5 has no name in GJSearchObject.h yet (geode: UsersLevels)
-	GJSearchObject* search = GJSearchObject::create((SearchType)5, CCString::createWithFormat("%i", m_score->getUserID())->getCString());
+	// SearchType 5 has no name in GJSearchObject.h (geode: UsersLevels)
+	GJSearchObject* search = GJSearchObject::create((SearchType)5, CCString::createWithFormat("%i", m_score->getUserID())->getCString(), "-", "-", 0, false);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(search)));
 }
 

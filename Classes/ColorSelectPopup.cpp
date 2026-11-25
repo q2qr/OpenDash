@@ -7,9 +7,9 @@
 USING_NS_CC;
 USING_NS_CC_EXT;
 
-// 0x213350 getDelegate, 0x213360 setDelegate, 0x213380 getDuration: CC_SYNTHESIZE in the header
+// 0x16dca0 getDelegate, 0x16dca8 setDelegate, 0x16dcb0 getDuration: CC_SYNTHESIZE in the header
 
-// inlined in create (0x214900)
+// inlined in create (0x16e758, a memset of the whole object)
 ColorSelectPopup::ColorSelectPopup() {
 	m_colorPicker = nullptr;
 	m_unk1a8 = false;
@@ -20,13 +20,13 @@ ColorSelectPopup::ColorSelectPopup() {
 	m_duration = 0.0f;
 }
 
-// 0x213460
+// 0x16dd24
 ColorSelectPopup::~ColorSelectPopup() {
 	removeAllChildrenWithCleanup(true);
 	CC_SAFE_RELEASE(m_targetObject);
 }
 
-// 0x214900
+// 0x16e758
 ColorSelectPopup* ColorSelectPopup::create(GameObject* obj) {
 	ColorSelectPopup* pRet = new ColorSelectPopup();
 	if (pRet->init(obj)) {
@@ -37,7 +37,7 @@ ColorSelectPopup* ColorSelectPopup::create(GameObject* obj) {
 	return nullptr;
 }
 
-// 0x213b70
+// 0x16e0f0
 bool ColorSelectPopup::init(GameObject* obj) {
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
@@ -77,7 +77,7 @@ bool ColorSelectPopup::init(GameObject* obj) {
 	addChild(m_durLabel);
 	m_durLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 71.0f));
 
-	m_durSlider = Slider::create(this, menu_selector(ColorSelectPopup::sliderChanged));
+	m_durSlider = Slider::create(this, menu_selector_t(ColorSelectPopup, sliderChanged));
 	m_durSlider->setBarVisibility(false);
 	addChild(m_durSlider);
 	m_durSlider->setPosition(m_durLabel->getPosition() + ccp(0.0f, -25.0f));
@@ -103,23 +103,10 @@ bool ColorSelectPopup::init(GameObject* obj) {
 	copyBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(right - 50.0f, top - 30.0f)));
 	pasteBtn->setPosition(copyBtn->getPosition() + ccp(0.0f, -40.0f));
 
-	CCPoint touchPos = ccp(winSize.width * 0.5f + 64.0f, winSize.height * 0.5f - 130.0f);
-	CCPoint leftPos = ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, winSize.height * 0.5f - 90.0f);
-
-	createToggleButton("Touch\nTriggered", menu_selector(ColorSelectPopup::onTouchTriggered), !m_targetObject->getTouchTriggered(), m_buttonMenu, touchPos);
-	m_playerColor1Toggle = createToggleButton("Player\nColor 1", menu_selector(ColorSelectPopup::onPlayerColor1), !m_targetObject->getCopyPlayerColor1(), m_buttonMenu, leftPos);
-	m_playerColor2Toggle = createToggleButton("Player\nColor 2", menu_selector(ColorSelectPopup::onPlayerColor2), !m_targetObject->getCopyPlayerColor2(), m_buttonMenu, leftPos + ccp(0.0f, -40.0f));
-
-	if (m_targetObject->getObjectKey() == 29) {
-		createToggleButton("Tint\nGround", menu_selector(ColorSelectPopup::onTintGround), !m_targetObject->getTintGround(), m_buttonMenu, ccp(winSize.width * 0.5f - 100.0f, winSize.height * 0.5f - 130.0f));
-	} else if (m_targetObject->getObjectKey() == 221) {
-		createToggleButton("Use Blending", menu_selector(ColorSelectPopup::onToggleTintMode), !m_targetObject->getTintObjectsUseBlend(), m_buttonMenu, leftPos + ccp(0.0f, 40.0f));
-	}
-
 	return true;
 }
 
-// 0x2135f0
+// 0x16deb4
 void ColorSelectPopup::show() {
 	CCNode* parent = m_targetScene;
 	if (!parent)
@@ -131,94 +118,39 @@ void ColorSelectPopup::show() {
 	parent->addChild(this, m_zOrderPriority);
 }
 
-// 0x213760
-CCMenuItemToggler* ColorSelectPopup::createToggleButton(std::string label, SEL_MenuHandler selector, bool toggled, CCMenu* menu, CCPoint pos) {
-	CCSprite* onSpr = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
-	CCSprite* offSpr = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
-	onSpr->setScale(0.8f);
-	offSpr->setScale(0.8f);
-
-	CCMenuItemToggler* toggler = CCMenuItemToggler::create(onSpr, offSpr, this, selector);
-	toggler->toggle(toggled);
-	menu->addChild(toggler);
-	toggler->setPosition(menu->convertToNodeSpace(pos));
-	toggler->setSizeMult(1.5f);
-
-	CCLabelBMFont* text = CCLabelBMFont::create(label.c_str(), "bigFont.fnt");
-	addChild(text);
-	text->setAnchorPoint(ccp(0.0f, 0.5f));
-	text->setPosition(pos + ccp(onSpr->getContentSize().width * 0.5f * 0.8f + 6.0f, 0.0f));
-
-	if (text->getContentSize().width > 110.0f)
-		text->setScale(110.0f / text->getContentSize().width);
-	text->setScale(MIN(text->getScale(), 0.5f));
-	text->setScale(0.35f);
-
-	return toggler;
-}
-
-// 0x213a00
+// 0x16df74
 void ColorSelectPopup::updateDurLabel() {
 	m_durLabel->setString(CCString::createWithFormat("FadeTime: %.01f", m_duration)->getCString());
 }
 
-// 0x213a80
-void ColorSelectPopup::sliderChanged(CCObject* sender) {
-	m_duration = static_cast<SliderThumb*>(sender)->getValue() * 10.0f;
+// 0x16dfac
+void ColorSelectPopup::sliderChanged(SliderThumb* thumb) {
+	m_duration = thumb->getValue() * 10.0f;
 	updateDurLabel();
 }
 
-// 0x213ae0
+// 0x16dcb8
 void ColorSelectPopup::selectColor(ccColor3B color) {
 	m_colorPicker->setColorValue(color);
 }
 
-// 0x214a50
+// 0x16dcd4
 ccColor3B ColorSelectPopup::getColorValue() {
 	return m_colorPicker->getColorValue();
 }
 
-// 0x214ba0
-void ColorSelectPopup::onCopy(CCObject* sender) {
+// 0x16e00c
+void ColorSelectPopup::onCopy(CCObject*) {
 	GameManager::sharedState()->setStoredColor(getColorValue());
 }
 
-// 0x213b10
-void ColorSelectPopup::onPaste(CCObject* sender) {
+// 0x16dfd0
+void ColorSelectPopup::onPaste(CCObject*) {
 	selectColor(GameManager::sharedState()->getStoredColor());
 }
 
-// 0x213390
-void ColorSelectPopup::onTouchTriggered(CCObject* sender) {
-	m_targetObject->setTouchTriggered(!m_targetObject->getTouchTriggered());
-}
-
-// 0x2133d0
-void ColorSelectPopup::onTintGround(CCObject* sender) {
-	m_targetObject->setTintGround(!m_targetObject->getTintGround());
-}
-
-// 0x213410
-void ColorSelectPopup::onToggleTintMode(CCObject* sender) {
-	m_targetObject->setTintObjectsUseBlend(!m_targetObject->getTintObjectsUseBlend());
-}
-
-// 0x2136e0
-void ColorSelectPopup::onPlayerColor1(CCObject* sender) {
-	m_playerColor2Toggle->toggle(true);
-	m_targetObject->setCopyPlayerColor1(!m_targetObject->getCopyPlayerColor1());
-	m_targetObject->setCopyPlayerColor2(false);
-}
-
-// 0x213660
-void ColorSelectPopup::onPlayerColor2(CCObject* sender) {
-	m_playerColor1Toggle->toggle(true);
-	m_targetObject->setCopyPlayerColor2(!m_targetObject->getCopyPlayerColor2());
-	m_targetObject->setCopyPlayerColor1(false);
-}
-
-// 0x214a90
-void ColorSelectPopup::closeColorSelect(CCObject* sender) {
+// 0x16dee4
+void ColorSelectPopup::closeColorSelect(CCObject*) {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 	setKeypadEnabled(false);
 	m_targetObject->setTintColor(getColorValue());
@@ -227,7 +159,7 @@ void ColorSelectPopup::closeColorSelect(CCObject* sender) {
 	removeFromParentAndCleanup(true);
 }
 
-// 0x214b70
+// 0x16df6c
 void ColorSelectPopup::keyBackClicked() {
-	closeColorSelect(nullptr);
+	closeColorSelect();
 }

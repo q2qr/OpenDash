@@ -7,7 +7,7 @@
 #include "GameSoundManager.h"
 #include "LevelEditorLayer.h"
 #include "TutorialLayer.h"
-#include "AdToolbox.h"
+#include "AppDelegate.h"
 
 #include "cocos-ext.h"
 #include "SimpleAudioEngine.h"
@@ -88,24 +88,23 @@ void PauseLayer::customSetup()
 	mainButtonMenu->alignItemsHorizontallyWithPadding(spacing);
 	mainButtonMenu->setPosition(ccp(mainButtonMenu->getPosition().x, (winSize.height * 0.5f) - 30.0f));
 
-	
-	if (!GM->getClickedPractice() && PLAY_LAYER->getLevel()->getLevelType() != GJLevelType::LocalLevel) {
-		CCSprite* practiceTxt = CCSprite::createWithSpriteFrameName("GJ_practiceTxt_001.png");
-		this->addChild(practiceTxt);
-		practiceTxt->setPosition(ccp((winSize.width * 0.5f) - 165.0f, (winSize.height * 0.5f) - 12.0f));
-	}
 
 	CCMenu* toggleMenu = CCMenu::create();
 
 	float screenBottom = CCDirector::sharedDirector()->getScreenBottom();
 	float centerX = winSize.width * 0.5f;
 
-	createToggleButton("Music", menu_selector(PauseLayer::onMusic), !GM->getMusicEnabled(), toggleMenu, ccp(centerX - 185.0f, screenBottom + 65.0f));
-	createToggleButton("SFX", menu_selector(PauseLayer::onFX), !GM->getFxEnabled(), toggleMenu, ccp(centerX - 22.0f, screenBottom + 65.0f));
-	createToggleButton("Auto-Retry", menu_selector(PauseLayer::onAutoRetry), !GM->getAutoRetryLevel(), toggleMenu, ccp(centerX + 84.0f, screenBottom + 65.0f));
-	createToggleButton("Auto-Checkpoints", menu_selector(PauseLayer::onAutoCheckpoints), !GM->getAutoCheckpoints(), toggleMenu, ccp(centerX - 185.0f, screenBottom + 30.0f));
-	createToggleButton("Progress Bar", menu_selector(PauseLayer::onProgressBar), !GM->getShowProgressBar(), toggleMenu, ccp(centerX - 22.0f, screenBottom + 30.0f));
-	
+	float toggleY = screenBottom + 65.0f;
+
+	createToggleButton("Music", menu_selector(PauseLayer::onMusic), !GM->getMusicEnabled(), toggleMenu, ccp(centerX - 180.0f, toggleY));
+	createToggleButton("SFX", menu_selector(PauseLayer::onFX), !GM->getFxEnabled(), toggleMenu, ccp(centerX - 20.0f, toggleY));
+	createToggleButton("Auto-Retry", menu_selector(PauseLayer::onAutoRetry), !GM->getAutoRetryLevel(), toggleMenu, ccp(centerX + 80.0f, toggleY));
+	createToggleButton("Auto-Checkpoints", menu_selector(PauseLayer::onAutoCheckpoints), !GM->getAutoCheckpoints(), toggleMenu, ccp(centerX - 180.0f, toggleY - 35.0f));
+
+	// 1.3 binary calls AppDelegate::get()->getIsIOS() (vtable 0x44) here and discards the result.
+	// TODO: unclear what source construct produced this (an if with an empty body?).
+	AppDelegate::get()->getIsIOS();
+
 	this->addChild(toggleMenu);
 }
 
@@ -207,21 +206,20 @@ void PauseLayer::setupProgressBars()
 	practiceModeLabel->setScale(0.5f);
 }
 
-void PauseLayer::onResume(CCObject* sender)
+void PauseLayer::onResume(CCObject*)
 {
 	PLAY_LAYER->resume();
 	CCNode::removeMeAndCleanup();	
 }
 
-void PauseLayer::onQuit(CCObject* sender)
+void PauseLayer::onQuit(CCObject*)
 {
-	this->unscheduleAllSelectors();
 	PLAY_LAYER->resume();
 	PLAY_LAYER->onQuit();
 	GameSoundManager::sharedManager()->playEffect("quitSound_01.ogg", 1.0f, 0.0f, 0.7f);
 }
 
-void PauseLayer::onEdit(CCObject* sender)
+void PauseLayer::onEdit(CCObject*)
 {
 	PLAY_LAYER->resume();
 	PLAY_LAYER->stopAllActions();
@@ -233,67 +231,53 @@ void PauseLayer::onEdit(CCObject* sender)
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
 }
 
-void PauseLayer::onFX(CCObject* sender)
+void PauseLayer::onFX(CCObject*)
 {
 	GameManager::sharedState()->toggleFX();
 }
 
-void PauseLayer::onMusic(CCObject* sender)
+void PauseLayer::onMusic(CCObject*)
 {
 	GameManager::sharedState()->toggleMusic();
 }
 
-void PauseLayer::onNormalMode(CCObject* sender)
+void PauseLayer::onNormalMode(CCObject*)
 {
 	PLAY_LAYER->togglePracticeMode(false);
 	this->onResume(nullptr);
 }
 
-void PauseLayer::onPracticeMode(CCObject* sender)
+void PauseLayer::onPracticeMode(CCObject*)
 {
-	GameManager::sharedState()->setClickedPractice(true);
 	PLAY_LAYER->togglePracticeMode(true);
 	this->onResume(nullptr);
 }
 
-void PauseLayer::onRestart(CCObject* sender)
+void PauseLayer::onRestart(CCObject*)
 {
 	PLAY_LAYER->resumeAndRestart();
 	CCNode::removeMeAndCleanup();
 }
 
-void PauseLayer::onHelp(CCObject* sender)
+void PauseLayer::onHelp(CCObject*)
 {
 	TutorialLayer::create()->show();
 }
 
-void PauseLayer::onProgressBar(CCObject* sender)
-{
-	GM->setShowProgressBar(!GM->getShowProgressBar());
-	PLAY_LAYER->toggleProgressbar();
-}
-
-void PauseLayer::onAutoCheckpoints(CCObject* sender)
+void PauseLayer::onAutoCheckpoints(CCObject*)
 {
 	GM->setAutoCheckpoints(!GM->getAutoCheckpoints());
 }
 
-void PauseLayer::onAutoRetry(CCObject* sender)
+void PauseLayer::onAutoRetry(CCObject*)
 {
 	GM->setAutoRetryLevel(!GM->getAutoRetryLevel());
 }
 
-void PauseLayer::onRecordReplays(CCObject* sender)
+void PauseLayer::onRecordReplays(CCObject*)
 {
 	GM->setRecordGameplay(!GM->getRecordGameplay());
 	GM->getRecordGameplay();
-}
-
-// @0x1e4590
-void PauseLayer::tryShowBanner(float dt)
-{
-	AdToolbox::enableBanner();
-	this->unschedule(schedule_selector(PauseLayer::tryShowBanner));
 }
 
 void PauseLayer::keyBackClicked()

@@ -71,16 +71,11 @@ bool RateLevelLayer::init(int levelID)
 	m_buttonMenu = CCMenu::create();
 	m_internalLayer->addChild(m_buttonMenu, 10);
 
-	for (int i = 0; i < 7; i++)
+	for (int i = 1; i < 6; i++)
 	{
-		// the binary builds the formatted name for every i (also i == 0) and then replaces it for i == 0
-		const char* frameName = CCString::createWithFormat("difficulty_%02d_btn_001.png", i)->getCString();
-		if (i == 0)
-			frameName = "difficulty_auto_btn_001.png";
-
-		CCSprite* spr = CCSprite::createWithSpriteFrameName(frameName);
+		CCSprite* spr = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("difficulty_%02d_btn_001.png", i)->getCString());
 		m_difficultySprites->addObject(spr);
-		spr->setScale(1.0f);
+		spr->setScale(1.2f);
 
 		CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(spr, nullptr, this, menu_selector(RateLevelLayer::selectRating));
 		btn->setTag(i);
@@ -88,7 +83,7 @@ bool RateLevelLayer::init(int levelID)
 		buttons->addObject(btn);
 	}
 
-	GameToolbox::alignItemsHorisontally(buttons, 16.0f, m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f)));
+	GameToolbox::alignItemsHorisontally(buttons, 30.0f, m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f)));
 
 	m_controlTouchID = -1;
 	buttons->removeAllObjects();
@@ -109,7 +104,7 @@ bool RateLevelLayer::init(int levelID)
 }
 
 // 0x21f540
-void RateLevelLayer::onClose(CCObject* sender)
+void RateLevelLayer::onClose(CCObject*)
 {
 	setKeypadEnabled(false);
 	removeFromParentAndCleanup(true);
@@ -124,10 +119,11 @@ void RateLevelLayer::keyBackClicked()
 }
 
 // 0x21f760
-void RateLevelLayer::onRate(CCObject* sender)
+void RateLevelLayer::onRate(CCObject*)
 {
-	if (m_selectedRating == -1)
+	if (m_selectedRating == 0)
 		return;
+	CCLog("Rate!");
 	GameLevelManager::sharedState()->rateLevel(m_levelID, m_selectedRating);
 	onClose(nullptr);
 }
@@ -138,19 +134,19 @@ void RateLevelLayer::selectRating(CCObject* sender)
 	if (sender)
 		m_selectedRating = static_cast<CCNode*>(sender)->getTag();
 	else
-		m_selectedRating = -1;
+		m_selectedRating = 0;
 
 	for (unsigned int i = 0; i < m_difficultySprites->count(); i++)
 	{
 		CCSprite* spr = static_cast<CCSprite*>(m_difficultySprites->objectAtIndex(i));
-		if (m_selectedRating == (int)i)
+		if (m_selectedRating == (int)i + 1)
 			spr->setColor(ccWHITE);
 		else
 			spr->setColor(ccc3(125, 125, 125));
 	}
 
 	ButtonSprite* submitSpr = static_cast<ButtonSprite*>(m_submitBtn->getNormalImage());
-	if (m_selectedRating != -1)
+	if (m_selectedRating != 0)
 		submitSpr->setColor(ccc3(255, 255, 255));
 	else
 		submitSpr->setColor(ccc3(166, 166, 166));

@@ -9,7 +9,7 @@ public:
 	static cocos2d::CCScene* scene();
 	virtual void keyBackClicked();
 	bool init();
-	void onBack(cocos2d::CCObject* sender);
+	void onBack(cocos2d::CCObject* = nullptr); // Win32 port: 1.3 has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
 	void setupLevelBrowser();
 };
 

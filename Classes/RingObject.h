@@ -4,7 +4,7 @@
 #include "cocos2d.h"
 #include "GameObject.h"
 
-// size 0x2bc (same as GameObject: no members of its own). The jump orbs, keys 36, 84 and 141.
+// 1.3: size 0x32c (same as GameObject: no members of its own). The jump orbs, keys 36 and 84.
 class RingObject : public GameObject {
 public:
 	virtual ~RingObject() {}

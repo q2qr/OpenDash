@@ -6,7 +6,6 @@ static LocalLevelManager* s_sharedLocalLevelManager = nullptr;
 
 LocalLevelManager::LocalLevelManager()
 {
-	m_mainLevels = nullptr;
 	m_localLevels = nullptr;
 }
 
@@ -14,7 +13,6 @@ LocalLevelManager::~LocalLevelManager()
 {
 	s_sharedLocalLevelManager = nullptr;
 	CC_SAFE_RELEASE(m_localLevels);
-	CC_SAFE_RELEASE(m_mainLevels);
 }
 
 LocalLevelManager* LocalLevelManager::sharedState()
@@ -29,14 +27,7 @@ LocalLevelManager* LocalLevelManager::sharedState()
 bool LocalLevelManager::init()
 {
 	m_saveFile = "CCLocalLevels.dat";
-	m_mainLevels = CCContentManager::sharedManager()->addDict("LevelData.plist", false);
-	m_mainLevels->retain();
 	return true;
-}
-
-std::string LocalLevelManager::getMainLevelString(int level)
-{
-	return m_mainLevels->valueForKey(CCString::createWithFormat("%i", level)->getCString())->getCString();
 }
 
 void LocalLevelManager::setup()
@@ -46,12 +37,15 @@ void LocalLevelManager::setup()
 
 void LocalLevelManager::firstLoad()
 {
+	CCLog("First time loading LLM");
 	GameLevelManager* glm = GameLevelManager::sharedState();
 	if (glm->getLocalLevels() && glm->getLocalLevels()->count() != 0) {
+		CCLog("Use GLM local levels");
 		m_localLevels = GameLevelManager::sharedState()->getLocalLevels();
 		m_localLevels->retain();
 		return;
 	}
+	CCLog("Create new local levels");
 	m_localLevels = CCArray::create();
 	m_localLevels->retain();
 }

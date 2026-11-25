@@ -2,7 +2,6 @@
 #include "AchievementNotifier.h"
 #include "GameLevelManager.h"
 #include "GameManager.h"
-#include "SimplePlayer.h"
 #include "TextArea.h"
 #include "cocos-ext.h"
 USING_NS_CC;
@@ -50,9 +49,8 @@ bool AchievementBar::init(char const* title, char const* description, char const
 	bg->setPosition(ccp(winSize.width * 0.5f, 35.0f));
 
 	CCPoint iconPos = ccp(40.0f, 35.0f);
-	CCSprite* colorSprite = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
 
-	CCNode* iconNode = nullptr;
+	CCSprite* iconNode = nullptr;
 	char const* desc = nullptr;
 	bool hasIcon = false;
 
@@ -66,39 +64,28 @@ bool AchievementBar::init(char const* title, char const* description, char const
 			char const* type = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
 			int idx = static_cast<CCString*>(parts->objectAtIndex(1))->intValue();
 
-			if (std::string(type) == "color" || std::string(type) == "color2")
+			// 1.3 binary: only "icon", "color" and "color2" get an icon; any other type falls through to gk-icon
+			if (std::string(type) == "icon")
 			{
+				CCSprite* player = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("player_%02d_001.png", idx)->getCString());
+				CCSprite* secondLayer = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("player_%02d_2_001.png", idx)->getCString());
+				player->addChild(secondLayer, -1);
+				secondLayer->setPosition(ccp(player->getTextureRect().size.width * 0.5f, player->getTextureRect().size.height * 0.5f));
+				player->setColor(ccc3(175, 175, 175));
+				secondLayer->setColor(ccc3(255, 255, 255));
+				iconNode = player;
+				desc = "Unlocked new icon!";
+			}
+			else if (std::string(type) == "color" || std::string(type) == "color2")
+			{
+				CCSprite* colorSprite = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
 				colorSprite->setColor(GameManager::sharedState()->colorForIdx(idx - 1));
 				iconNode = colorSprite;
-				desc = "Unlocked new Color!";
+				desc = "Unlocked new color!";
 			}
 			else
 			{
-				char const* typeName;
-				IconType iconType;
-				if (std::string(type).compare("ship") == 0) {
-					typeName = "Ship";
-					iconType = IconType::Ship;
-				}
-				else if (std::string(type).compare("ball") == 0) {
-					typeName = "Ball";
-					iconType = IconType::Ball;
-				}
-				else if (std::string(type).compare("bird") == 0) {
-					typeName = "UFO";
-					iconType = IconType::UFO;
-				}
-				else {
-					typeName = "Icon";
-					iconType = IconType::Cube;
-				}
-
-				desc = CCString::createWithFormat("Unlocked new %s!", typeName)->getCString();
-				SimplePlayer* player = SimplePlayer::create(1);
-				player->updatePlayerFrame(idx, iconType);
-				player->setColor(ccc3(175, 175, 175));
-				player->setSecondColor(ccc3(255, 255, 255));
-				iconNode = player;
+				hasIcon = false;
 			}
 		}
 	}
@@ -142,11 +129,8 @@ bool AchievementBar::init(char const* title, char const* description, char const
 	titleLabel->setPosition(ccp(0.0f, halfHeight - titleHeight * 0.5f + 1.0f + 2.0f));
 	textArea->setPosition(ccp(1.0f, 15.0f - (halfHeight - textHeight * 0.5f) - 1.0f - 1.0f));
 
-	colorSprite->setScale(1.0f);
-	iconNode->setScale(1.0f);
-
-	// binary reads CCSprite::m_obRect.size.width (0x138) of playerSquare_001, whatever the icon is
-	float iconWidth = colorSprite->getTextureRect().size.width * colorSprite->getScale();
+	// 1.3 binary reads the icon sprite's m_obRect.size.width
+	float iconWidth = iconNode->getTextureRect().size.width * iconNode->getScale();
 	float width = MAX(titleLabel->getContentSize().width * titleLabel->getScale(), textArea->getSizeWidth()) + 5.0f;
 
 	iconNode->setPosition(ccp(winSize.width * 0.5f - (width + iconWidth * 0.5f + 30.0f) * 0.5f + iconWidth * 0.5f, 35.0f));

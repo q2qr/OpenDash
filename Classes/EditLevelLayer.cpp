@@ -6,7 +6,7 @@
 #include "GameSoundManager.h"
 #include "GameToolbox.h"
 #include "LevelTools.h"
-#include "LevelBrowserLayer.h"
+#include "MyLevelsLayer.h"
 #include "LevelEditorLayer.h"
 #include "PlayLayer.h"
 #include "TextArea.h"
@@ -24,7 +24,6 @@ EditLevelLayer::EditLevelLayer()
 	m_level = nullptr;
 	m_descText = nullptr;
 	m_textInputs = nullptr;
-	m_isBusy = false;
 	m_levelType = 0;
 }
 
@@ -66,7 +65,6 @@ bool EditLevelLayer::init(GJGameLevel* level)
 	m_level = level;
 	m_level->retain();
 	m_levelType = (int)level->getLevelType();
-	GameManager::sharedState()->setLastLevelID(m_level->getM_ID());
 
 	setKeypadEnabled(true);
 
@@ -186,10 +184,6 @@ bool EditLevelLayer::init(GJGameLevel* level)
 	sideMenu->addChild(helpBtn);
 	helpBtn->setPosition(deleteBtn->getPosition() + ccp(0, -60));
 
-	CCMenuItemSpriteExtra* cloneBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_duplicateBtn_001.png"), nullptr, this, menu_selector(EditLevelLayer::confirmClone));
-	sideMenu->addChild(cloneBtn);
-	cloneBtn->setPosition(helpBtn->getPosition() + ccp(0, -60));
-
 	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"), nullptr, this, menu_selector(EditLevelLayer::onBack));
 	backBtn->setSizeMult(2.0f);
 	CCMenu* backMenu = CCMenu::create(backBtn, NULL);
@@ -297,12 +291,14 @@ void EditLevelLayer::updateDescText(char const* text)
 
 void EditLevelLayer::textChanged(CCTextInputNode* input)
 {
+	CCLog("Text changed");
 	if (input->getTag() == 2)
 		updateDescText(input->getString().c_str());
 }
 
 void EditLevelLayer::textInputOpened(CCTextInputNode* input)
 {
+	CCLog("Text input opened");
 	std::string str = input->getString();
 	if (input->getTag() == 1)
 	{
@@ -317,11 +313,13 @@ void EditLevelLayer::textInputOpened(CCTextInputNode* input)
 
 void EditLevelLayer::textInputClosed(CCTextInputNode* input)
 {
+	CCLog("Text input closed");
 	switch (input->getTag())
 	{
 	case 1:
 	{
 		std::string str = input->getString();
+		CCLog("%s", str.c_str());
 		m_level->setLevelName(str);
 		input->updateLabel(input->getString().c_str());
 		break;
@@ -329,6 +327,7 @@ void EditLevelLayer::textInputClosed(CCTextInputNode* input)
 	case 2:
 	{
 		std::string str = input->getString();
+		CCLog("%s", str.c_str());
 		m_level->setLevelDesc(str);
 		updateDescText(str.c_str());
 		break;
@@ -336,20 +335,17 @@ void EditLevelLayer::textInputClosed(CCTextInputNode* input)
 	case 3:
 	{
 		std::string str = input->getString();
+		CCLog("%s", str.c_str());
 		GameManager::sharedState()->setPlayerName(str);
 		break;
 	}
 	}
 }
 
-void EditLevelLayer::onEdit(CCObject* sender)
+void EditLevelLayer::onEdit(CCObject*)
 {
 	if (GameManager::sharedState()->getShowedEditorGuide())
 	{
-		if (m_isBusy)
-			return;
-		setKeypadEnabled(false);
-		m_isBusy = true;
 		GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelEditorLayer::scene(m_level)));
 	}
@@ -364,25 +360,21 @@ void EditLevelLayer::onEdit(CCObject* sender)
 	}
 }
 
-void EditLevelLayer::onPlay(CCObject* sender)
+void EditLevelLayer::onPlay(CCObject*)
 {
-	if (m_isBusy)
-		return;
-	setKeypadEnabled(false);
-	m_isBusy = true;
 	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
 	GameSoundManager::sharedManager()->playEffect("playSound_01.ogg", 1.0f, 0.0f, 0.3f);
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
 }
 
-void EditLevelLayer::onTest(CCObject* sender)
+void EditLevelLayer::onTest(CCObject*)
 {
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
 }
 
-void EditLevelLayer::onShare(CCObject* sender)
+void EditLevelLayer::onShare(CCObject*)
 {
 	if (m_level->getLevelString().compare("") == 0)
 	{
@@ -408,74 +400,38 @@ void EditLevelLayer::onShare(CCObject* sender)
 	}
 }
 
-void EditLevelLayer::onHelp(CCObject* sender)
+void EditLevelLayer::onHelp(CCObject*)
 {
 	FLAlertLayer* alert = FLAlertLayer::create(this, "Editor Guide", "Do you want to open the editor guide now?", "NO", "YES", 300.0f);
 	alert->setTag(6);
 	alert->show();
 }
 
-void EditLevelLayer::onBack(CCObject* sender)
+void EditLevelLayer::onBack(CCObject*)
 {
 	closeTextInputs();
 	setKeypadEnabled(false);
 
-	std::string key = GameLevelManager::sharedState()->getLastSearchKey();
-	CCScene* scene = GameLevelManager::sharedState()->getSearchScene(key.c_str());
-	if (GameLevelManager::sharedState()->getCreatedNewLevel() || !scene)
-	{
-		GameLevelManager::sharedState()->setCreatedNewLevel(false);
-		scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
-	}
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MyLevelsLayer::scene()));
 }
 
 void EditLevelLayer::keyBackClicked()
 {
-	onBack(nullptr);
+	onBack();
 }
 
-void EditLevelLayer::confirmClone(CCObject* sender)
-{
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Clone Level", "Create a <cl>copy</c> of this <cg>level</c>?", "NO", "YES", 300.0f);
-	alert->setTag(7);
-	alert->show();
-}
-
-void EditLevelLayer::confirmDelete(CCObject* sender)
+void EditLevelLayer::confirmDelete(CCObject*)
 {
 	FLAlertLayer* alert = FLAlertLayer::create(this, "Delete Level", "Are you sure you want to <cr>delete</c> this level?", "NO", "YES", 300.0f);
 	alert->setTag(4);
 	alert->show();
 }
 
-void EditLevelLayer::onClone()
-{
-	if (m_isBusy)
-		return;
-
-	setKeypadEnabled(false);
-	m_isBusy = true;
-	GameManager::sharedState()->setLastScene(LastGameScene::EditorLevels);
-
-	GJGameLevel* newLevel = GameLevelManager::sharedState()->createNewLevel();
-	newLevel->setLevelString(m_level->getLevelString());
-
-	std::string levelName = m_level->getLevelName();
-	const char* name = levelName.c_str();
-	if (strlen(name) <= 18)
-		name = CCString::createWithFormat("%s 2", m_level->getLevelName().c_str())->getCString();
-	newLevel->setLevelName(name);
-	newLevel->setAudioTrack(m_level->getAudioTrack());
-
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, EditLevelLayer::scene(newLevel)));
-}
-
 void EditLevelLayer::onDelete()
 {
 	m_buttonMenu->setEnabled(false);
 	GameLevelManager::sharedState()->deleteLevel(m_level);
-	onBack(nullptr);
+	onBack();
 }
 
 void EditLevelLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
@@ -483,10 +439,6 @@ void EditLevelLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 	if (layer->getTag() == 4 && button2Clicked)
 	{
 		onDelete();
-	}
-	else if (layer->getTag() == 7 && button2Clicked)
-	{
-		onClone();
 	}
 	else if (layer->getTag() == 5)
 	{
@@ -496,7 +448,7 @@ void EditLevelLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 		}
 		else
 		{
-			onEdit(nullptr);
+			onEdit();
 		}
 	}
 	else if (layer->getTag() == 6 && button2Clicked)

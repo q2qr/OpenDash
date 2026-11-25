@@ -2,6 +2,8 @@
 #include "GameManager.h"
 #include "GameSoundManager.h"
 #include "PlatformToolbox.h"
+#include "AdToolbox.h"
+#include "AppDelegate.h"
 USING_NS_CC;
 
 RetryLevelLayer* RetryLevelLayer::create()
@@ -72,6 +74,11 @@ void RetryLevelLayer::customSetup()
 	m_buttonMenu->addChild(menuBtnExtra);
 	menuBtnExtra->setPosition(buttonBasePos + ccp(100.0f, 0.0f));
 	
+	if (AppDelegate::get()->getIsIOS() && GM->getRecordGameplay() && !PLAY_LAYER->getPracticeMode()) {
+		// 1.3 binary only calls getTestMode() here and discards the result (recording code stripped)
+		PLAY_LAYER->getTestMode();
+	}
+
 	m_internalLayer->setPosition(m_endPosition);
 	
 	PlatformToolbox::tryShowRateDialog("Geometry Dash");
@@ -144,27 +151,40 @@ void RetryLevelLayer::keyBackClicked()
 	onMenu(nullptr);
 }
 
-void RetryLevelLayer::onReplay(CCObject* sender)
+void RetryLevelLayer::onReplay(CCObject*)
 {
 	PLAY_LAYER->resetLevel();
 	CCNode::removeMeAndCleanup();
 }
 
-void RetryLevelLayer::onMenu(CCObject* sender)
+void RetryLevelLayer::onMenu(CCObject*)
 {
 	PLAY_LAYER->onQuit();
 	this->exitLayer(nullptr);
 	GameSoundManager::sharedManager()->playEffect("quitSound_01.ogg", 1.0f, 0.0f, 0.7f);
 }
 
-void RetryLevelLayer::onEveryplay(CCObject* sender) {}
+void RetryLevelLayer::onEveryplay(CCObject*) {}
+
+void RetryLevelLayer::onMoreGames(CCObject*)
+{
+	if (GameManager::sharedState()->showInterstitialForced())
+		return;
+
+	if (!AdToolbox::hasCachedMoreApps())
+		AdToolbox::cacheMoreApps();
+	else
+		AdToolbox::showMoreApps();
+}
 
 char const* RetryLevelLayer::getEndText()
 {
-	switch (rand() % 5) {
+	// 1.3 binary: arc4random() % 5 (case 5 is unreachable but present); rand() used for the Win32 port
+	switch ((unsigned int)rand() % 5) {
 	case 2: return "Good Job!";
 	case 3: return "Well Done!";
 	case 4: return "Impressive!";
+	case 5: return "Amazing!";
 	default: return "Awesome!";
 	}
 }

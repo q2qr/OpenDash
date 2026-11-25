@@ -1,6 +1,5 @@
 #include "EditButtonBar.h"
 #include "ButtonPage.h"
-#include "CreateMenuItem.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
@@ -10,11 +9,11 @@ EditButtonBar::~EditButtonBar()
 	CC_SAFE_RELEASE(m_pages);
 }
 
-// 0x2131e0
-EditButtonBar* EditButtonBar::create(CCArray* buttons, CCPoint pos, int tab, bool createItems)
+// 1.3 0x16da9c
+EditButtonBar* EditButtonBar::create(CCArray* buttons, CCPoint pos)
 {
 	EditButtonBar* ret = new EditButtonBar();
-	if (ret->init(buttons, pos, tab, createItems)) {
+	if (ret->init(buttons, pos)) {
 		ret->autorelease();
 		return ret;
 	}
@@ -22,8 +21,8 @@ EditButtonBar* EditButtonBar::create(CCArray* buttons, CCPoint pos, int tab, boo
 	return NULL;
 }
 
-// 0x212d10
-bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItems)
+// 1.3 0x16d760
+bool EditButtonBar::init(CCArray* buttons, CCPoint pos)
 {
 	// the binary does not call CCNode::init here
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -40,12 +39,6 @@ bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItem
 		CCArray* current = (CCArray*)pageButtons->objectAtIndex(page);
 		// tag 0 marks a page break (setupCreateMenu adds a CCNode with tag 0)
 		bool pageBreak = btn->getTag() == 0;
-
-		if (!pageBreak && createItems) {
-			// note: done before the page-full check below, so a button that starts a new page keeps the previous page index
-			((CreateMenuItem*)btn)->setPage(page);
-			((CreateMenuItem*)btn)->setTab(tab);
-		}
 
 		if (current->count() > 11) {
 			CCArray* next = CCArray::create();
@@ -66,7 +59,7 @@ bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItem
 	for (unsigned int i = 0; i < pageButtons->count(); i++)
 		m_pages->addObject(ButtonPage::create((CCArray*)pageButtons->objectAtIndex(i), pos));
 
-	m_scrollLayer = BoomScrollLayer::create(m_pages, 0, true);
+	m_scrollLayer = BoomScrollLayer::create(m_pages, 0, m_pages->count() > 2);
 	this->addChild(m_scrollLayer);
 	m_scrollLayer->setPagesIndicatorPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 5.0f));
 	m_scrollLayer->setTouchEnabled(false);
@@ -95,28 +88,14 @@ bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItem
 	return true;
 }
 
-// 0x212940
-int EditButtonBar::getPage()
-{
-	return m_scrollLayer->getRelativePageForNum(m_scrollLayer->getCurrentScreen());
-}
-
-// 0x212990
-void EditButtonBar::goToPage(int page)
-{
-	m_scrollLayer->getTotalPages(); // result unused in the binary
-	m_scrollLayer->instantMoveToPage(page - 1);
-	m_scrollLayer->instantMoveToPage(page);
-}
-
-// 0x212a00
+// 1.3 0x16d720
 void EditButtonBar::onLeft(CCObject*)
 {
-	goToPage(m_scrollLayer->getCurrentScreen() - 1);
+	m_scrollLayer->instantMoveToPage(m_scrollLayer->getCurrentScreen() - 1);
 }
 
-// 0x212a50
+// 1.3 0x16d740
 void EditButtonBar::onRight(CCObject*)
 {
-	goToPage(m_scrollLayer->getCurrentScreen() + 1);
+	m_scrollLayer->instantMoveToPage(m_scrollLayer->getCurrentScreen() + 1);
 }

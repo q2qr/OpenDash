@@ -17,20 +17,18 @@ public:
 	static GJUserScore* create(cocos2d::CCDictionary* dict);
 	bool init();
 
-	CC_SYNTHESIZE(std::string, m_userName, UserName); // 0xe8
-	CC_SYNTHESIZE(std::string, m_userUDID, UserUDID); // 0xec
-	CC_SYNTHESIZE(GJScoreType, m_scoreType, ScoreType); // 0xf0
-	CC_SYNTHESIZE(int, m_userID, UserID); // 0xf4
-	CC_SYNTHESIZE(int, m_stars, Stars); // 0xf8
-	CC_SYNTHESIZE(int, m_demons, Demons); // 0xfc
-	CC_SYNTHESIZE(int, m_rank, Rank); // 0x100
-	CC_SYNTHESIZE(int, m_levels, Levels); // 0x104
-	CC_SYNTHESIZE(int, m_coins, Coins); // 0x108
-	CC_SYNTHESIZE(int, m_icon, Icon); // 0x10c
-	CC_SYNTHESIZE(int, m_color1, Color1); // 0x110
-	CC_SYNTHESIZE(int, m_color2, Color2); // 0x114
-	CC_SYNTHESIZE(int, m_special, Special); // 0x118
-	CC_SYNTHESIZE(int, m_iconType, IconType); // 0x11c
+	CC_SYNTHESIZE(std::string, m_userName, UserName);
+	CC_SYNTHESIZE(std::string, m_userUDID, UserUDID);
+	CC_SYNTHESIZE(GJScoreType, m_scoreType, ScoreType);
+	CC_SYNTHESIZE(int, m_userID, UserID);
+	CC_SYNTHESIZE(int, m_stars, Stars);
+	CC_SYNTHESIZE(int, m_demons, Demons);
+	CC_SYNTHESIZE(int, m_rank, Rank);
+	CC_SYNTHESIZE(int, m_levels, Levels);
+	CC_SYNTHESIZE(int, m_icon, Icon);
+	CC_SYNTHESIZE(int, m_color1, Color1);
+	CC_SYNTHESIZE(int, m_color2, Color2);
+	CC_SYNTHESIZE(unsigned long long, m_context, Context);
 };
 
 #endif

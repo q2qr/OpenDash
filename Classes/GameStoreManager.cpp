@@ -41,6 +41,7 @@ GameStoreManager* GameStoreManager::sharedState()
 // 0x174490
 bool GameStoreManager::init()
 {
+	CCLog("GameStoreManager loaded");
 	m_saveFile = "CCGameStore.dat";
 	return true;
 }
@@ -189,14 +190,17 @@ bool GameStoreManager::isBillingSupported()
 // 0x175830
 void GameStoreManager::purchaseItem(char const* item)
 {
+	if (AppDelegate::get()->getIsIOS())
+		AppDelegate::get()->showLoadingCircle(true, true, true);
 	StoreToolbox::purchaseItem(item);
 }
 
 // 0x1756e0
 bool GameStoreManager::purchaseFeature(char const* featureID, int price)
 {
-	// the binary calls isFeatureUnlocked, discards the result and always returns false
-	isFeatureUnlocked(featureID);
+	// always returns false in the binary
+	if (isFeatureUnlocked(featureID))
+		CCLog("Feature is already unlocked!");
 	return false;
 }
 
@@ -216,6 +220,7 @@ void GameStoreManager::restorePurchases()
 void GameStoreManager::itemPurchased(char const* item)
 {
 	AppDelegate::get()->hideLoadingCircle();
+	CCLog("IAP GStore Item Purchased: %s", item);
 	unlockFeature(item);
 	GameManager::sharedState()->itemPurchased(item);
 }
@@ -224,6 +229,7 @@ void GameStoreManager::itemPurchased(char const* item)
 void GameStoreManager::itemPurchaseFailed(char const* item)
 {
 	AppDelegate::get()->hideLoadingCircle();
+	CCLog("IAP GStore Failed: %s", item);
 }
 
 // 0x175950 (called from Java_com_customRobTop_JniToCpp_itemRefunded)

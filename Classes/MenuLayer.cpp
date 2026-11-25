@@ -99,13 +99,14 @@ void MenuLayer::onRobTop(CCObject* sender)
 
 void MenuLayer::onFacebook(CCObject* sender)
 {
-	GameManager::sharedState()->likeFacebook();
-    
+	// 1.3 binary: opens the page directly (1.71 goes through GameManager::likeFacebook)
+	CCApplication::sharedApplication()->openURL("https://www.facebook.com/geometrydash");
 }
 
 void MenuLayer::onTwitter(CCObject* sender)
 {
-	GameManager::sharedState()->followTwitter();
+	// 1.3 binary: opens the page directly (1.71 goes through GameManager::followTwitter)
+	CCApplication::sharedApplication()->openURL("https://twitter.com/robtopgames");
 }
 
 void MenuLayer::onTrailer(CCObject* sender)
@@ -227,12 +228,23 @@ bool MenuLayer::init() {
     CCMenu* bottomMenu = CCMenu::create();
     this->addChild(bottomMenu);
 
-	// the 1.71 binary always adds the Google Play button here (no platform check)
-	GooglePlayManager::sharedState()->setDelegate(this);
-	m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gpBtn_001.png");
-	CCMenuItemSpriteExtra* gplusExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGooglePlayGames));
-	bottomMenu->addChild(gplusExtra);
-	this->googlePlaySignedIn();
+	// 1.3 binary: Game Center button on iOS, Google Play button otherwise
+	if (AppDelegate::get()->getIsIOS())
+	{
+		CCSprite* gcButton = CCSprite::createWithSpriteFrameName("GJ_gkBtn_001.png");
+		CCMenuItemSpriteExtra* gcExtra = CCMenuItemSpriteExtra::create(gcButton, NULL, this, menu_selector(MenuLayer::onGameCenter));
+		bottomMenu->addChild(gcExtra);
+		if (GameManager::sharedState()->getFirstSetup())
+			this->showGCQuestion();
+	}
+	if (!AppDelegate::get()->getIsIOS())
+	{
+		GooglePlayManager::sharedState()->setDelegate(this);
+		m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gpBtn_001.png");
+		CCMenuItemSpriteExtra* gplusExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGooglePlayGames));
+		bottomMenu->addChild(gplusExtra);
+		this->googlePlaySignedIn();
+	}
 
     CCSprite* achievementsButton = CCSprite::createWithSpriteFrameName("GJ_achBtn_001.png");
     CCMenuItemSpriteExtra* achievementsExtra = CCMenuItemSpriteExtra::create(achievementsButton, NULL, this, menu_selector(MenuLayer::onAchievements));
@@ -340,11 +352,6 @@ void MenuLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 		if (PlatformToolbox::isLocalPlayerAuthenticated())
 			onGameCenter(nullptr);
 		break;
-	case 2: {
-		std::string url = CCString::createWithFormat("http://www.robtopgames.com/download/gj%i", 0)->getCString();
-		CCApplication::sharedApplication()->openURL(url.c_str());
-		break;
-	}
 	}
 }
 
@@ -352,16 +359,6 @@ void MenuLayer::keyBackClicked()
 {
 	FLAlertLayer* alert = FLAlertLayer::create(this, "Quit Game", "Are you sure you want to <cr>Quit</c>?", "Cancel", "Yes", 300.0f);
 	alert->setTag(0);
-	alert->show();
-}
-
-void MenuLayer::showPirateMessage()
-{
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Pirate detected!",
-		"<cy>Online features</c> have been <cr>disabled</c>. Please consider purchasing the <cg>full version</c> as it really help us to continue developing <cl>Geometry Dash</c>!"
-		, "OK :(", "Get Full", 300.0f);
-	alert->setTag(2);
-	alert->setTargetScene(AppDelegate::get()->getScenePointer());
 	alert->show();
 }
 

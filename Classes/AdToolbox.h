@@ -14,6 +14,12 @@ public:
     static void showInterstitial();
 	static void cacheInterstitial();
 	static bool hasCachedInterstitial();
+	static bool hasCachedInterstitial(std::string location);
+	static void cacheInterstitial(std::string location);
+	static void showInterstitial(std::string location);
+	static bool hasCachedMoreApps();
+	static void cacheMoreApps();
+	static void showMoreApps();
 };
 
 #endif

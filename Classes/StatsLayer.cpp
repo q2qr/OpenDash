@@ -26,8 +26,6 @@ void StatsLayer::customSetup()
 	stats->addObject(StatsObject::create("3", GameStatsManager::sharedState()->getStat("3")));
 	stats->addObject(StatsObject::create("4", GameStatsManager::sharedState()->getStat("4")));
 	stats->addObject(StatsObject::create("5", GameStatsManager::sharedState()->getStat("5")));
-	stats->addObject(StatsObject::create("8", GameStatsManager::sharedState()->getStat("8")));
-	stats->addObject(StatsObject::create("7", GameStatsManager::sharedState()->getStat("7")));
 
 	CustomListView* listView = CustomListView::create(stats, 220.0f, 356.0f, 0, kBoomListTypeStats);
 	m_listLayer->addChild(listView, 6);

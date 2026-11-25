@@ -13,6 +13,7 @@ public:
     bool init();
     void setup();
 	static GameSoundManager* sharedManager();
+	void playEffect(char const* filename);
 	void playEffect(char const* filename, float pitch, float pan, float gain);
 	bool playUniqueEffect(char const* filename);
 	bool playUniqueEffect(char const* filename, float pitch, float pan, float gain);

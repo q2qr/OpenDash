@@ -8,10 +8,9 @@
 
 USING_NS_CC;
 
-// inlined into create @0x217a90
+// inlined into create @0x170428
 EditorPauseLayer::EditorPauseLayer()
 {
-	m_saved = false;
 	m_songOnBtn = nullptr;
 	m_songOffBtn = nullptr;
 	m_bpmOnBtn = nullptr;
@@ -19,12 +18,13 @@ EditorPauseLayer::EditorPauseLayer()
 	m_editorLayer = nullptr;
 }
 
-// @0x217860
+// @0x1704f4
 EditorPauseLayer::~EditorPauseLayer()
 {
+	CCLog("Editor Pause released!");
 }
 
-// @0x217a90
+// @0x170428
 EditorPauseLayer* EditorPauseLayer::create(LevelEditorLayer* editorLayer)
 {
 	EditorPauseLayer* pRet = new EditorPauseLayer();
@@ -37,7 +37,7 @@ EditorPauseLayer* EditorPauseLayer::create(LevelEditorLayer* editorLayer)
 	return nullptr;
 }
 
-// @0x217930
+// @0x16fefc
 bool EditorPauseLayer::init(LevelEditorLayer* editorLayer)
 {
 	if (!CCBlockLayer::init())
@@ -45,20 +45,10 @@ bool EditorPauseLayer::init(LevelEditorLayer* editorLayer)
 
 	m_editorLayer = editorLayer;
 
-	CCLabelBMFont* objectCountLabel = CCLabelBMFont::create(
-		CCString::createWithFormat("%i/%i objects", editorLayer->getObjectCount(), 10000)->getCString(), "goldFont.fnt");
-	objectCountLabel->setAnchorPoint(ccp(0.0f, 1.0f));
-	addChild(objectCountLabel);
-
-	float top = CCDirector::sharedDirector()->getScreenTop();
-	float left = CCDirector::sharedDirector()->getScreenLeft();
-	objectCountLabel->setPosition(ccp(left + 10.0f, top - 5.0f));
-	objectCountLabel->setScale(0.5f);
-
 	return true;
 }
 
-// @0x217de0
+// @0x170110
 void EditorPauseLayer::customSetup()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -97,94 +87,81 @@ void EditorPauseLayer::customSetup()
 	updateBPMButton();
 }
 
-// @0x217820
+// @0x170108
 void EditorPauseLayer::keyBackClicked()
 {
-	onResume(nullptr);
+	onResume();
 }
 
-// @0x218680
+// @0x1700c8
 void EditorPauseLayer::FLAlert_Clicked(FLAlertLayer* layer, bool btn2)
 {
 	if (layer->getTag() == 1 && btn2)
-		onExitEditor(nullptr);
+		onExitEditor();
 }
 
-// @0x217730
-void EditorPauseLayer::onHelp(CCObject* sender)
+// @0x170030
+void EditorPauseLayer::onHelp(CCObject*)
 {
-	// 0x217730
 	GameManager::sharedState()->openEditorGuide();
 }
 
-// @0x217760
-void EditorPauseLayer::onExitNoSave(CCObject* sender)
+// @0x17003c
+void EditorPauseLayer::onExitNoSave(CCObject*)
 {
 	FLAlertLayer* alert = FLAlertLayer::create(this, "Exit", "<cy>Exit</c> without saving? All changes will be <cr>lost</c>!", "NO", "YES", 300.0f);
 	alert->setTag(1);
 	alert->show();
 }
 
-// @0x2177e0
-void EditorPauseLayer::onResume(CCObject* sender)
+// @0x1700ec
+void EditorPauseLayer::onResume(CCObject*)
 {
 	removeMeAndCleanup();
 }
 
-// @0x217c50
-void EditorPauseLayer::onSong(CCObject* sender)
+// @0x16fff8
+void EditorPauseLayer::onSong(CCObject*)
 {
 	GameManager::sharedState()->setShowSongMarkers(!GameManager::sharedState()->getShowSongMarkers());
 	updateSongButton();
 }
 
-// @0x217d70
-void EditorPauseLayer::onBPM(CCObject* sender)
+// @0x16ff6c
+void EditorPauseLayer::onBPM(CCObject*)
 {
 	GameManager::sharedState()->setShowBPMMarkers(!GameManager::sharedState()->getShowBPMMarkers());
 	updateBPMButton();
 }
 
-// @0x218620
-void EditorPauseLayer::onExitEditor(CCObject* sender)
+// @0x170090
+void EditorPauseLayer::onExitEditor(CCObject*)
 {
 	GameManager::sharedState()->returnToLastScene(m_editorLayer->getLevel());
 }
 
-// @0x2186f0
-void EditorPauseLayer::onSaveAndExit(CCObject* sender)
+// @0x170858
+void EditorPauseLayer::onSaveAndExit(CCObject*)
 {
-	if (m_saved)
-		return;
-	setKeypadEnabled(false);
-	m_saved = true;
 	saveLevel();
-	onExitEditor(nullptr);
+	onExitEditor();
 }
 
-// @0x218500
-void EditorPauseLayer::onSaveAndPlay(CCObject* sender)
+// @0x170868
+void EditorPauseLayer::onSaveAndPlay(CCObject*)
 {
-	if (m_saved)
-		return;
-	setKeypadEnabled(false);
-	m_saved = true;
 	saveLevel();
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_editorLayer->getLevel())));
 }
 
-// @0x218590 (identical to onSaveAndPlay in 1.71; not hooked to any button in customSetup)
-void EditorPauseLayer::onSaveAndTest(CCObject* sender)
+// @0x1708a8 (identical to onSaveAndPlay in 1.3; not hooked to any button in customSetup)
+void EditorPauseLayer::onSaveAndTest(CCObject*)
 {
-	if (m_saved)
-		return;
-	setKeypadEnabled(false);
-	m_saved = true;
 	saveLevel();
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_editorLayer->getLevel())));
 }
 
-// @0x218210
+// @0x1706a0
 void EditorPauseLayer::saveLevel()
 {
 	GJGameLevel* level = m_editorLayer->getLevel();
@@ -201,7 +178,7 @@ void EditorPauseLayer::saveLevel()
 	LocalLevelManager::sharedState()->save();
 }
 
-// @0x217ba0
+// @0x16ffa4
 void EditorPauseLayer::updateSongButton()
 {
 	bool on = GameManager::sharedState()->getShowSongMarkers();
@@ -211,7 +188,7 @@ void EditorPauseLayer::updateSongButton()
 	m_songOffBtn->setEnabled(!on);
 }
 
-// @0x217cc0
+// @0x16ff18
 void EditorPauseLayer::updateBPMButton()
 {
 	bool on = GameManager::sharedState()->getShowBPMMarkers();

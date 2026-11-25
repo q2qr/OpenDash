@@ -27,14 +27,11 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/CustomListView.cpp \
                    ../../Classes/EditLevelLayer.cpp \
                    ../../Classes/GJComment.cpp \
-                   ../../Classes/GJMapPack.cpp \
                    ../../Classes/GameCell.cpp \
-                   ../../Classes/LevelFeatureLayer.cpp \
                    ../../Classes/LevelSearchLayer.cpp \
                    ../../Classes/ListCell.cpp \
                    ../../Classes/LoadingCircle.cpp \
                    ../../Classes/MoreGamesLayer.cpp \
-                   ../../Classes/MoreSearchLayer.cpp \
                    ../../Classes/SearchButton.cpp \
                    ../../Classes/SlideInLayer.cpp \
                    ../../Classes/SongCell.cpp \
@@ -49,7 +46,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/CCSpritePart.cpp \
                    ../../Classes/GameEffectsManager.cpp \
                    ../../Classes/GhostTrailEffect.cpp \
-                   ../../Classes/SpeedObject.cpp \
                    ../../Classes/RingObject.cpp \
                    ../../Classes/CommentCell.cpp \
                    ../../Classes/DrawGridLayer.cpp \
@@ -59,11 +55,7 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/GJUserScore.cpp \
                    ../../Classes/InfoLayer.cpp \
                    ../../Classes/LeaderboardsLayer.cpp \
-                   ../../Classes/MapPackCell.cpp \
-                   ../../Classes/NumberInputLayer.cpp \
-                   ../../Classes/SetIDLayer.cpp \
                    ../../Classes/ShareLevelLayer.cpp \
-                   ../../Classes/ShareLevelSettingsLayer.cpp \
                    ../../Classes/UploadPopup.cpp \
                    ../../Classes/ButtonPage.cpp \
                    ../../Classes/CreateMenuItem.cpp \
@@ -73,10 +65,8 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/ColorPickerPopup.cpp \
                    ../../Classes/ColorSelectPopup.cpp \
                    ../../Classes/LevelSettingsLayer.cpp \
-                   ../../Classes/SelectArtLayer.cpp \
                    ../../Classes/LikeItemLayer.cpp \
                    ../../Classes/RateLevelLayer.cpp \
-                   ../../Classes/RateStarsLayer.cpp \
                    ../../Classes/ShareCommentLayer.cpp \
                    ../../Classes/CCAnimateFrameCache.cpp \
                    ../../Classes/CCAnimatedSprite.cpp \
@@ -92,6 +82,7 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/JniToCpp.cpp \
                    ../../Classes/FileOperation.cpp \
                    ../../Classes/FileSaveManager.cpp \
+                   ../../Classes/LevelConfigLayer.cpp \
                    ../../Classes/AppDelegate.cpp \
                    ../../Classes/BoomListView.cpp \
                    ../../Classes/BoomScrollLayer.cpp \
@@ -99,10 +90,8 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/RT_COCOS/CCBlockLayer.cpp \
                    ../../Classes/RT_COCOS/CCMenuItemSpriteExtra.cpp \
                    ../../Classes/RT_COCOS/CCMenuItemToggler.cpp \
-                   ../../Classes/RT_COCOS/CCSpritePlus.cpp \
                    ../../Classes/RT_COCOS/CCTextInputNode.cpp \
                    ../../Classes/CheckpointObject.cpp \
-                   ../../Classes/ColorAction.cpp \
                    ../../Classes/ColoredSection.cpp \
                    ../../Classes/CreatorLayer.cpp \
                    ../../Classes/EditorUI.cpp \
@@ -116,7 +105,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/GameStatsManager.cpp \
                    ../../Classes/GameSoundManager.cpp \
                    ../../Classes/GameToolbox.cpp \
-                   ../../Classes/GaragePage.cpp \
                    ../../Classes/GJDropDownLayer.cpp \
                    ../../Classes/GJGameLevel.cpp \
                    ../../Classes/GJGarageLayer.cpp \
@@ -148,7 +136,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/PlayLayer.cpp \
                    ../../Classes/RetryLevelLayer.cpp \
                    ../../Classes/SavedLevelsLayer.cpp \
-                   ../../Classes/SimplePlayer.cpp \
                    ../../Classes/Slider.cpp \
                    ../../Classes/SongInfoLayer.cpp \
                    ../../Classes/SongObject.cpp \

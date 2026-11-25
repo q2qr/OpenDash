@@ -39,6 +39,8 @@ bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, f
 	if (!init())
 		return false;
 
+	// TODO: 1.3 calls CCDirector::getContentScaleFactorHD() (RobTop's cocos2d-x 2.0.1: contentScaleFactor >= 1.5 ? 2 : 1),
+	// which our 2.2.3 fork lacks; getContentScaleFactor() is used in its place
 	float maxWidth = CCDirector::sharedDirector()->getContentScaleFactor() * width;
 
 	m_colorSections = CCArray::create();
@@ -100,8 +102,10 @@ bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, f
 			int startPos = section->getStartPos();
 			int endPos = section->getEndPos();
 
-			if (section->getEndPos() > lineEnd)
+			if (section->getEndPos() > lineEnd) {
 				section->setStartPos(lineEnd + 1);
+				endPos = lineEnd; // 1.3 binary clamps the end to this line
+			}
 			else
 				m_colorSections->removeObjectAtIndex(0, true);
 
@@ -135,8 +139,8 @@ bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, f
 	m_characters->release();
 
 	m_textHeight = (lineCount - 1) * lineSpace;
-	// TODO: binary computes (int)(maxWidth + 0.0f); the +0.0f addend's origin is unclear
-	m_textWidth = (int)(maxWidth + 0.0f);
+	// TODO: 1.3 binary computes (int)(maxWidth / getContentScaleFactor() + 0.0f); the +0.0f addend's origin is unclear
+	m_textWidth = (int)(maxWidth / CCDirector::sharedDirector()->getContentScaleFactor() + 0.0f);
 
 	float offsetX = 0;
 	if (align.x != 0)
@@ -163,6 +167,8 @@ std::string MultilineBitmapFont::readColorInfo(std::string text)
 		text = text.replace(startPos, 4, "");
 
 		size_t endPos = text.find("</c>");
+		if (endPos == std::string::npos)
+			CCLog("BAD!");
 		text = text.replace(endPos, 4, "");
 
 		ccColor3B col;
@@ -178,8 +184,6 @@ std::string MultilineBitmapFont::readColorInfo(std::string text)
 			col = ccc3(255, 165, 75);
 		else if (colorChar == 'r')
 			col = ccc3(255, 90, 90);
-		else if (colorChar == 'p')
-			col = ccc3(255, 0, 255);
 		else
 			col = ccc3(255, 0, 0);
 
