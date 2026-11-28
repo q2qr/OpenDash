@@ -27,6 +27,22 @@ if (-not $engine -or -not (Test-Path "$engine\cocos2dx\proj.win32")) {
 # An engine that had the old single engine.patch applied already counts as both applied.
 $patches = @("$gd\engine-robtop.patch", "$PSScriptRoot\engine-win32.patch")
 $ErrorActionPreference = 'Continue'  # git writes to stderr on a failed --check; PS 5.1 would throw on it
+# Each version branch carries its own engine patches. Copies of the ones last applied are kept in
+# .gd-applied in the engine; when this branch's differ (another branch was built last), undo those first.
+$kept = "$engine\.gd-applied"
+$other = $false
+if (Test-Path $kept) {
+    for ($i = 0; $i -lt $patches.Count; $i++) {
+        if ((Get-FileHash "$kept\$i.patch").Hash -ne (Get-FileHash $patches[$i]).Hash) { $other = $true }
+    }
+}
+if ($other) {
+    for ($i = $patches.Count - 1; $i -ge 0; $i--) {
+        git -C $engine apply --reverse "$kept\$i.patch"
+        if ($LASTEXITCODE) { throw "could not undo the engine patch $kept\$i.patch left by another branch" }
+    }
+    Write-Host "Undid another branch's engine patches"
+}
 # Find how many patches are already applied: a later patch only reverse-applies once the earlier ones are in.
 $applied = 0
 for ($i = $patches.Count - 1; $i -ge 0; $i--) {
@@ -39,6 +55,8 @@ for ($i = $applied; $i -lt $patches.Count; $i++) {
     if ($LASTEXITCODE) { throw "$name does not apply to $engine (engine fork changed?)" }
     Write-Host "Applied $name to $engine"
 }
+New-Item -ItemType Directory -Force $kept | Out-Null
+for ($i = 0; $i -lt $patches.Count; $i++) { Copy-Item $patches[$i] "$kept\$i.patch" }
 $ErrorActionPreference = 'Stop'
 
 if ($Apk) {
