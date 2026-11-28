@@ -1,5 +1,6 @@
 #include "GameToolbox.h"
 #include "PlatformToolbox.h"
+#include "FLAlertLayer.h"
 USING_NS_CC;
 
 bool GameToolbox::isIOS(){
@@ -11,7 +12,12 @@ bool GameToolbox::isIOS(){
 }
 
 bool GameToolbox::doWeHaveInternet(){
-    return true;
+    bool available = PlatformToolbox::isNetworkAvailable();
+    if (!available) {
+        std::string caption = "No Internet Connection.";
+        FLAlertLayer::create(nullptr, "Error", caption.c_str(), "OK", nullptr)->show();
+    }
+    return available;
 }
 
 // --- decompiled from GD 1.71 (x86 libcocos2dcpp.so) ---
