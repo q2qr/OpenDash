@@ -2,9 +2,9 @@
 #define __LIST_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 
-class ListCell : public CCTableViewCell {
+class ListCell : public TableViewCell {
 public:
 	ListCell(const char* identifier, float width, float height);
 

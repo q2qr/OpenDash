@@ -109,6 +109,9 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom02", pct(value, 10.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom03", pct(value, 50.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom04", pct(value, 100.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom05", pct(value, 200.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom06", pct(value, 300.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom07", pct(value, 500.f), false);
 		break;
 	}
 	case 5: { // demons
@@ -149,6 +152,7 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks03", pct(value, 10.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks04", pct(value, 15.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks05", pct(value, 20.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks06", pct(value, 25.f), false);
 		break;
 	}
 	case 8: { // secret coins
@@ -169,6 +173,17 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins14", pct(value, 70.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins15", pct(value, 75.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins16", pct(value, 80.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins17", pct(value, 85.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins18", pct(value, 90.f), false);
+		break;
+	}
+	case 9: { // 1.8: secret achievements
+		int count = getStat(stat);
+		if (count > 0)
+			GameManager::sharedState()->reportAchievementWithID("geometry.ach.secret01", 100, false);
+		float value = (float)count;
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.secret02", pct(value, 50.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.secret03", pct(value, 200.f), false);
 		break;
 	}
 	default:

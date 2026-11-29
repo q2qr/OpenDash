@@ -2,14 +2,14 @@
 #define __COMMENT_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 #include "LikeItemDelegate.h"
 #include "FLAlertLayer.h"
 
 class GJComment;
 
 // size 0x164
-class CommentCell : public CCTableViewCell, public LikeItemDelegate, public FLAlertLayerProtocol {
+class CommentCell : public TableViewCell, public LikeItemDelegate, public FLAlertLayerProtocol {
 public:
 	CommentCell(const char* identifier, float width, float height);
 	virtual ~CommentCell();

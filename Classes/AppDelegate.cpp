@@ -8,6 +8,8 @@
 #include "GManager.h"
 #include "LocalLevelManager.h"
 #include "AchievementNotifier.h"
+#include "ObjectDecoder.h"
+#include "GJObjectDecoder.h"
 USING_NS_CC;
 using namespace CocosDenshion;
 
@@ -24,12 +26,15 @@ bool AppDelegate::applicationDidFinishLaunching() {
     
     
     // initialize director
+    m_paused = false;
     CCDirector* pDirector = CCDirector::sharedDirector();
     CCEGLView* pEGLView = CCEGLView::sharedOpenGLView();
 
     pDirector->setOpenGLView(pEGLView);
 	pDirector->setProjection(kCCDirectorProjection2D);
-	pDirector->setupScreenScale(CCSizeMake(480.0f, 320.0f));
+	m_isLowMemoryDevice = PlatformToolbox::isLowMemoryDevice();
+	pDirector->setupScreenScale(CCSizeMake(480.0f, 320.0f), m_isLowMemoryDevice);
+	m_enableFPSTricks = false;
     
     CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA4444);
     CCTexture2D::PVRImagesHavePremultipliedAlpha(true);
@@ -46,7 +51,9 @@ bool AppDelegate::applicationDidFinishLaunching() {
 		m_isIOS = false;
 	#endif
 
+	CCFileUtils::sharedFileUtils()->setAndroidPath("/data/data/com.robtopx.geometryjump/");
 	CCContentManager::sharedManager();
+	ObjectDecoder::sharedDecoder()->setDelegate(GJObjectDecoder::sharedDecoder());
     // check performance with this: pDirector->setDisplayStats(true);
 	AdToolbox::setupAds();
     
@@ -145,7 +152,7 @@ void AppDelegate::pauseGame(){
 		if (PLAY_LAYER) {
 			if (!PLAY_LAYER->getShowingEndLayer()) {
 				if (!get()->getPaused()) {
-					PLAY_LAYER->pauseGame();
+					PLAY_LAYER->pauseGame(true);
 				}
 			}
 		}
@@ -157,6 +164,7 @@ void AppDelegate::trySaveGame(){
 		GameManager::sharedState()->save();
 		LocalLevelManager::sharedState()->save();
 	}
+	PlatformToolbox::gameDidSave();
 }
 
 void AppDelegate::loadingIsFinished()
@@ -169,3 +177,10 @@ void AppDelegate::loadingIsFinished()
 void AppDelegate::showLoadingCircle(bool, bool, bool) {}
 void AppDelegate::hideLoadingCircle() {}
 void AppDelegate::setIdleTimerDisabled(bool) {}
+float AppDelegate::bgScale()
+{
+	float scale = CCDirector::sharedDirector()->getScreenScaleFactorMax();
+	if (m_enableFPSTricks || GameManager::sharedState()->getPerformanceMode())
+		scale *= CCDirector::sharedDirector()->getContentScaleFactor();
+	return scale;
+}

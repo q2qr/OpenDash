@@ -60,7 +60,7 @@ void RingObject::triggerActivated()
 	powerOffObject();
 }
 
-// @0x216250
+// @0x262830
 void RingObject::powerOnObject()
 {
 	m_stateVar = true;
@@ -68,12 +68,8 @@ void RingObject::powerOnObject()
 		return;
 
 	m_poweredOn = true;
-	for (int i = 0; i < 2; i++) {
-		runAction(CCSequence::create(
-			CCDelayTime::create(i * 0.06f),
-			CCCallFunc::create(this, callfunc_selector(RingObject::spawnCircle)),
-			NULL));
-	}
+	if (!GameManager::sharedState()->getPerformanceMode() && !GameManager::sharedState()->getEditMode())
+		spawnCircle();
 }
 
 // @0x215fd0

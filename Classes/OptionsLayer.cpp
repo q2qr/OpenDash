@@ -1,6 +1,7 @@
 #include "OptionsLayer.h"
 #include "TutorialLayer.h"
 #include "SupportLayer.h"
+#include "MoreOptionsLayer.h"
 #include "SongsLayer.h"
 #include "PlatformToolbox.h"
 #include "GameManager.h"
@@ -130,6 +131,14 @@ void OptionsLayer::customSetup()
 	m_gpSignOut->setPosition(m_gpSignIn->getPosition());
 
 	this->toggleGP();
+
+	CCSprite* optionsSpr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");
+	optionsSpr->setScale(0.8f);
+	CCMenuItemSpriteExtra* optionsBtn = CCMenuItemSpriteExtra::create(optionsSpr, NULL, this, menu_selector(OptionsLayer::onOptions));
+	optionsBtn->setSizeMult(2.0f);
+	toggleMenu->addChild(optionsBtn);
+	optionsBtn->setPosition(toggleMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenRight() - 20.0f, CCDirector::sharedDirector()->getScreenTop() - 20.0f)));
+
 	m_internalLayer->addChild(toggleMenu);
 }
 
@@ -184,6 +193,11 @@ void OptionsLayer::onGPSignOut(CCObject* sender)
 	GM->setDidSyncAchievements(false);
 	m_gpSignIn->setVisible(true);
 	m_gpSignOut->setVisible(false);
+}
+
+void OptionsLayer::onOptions(CCObject* sender)
+{
+	MoreOptionsLayer::create()->show();
 }
 
 void OptionsLayer::onSupport(CCObject* sender)

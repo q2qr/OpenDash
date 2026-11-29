@@ -6,8 +6,11 @@
 
 class PauseLayer : public CCBlockLayer {
 public:
-	CREATE_FUNC(PauseLayer);
+	static PauseLayer* create(bool unknown);
+	bool init(bool unknown);
     void customSetup();
+	void goEdit();
+	void keyDown(int key);
 
 	void createToggleButton(std::string text, cocos2d::SEL_MenuHandler callback, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint position);
 	void setupProgressBars();
@@ -28,6 +31,10 @@ public:
 
 	void keyBackClicked();
 	void tryShowBanner(float dt);
+
+protected:
+	bool m_unknown = false; // 0x195: set from init's argument; nothing in 1.8 reads it
+	bool m_quitting = false; // 0x196: keyBackClicked only quits once
 };
 
 #endif /* defined(__PAUSE_LAYER_H__) */

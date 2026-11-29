@@ -1,6 +1,6 @@
 #include "GameToolbox.h"
 #include "PlatformToolbox.h"
-#include "FLAlertLayer.h"
+#include "RT_COCOS/CCMenuItemToggler.h"
 USING_NS_CC;
 
 bool GameToolbox::isIOS(){
@@ -161,4 +161,85 @@ int randRangeWeighted(float min, float max)
 			return i;
 	}
 	return start;
+}
+
+void GameToolbox::openAppPage()
+{
+	PlatformToolbox::openAppPage();
+}
+
+CCMenuItemToggler* GameToolbox::createToggleButton(std::string text, SEL_MenuHandler selector, bool toggled, CCMenu* menu, CCPoint position, CCNode* target, CCNode* labelParent, float checkScale, float maxLabelScale, float maxLabelWidth, CCPoint labelOffset)
+{
+	if (!labelParent)
+		labelParent = target;
+
+	CCSprite* onSprite = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+	CCSprite* offSprite = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+	onSprite->setScale(checkScale);
+	offSprite->setScale(checkScale);
+
+	CCMenuItemToggler* toggler = CCMenuItemToggler::create(offSprite, onSprite, target, selector);
+	toggler->toggle(toggled);
+	menu->addChild(toggler);
+	toggler->setPosition(menu->convertToNodeSpace(position));
+	toggler->setSizeMult(1.5f);
+
+	CCLabelBMFont* label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+	labelParent->addChild(label);
+	label->setAnchorPoint(ccp(0.0f, 0.5f));
+	label->setPosition(position + ccp(onSprite->getContentSize().width * 0.5f * checkScale + labelOffset.x, labelOffset.y));
+
+	if (label->getContentSize().width > maxLabelWidth)
+		label->setScale(maxLabelWidth / label->getContentSize().width);
+	if (label->getScale() <= maxLabelScale)
+		maxLabelScale = label->getScale();
+	label->setScale(maxLabelScale);
+
+	return toggler;
+}
+
+CCMenuItemToggler* GameToolbox::createToggleButton(std::string text, SEL_MenuHandler selector, bool toggled, CCMenu* menu, CCPoint position, CCNode* target, CCNode* labelParent)
+{
+	return createToggleButton(text, selector, toggled, menu, position, target, labelParent, 0.7f, 0.5f, 80.0f, ccp(8.0f, 0.0f));
+}
+
+CCPoint GameToolbox::getRelativeOffset(CCSprite* sprite, CCPoint offset)
+{
+	// the binary compares against a file-static CCPoint(0, 0)
+	if (offset.equals(CCPointZero))
+		return offset;
+
+	bool flipY = sprite->isFlipY();
+	bool flipX = sprite->isFlipX();
+	float rotation = sprite->getRotation();
+
+	if (fabsf(rotation) == 90.0f || fabsf(rotation) == 270.0f) {
+		float x = offset.x;
+		offset.x = offset.y;
+		offset.y = x;
+	}
+	if (rotation < 0.0f)
+		rotation += 360.0f;
+
+	if (flipX) {
+		if (flipY) {
+			if (rotation == 0.0f || rotation == 90.0f) offset.x = -offset.x;
+			if (rotation == 0.0f || rotation == 270.0f) offset.y = -offset.y;
+		}
+		else {
+			if (rotation == 0.0f || rotation == 270.0f) offset.x = -offset.x;
+			if (rotation == 270.0f || rotation == 180.0f) offset.y = -offset.y;
+		}
+	}
+	else {
+		if (flipY) {
+			if (rotation == 90.0f || rotation == 180.0f) offset.x = -offset.x;
+			if (rotation == 0.0f || rotation == 90.0f) offset.y = -offset.y;
+		}
+		else {
+			if (rotation == 90.0f || rotation == 180.0f) offset.y = -offset.y;
+			if (rotation == 180.0f || rotation == 270.0f) offset.x = -offset.x;
+		}
+	}
+	return offset;
 }

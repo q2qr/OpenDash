@@ -9,6 +9,7 @@
 #include "PlatformToolbox.h"
 #include "LocalLevelManager.h"
 #include "AchievementManager.h"
+#include "CCCircleWave.h"
 #include <stdio.h>
 USING_NS_CC;
 
@@ -63,7 +64,7 @@ bool LoadingLayer::init() {
     this->addChild(bgSprite);
     
     bgSprite->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
-	bgSprite->setScale(CCDirector::sharedDirector()->getScreenScaleFactorMax());
+	bgSprite->setScale(AppDelegate::get()->bgScale());
 
 	// i dont even come CLOSE to understanding what rob was smoking when he wrote this
 	ccColor3B color1 = ccc3(0, 102, 255);
@@ -156,7 +157,7 @@ void LoadingLayer::loadAssets() {
             break;
         }
         case 3:
-            pTextureCache->addImage("gravityOverlay.png");
+            pTextureCache->addImage("gravityLine_001.png");
             break;
         case 4:
             CCLabelBMFont::create(" ", "chatFont.fnt");
@@ -176,6 +177,13 @@ void LoadingLayer::loadAssets() {
             // the binary calls this and discards the result
             GameManager::sharedState()->getRecordGameplay();
             break;
+        case 12:
+        {
+            CCCircleWave* wave = CCCircleWave::create(10.0f, 5.0f, 0.3f, true);
+            this->addChild(wave);
+            wave->setPosition(ccp(-100.0f, -100.0f));
+            break;
+        }
         case 13:
             CCDirector::sharedDirector()->setSceneDelegate(AppDelegate::get());
             AppDelegate::get()->loadingIsFinished();
@@ -183,7 +191,7 @@ void LoadingLayer::loadAssets() {
             GameManager::sharedState()->syncPlatformAchievements();
             loadingFinished();
             return;
-        default: // 6, 8-12 and anything past 13 only advance the step
+        default: // 6, 8-11 and anything past 13 only advance the step
             break;
     }
     unk_0x10d = true;

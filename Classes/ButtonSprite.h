@@ -25,6 +25,8 @@ public:
 	void setString(const char* text);
 	void updateBGImage(const char* bgImage);
 	void setColor(cocos2d::ccColor3B color);
+	cocos2d::CCSprite* getBtnSprite() const;
+	void updateSpriteOffset(cocos2d::CCPoint offset);
 
 	int m_buttonType; // 0x1b8
 	float m_width; // 0x1bc
@@ -36,7 +38,8 @@ public:
 	cocos2d::CCSprite* m_subSprite; // 0x1d4
 	cocos2d::extension::CCScale9Sprite* m_bgSprite; // 0x1d8
 	cocos2d::CCPoint m_textPositionOffset; // 0x1dc
-	std::string m_textStr; // 0x1e4
+	cocos2d::CCPoint m_spriteOffset; // 0x1e4 (1.8)
+	std::string m_textStr; // 0x1ec
 };
 
 #endif

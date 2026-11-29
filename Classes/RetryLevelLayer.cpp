@@ -147,7 +147,7 @@ void RetryLevelLayer::keyBackClicked()
 void RetryLevelLayer::onReplay(CCObject* sender)
 {
 	PLAY_LAYER->resetLevel();
-	CCNode::removeMeAndCleanup();
+	removeMeAndCleanup();
 }
 
 void RetryLevelLayer::onMenu(CCObject* sender)

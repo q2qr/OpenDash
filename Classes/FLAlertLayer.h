@@ -28,7 +28,9 @@ public:
 
 	virtual void registerWithTouchDispatcher();
 	virtual void keyBackClicked();
-	virtual void show(); // 0x25c
+	virtual void show(); // 0x270
+	virtual void keyDown(int key);
+	virtual void keyUp(int key);
 
 	void onBtn1(cocos2d::CCObject* sender);
 	void onBtn2(cocos2d::CCObject* sender);

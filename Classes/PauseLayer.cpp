@@ -207,10 +207,36 @@ void PauseLayer::setupProgressBars()
 	practiceModeLabel->setScale(0.5f);
 }
 
+// 0x22ee80
+PauseLayer* PauseLayer::create(bool unknown)
+{
+	PauseLayer* ret = new PauseLayer();
+	if (ret->init(unknown)) {
+		ret->autorelease();
+		return ret;
+	}
+	delete ret;
+	return nullptr;
+}
+
+// 0x22ee50
+bool PauseLayer::init(bool unknown)
+{
+	m_unknown = unknown;
+	return CCBlockLayer::init();
+}
+
+// 0x22e950
+void PauseLayer::keyDown(int key)
+{
+	if (key == 0x35) // the 1.8 key code for Escape
+		onResume(nullptr);
+}
+
 void PauseLayer::onResume(CCObject* sender)
 {
 	PLAY_LAYER->resume();
-	CCNode::removeMeAndCleanup();	
+	removeMeAndCleanup();	
 }
 
 void PauseLayer::onQuit(CCObject* sender)
@@ -228,7 +254,16 @@ void PauseLayer::onEdit(CCObject* sender)
 	PLAY_LAYER->unscheduleAllSelectors();
 
 	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	PLAY_LAYER->removeAllObjects();
 
+	// 1.8: the scene change waits a frame, in goEdit
+	CCCallFunc* edit = CCCallFunc::create(this, callfunc_selector(PauseLayer::goEdit));
+	runAction(CCSequence::create(CCDelayTime::create(0.0f), edit, nullptr));
+}
+
+// 0x22ea20
+void PauseLayer::goEdit()
+{
 	CCScene* scene = LevelEditorLayer::scene(PLAY_LAYER->getLevel());
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
 }
@@ -259,7 +294,7 @@ void PauseLayer::onPracticeMode(CCObject* sender)
 void PauseLayer::onRestart(CCObject* sender)
 {
 	PLAY_LAYER->resumeAndRestart();
-	CCNode::removeMeAndCleanup();
+	removeMeAndCleanup();
 }
 
 void PauseLayer::onHelp(CCObject* sender)
@@ -296,7 +331,11 @@ void PauseLayer::tryShowBanner(float dt)
 	this->unschedule(schedule_selector(PauseLayer::tryShowBanner));
 }
 
+// 0x22ee10
 void PauseLayer::keyBackClicked()
 {
-	onQuit(nullptr);
+	if (!m_quitting) {
+		m_quitting = true;
+		onQuit(nullptr);
+	}
 }

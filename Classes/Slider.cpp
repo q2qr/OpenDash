@@ -70,12 +70,16 @@ bool SliderTouchLogic::init(CCNode* target, SEL_MenuHandler selector, const char
 
 bool SliderTouchLogic::ccTouchBegan(CCTouch* touch, CCEvent* event)
 {
-	return CCMenu::ccTouchBegan(touch, event);
+	if (!CCMenu::ccTouchBegan(touch, event))
+		return false;
+	m_touchOffset = convertTouchToNodeSpace(touch) - m_thumb->getPosition();
+	return true;
 }
 
 void SliderTouchLogic::ccTouchMoved(CCTouch* touch, CCEvent* event)
 {
 	CCPoint pos = convertTouchToNodeSpace(touch);
+	pos = pos - m_touchOffset;
 
 	if (pos.x < -100.0f)
 		m_thumb->setPosition(CCPoint(-100.0f, 0.0f));

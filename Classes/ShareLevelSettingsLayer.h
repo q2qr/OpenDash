@@ -19,11 +19,9 @@ public:
 	virtual void numberInputClosed(NumberInputLayer* layer);
 
 	void onClose(cocos2d::CCObject* sender);
-	// The binary's onCopyable/onPassword/onEditPassword take no arguments but are used as menu
-	// selectors; the unused sender parameter keeps the call ABI-correct for MSVC x86 thiscall.
-	void onCopyable(cocos2d::CCObject* sender = nullptr);
-	void onPassword(cocos2d::CCObject* sender = nullptr);
-	void onEditPassword(cocos2d::CCObject* sender = nullptr);
+	void onCopyable(cocos2d::CCObject* sender);
+	void onPassword(cocos2d::CCObject* sender);
+	void onEditPassword(cocos2d::CCObject* sender);
 	void updateSettingsState();
 
 	cocos2d::CCLabelBMFont* m_passwordLabel; // 0x1a8

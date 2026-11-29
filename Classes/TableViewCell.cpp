@@ -1,8 +1,8 @@
-#include "CCTableViewCell.h"
-#include "CCTableView.h"
+#include "TableViewCell.h"
+#include "TableView.h"
 USING_NS_CC;
 
-CCTableViewCell::CCTableViewCell(const char* identifier, float width, float height)
+TableViewCell::TableViewCell(const char* identifier, float width, float height)
 {
 	m_tableView = NULL;
 	m_width = width;
@@ -18,30 +18,30 @@ CCTableViewCell::CCTableViewCell(const char* identifier, float width, float heig
 	m_editable = false;
 	m_delBtnColor = ccc3(255, 0, 0);
 
-	m_deleteButton = CCMenuItemLabel::create(CCLabelTTF::create("Delete", "Arial", 16.0f), this, menu_selector(CCTableViewCell::deleteButtonSelector));
+	m_deleteButton = CCMenuItemLabel::create(CCLabelTTF::create("Delete", "Arial", 16.0f), this, menu_selector(TableViewCell::deleteButtonSelector));
 	m_deleteMenu = CCMenu::create(m_deleteButton, NULL);
 	addChild(m_deleteMenu, 20);
 
 	showDeleteButton(false);
 }
 
-CCTableViewCell::~CCTableViewCell()
+TableViewCell::~TableViewCell()
 {
 	removeAllChildrenWithCleanup(true);
 }
 
-void CCTableViewCell::deleteButtonSelector(CCObject* sender)
+void TableViewCell::deleteButtonSelector(CCObject* sender)
 {
 	if (m_tableView)
-		m_tableView->deleteCCTableViewCell(this);
+		m_tableView->deleteTableViewCell(this);
 }
 
-bool CCTableViewCell::isDeleteButtonShow()
+bool TableViewCell::isDeleteButtonShow()
 {
 	return m_deleteMenu->isVisible();
 }
 
-void CCTableViewCell::resetDeleteButtonPosition()
+void TableViewCell::resetDeleteButtonPosition()
 {
 	if (!m_deleteButton)
 		return;
@@ -53,13 +53,13 @@ void CCTableViewCell::resetDeleteButtonPosition()
 }
 
 // the binary ignores the argument and always hides both
-void CCTableViewCell::showDeleteButton(bool show)
+void TableViewCell::showDeleteButton(bool show)
 {
 	m_deleteMenu->setVisible(false);
 	m_deleteButton->setVisible(false);
 }
 
-void CCTableViewCell::updateVisibility()
+void TableViewCell::updateVisibility()
 {
 	if (!m_tableView)
 		return;

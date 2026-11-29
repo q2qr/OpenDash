@@ -2,11 +2,11 @@
 #define __LEVEL_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 
 class GJGameLevel;
 
-class LevelCell : public CCTableViewCell {
+class LevelCell : public TableViewCell {
 public:
 	LevelCell(const char* identifier, float width, float height);
 

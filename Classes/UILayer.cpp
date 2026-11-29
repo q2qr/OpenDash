@@ -9,6 +9,10 @@ UILayer::UILayer()
 	m_checkpointMenu = nullptr;
 	m_pauseBtn = nullptr;
 	m_unk194 = false;
+	m_unk1a5 = false;
+	m_keyDown = false;
+	m_touchIDPlayer1 = -1;
+	m_touchIDPlayer2 = -1;
 	m_clkTimer = 0.0f;
 }
 
@@ -19,6 +23,7 @@ bool UILayer::init()
 
 	this->setTouchEnabled(true);
 	this->setKeypadEnabled(true);
+	this->setKeyboardEnabled(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
@@ -107,7 +112,7 @@ void UILayer::disableMenu()
 
 void UILayer::onPause(CCObject* sender)
 {
-	PLAY_LAYER->pauseGame();
+	PLAY_LAYER->pauseGame(false);
 }
 
 void UILayer::onCheck(CCObject* sender)
@@ -132,9 +137,23 @@ void UILayer::registerWithTouchDispatcher()
 	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, 0, true);
 }
 
+// @0x1ca3c0
 bool UILayer::ccTouchBegan(CCTouch* pTouch, CCEvent* pEvent)
 {
-	PLAY_LAYER->getPlayer()->pushButton(PlayerButton::Jump);
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+	CCPoint pos = pTouch->getLocation();
+	pos = convertToNodeSpace(pos);
+
+	if ((PLAY_LAYER->getDualMode() || GameManager::sharedState()->getGameVariable("0011"))
+		&& !(winSize.width * 0.5f >= pos.x)) {
+		if (m_touchIDPlayer2 == -1) {
+			m_touchIDPlayer2 = pTouch->getID();
+			PLAY_LAYER->pushButton(1, false);
+		}
+	} else if (m_touchIDPlayer1 == -1) {
+		m_touchIDPlayer1 = pTouch->getID();
+		PLAY_LAYER->pushButton(1, true);
+	}
 	return true;
 }
 
@@ -142,9 +161,40 @@ void UILayer::ccTouchMoved(CCTouch* pTouch, CCEvent* pEvent)
 {
 }
 
+// @0x1ca300
 void UILayer::ccTouchEnded(CCTouch* pTouch, CCEvent* pEvent)
 {
-	PLAY_LAYER->getPlayer()->releaseButton(PlayerButton::Jump);
+	int id = pTouch->getID();
+	if (id == m_touchIDPlayer1) {
+		m_touchIDPlayer1 = -1;
+		PLAY_LAYER->releaseButton(1, true);
+	} else if (id == m_touchIDPlayer2) {
+		m_touchIDPlayer2 = -1;
+		PLAY_LAYER->releaseButton(1, false);
+	}
+}
+
+// @0x1ca270
+void UILayer::keyDown(int key)
+{
+	// TODO: 0x35 is the binary's key code (kVK_Escape in macOS virtual key codes; unclear which platform enum it comes from)
+	if (key == 0x35) {
+		onPause(nullptr);
+		return;
+	}
+	if (!m_keyDown) {
+		m_keyDown = true;
+		PLAY_LAYER->pushButton(1, true);
+	}
+}
+
+// @0x1ca200
+void UILayer::keyUp(int key)
+{
+	if (key == 0x35)
+		return;
+	m_keyDown = false;
+	PLAY_LAYER->releaseButton(1, true);
 }
 
 void UILayer::ccTouchCancelled(CCTouch* pTouch, CCEvent* pEvent)

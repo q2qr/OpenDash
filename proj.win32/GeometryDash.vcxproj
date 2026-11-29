@@ -129,6 +129,18 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\TableViewCell.cpp" />
+    <ClCompile Include="..\Classes\TableView.cpp" />
+    <ClCompile Include="..\Classes\NodePoint.cpp" />
+    <ClCompile Include="..\Classes\MoreOptionsLayer.cpp" />
+    <ClCompile Include="..\Classes\GameObjectCopy.cpp" />
+    <ClCompile Include="..\Classes\GJRotationControl.cpp" />
+    <ClCompile Include="..\Classes\StartPosObject.cpp" />
+    <ClCompile Include="..\Classes\PlayerCheckpoint.cpp" />
+    <ClCompile Include="..\Classes\OBB2D.cpp" />
+    <ClCompile Include="..\Classes\GravityEffectSprite.cpp" />
+    <ClCompile Include="..\Classes\GJObjectDecoder.cpp" />
+    <ClCompile Include="..\Classes\GJHttpResult.cpp" />
     <ClCompile Include="..\Classes\FileSaveManager.cpp" />
     <ClCompile Include="..\Classes\FileOperation.cpp" />
     <ClCompile Include="..\Classes\JniToCpp.cpp" />
@@ -195,8 +207,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\GJMapPack.cpp" />
     <ClCompile Include="..\Classes\EditLevelLayer.cpp" />
     <ClCompile Include="..\Classes\CustomListView.cpp" />
-    <ClCompile Include="..\Classes\CCTableViewCell.cpp" />
-    <ClCompile Include="..\Classes\CCTableView.cpp" />
     <ClCompile Include="..\Classes\CCScrollLayerExt.cpp" />
     <ClCompile Include="..\Classes\CCIndexPath.cpp" />
     <ClCompile Include="..\Classes\CCCounterLabel.cpp" />
@@ -282,6 +292,18 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\TableViewCell.h" />
+    <ClInclude Include="..\Classes\TableView.h" />
+    <ClInclude Include="..\Classes\NodePoint.h" />
+    <ClInclude Include="..\Classes\MoreOptionsLayer.h" />
+    <ClInclude Include="..\Classes\GameObjectCopy.h" />
+    <ClInclude Include="..\Classes\GJRotationControl.h" />
+    <ClInclude Include="..\Classes\StartPosObject.h" />
+    <ClInclude Include="..\Classes\PlayerCheckpoint.h" />
+    <ClInclude Include="..\Classes\OBB2D.h" />
+    <ClInclude Include="..\Classes\GravityEffectSprite.h" />
+    <ClInclude Include="..\Classes\GJObjectDecoder.h" />
+    <ClInclude Include="..\Classes\GJHttpResult.h" />
     <ClInclude Include="..\Classes\FileSaveManager.h" />
     <ClInclude Include="..\Classes\FileOperation.h" />
     <ClInclude Include="..\Classes\StoreToolbox.h" />
@@ -360,8 +382,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\GJMapPack.h" />
     <ClInclude Include="..\Classes\EditLevelLayer.h" />
     <ClInclude Include="..\Classes\CustomListView.h" />
-    <ClInclude Include="..\Classes\CCTableViewCell.h" />
-    <ClInclude Include="..\Classes\CCTableView.h" />
     <ClInclude Include="..\Classes\CCScrollLayerExt.h" />
     <ClInclude Include="..\Classes\CCIndexPath.h" />
     <ClInclude Include="..\Classes\CCCounterLabel.h" />

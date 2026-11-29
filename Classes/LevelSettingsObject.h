@@ -5,12 +5,13 @@
 #include "GJGameLevel.h"
 #include <stdio.h>
 
-// sizeof 0x128 (LevelSettingsObject::create @0x1d34c0)
+// sizeof 0x12c (1.8: LevelSettingsObject::create @0x2142f0)
 class LevelSettingsObject : public cocos2d::CCNode {
 public:
 	LevelSettingsObject();
 	CREATE_FUNC(LevelSettingsObject);
 	static LevelSettingsObject* objectFromString(std::string str);
+	static LevelSettingsObject* objectFromDict(cocos2d::CCDictionary* dict);
 	virtual bool init();
 	std::string getSaveString();
 	void updateColors(cocos2d::ccColor3B color1, cocos2d::ccColor3B color2);
@@ -33,11 +34,15 @@ public:
 	CC_SYNTHESIZE(int, m_startMode, StartMode); // 0x10c
 	CC_SYNTHESIZE(int, m_startSpeed, StartSpeed); // 0x110
 	CC_SYNTHESIZE(bool, m_startMiniMode, StartMiniMode); // 0x114
+	CC_SYNTHESIZE(bool, m_startDualMode, StartDualMode); // 0x115
+	CC_SYNTHESIZE(bool, m_twoPlayerMode, TwoPlayerMode); // 0x116
 
 	CC_SYNTHESIZE(int, m_audioTrack, AudioTrack); // 0x118
 	CC_SYNTHESIZE(bool, m_tintObjectsUseBlend, TintObjectsUseBlend); // 0x11c
 	CC_SYNTHESIZE(int, m_BGIdx, BGIdx); // 0x120
 	CC_SYNTHESIZE(int, m_GIdx, GIdx); // 0x124
+	CC_SYNTHESIZE(bool, m_isLimited, IsLimited); // 0x128
+	CC_SYNTHESIZE(bool, m_gravityFlipped, GravityFlipped); // 0x129
 };
 
 #endif /* defined(__GeometryDash__LevelSettingsObject__) */

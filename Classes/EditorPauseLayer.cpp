@@ -4,6 +4,7 @@
 #include "LocalLevelManager.h"
 #include "PlayLayer.h"
 #include "ButtonSprite.h"
+#include "GameToolbox.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 
 USING_NS_CC;
@@ -14,8 +15,6 @@ EditorPauseLayer::EditorPauseLayer()
 	m_saved = false;
 	m_songOnBtn = nullptr;
 	m_songOffBtn = nullptr;
-	m_bpmOnBtn = nullptr;
-	m_bpmOffBtn = nullptr;
 	m_editorLayer = nullptr;
 }
 
@@ -46,7 +45,7 @@ bool EditorPauseLayer::init(LevelEditorLayer* editorLayer)
 	m_editorLayer = editorLayer;
 
 	CCLabelBMFont* objectCountLabel = CCLabelBMFont::create(
-		CCString::createWithFormat("%i/%i objects", editorLayer->getObjectCount(), 10000)->getCString(), "goldFont.fnt");
+		CCString::createWithFormat("%i/%i objects", editorLayer->getObjectCount(), 12000)->getCString(), "goldFont.fnt");
 	objectCountLabel->setAnchorPoint(ccp(0.0f, 1.0f));
 	addChild(objectCountLabel);
 
@@ -79,10 +78,6 @@ void EditorPauseLayer::customSetup()
 	m_songOffBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_audioOffBtn_001.png"), nullptr, this, menu_selector(EditorPauseLayer::onSong));
 	toggleMenu->addChild(m_songOnBtn);
 
-	m_bpmOnBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_BPMOnBtn_001.png"), nullptr, this, menu_selector(EditorPauseLayer::onBPM));
-	m_bpmOffBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_BPMOffBtn_001.png"), nullptr, this, menu_selector(EditorPauseLayer::onBPM));
-	toggleMenu->addChild(m_bpmOnBtn);
-
 	toggleMenu->addChild(CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_helpBtn_001.png"), nullptr, this, menu_selector(EditorPauseLayer::onHelp)));
 	toggleMenu->alignItemsHorizontally();
 	toggleMenu->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 40.0f));
@@ -90,11 +85,13 @@ void EditorPauseLayer::customSetup()
 	// the "off" buttons sit on top of the "on" buttons, only one of each pair is visible
 	toggleMenu->addChild(m_songOffBtn);
 	m_songOffBtn->setPosition(m_songOnBtn->getPosition());
-	toggleMenu->addChild(m_bpmOffBtn);
-	m_bpmOffBtn->setPosition(m_bpmOnBtn->getPosition());
 
 	updateSongButton();
-	updateBPMButton();
+
+	float left = CCDirector::sharedDirector()->getScreenLeft() + 30.0f;
+	GameToolbox::createToggleButton("Follow Player", menu_selector(EditorPauseLayer::toggleFollowPlayer), GameManager::sharedState()->getGameVariable("0001"), toggleMenu, ccp(left, CCDirector::sharedDirector()->getScreenBottom() + 90.0f), this, this);
+	GameToolbox::createToggleButton("Playtest Music", menu_selector(EditorPauseLayer::togglePlaytestMusic), GameManager::sharedState()->getGameVariable("0002"), toggleMenu, ccp(left, CCDirector::sharedDirector()->getScreenBottom() + 60.0f), this, this);
+	GameToolbox::createToggleButton("Ignore Damage", menu_selector(EditorPauseLayer::toggleIgnoreDamage), GameManager::sharedState()->getGameVariable("0009"), toggleMenu, ccp(left, CCDirector::sharedDirector()->getScreenBottom() + 30.0f), this, this);
 }
 
 // @0x217820
@@ -138,11 +135,19 @@ void EditorPauseLayer::onSong(CCObject* sender)
 	updateSongButton();
 }
 
-// @0x217d70
-void EditorPauseLayer::onBPM(CCObject* sender)
+void EditorPauseLayer::toggleFollowPlayer(CCObject* sender)
 {
-	GameManager::sharedState()->setShowBPMMarkers(!GameManager::sharedState()->getShowBPMMarkers());
-	updateBPMButton();
+	GameManager::sharedState()->toggleGameVariable("0001");
+}
+
+void EditorPauseLayer::togglePlaytestMusic(CCObject* sender)
+{
+	GameManager::sharedState()->toggleGameVariable("0002");
+}
+
+void EditorPauseLayer::toggleIgnoreDamage(CCObject* sender)
+{
+	GameManager::sharedState()->toggleGameVariable("0009");
 }
 
 // @0x218620
@@ -170,6 +175,12 @@ void EditorPauseLayer::onSaveAndPlay(CCObject* sender)
 	setKeypadEnabled(false);
 	m_saved = true;
 	saveLevel();
+	m_editorLayer->removeAllObjects();
+	runAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(EditorPauseLayer::goSaveAndPlay)), nullptr));
+}
+
+void EditorPauseLayer::goSaveAndPlay()
+{
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_editorLayer->getLevel())));
 }
 
@@ -209,14 +220,4 @@ void EditorPauseLayer::updateSongButton()
 	m_songOnBtn->setEnabled(on);
 	m_songOffBtn->setVisible(!on);
 	m_songOffBtn->setEnabled(!on);
-}
-
-// @0x217cc0
-void EditorPauseLayer::updateBPMButton()
-{
-	bool on = GameManager::sharedState()->getShowBPMMarkers();
-	m_bpmOnBtn->setVisible(on);
-	m_bpmOnBtn->setEnabled(on);
-	m_bpmOffBtn->setVisible(!on);
-	m_bpmOffBtn->setEnabled(!on);
 }

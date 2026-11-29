@@ -336,3 +336,26 @@ CCSprite* PlatformToolbox::spriteFromSavedFile(std::string fileName)
 	savedPath += fileName;
 	return CCSprite::create(savedPath.c_str());
 }
+
+// 1.8 adds these; in the Android binary they are all empty stubs
+void PlatformToolbox::gameDidSave()
+{
+}
+
+void PlatformToolbox::toggleFullScreen()
+{
+}
+
+bool PlatformToolbox::isLowMemoryDevice()
+{
+	return false;
+}
+
+void PlatformToolbox::downloadAndSaveFile(std::string url, std::string fileName)
+{
+}
+
+std::string PlatformToolbox::pathForFile(std::string fileName)
+{
+	return "";
+}

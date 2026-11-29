@@ -14,6 +14,7 @@ using namespace CocosDenshion;
 
 EndLevelLayer::EndLevelLayer()
 {
+	m_exiting = false;
 	m_buttonMenu = nullptr;
 	m_coinsToAnimate = nullptr;
 }
@@ -330,6 +331,13 @@ void EndLevelLayer::coinEnterFinishedO(CCObject* coin)
 
 void EndLevelLayer::onMenu(CCObject* sender)
 {
+	if (m_exiting)
+		return;
+	m_exiting = true;
+
+	if (PLAY_LAYER->getDidAwardStars())
+		GameManager::sharedState()->doQuickSave();
+
 	PLAY_LAYER->onQuit();
 	this->exitLayer(nullptr);
 	GameSoundManager::sharedManager()->playEffect("quitSound_01.ogg", 1.0f, 0.0f, 0.7f);
@@ -348,10 +356,23 @@ void EndLevelLayer::onReplay(CCObject* sender)
 
 void EndLevelLayer::onEdit(CCObject* sender)
 {
+	if (m_exiting)
+		return;
+	m_exiting = true;
+
 	PLAY_LAYER->resume();
 	PLAY_LAYER->stopAllActions();
 	PLAY_LAYER->unscheduleAllSelectors();
 	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	PLAY_LAYER->removeAllObjects();
+
+	// 1.8: the scene change waits a frame, in goEdit
+	CCCallFunc* edit = CCCallFunc::create(this, callfunc_selector(EndLevelLayer::goEdit));
+	runAction(CCSequence::create(CCDelayTime::create(0.0f), edit, nullptr));
+}
+
+void EndLevelLayer::goEdit()
+{
 	this->exitLayer(nullptr);
 	CCDirector::sharedDirector()->replaceScene(
 		CCTransitionFade::create(0.5f, LevelEditorLayer::scene(PLAY_LAYER->getLevel())));

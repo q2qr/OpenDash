@@ -51,25 +51,25 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 		prefix = "player";
 		selectedID = GM->getPlayerFrame();
 		unlockType = (int)UnlockType::Cube;
-		count = 38;
+		count = 42;
 		break;
 	case IconType::Ship:
 		prefix = "ship";
 		selectedID = GM->getPlayerShip();
 		unlockType = (int)UnlockType::Ship;
-		count = 14;
+		count = 16;
 		break;
 	case IconType::Ball:
 		prefix = "player_ball";
 		selectedID = GM->getPlayerBall();
 		unlockType = (int)UnlockType::Ball;
-		count = 7;
+		count = 8;
 		break;
 	case IconType::UFO:
 		prefix = "bird";
 		selectedID = GM->getPlayerBird();
 		unlockType = (int)UnlockType::Bird;
-		count = 7;
+		count = 8;
 		break;
 	case IconType::Special:
 		prefix = "player_special";

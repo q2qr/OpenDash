@@ -2,11 +2,11 @@
 #define __GJ_SCORE_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 
 class GJUserScore;
 
-class GJScoreCell : public CCTableViewCell {
+class GJScoreCell : public TableViewCell {
 public:
 	GJScoreCell(const char* identifier, float width, float height);
 

@@ -1,7 +1,7 @@
 #include "ListCell.h"
 USING_NS_CC;
 
-ListCell::ListCell(const char* identifier, float width, float height) : CCTableViewCell(identifier, width, height)
+ListCell::ListCell(const char* identifier, float width, float height) : TableViewCell(identifier, width, height)
 {
 	init();
 }

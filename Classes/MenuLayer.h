@@ -37,6 +37,7 @@ public:
 	void syncPlatformAchievements(float dt);
 	void tryShowAd(float dt);
 	virtual void keyBackClicked();
+	virtual void keyDown(int key);
 	void showPirateMessage();
 	virtual void googlePlaySignedIn();
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);

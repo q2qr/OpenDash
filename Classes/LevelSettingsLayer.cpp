@@ -75,68 +75,71 @@ bool LevelSettingsLayer::init(LevelSettingsObject* settings)
 	m_internalLayer->addChild(bg, -1);
 	bg->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
 
-	// colors
-	CCLabelBMFont* colorTitle = CCLabelBMFont::create("Select Color:", "goldFont.fnt");
-	colorTitle->setScale(0.8f);
-	m_internalLayer->addChild(colorTitle);
-	colorTitle->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 130.0f));
-
-	CCLabelBMFont* bgLabel = CCLabelBMFont::create("BG:", "bigFont.fnt");
-	bgLabel->setScale(0.5f);
-	m_internalLayer->addChild(bgLabel);
-	CCLabelBMFont* gLabel = CCLabelBMFont::create("G:", "bigFont.fnt");
-	gLabel->setScale(0.5f);
-	m_internalLayer->addChild(gLabel);
-	CCLabelBMFont* lineLabel = CCLabelBMFont::create("L:", "bigFont.fnt");
-	lineLabel->setScale(0.5f);
-	m_internalLayer->addChild(lineLabel);
-	CCLabelBMFont* objLabel = CCLabelBMFont::create("Obj:", "bigFont.fnt");
-	objLabel->setScale(0.5f);
-	m_internalLayer->addChild(objLabel);
-	CCLabelBMFont* tintObjLabel = CCLabelBMFont::create("Obj2:", "bigFont.fnt");
-	tintObjLabel->setScale(0.5f);
-	m_internalLayer->addChild(tintObjLabel);
-
-	float colorY = colorTitle->getPosition().y - 30.0f;
-	bgLabel->setPosition(ccp(winSize.width * 0.5f - 100.0f, colorY));
-	gLabel->setPosition(ccp(winSize.width * 0.5f - 50.0f, colorY));
-	lineLabel->setPosition(ccp(winSize.width * 0.5f, colorY));
-	objLabel->setPosition(ccp(winSize.width * 0.5f + 50.0f, colorY));
-	tintObjLabel->setPosition(ccp(winSize.width * 0.5f + 100.0f, colorY));
-
 	m_buttonMenu = CCMenu::create();
 	m_internalLayer->addChild(m_buttonMenu, 10);
 
-	m_bgColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-	m_bgColorSprite->setColor(m_settingsObject->getStartBGColor());
-	CCMenuItemSpriteExtra* bgBtn = CCMenuItemSpriteExtra::create(m_bgColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onBG));
-	m_buttonMenu->addChild(bgBtn);
+	// colors (not for limited settings, e.g. start positions)
+	if (!settings->getIsLimited())
+	{
+		CCLabelBMFont* colorTitle = CCLabelBMFont::create("Select Color:", "goldFont.fnt");
+		colorTitle->setScale(0.8f);
+		m_internalLayer->addChild(colorTitle);
+		colorTitle->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 130.0f));
 
-	m_gColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-	m_gColorSprite->setColor(m_settingsObject->getStartGColor());
-	CCMenuItemSpriteExtra* gBtn = CCMenuItemSpriteExtra::create(m_gColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onG));
-	m_buttonMenu->addChild(gBtn);
+		CCLabelBMFont* bgLabel = CCLabelBMFont::create("BG:", "bigFont.fnt");
+		bgLabel->setScale(0.5f);
+		m_internalLayer->addChild(bgLabel);
+		CCLabelBMFont* gLabel = CCLabelBMFont::create("G:", "bigFont.fnt");
+		gLabel->setScale(0.5f);
+		m_internalLayer->addChild(gLabel);
+		CCLabelBMFont* lineLabel = CCLabelBMFont::create("L:", "bigFont.fnt");
+		lineLabel->setScale(0.5f);
+		m_internalLayer->addChild(lineLabel);
+		CCLabelBMFont* objLabel = CCLabelBMFont::create("Obj:", "bigFont.fnt");
+		objLabel->setScale(0.5f);
+		m_internalLayer->addChild(objLabel);
+		CCLabelBMFont* tintObjLabel = CCLabelBMFont::create("Obj2:", "bigFont.fnt");
+		tintObjLabel->setScale(0.5f);
+		m_internalLayer->addChild(tintObjLabel);
 
-	m_lineColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-	m_lineColorSprite->setColor(m_settingsObject->getStartLineColor());
-	CCMenuItemSpriteExtra* lineBtn = CCMenuItemSpriteExtra::create(m_lineColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onLine));
-	m_buttonMenu->addChild(lineBtn);
+		float colorY = colorTitle->getPosition().y - 30.0f;
+		bgLabel->setPosition(ccp(winSize.width * 0.5f - 100.0f, colorY));
+		gLabel->setPosition(ccp(winSize.width * 0.5f - 50.0f, colorY));
+		lineLabel->setPosition(ccp(winSize.width * 0.5f, colorY));
+		objLabel->setPosition(ccp(winSize.width * 0.5f + 50.0f, colorY));
+		tintObjLabel->setPosition(ccp(winSize.width * 0.5f + 100.0f, colorY));
 
-	m_objColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-	m_objColorSprite->setColor(m_settingsObject->getStartObjColor());
-	CCMenuItemSpriteExtra* objBtn = CCMenuItemSpriteExtra::create(m_objColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onObj));
-	m_buttonMenu->addChild(objBtn);
+		m_bgColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+		m_bgColorSprite->setColor(m_settingsObject->getStartBGColor());
+		CCMenuItemSpriteExtra* bgBtn = CCMenuItemSpriteExtra::create(m_bgColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onBG));
+		m_buttonMenu->addChild(bgBtn);
 
-	m_tintObjColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-	m_tintObjColorSprite->setColor(m_settingsObject->getStartTintObjColor());
-	CCMenuItemSpriteExtra* tintObjBtn = CCMenuItemSpriteExtra::create(m_tintObjColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onTObj));
-	m_buttonMenu->addChild(tintObjBtn);
+		m_gColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+		m_gColorSprite->setColor(m_settingsObject->getStartGColor());
+		CCMenuItemSpriteExtra* gBtn = CCMenuItemSpriteExtra::create(m_gColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onG));
+		m_buttonMenu->addChild(gBtn);
 
-	bgBtn->setPosition(m_buttonMenu->convertToNodeSpace(bgLabel->getPosition() + ccp(0, -40)));
-	gBtn->setPosition(m_buttonMenu->convertToNodeSpace(gLabel->getPosition() + ccp(0, -40)));
-	lineBtn->setPosition(m_buttonMenu->convertToNodeSpace(lineLabel->getPosition() + ccp(0, -40)));
-	objBtn->setPosition(m_buttonMenu->convertToNodeSpace(objLabel->getPosition() + ccp(0, -40)));
-	tintObjBtn->setPosition(m_buttonMenu->convertToNodeSpace(tintObjLabel->getPosition() + ccp(0, -40)));
+		m_lineColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+		m_lineColorSprite->setColor(m_settingsObject->getStartLineColor());
+		CCMenuItemSpriteExtra* lineBtn = CCMenuItemSpriteExtra::create(m_lineColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onLine));
+		m_buttonMenu->addChild(lineBtn);
+
+		m_objColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+		m_objColorSprite->setColor(m_settingsObject->getStartObjColor());
+		CCMenuItemSpriteExtra* objBtn = CCMenuItemSpriteExtra::create(m_objColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onObj));
+		m_buttonMenu->addChild(objBtn);
+
+		m_tintObjColorSprite = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+		m_tintObjColorSprite->setColor(m_settingsObject->getStartTintObjColor());
+		CCMenuItemSpriteExtra* tintObjBtn = CCMenuItemSpriteExtra::create(m_tintObjColorSprite, nullptr, this, menu_selector(LevelSettingsLayer::onTObj));
+		m_buttonMenu->addChild(tintObjBtn);
+
+		bgBtn->setPosition(m_buttonMenu->convertToNodeSpace(bgLabel->getPosition() + ccp(0, -40)));
+		gBtn->setPosition(m_buttonMenu->convertToNodeSpace(gLabel->getPosition() + ccp(0, -40)));
+		lineBtn->setPosition(m_buttonMenu->convertToNodeSpace(lineLabel->getPosition() + ccp(0, -40)));
+		objBtn->setPosition(m_buttonMenu->convertToNodeSpace(objLabel->getPosition() + ccp(0, -40)));
+		tintObjBtn->setPosition(m_buttonMenu->convertToNodeSpace(tintObjLabel->getPosition() + ccp(0, -40)));
+	}
 
 	// start mode
 	m_modeToggles = CCArray::create();
@@ -188,34 +191,46 @@ bool LevelSettingsLayer::init(LevelSettingsObject* settings)
 
 	// background / ground art
 	float artX = winSize.width * 0.5f + 180.0f;
+	float limitOffset = 30.0f;
 
-	CCLabelBMFont* bgArtLabel = CCLabelBMFont::create("BG:", "goldFont.fnt");
-	bgArtLabel->setScale(0.6f);
-	m_internalLayer->addChild(bgArtLabel);
-	bgArtLabel->setPosition(ccp(artX, winSize.height * 0.5f + 100.0f + 20.0f));
+	if (!settings->getIsLimited())
+	{
+		CCLabelBMFont* bgArtLabel = CCLabelBMFont::create("BG:", "goldFont.fnt");
+		bgArtLabel->setScale(0.6f);
+		m_internalLayer->addChild(bgArtLabel);
+		bgArtLabel->setPosition(ccp(artX, winSize.height * 0.5f + 100.0f + limitOffset));
 
-	m_bgArtSprite = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("bgIcon_%02d_001.png", GameManager::sharedState()->getLoadedBGIdx())->getCString());
-	CCMenuItemSpriteExtra* bgArtBtn = CCMenuItemSpriteExtra::create(m_bgArtSprite, nullptr, this, menu_selector(LevelSettingsLayer::onBGArt));
-	m_buttonMenu->addChild(bgArtBtn);
-	bgArtBtn->setPosition(m_buttonMenu->convertToNodeSpace(bgArtLabel->getPosition() + ccp(0, -40)));
+		m_bgArtSprite = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("bgIcon_%02d_001.png", GameManager::sharedState()->getLoadedBGIdx())->getCString());
+		CCMenuItemSpriteExtra* bgArtBtn = CCMenuItemSpriteExtra::create(m_bgArtSprite, nullptr, this, menu_selector(LevelSettingsLayer::onBGArt));
+		m_buttonMenu->addChild(bgArtBtn);
+		bgArtBtn->setPosition(m_buttonMenu->convertToNodeSpace(bgArtLabel->getPosition() + ccp(0, -35)));
 
-	CCLabelBMFont* gArtLabel = CCLabelBMFont::create("G:", "goldFont.fnt");
-	gArtLabel->setScale(0.6f);
-	m_internalLayer->addChild(gArtLabel);
-	gArtLabel->setPosition(ccp(artX, winSize.height * 0.5f + 20.0f));
+		CCLabelBMFont* gArtLabel = CCLabelBMFont::create("G:", "goldFont.fnt");
+		gArtLabel->setScale(0.6f);
+		m_internalLayer->addChild(gArtLabel);
+		gArtLabel->setPosition(ccp(artX, winSize.height * 0.5f + 55.0f));
 
-	m_gArtSprite = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("gIcon_%02d_001.png", GameManager::sharedState()->getLoadedGIdx())->getCString());
-	CCMenuItemSpriteExtra* gArtBtn = CCMenuItemSpriteExtra::create(m_gArtSprite, nullptr, this, menu_selector(LevelSettingsLayer::onGArt));
-	m_buttonMenu->addChild(gArtBtn);
-	gArtBtn->setPosition(m_buttonMenu->convertToNodeSpace(gArtLabel->getPosition() + ccp(0, -40)));
+		m_gArtSprite = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("gIcon_%02d_001.png", GameManager::sharedState()->getLoadedGIdx())->getCString());
+		CCMenuItemSpriteExtra* gArtBtn = CCMenuItemSpriteExtra::create(m_gArtSprite, nullptr, this, menu_selector(LevelSettingsLayer::onGArt));
+		m_buttonMenu->addChild(gArtBtn);
+		gArtBtn->setPosition(m_buttonMenu->convertToNodeSpace(gArtLabel->getPosition() + ccp(0, -35)));
+	}
 
 	// mini mode
 	CCLabelBMFont* miniLabel = CCLabelBMFont::create("Mini:", "goldFont.fnt");
 	miniLabel->setScale(0.6f);
 	m_internalLayer->addChild(miniLabel);
-	miniLabel->setPosition(ccp(artX, winSize.height * 0.5f - 100.0f + 20.0f));
+	miniLabel->setPosition(ccp(artX, winSize.height * 0.5f - limitOffset));
 
 	createToggleButton("", menu_selector(LevelSettingsLayer::onMiniMode), !m_settingsObject->getStartMiniMode(), m_buttonMenu, miniLabel->getPosition() + ccp(0, -30));
+
+	// dual mode
+	CCLabelBMFont* dualLabel = CCLabelBMFont::create("Dual:", "goldFont.fnt");
+	dualLabel->setScale(0.6f);
+	m_internalLayer->addChild(dualLabel);
+	dualLabel->setPosition(miniLabel->getPosition() + ccp(0, -60));
+
+	createToggleButton("", menu_selector(LevelSettingsLayer::onDualMode), !m_settingsObject->getStartDualMode(), m_buttonMenu, dualLabel->getPosition() + ccp(0, -30));
 
 	CCMenuItemSpriteExtra* okBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("OK"), nullptr, this, menu_selector(LevelSettingsLayer::onClose));
 	m_buttonMenu->addChild(okBtn);
@@ -223,32 +238,64 @@ bool LevelSettingsLayer::init(LevelSettingsObject* settings)
 
 	m_controlTouchID = -1;
 
-	// song
-	CCLabelBMFont* songLabel = CCLabelBMFont::create("Select Song:", "goldFont.fnt");
-	m_internalLayer->addChild(songLabel);
-	songLabel->setScale(0.8f);
-	songLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 60.0f));
+	if (!settings->getIsLimited())
+	{
+		// 2-player mode
+		CCLabelBMFont* twoPlayerLabel = CCLabelBMFont::create("2-Player", "goldFont.fnt");
+		twoPlayerLabel->setScale(0.6f);
+		m_internalLayer->addChild(twoPlayerLabel);
+		twoPlayerLabel->setPosition(ccp(winSize.width * 0.5f - 180.0f, winSize.height * 0.5f - 90.0f + 14.0f));
 
-	m_audioLabel = CCLabelBMFont::create(" ", "bigFont.fnt");
-	m_internalLayer->addChild(m_audioLabel);
-	m_audioLabel->setPosition(songLabel->getPosition() + ccp(0, -30));
-	updateAudioLabel();
+		CCLabelBMFont* twoPlayerModeLabel = CCLabelBMFont::create("Mode:", "goldFont.fnt");
+		twoPlayerModeLabel->setScale(0.6f);
+		m_internalLayer->addChild(twoPlayerModeLabel);
+		twoPlayerModeLabel->setPosition(twoPlayerLabel->getPosition() + ccp(0, -14));
 
-	float audioY = m_audioLabel->getPosition().y;
+		createToggleButton("", menu_selector(LevelSettingsLayer::onTwoPlayerMode), !m_settingsObject->getTwoPlayerMode(), m_buttonMenu, twoPlayerModeLabel->getPosition() + ccp(0, -30));
 
-	CCSprite* leftSprite = CCSprite::createWithSpriteFrameName("edit_leftBtn_001.png");
-	leftSprite->setScale(1.2f);
-	CCMenuItemSpriteExtra* prevBtn = CCMenuItemSpriteExtra::create(leftSprite, nullptr, this, menu_selector(LevelSettingsLayer::audioPrevious));
-	m_buttonMenu->addChild(prevBtn);
-	prevBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f - 120.0f, audioY)));
-	prevBtn->setSizeMult(2.0f);
+		CCSprite* infoSprite = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
+		infoSprite->setScale(0.6f);
+		CCMenuItemSpriteExtra* infoBtn = CCMenuItemSpriteExtra::create(infoSprite, nullptr, this, menu_selector(LevelSettingsLayer::onTwoPlayerModeInfo));
+		infoBtn->setSizeMult(2.0f);
+		m_buttonMenu->addChild(infoBtn);
+		infoBtn->setPosition(m_buttonMenu->convertToNodeSpace(twoPlayerLabel->getPosition() + ccp(0, 15)));
 
-	CCSprite* rightSprite = CCSprite::createWithSpriteFrameName("edit_rightBtn_001.png");
-	rightSprite->setScale(1.2f);
-	CCMenuItemSpriteExtra* nextBtn = CCMenuItemSpriteExtra::create(rightSprite, nullptr, this, menu_selector(LevelSettingsLayer::audioNext));
-	m_buttonMenu->addChild(nextBtn);
-	nextBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f + 120.0f, audioY)));
-	nextBtn->setSizeMult(2.0f);
+		// song
+		CCLabelBMFont* songLabel = CCLabelBMFont::create("Select Song:", "goldFont.fnt");
+		m_internalLayer->addChild(songLabel);
+		songLabel->setScale(0.8f);
+		songLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 60.0f));
+
+		m_audioLabel = CCLabelBMFont::create(" ", "bigFont.fnt");
+		m_internalLayer->addChild(m_audioLabel);
+		m_audioLabel->setPosition(songLabel->getPosition() + ccp(0, -30));
+		updateAudioLabel();
+
+		float audioY = m_audioLabel->getPosition().y;
+
+		CCSprite* leftSprite = CCSprite::createWithSpriteFrameName("edit_leftBtn_001.png");
+		leftSprite->setScale(1.2f);
+		CCMenuItemSpriteExtra* prevBtn = CCMenuItemSpriteExtra::create(leftSprite, nullptr, this, menu_selector(LevelSettingsLayer::audioPrevious));
+		m_buttonMenu->addChild(prevBtn);
+		prevBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f - 120.0f, audioY)));
+		prevBtn->setSizeMult(2.0f);
+
+		CCSprite* rightSprite = CCSprite::createWithSpriteFrameName("edit_rightBtn_001.png");
+		rightSprite->setScale(1.2f);
+		CCMenuItemSpriteExtra* nextBtn = CCMenuItemSpriteExtra::create(rightSprite, nullptr, this, menu_selector(LevelSettingsLayer::audioNext));
+		m_buttonMenu->addChild(nextBtn);
+		nextBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f + 120.0f, audioY)));
+		nextBtn->setSizeMult(2.0f);
+	}
+	else
+	{
+		CCLabelBMFont* flipLabel = CCLabelBMFont::create("Flip Gravity", "goldFont.fnt");
+		flipLabel->setScale(0.6f);
+		m_internalLayer->addChild(flipLabel);
+		flipLabel->setPosition(ccp(winSize.width * 0.5f - 180.0f + 10.0f, winSize.height * 0.5f - 90.0f));
+
+		createToggleButton("", menu_selector(LevelSettingsLayer::onGravityFlipped), !m_settingsObject->getGravityFlipped(), m_buttonMenu, flipLabel->getPosition() + ccp(0, -30));
+	}
 
 	// start speed
 	m_speedButtons = CCArray::create();
@@ -291,10 +338,10 @@ bool LevelSettingsLayer::init(LevelSettingsObject* settings)
 	m_buttonMenu->addChild(speed4Btn);
 	m_speedButtons->addObject(speed4Btn);
 
-	speed1Btn->setPosition(m_buttonMenu->convertToNodeSpace(speedLabel->getPosition() + ccp(-3, -40)));
-	speed2Btn->setPosition(m_buttonMenu->convertToNodeSpace(speedLabel->getPosition() + ccp(0, -80)));
-	speed3Btn->setPosition(m_buttonMenu->convertToNodeSpace(speedLabel->getPosition() + ccp(0, -120)));
-	speed4Btn->setPosition(m_buttonMenu->convertToNodeSpace(speedLabel->getPosition() + ccp(0, -160)));
+	speed1Btn->setPosition(m_buttonMenu->convertToNodeSpace(speedLabel->getPosition() + ccp(-3, -30)));
+	speed2Btn->setPosition(speed1Btn->getPosition() + ccp(0, -40));
+	speed3Btn->setPosition(speed2Btn->getPosition() + ccp(0, -40));
+	speed4Btn->setPosition(speed3Btn->getPosition() + ccp(0, -40));
 
 	onSelectSpeed(nullptr);
 	return true;
@@ -344,8 +391,8 @@ void LevelSettingsLayer::updateAudioLabel()
 // 0x1d8d40
 void LevelSettingsLayer::selectSong(int song)
 {
-	if (song > 14)
-		song = 14;
+	if (song > 15)
+		song = 15;
 	if (song < 0)
 		song = 0;
 	m_settingsObject->setAudioTrack(song);
@@ -364,7 +411,7 @@ void LevelSettingsLayer::audioPrevious(CCObject* sender)
 void LevelSettingsLayer::audioNext(CCObject* sender)
 {
 	int track = m_settingsObject->getAudioTrack();
-	if (track != 14)
+	if (track != 15)
 		selectSong(track + 1);
 }
 
@@ -405,6 +452,26 @@ void LevelSettingsLayer::onSelectSpeed(CCObject* sender)
 void LevelSettingsLayer::onMiniMode(CCObject* sender)
 {
 	m_settingsObject->setStartMiniMode(!m_settingsObject->getStartMiniMode());
+}
+
+void LevelSettingsLayer::onDualMode(CCObject* sender)
+{
+	m_settingsObject->setStartDualMode(!m_settingsObject->getStartDualMode());
+}
+
+void LevelSettingsLayer::onTwoPlayerMode(CCObject* sender)
+{
+	m_settingsObject->setTwoPlayerMode(!m_settingsObject->getTwoPlayerMode());
+}
+
+void LevelSettingsLayer::onGravityFlipped(CCObject* sender)
+{
+	m_settingsObject->setGravityFlipped(!m_settingsObject->getGravityFlipped());
+}
+
+void LevelSettingsLayer::onTwoPlayerModeInfo(CCObject* sender)
+{
+	FLAlertLayer::create(nullptr, "2-Player Mode", CCString::createWithFormat("Players are controlled separately.\n<cl>Player 1:</c> Left side\n<cg>Player 2:</c> Right side\n<cy>(You can change the controls in the options menu)</c>")->getCString(), "OK", nullptr, 300.0f)->show();
 }
 
 // 0x1ce210

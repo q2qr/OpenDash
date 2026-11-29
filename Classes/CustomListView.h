@@ -11,8 +11,8 @@ public:
 	static CustomListView* create(cocos2d::CCArray* entries, float height, float width, int page, BoomListType type);
 
 	virtual void setupList();
-	virtual CCTableViewCell* getListCell(const char* identifier);
-	virtual void loadCell(CCTableViewCell* cell, int index);
+	virtual TableViewCell* getListCell(const char* identifier);
+	virtual void loadCell(TableViewCell* cell, int index);
 };
 
 #endif /* __CUSTOM_LIST_VIEW_H__ */

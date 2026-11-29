@@ -132,6 +132,14 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	if (creatorLabel->getScale() > 0.8f)
 		creatorLabel->setScale(0.8f);
 
+	if (m_level->getOriginalLevel() != 0)
+	{
+		CCSprite* collabIcon = CCSprite::createWithSpriteFrameName("collaborationIcon_001.png");
+		collabIcon->setAnchorPoint(ccp(0.0f, 0.5f));
+		addChild(collabIcon);
+		collabIcon->setPosition(ccp(creatorLabel->getPosition().x + creatorLabel->getContentSize().width * creatorLabel->getScale() * 0.5f + 6.0f, creatorLabel->getPosition().y - 1.0f));
+	}
+
 	m_playMenu = CCMenu::create();
 	addChild(m_playMenu);
 	CCMenuItemSpriteExtra* playBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onPlay));
@@ -701,6 +709,7 @@ void LevelInfoLayer::tryCloneLevel(CCObject* sender)
 	else
 	{
 		NumberInputLayer* layer = NumberInputLayer::create(); // 0x1ef8bf
+		layer->setMaxNumbers(6);
 		layer->setDelegate(this);
 		layer->show();
 	}
@@ -709,8 +718,8 @@ void LevelInfoLayer::tryCloneLevel(CCObject* sender)
 void LevelInfoLayer::numberInputClosed(NumberInputLayer* layer)
 {
 	std::string number = layer->getNumberString();
-	int password = atoi(CCString::createWithFormat("1%s", number.c_str())->getCString());
-	if (password == m_level->getPassword())
+	// 1.8 accepts code + 1000000 or code + 10000
+	if (atoi(number.c_str()) + 1000000 == m_level->getPassword() || atoi(number.c_str()) + 10000 == m_level->getPassword())
 	{
 		confirmClone(nullptr);
 	}

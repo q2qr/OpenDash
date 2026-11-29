@@ -11,6 +11,7 @@
 #include "LevelUploadDelegate.h"
 #include "LevelUpdateDelegate.h"
 #include "LevelDeleteDelegate.h"
+#include "GJHttpResult.h"
 
 class DS_Dictionary;
 class GJMapPack;
@@ -127,13 +128,18 @@ public:
 	// takes the string by value and returns nothing in the binary, so callers' strings are left unchanged
 	void removeDelimiterChars(std::string str, bool tilde);
 
+	void ProcessHttpRequest(std::string url, std::string postData, std::string tag, GJHttpType type);
+	void onProcessHttpRequestCompleted(cocos2d::extension::CCHttpClient* client, cocos2d::extension::CCHttpResponse* response);
+	void handleIt(bool success, std::string response, std::string tag, GJHttpType type);
+	void handleItDelayed(bool success, std::string response, std::string tag, GJHttpType type);
+	void handleItND(cocos2d::CCNode* sender, void* data);
+
 	void getOnlineLevels(GJSearchObject* searchObject);
 	void getMapPacks(GJSearchObject* searchObject);
 	void downloadLevel(int levelID);
 	void uploadLevel(GJGameLevel* level);
 	void updateLevel(GJGameLevel* level);
 	void deleteServerLevel(int levelID);
-	void likeLevel(int levelID);
 	void likeItem(LikeItemType type, int itemID, bool like);
 	void rateLevel(int levelID, int rating);
 	void rateStars(int levelID, int stars);
@@ -148,26 +154,25 @@ public:
 	void submitUserInfo();
 	void restoreItems();
 
-	void onGetOnlineLevelsCompleted(cocos2d::CCNode* sender, void* data);
-	void onGetMapPacksCompleted(cocos2d::CCNode* sender, void* data);
-	void onDownloadLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onUploadLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onUpdateLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onDeleteServerLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onLikeLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onLikeItemCompleted(cocos2d::CCNode* sender, void* data);
-	void onRateLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onRateStarsCompleted(cocos2d::CCNode* sender, void* data);
-	void onReportLevelCompleted(cocos2d::CCNode* sender, void* data);
-	void onSetLevelFeaturedCompleted(cocos2d::CCNode* sender, void* data);
-	void onSetLevelStarsCompleted(cocos2d::CCNode* sender, void* data);
-	void onGetLevelCommentsCompleted(cocos2d::CCNode* sender, void* data);
-	void onUploadCommentCompleted(cocos2d::CCNode* sender, void* data);
-	void onDeleteCommentCompleted(cocos2d::CCNode* sender, void* data);
-	void onGetLeaderboardScoresCompleted(cocos2d::CCNode* sender, void* data);
-	void onUpdateUserScoreCompleted(cocos2d::CCNode* sender, void* data);
-	void onSubmitUserInfoCompleted(cocos2d::CCNode* sender, void* data);
-	void onRestoreItemsCompleted(cocos2d::CCNode* sender, void* data);
+	void onGetOnlineLevelsCompleted(std::string response, std::string tag);
+	void onGetMapPacksCompleted(std::string response, std::string tag);
+	void onDownloadLevelCompleted(std::string response, std::string tag);
+	void onUploadLevelCompleted(std::string response, std::string tag);
+	void onUpdateLevelCompleted(std::string response, std::string tag);
+	void onDeleteServerLevelCompleted(std::string response, std::string tag);
+	void onLikeItemCompleted(std::string response, std::string tag);
+	void onRateLevelCompleted(std::string response, std::string tag);
+	void onRateStarsCompleted(std::string response, std::string tag);
+	void onReportLevelCompleted(std::string response, std::string tag);
+	void onSetLevelFeaturedCompleted(std::string response, std::string tag);
+	void onSetLevelStarsCompleted(std::string response, std::string tag);
+	void onGetLevelCommentsCompleted(std::string response, std::string tag);
+	void onUploadCommentCompleted(std::string response, std::string tag);
+	void onDeleteCommentCompleted(std::string response, std::string tag);
+	void onGetLeaderboardScoresCompleted(std::string response, std::string tag);
+	void onUpdateUserScoreCompleted(std::string response, std::string tag);
+	void onSubmitUserInfoCompleted(std::string response, std::string tag);
+	void onRestoreItemsCompleted(std::string response, std::string tag);
 
 	static cocos2d::CCDictionary* responseToDict(std::string response, bool p0);
 

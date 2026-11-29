@@ -128,7 +128,7 @@ void CustomListView::setupList()
 	}
 }
 
-CCTableViewCell* CustomListView::getListCell(const char* identifier)
+TableViewCell* CustomListView::getListCell(const char* identifier)
 {
 	switch (m_type) {
 	case kBoomListTypeAchievement:
@@ -150,7 +150,7 @@ CCTableViewCell* CustomListView::getListCell(const char* identifier)
 	}
 }
 
-void CustomListView::loadCell(CCTableViewCell* cell, int index)
+void CustomListView::loadCell(TableViewCell* cell, int index)
 {
 	switch (m_type) {
 	case kBoomListTypeStats:

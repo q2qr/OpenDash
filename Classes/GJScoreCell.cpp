@@ -8,7 +8,7 @@
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
-GJScoreCell::GJScoreCell(const char* identifier, float width, float height) : CCTableViewCell(identifier, width, height)
+GJScoreCell::GJScoreCell(const char* identifier, float width, float height) : TableViewCell(identifier, width, height)
 {
 	init();
 }

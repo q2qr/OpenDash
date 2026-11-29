@@ -147,7 +147,7 @@ bool LevelSelectLayer::init(int page)
 		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
 		i++;
 		pages->addObject(LevelPage::create(level));
-    } while (i != 16);
+    } while (i != 17); // 1.8: 16 main levels
     
     // coming soon!
     CCLayer* csLayer = CCLayer::create();
@@ -166,8 +166,8 @@ bool LevelSelectLayer::init(int page)
 		this->scrollLayerMoved(CCPointZero);
 	}
 	else {
-		if (page == 15)
-			m_scrollLayer->instantMoveToPage(14);
+		if (page == 16)
+			m_scrollLayer->instantMoveToPage(15);
 		m_scrollLayer->instantMoveToPage(page);
 	}
 
@@ -296,12 +296,12 @@ void LevelSelectLayer::scrollLayerMoved(CCPoint pos)
 {
 	float pageFloat = -pos.x / m_windowWidth;
 	while (pageFloat < 0.0f)
-		pageFloat += 16.0f;
+		pageFloat += 17.0f;
 
 	int page = (int)floor(pageFloat);
-	int page1 = page % 16;
+	int page1 = page % 17;
 	int page2 = page1 + 1;
-	if (page2 == 16)
+	if (page2 == 17)
 		page2 = 0;
 
 	ccColor3B col = getColorValue(page1, page2, pageFloat - page);

@@ -39,6 +39,7 @@ bool GameSoundManager::init() {
 	m_uniqueEffects = CCDictionary::create();
 	m_uniqueEffects->retain();
 	s_didSetup = false;
+	preload();
 	return true;
 }
 

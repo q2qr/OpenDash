@@ -82,7 +82,7 @@ bool SelectArtLayer::init(SelectArtType type)
 	m_buttonMenu = CCMenu::create();
 	m_internalLayer->addChild(m_buttonMenu, 10);
 
-	for (int i = 1; i != 5; i++)
+	for (int i = 1; i != 6; i++)
 	{
 		const char* frame;
 		if (m_type != kSelectArtTypeBackground)

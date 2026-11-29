@@ -28,8 +28,10 @@ public:
 	void onReplay(cocos2d::CCObject* sender);
 	void onEdit(cocos2d::CCObject* sender);
 	void onEveryplay(cocos2d::CCObject* sender);
+	void goEdit();
 
 protected:
+	bool m_exiting; // 0x1b1 (1.8) set by onMenu/onEdit so they only run once
 	cocos2d::CCMenu* m_buttonMenu; // 0x1a8
 	cocos2d::CCArray* m_coinsToAnimate; // 0x1ac
 	cocos2d::CCPoint m_starPos; // 0x1b0

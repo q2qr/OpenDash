@@ -76,22 +76,24 @@ public:
     CC_SYNTHESIZE(int, m_coins, Coins); // 0x164
 	CC_SYNTHESIZE(int, m_levelSize, LevelSize); // 0x168
 	CC_SYNTHESIZE(int, m_password, Password); // 0x16c
-	CC_SYNTHESIZE(int, m_failedPasswordAttempts, FailedPasswordAttempts); // 0x170
-	CC_SYNTHESIZE(int, m_starRatings, StarRatings); // 0x174
-	CC_SYNTHESIZE(int, m_starRatingsSum, StarRatingsSum); // 0x178
-	CC_SYNTHESIZE(int, m_maxStarRatings, MaxStarRatings); // 0x17c
-	CC_SYNTHESIZE(int, m_minStarRatings, MinStarRatings); // 0x180
-	CC_SYNTHESIZE(int, m_demonVotes, DemonVotes); // 0x184
-	CC_SYNTHESIZE(bool, m_dontSave, DontSave); // 0x188
-	CC_SYNTHESIZE(bool, m_isHidden, IsHidden); // 0x189
-	CC_SYNTHESIZE(int, m_requiredCoins, RequiredCoins); // 0x18c
-	CC_SYNTHESIZE(bool, m_isUnlocked, IsUnlocked); // 0x190
-	CC_SYNTHESIZE(cocos2d::CCPoint, m_lastCameraPos, LastCameraPos); // 0x194
-	CC_SYNTHESIZE(float, m_lastEditorZoom, LastEditorZoom); // 0x19c
-	CC_SYNTHESIZE(int, m_lastBuildTab, LastBuildTab); // 0x1a0
-	CC_SYNTHESIZE(int, m_lastBuildPage, LastBuildPage); // 0x1a4
-	CC_SYNTHESIZE(GJLevelType, m_levelType, LevelType); // 0x1a8
-	CC_SYNTHESIZE_READONLY(int, m_M_ID, M_ID); // 0x1ac
+	CC_SYNTHESIZE(int, m_originalLevel, OriginalLevel); // 0x170
+	CC_SYNTHESIZE(bool, m_twoPlayerMode, TwoPlayerMode); // 0x174
+	CC_SYNTHESIZE(int, m_failedPasswordAttempts, FailedPasswordAttempts); // 0x178
+	CC_SYNTHESIZE(int, m_starRatings, StarRatings); // 0x17c
+	CC_SYNTHESIZE(int, m_starRatingsSum, StarRatingsSum); // 0x180
+	CC_SYNTHESIZE(int, m_maxStarRatings, MaxStarRatings); // 0x184
+	CC_SYNTHESIZE(int, m_minStarRatings, MinStarRatings); // 0x188
+	CC_SYNTHESIZE(int, m_demonVotes, DemonVotes); // 0x18c
+	CC_SYNTHESIZE(bool, m_dontSave, DontSave); // 0x190
+	CC_SYNTHESIZE(bool, m_isHidden, IsHidden); // 0x191
+	CC_SYNTHESIZE(int, m_requiredCoins, RequiredCoins); // 0x194
+	CC_SYNTHESIZE(bool, m_isUnlocked, IsUnlocked); // 0x198
+	CC_SYNTHESIZE(cocos2d::CCPoint, m_lastCameraPos, LastCameraPos); // 0x19c
+	CC_SYNTHESIZE(float, m_lastEditorZoom, LastEditorZoom); // 0x1a4
+	CC_SYNTHESIZE(int, m_lastBuildTab, LastBuildTab); // 0x1a8
+	CC_SYNTHESIZE(int, m_lastBuildPage, LastBuildPage); // 0x1ac
+	CC_SYNTHESIZE(GJLevelType, m_levelType, LevelType); // 0x1b0
+	CC_SYNTHESIZE_READONLY(int, m_M_ID, M_ID); // 0x1b4
 };
 
 #endif /* defined(__GeometryDash__GJGameLevel__) */

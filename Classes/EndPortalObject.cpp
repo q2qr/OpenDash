@@ -12,7 +12,7 @@ bool EndPortalObject::init() {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	m_shouldSpawn = false;
-	unk_0x1c8 = false;
+	unk_0x1d0 = false;
 	m_isInvisible = false;
 	m_dontTransform = true;
 	m_type = Decoration;
@@ -20,7 +20,7 @@ bool EndPortalObject::init() {
 	CCParticleSystemQuad* particle = createAndAddParticle(7, "endEffectPortal.plist", 3, kCCPositionTypeGrouped);
 	if (particle) {
 		particle->setStartRadius(winSize.height * 0.5f);
-		unk_0x1ec = CCPoint(-15.0f, 0.0f);
+		unk_0x1f4 = CCPoint(-15.0f, 0.0f);
 
 		ccColor3B startColor = GameManager::sharedState()->getPlayLayer()->getPlayer()->getGlowColor1();
 		particle->setStartColor(ccc4f(startColor.r / 255.0f, startColor.g / 255.0f, startColor.b / 255.0f, 1.0f));
@@ -59,7 +59,7 @@ void EndPortalObject::setPosition(CCPoint const& position) {
 		m_gradientBar->setPosition(position + CCPoint(-29.0f, 0.0f));
 
 	if (m_particleSystem)
-		m_particleSystem->setPosition(getPosition() + unk_0x1ec);
+		m_particleSystem->setPosition(getPosition() + unk_0x1f4);
 }
 
 // 0x216930

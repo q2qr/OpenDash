@@ -2,6 +2,12 @@
 #include "LevelEditorLayer.h"
 #include "LevelSettingsObject.h"
 #include "GameManager.h"
+#include "EditorUI.h"
+#include "PlayerObject.h"
+#include "NodePoint.h"
+#include "SpeedObject.h"
+#include "LevelTools.h"
+#include "SimpleAudioEngine.h"
 #include <cmath>
 #include <cstdlib>
 USING_NS_CC;
@@ -44,10 +50,13 @@ DrawGridLayer::DrawGridLayer()
 	m_effectObjects = NULL;
 	m_guideObjects = NULL;
 	m_speedObjects = NULL;
+	m_playerPoints = NULL;
+	m_player2Points = NULL;
+	m_playbackX = 0.0f;
 	m_guidelineSpacing = 0.0f;
 	m_bpmSpacing = 0.0;
 	m_bpmOffset = 0.0f;
-	m_blockTimeMarkers = false;
+	m_timeNeedsUpdate = false;
 }
 
 // 0x1cecc0
@@ -57,6 +66,8 @@ DrawGridLayer::~DrawGridLayer()
 	CC_SAFE_RELEASE(m_effectObjects);
 	CC_SAFE_RELEASE(m_guideObjects);
 	CC_SAFE_RELEASE(m_speedObjects);
+	CC_SAFE_RELEASE(m_playerPoints);
+	CC_SAFE_RELEASE(m_player2Points);
 }
 
 // 0x1d0310
@@ -92,6 +103,10 @@ bool DrawGridLayer::init(CCNode* gameLayer, LevelEditorLayer* editorLayer)
 	m_guideObjects->retain();
 	m_speedObjects = CCArray::create();
 	m_speedObjects->retain();
+	m_playerPoints = CCArray::create();
+	m_playerPoints->retain();
+	m_player2Points = CCArray::create();
+	m_player2Points->retain();
 
 	m_slowGuidelineSpacing = 251.16008f; // 0x437b28fb
 	m_normalGuidelineSpacing = 311.5801f; // 0x439bca41
@@ -99,6 +114,7 @@ bool DrawGridLayer::init(CCNode* gameLayer, LevelEditorLayer* editorLayer)
 	m_fasterGuidelineSpacing = 468.00015f; // 0x43ea0005
 	m_guidelineSpacing = 311.5801f; // 0x439bca41
 
+	scheduleUpdate();
 	return true;
 }
 
@@ -132,17 +148,20 @@ void DrawGridLayer::removeFromGuides(GameObject* obj)
 void DrawGridLayer::addToSpeedObjects(GameObject* obj)
 {
 	if (!m_speedObjects->containsObject(obj))
+	{
 		m_speedObjects->addObject(obj);
-	if (!m_blockTimeMarkers)
-		updateTimeMarkers();
+		m_timeNeedsUpdate = true;
+	}
 }
 
 // 0x1d25c0
 void DrawGridLayer::removeFromSpeedObjects(GameObject* obj)
 {
-	m_speedObjects->removeObject(obj, true);
-	if (!m_blockTimeMarkers)
-		updateTimeMarkers();
+	if (m_speedObjects->containsObject(obj))
+	{
+		m_speedObjects->removeObject(obj, true);
+		m_timeNeedsUpdate = true;
+	}
 }
 
 // 0x1d0570
@@ -166,7 +185,7 @@ CCPoint DrawGridLayer::getPortalMinMax(GameObject* obj)
 // 0x1d20c0
 float DrawGridLayer::xPosForTime(float time)
 {
-	if (m_blockTimeMarkers || m_speedObjects->count() == 0)
+	if (m_speedObjects->count() == 0)
 		return time * m_guidelineSpacing;
 
 	float spacing = m_guidelineSpacing;
@@ -237,8 +256,7 @@ void DrawGridLayer::loadTimeMarkers(std::string str)
 // 0x1d2510
 void DrawGridLayer::updateTimeMarkers()
 {
-	if (m_blockTimeMarkers)
-		return;
+	m_timeNeedsUpdate = false;
 	sortSpeedObjects();
 	loadTimeMarkers(m_guidelineString);
 }
@@ -247,6 +265,66 @@ void DrawGridLayer::updateTimeMarkers()
 void DrawGridLayer::loadBPM(float bpm)
 {
 	m_bpmSpacing = 60.0f / bpm * m_guidelineSpacing;
+}
+
+void DrawGridLayer::update(float dt)
+{
+	if (!m_levelEditorLayer->getUILayer()->getMusicGuideActive())
+		return;
+	float time = CocosDenshion::SimpleAudioEngine::sharedEngine()->getBackgroundMusicTime();
+	if (m_lastMusicTime == -1.0f)
+		m_playbackTime = time;
+	else
+		m_playbackTime += dt;
+	m_lastMusicTime = time;
+}
+
+float DrawGridLayer::timeForXPos(float xPos)
+{
+	CCArray* speedObjects = CCArray::create();
+	for (unsigned int i = 0; i < m_speedObjects->count(); i++)
+	{
+		GameObject* obj = (GameObject*)m_speedObjects->objectAtIndex(i);
+		int speed;
+		switch (obj->getObjectKey())
+		{
+		case 200: speed = 1; break;
+		case 201: speed = 0; break;
+		case 202: speed = 2; break;
+		case 203: speed = 3; break;
+		default: speed = 0; break;
+		}
+		float objX = obj->getRealPosition().x;
+		speedObjects->addObject(SpeedObject::create(speed, objX - obj->getObjectRect().size.width * 0.5f));
+	}
+	return LevelTools::timeForXPos(xPos, speedObjects, m_levelEditorLayer->getLevelSettings()->getStartSpeed());
+}
+
+void DrawGridLayer::addPlayerPoint(CCPoint point)
+{
+	m_playerPoints->addObject(NodePoint::create(point));
+}
+
+void DrawGridLayer::addPlayer2Point(CCPoint point, bool newSegment)
+{
+	NodePoint* nodePoint = NodePoint::create(point);
+	CCArray* segment;
+	if (newSegment || m_player2Points->count() == 0)
+	{
+		segment = CCArray::create();
+		m_player2Points->addObject(segment);
+	}
+	else
+	{
+		segment = (CCArray*)m_player2Points->lastObject();
+	}
+	segment->addObject(nodePoint);
+}
+
+void DrawGridLayer::clearPlayerPoints()
+{
+	m_playerPoints->removeAllObjects();
+	m_player2Points->removeAllObjects();
 }
 
 // 0x1d06e0
@@ -317,17 +395,6 @@ void DrawGridLayer::draw()
 		}
 	}
 
-	// BPM lines (only without speed portals)
-	if (GameManager::sharedState()->getShowBPMMarkers() && m_speedObjects->count() == 0) {
-		glLineWidth(1.0f);
-		ccDrawColor4B(177, 177, 255, 255);
-		float bpmX = m_bpmOffset * m_guidelineSpacing + (int)(minX / m_bpmSpacing) * m_bpmSpacing;
-		while (bpmX < maxX && bpmX >= 0.0f) {
-			ccDrawLine(ccp(bpmX, MAX(minY, 90.0f)), ccp(bpmX, MIN(maxY, 1590.0f)));
-			bpmX += m_bpmSpacing;
-		}
-	}
-
 	// effect (trigger) lines
 	glLineWidth(1.0f);
 	ccDrawColor4B(0, 255, 255, 150);
@@ -338,15 +405,72 @@ void DrawGridLayer::draw()
 			ccDrawLine(ccp(objX, MAX(minY, 90.0f)), ccp(objX, MIN(maxY, 1590.0f)));
 	}
 
-	// portal guide lines (bottom and top of the portal's play area)
-	glLineWidth(2.0f);
-	ccDrawColor4B(0, 255, 255, 255);
-	for (unsigned int k = 0; k < m_guideObjects->count(); k++) {
-		CCPoint minMax = getPortalMinMax((GameObject*)m_guideObjects->objectAtIndex(k));
-		if (minMax.x >= 90.0f && minMax.x <= 1590.0f)
-			ccDrawLine(ccp(MAX(minX, 300.0f), minMax.x), ccp(MIN(maxX, 45000.0f), minMax.x));
-		if (minMax.y >= 90.0f && minMax.y <= 1590.0f)
-			ccDrawLine(ccp(MAX(minX, 300.0f), minMax.y), ccp(MIN(maxX, 45000.0f), minMax.y));
+	// portal guide lines (bottom and top of the portal's play area); hidden while playtesting, kept while paused
+	if (m_levelEditorLayer->getPlayerState() == 0 || m_levelEditorLayer->getPlayerState() == 2) {
+		glLineWidth(2.0f);
+		ccDrawColor4B(0, 255, 255, 255);
+		for (unsigned int k = 0; k < m_guideObjects->count(); k++) {
+			CCPoint minMax = getPortalMinMax((GameObject*)m_guideObjects->objectAtIndex(k));
+			if (minMax.x >= 90.0f && minMax.x <= 1590.0f)
+				ccDrawLine(ccp(MAX(minX, 300.0f), minMax.x), ccp(MIN(maxX, 45000.0f), minMax.x));
+			if (minMax.y >= 90.0f && minMax.y <= 1590.0f)
+				ccDrawLine(ccp(MAX(minX, 300.0f), minMax.y), ccp(MIN(maxX, 45000.0f), minMax.y));
+		}
+	}
+
+	if (m_levelEditorLayer->getPlayerState() == 0) {
+		// music playback guide line
+		if (m_levelEditorLayer->getUILayer()->getMusicGuideActive()) {
+			ccDrawColor4B(50, 255, 50, 255);
+			glLineWidth(5.0f);
+			m_playbackX = xPosForTime(m_playbackTime);
+		}
+		else {
+			ccDrawColor4B(50, 255, 50, 100);
+			glLineWidth(3.0f);
+			m_lastMusicTime = -1.0f;
+		}
+		if (m_playbackX >= minX && m_playbackX <= maxX)
+			ccDrawLine(ccp(m_playbackX, MAX(minY, 90.0f)), ccp(m_playbackX, MIN(maxY, 1590.0f)));
+	}
+	else {
+		m_playbackX = 0.0f;
+	}
+
+	// playtest paths (the point arrays are never freed in the binary)
+	if (m_playerPoints->count() != 0) {
+		glLineWidth(2.0f);
+		ccDrawColor4B(50, 255, 50, 255);
+		CCPoint* points = new CCPoint[m_playerPoints->count()];
+		for (unsigned int k = 0; k < m_playerPoints->count(); k++)
+			points[k] = ((NodePoint*)m_playerPoints->objectAtIndex(k))->getPoint();
+		ccDrawPoly(points, m_playerPoints->count(), false);
+
+		if (m_player2Points->count() != 0) {
+			ccDrawColor4B(50, 255, 255, 255);
+			for (unsigned int k = 0; k < m_player2Points->count(); k++) {
+				CCArray* segment = (CCArray*)m_player2Points->objectAtIndex(k);
+				CCPoint* points2 = new CCPoint[segment->count()];
+				for (unsigned int n = 0; n < segment->count(); n++)
+					points2[n] = ((NodePoint*)segment->objectAtIndex(n))->getPoint();
+				ccDrawPoly(points2, segment->count(), false);
+			}
+		}
+	}
+
+	// floor/ceiling of the current flying/ball/dual section while playtesting
+	if (m_levelEditorLayer->getPlayerState() != 0) {
+		if (m_levelEditorLayer->getDualMode()
+			|| m_levelEditorLayer->getPlayer()->isFlying()
+			|| m_levelEditorLayer->getPlayer()->getRollMode()) {
+			float minPortalY = m_levelEditorLayer->getMinPortalY();
+			float maxPortalY = m_levelEditorLayer->getMaxPortalY();
+			glLineWidth(2.0f);
+			ccDrawColor4B(255, 175, 50, 255);
+			if (minPortalY != 90.0f)
+				ccDrawLine(ccp(MAX(minX, 300.0f), minPortalY), ccp(MIN(maxX, 45000.0f), minPortalY));
+			ccDrawLine(ccp(MAX(minX, 300.0f), maxPortalY), ccp(MIN(maxX, 45000.0f), maxPortalY));
+		}
 	}
 	glLineWidth(1.0f);
 }

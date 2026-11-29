@@ -317,6 +317,7 @@ void LevelSearchLayer::clearFilters()
 	GameLevelManager::sharedState()->setBoolForKey(false, "uncompleted_filter");
 	GameLevelManager::sharedState()->setBoolForKey(false, "featured_filter");
 	GameLevelManager::sharedState()->setIntForKey(0, "song_filter");
+	GameLevelManager::sharedState()->setBoolForKey(false, "original_filter");
 }
 
 void LevelSearchLayer::onMoreOptions(CCObject* sender)
@@ -461,7 +462,8 @@ GJSearchObject* LevelSearchLayer::getSearchObject(SearchType type, std::string s
 {
 	GameLevelManager* glm = GameLevelManager::sharedState();
 	return GJSearchObject::create(type, string, getSearchDiffKey(), getLevelLenKey(), 0,
-		glm->getBoolForKey("star_filter"), glm->getBoolForKey("uncompleted_filter"), glm->getBoolForKey("featured_filter"), glm->getIntForKey("song_filter"));
+		glm->getBoolForKey("star_filter"), glm->getBoolForKey("uncompleted_filter"), glm->getBoolForKey("featured_filter"), glm->getIntForKey("song_filter"),
+		glm->getIntForKey("original_filter"), glm->getBoolForKey("twoP_filter")); // 1.8 reads original_filter as an int
 }
 
 void LevelSearchLayer::onSearch(CCObject* sender)
@@ -473,7 +475,17 @@ void LevelSearchLayer::onSearch(CCObject* sender)
 		onMostLikes(nullptr);
 		return;
 	}
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(getSearchObject(SearchType::Search, str))));
+
+	// 1.8: "u<id>" / "U<id>" searches for a user's levels
+	GJSearchObject* searchObject = nullptr;
+	if (str.at(0) == 'u' || str.at(0) == 'U') {
+		int userID = atoi(str.substr(1).c_str());
+		if (userID > 0)
+			searchObject = GJSearchObject::create((SearchType)5, CCString::createWithFormat("%i", userID)->getCString());
+	}
+	if (!searchObject)
+		searchObject = getSearchObject(SearchType::Search, str);
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(searchObject)));
 }
 
 void LevelSearchLayer::onStarAward(CCObject* sender)

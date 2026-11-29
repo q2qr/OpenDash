@@ -38,6 +38,7 @@ bool FLAlertLayer::init(FLAlertLayerProtocol* protocol, char const* title, char 
 
 	this->setTouchEnabled(true);
 	this->setKeypadEnabled(true);
+	this->setKeyboardEnabled(true);
 
 	m_reverseKeyBack = false;
 	m_pParent = protocol;
@@ -138,10 +139,19 @@ void FLAlertLayer::onBtn2(CCObject* sender) {
 
 void FLAlertLayer::keyBackClicked() {
 	this->setKeypadEnabled(false);
+	this->setKeyboardEnabled(false);
 	if (m_reverseKeyBack)
 		this->onBtn2(nullptr);
 	else
 		this->onBtn1(nullptr);
+}
+
+void FLAlertLayer::keyDown(int key) {
+	if (key == 0x35) // the 1.8 key code for Escape
+		this->keyBackClicked();
+}
+
+void FLAlertLayer::keyUp(int key) {
 }
 
 void FLAlertLayer::registerWithTouchDispatcher() {

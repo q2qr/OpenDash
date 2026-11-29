@@ -3,7 +3,7 @@
 #include "PlatformToolbox.h"
 USING_NS_CC;
 
-GameCell::GameCell(const char* identifier, float width, float height) : CCTableViewCell(identifier, width, height)
+GameCell::GameCell(const char* identifier, float width, float height) : TableViewCell(identifier, width, height)
 {
 	init();
 }

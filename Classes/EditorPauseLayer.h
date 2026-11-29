@@ -23,20 +23,20 @@ public:
 	void onExitNoSave(cocos2d::CCObject* sender);
 	void onResume(cocos2d::CCObject* sender);
 	void onSong(cocos2d::CCObject* sender);
-	void onBPM(cocos2d::CCObject* sender);
 	void onExitEditor(cocos2d::CCObject* sender);
 	void onSaveAndExit(cocos2d::CCObject* sender);
 	void onSaveAndPlay(cocos2d::CCObject* sender);
 	void onSaveAndTest(cocos2d::CCObject* sender);
 	void saveLevel();
 	void updateSongButton();
-	void updateBPMButton();
+	void goSaveAndPlay();
+	void toggleFollowPlayer(cocos2d::CCObject* sender);
+	void togglePlaytestMusic(cocos2d::CCObject* sender);
+	void toggleIgnoreDamage(cocos2d::CCObject* sender);
 
 	bool m_saved; // 0x190 (set once a save button was pressed; blocks further saves)
 	CCMenuItemSpriteExtra* m_songOnBtn; // 0x194
 	CCMenuItemSpriteExtra* m_songOffBtn; // 0x198
-	CCMenuItemSpriteExtra* m_bpmOnBtn; // 0x19c
-	CCMenuItemSpriteExtra* m_bpmOffBtn; // 0x1a0
 	LevelEditorLayer* m_editorLayer; // 0x1a4
 };
 

@@ -77,6 +77,18 @@ void CCScrollLayerExt::moveToTopWithOffset(float offset)
 	m_contentLayer->setPosition(CCPoint(m_contentLayer->getPosition().x, getMinY() + offset));
 }
 
+void CCScrollLayerExt::scrollLayer(float dy)
+{
+	CCPoint pos = m_contentLayer->getPosition() + CCPoint(0, dy);
+	float minY = getMinY();
+	float maxY = getMaxY();
+	if (minY > pos.y)
+		pos.y = minY;
+	else if (pos.y > maxY)
+		pos.y = maxY;
+	m_contentLayer->setPosition(pos);
+}
+
 void CCScrollLayerExt::visit()
 {
 	if (getClipsToBounds()) {

@@ -23,7 +23,7 @@ public:
 	virtual void ccTouchEnded(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* pEvent);
 	virtual void ccTouchCancelled(cocos2d::CCTouch* pTouch, cocos2d::CCEvent* pEvent);
 
-	// vtable 0x25c..0x280
+	// vtable 0x270..0x29c
 	virtual void customSetup();
 	virtual void enterLayer();
 	virtual void exitLayer(cocos2d::CCObject* sender);
@@ -34,6 +34,8 @@ public:
 	virtual void enterAnimFinished();
 	virtual void disableUI();
 	virtual void enableUI();
+	virtual void keyDown(int key);
+	virtual void keyUp(int key);
 
 	cocos2d::CCPoint m_endPosition; // 0x188
 	cocos2d::CCPoint m_startPosition; // 0x190

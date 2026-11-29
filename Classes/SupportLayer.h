@@ -13,6 +13,7 @@ public:
 	void createToggleButton(std::string text, cocos2d::SEL_MenuHandler callback, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint position);
 
 	void onEmail(cocos2d::CCObject* sender);
+	void onFAQ(cocos2d::CCObject* sender);
 	void onLowDetail(cocos2d::CCObject* sender);
 	void onRestore(cocos2d::CCObject* sender);
 	void onRobTop(cocos2d::CCObject* sender);

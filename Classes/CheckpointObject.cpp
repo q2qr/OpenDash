@@ -1,20 +1,14 @@
 #include "CheckpointObject.h"
 USING_NS_CC;
 
-// inlined into CheckpointObject::create (0x1a4760)
+// inlined into CheckpointObject::create (0x1d6ac0)
 CheckpointObject::CheckpointObject()
 {
 	m_object = nullptr;
-	m_playerYVel = 0;
-	m_flipGravity = false;
-	m_flyMode = false;
-	m_rollMode = false;
-	m_birdMode = false;
-	m_canJump = false;
-	m_ghostType = 0;
+	m_playerCheck01 = nullptr;
+	m_playerCheck02 = nullptr;
+	m_dualMode = false;
 	m_isFlipped = false;
-	m_isScaled = false;
-	m_timeMod = 0;
 	m_bgColorAction = nullptr;
 	m_lineColorAction = nullptr;
 	m_objColorAction = nullptr;
@@ -26,7 +20,7 @@ CheckpointObject::CheckpointObject()
 	m_timeStamp = 0.0;
 }
 
-// 0x199f20
+// 0x1cb5e0
 CheckpointObject::~CheckpointObject()
 {
 	CC_SAFE_RELEASE(m_object);
@@ -34,10 +28,12 @@ CheckpointObject::~CheckpointObject()
 	CC_SAFE_RELEASE(m_lineColorAction);
 	CC_SAFE_RELEASE(m_objColorAction);
 	CC_SAFE_RELEASE(m_gColorAction);
+	CC_SAFE_RELEASE(m_playerCheck01);
+	CC_SAFE_RELEASE(m_playerCheck02);
 	// the binary does not release m_tintObjColorAction
 }
 
-// 0x1a4760
+// 0x1d6ac0
 CheckpointObject* CheckpointObject::create()
 {
 	CheckpointObject* ret = new CheckpointObject();
@@ -49,13 +45,13 @@ CheckpointObject* CheckpointObject::create()
 	return nullptr;
 }
 
-// 0x199e90
+// 0x1cb4b0
 bool CheckpointObject::init()
 {
 	return CCNode::init();
 }
 
-// 0x1a4b60
+// 0x1d6e90
 ColorAction* CheckpointObject::getColorAction(ColorAction* action, ccColor3B color)
 {
 	if (action && action->getDuration() != 0) {
@@ -66,13 +62,13 @@ ColorAction* CheckpointObject::getColorAction(ColorAction* action, ccColor3B col
 	return ColorAction::create(color, color, 0, 0.0);
 }
 
-// 0x1a4930
+// 0x1d6c60
 GameObject* CheckpointObject::getObject()
 {
 	return m_object;
 }
 
-// 0x1a48c0
+// 0x1d6bf0
 void CheckpointObject::setObject(GameObject* obj)
 {
 	if (m_object != obj) {

@@ -22,6 +22,7 @@ bool CCBlockLayer::init() {
 
 	this->setTouchEnabled(true);
 	this->setKeypadEnabled(true);
+	this->setKeyboardEnabled(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize(); // unused in the binary
 
@@ -51,6 +52,13 @@ void CCBlockLayer::registerWithTouchDispatcher() {
 void CCBlockLayer::keyBackClicked() {
 	this->exitLayer();
 }
+
+void CCBlockLayer::keyDown(int key) {
+	if (key == 0x35) // the 1.8 key code for Escape
+		this->keyBackClicked();
+}
+
+void CCBlockLayer::keyUp(int key) {}
 
 void CCBlockLayer::customSetup() {}
 

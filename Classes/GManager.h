@@ -17,6 +17,7 @@ public:
 	void saveData(DS_Dictionary* dict, std::string file);
 	void saveGMTo(std::string file);
 	void loadDataFromFile(std::string file);
+	bool tryLoadData(DS_Dictionary* dict, std::string file);
 
 	std::string m_saveFile; // 0xe8
 	

@@ -25,6 +25,7 @@ public:
 	void onGC(CCObject* sender);
 	void onGPSignIn(CCObject* sender);
 	void onGPSignOut(CCObject* sender);
+	void onOptions(CCObject* sender);
 	void onSupport(CCObject* sender);
 	void onSoundtracks(CCObject* sender);
 	void onHelp(CCObject* sender);

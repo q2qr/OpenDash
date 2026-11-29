@@ -150,6 +150,19 @@ bool InfoLayer::init(GJGameLevel* level)
 	moreBtn->setScale(0.8f);
 	moreBtn->setOriginalScale(0.8f);
 
+	if (m_level->getOriginalLevel() != 0) {
+		ButtonSprite* originalSpr = ButtonSprite::create("Original", 220, 0, 0.45f, false, "bigFont.fnt", "GJ_button_01.png", 25.0f);
+		CCMenuItemSpriteExtra* originalBtn = CCMenuItemSpriteExtra::create(originalSpr, nullptr, this, menu_selector(InfoLayer::onOriginal));
+		m_buttonMenu->addChild(originalBtn);
+		moreBtn->setSizeMult(1.2f);
+		originalBtn->setSizeMult(1.2f);
+		userLabel->setPosition(userLabel->getPosition() + ccp(-70.0f, 0.0f));
+		moreBtn->setPosition(moreBtn->getPosition() + ccp(-70.0f, 0.0f));
+		originalBtn->setPosition(moreBtn->getPosition() + ccp(70.0f, 0.0f));
+		originalBtn->setScale(0.8f);
+		originalBtn->setOriginalScale(0.8f);
+	}
+
 	CCMenuItemSpriteExtra* commentBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_chatBtn_001.png"), nullptr, this, menu_selector(InfoLayer::onComment));
 	commentBtn->setSizeMult(1.5f);
 	m_buttonMenu->addChild(commentBtn);
@@ -303,6 +316,14 @@ void InfoLayer::onMore(CCObject* sender)
 
 void InfoLayer::onComment(CCObject* sender)
 {
+	if (!GameManager::sharedState()->getGameVariable("0012")) {
+		GameManager::sharedState()->setGameVariable("0012", true);
+		FLAlertLayer* rules = FLAlertLayer::create(this, "Commenting Rules", "Please follow the <cg>rules</c> when posting comments. Failure to comply with these rules may result in a <cr>ban</c> from commenting.", "Next", nullptr, 300.0f);
+		rules->setTag(3);
+		rules->show();
+		return;
+	}
+
 	const char* key = GameLevelManager::sharedState()->getPostCommentKey(m_level->getLevelID());
 	int timeLeft = GameLevelManager::sharedState()->getTimeLeft(key, 30.0f);
 	if (timeLeft > 0) {
@@ -337,11 +358,31 @@ void InfoLayer::confirmReport(CCObject* sender)
 
 void InfoLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 {
-	if (layer->getTag() != 2 || !button2Clicked)
-		return;
-	GameLevelManager::sharedState()->reportLevel(m_level->getLevelID());
-	static_cast<CCSprite*>(m_reportBtn->getNormalImage())->setColor(ccc3(166, 166, 166));
-	m_reportBtn->setEnabled(false);
+	switch (layer->getTag()) {
+	case 2:
+		if (!button2Clicked)
+			return;
+		GameLevelManager::sharedState()->reportLevel(m_level->getLevelID());
+		static_cast<CCSprite*>(m_reportBtn->getNormalImage())->setColor(ccc3(166, 166, 166));
+		m_reportBtn->setEnabled(false);
+		break;
+	case 3: {
+		FLAlertLayer* rules = FLAlertLayer::create(this, "Commenting Rules", "<cy>Flaming:</c> Do not write hostile or insulting messages aimed at other users.\n<cg>Spamming:</c> Do not spam requests from others to play your levels.\n<cl>Profanity:</c> No swearing or crude language.", "OK", nullptr, 330.0f);
+		rules->setTag(4);
+		rules->show();
+		break;
+	}
+	case 4:
+		this->onComment(nullptr);
+		break;
+	}
+}
+
+void InfoLayer::onOriginal(CCObject* sender)
+{
+	GJSearchObject* search = GJSearchObject::create((SearchType)0, CCString::createWithFormat("%i", m_level->getOriginalLevel())->getCString());
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(search)));
+	m_buttonMenu->setEnabled(false);
 }
 
 bool InfoLayer::isCorrect(char const* key)

@@ -25,11 +25,11 @@ public:
 	GJSearchObject();
 	static GJSearchObject* create(SearchType type);
 	static GJSearchObject* create(SearchType type, std::string string);
-	static GJSearchObject* create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	static GJSearchObject* create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP);
 	static GJSearchObject* createFromKey(char const* key);
-	bool init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	bool init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP);
 
-	static char const* getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song);
+	static char const* getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP);
 	char const* getKey();
 	char const* getNextPageKey();
 	GJSearchObject* getNextPageObject();
@@ -45,6 +45,9 @@ public:
 	CC_SYNTHESIZE(bool, m_uncompleted, Uncompleted); // 0x104
 	CC_SYNTHESIZE(bool, m_featured, Featured); // 0x105
 	CC_SYNTHESIZE(int, m_song, Song); // 0x108
+	CC_SYNTHESIZE(bool, m_original, Original); // 0x10c
+	CC_SYNTHESIZE(bool, m_twoP, TwoP); // 0x10d
+
 
 };
 

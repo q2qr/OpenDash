@@ -12,22 +12,24 @@ GJSearchObject::GJSearchObject()
 	m_uncompleted = false;
 	m_featured = false;
 	m_song = 0;
+	m_original = false;
+	m_twoP = false;
 }
 
 GJSearchObject* GJSearchObject::create(SearchType type)
 {
-	return GJSearchObject::create(type, "", "-", "-", 0, false, false, false, 0);
+	return GJSearchObject::create(type, "", "-", "-", 0, false, false, false, 0, false, false);
 }
 
 GJSearchObject* GJSearchObject::create(SearchType type, std::string string)
 {
-	return GJSearchObject::create(type, string, "-", "-", 0, false, false, false, 0);
+	return GJSearchObject::create(type, string, "-", "-", 0, false, false, false, 0, false, false);
 }
 
-GJSearchObject* GJSearchObject::create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song)
+GJSearchObject* GJSearchObject::create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP)
 {
 	GJSearchObject* pRet = new GJSearchObject();
-	if (pRet && pRet->init(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song))
+	if (pRet && pRet->init(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song, original, twoP))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -52,11 +54,13 @@ GJSearchObject* GJSearchObject::createFromKey(char const* key)
 	bool uncompleted = static_cast<CCString*>(parts->objectAtIndex(6))->boolValue();
 	bool featured = static_cast<CCString*>(parts->objectAtIndex(7))->boolValue();
 	int song = static_cast<CCString*>(parts->objectAtIndex(8))->intValue();
+	bool original = static_cast<CCString*>(parts->objectAtIndex(9))->boolValue();
+	bool twoP = static_cast<CCString*>(parts->objectAtIndex(10))->boolValue();
 
-	return GJSearchObject::create(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song);
+	return GJSearchObject::create(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song, original, twoP);
 }
 
-bool GJSearchObject::init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song)
+bool GJSearchObject::init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP)
 {
 	m_type = type;
 	m_string = string;
@@ -67,28 +71,30 @@ bool GJSearchObject::init(SearchType type, std::string string, std::string diffi
 	m_uncompleted = uncompleted;
 	m_featured = featured;
 	m_song = song;
+	m_original = original;
+	m_twoP = twoP;
 	return true;
 }
 
-char const* GJSearchObject::getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song)
+char const* GJSearchObject::getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP)
 {
-	return CCString::createWithFormat("%i_%s_%s_%s_%i_%i_%i_%i_%i",
-		(int)type, string.c_str(), difficultyStr.c_str(), lengthStr.c_str(), page, star, uncompleted, featured, song)->getCString();
+	return CCString::createWithFormat("%i_%s_%s_%s_%i_%i_%i_%i_%i_%i_%i",
+		(int)type, string.c_str(), difficultyStr.c_str(), lengthStr.c_str(), page, star, uncompleted, featured, song, original, twoP)->getCString();
 }
 
 char const* GJSearchObject::getKey()
 {
-	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page, m_star, m_uncompleted, m_featured, m_song);
+	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP);
 }
 
 char const* GJSearchObject::getNextPageKey()
 {
-	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song);
+	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP);
 }
 
 GJSearchObject* GJSearchObject::getNextPageObject()
 {
-	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song);
+	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP);
 	obj->setTotal(m_total);
 	return obj;
 }
@@ -96,7 +102,8 @@ GJSearchObject* GJSearchObject::getNextPageObject()
 GJSearchObject* GJSearchObject::getPrevPageObject()
 {
 	int page = m_page > 0 ? m_page - 1 : 0;
-	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, page, m_star, m_uncompleted, m_featured, m_song);
+	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, page, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP);
+
 	obj->setTotal(m_total);
 	return obj;
 }

@@ -51,7 +51,7 @@ void ButtonSprite::updateSpriteBGSize() {
 	float halfWidth = this->getContentSize().width * 0.5f;
 	float halfHeight = this->getContentSize().height * 0.5f;
 
-	m_subSprite->setPosition(ccp(halfWidth + 0.0f, halfHeight + 2.0f));
+	m_subSprite->setPosition(ccp(halfWidth + 0.0f + m_spriteOffset.x, halfHeight + 2.0f + m_spriteOffset.y));
 	m_bgSprite->setPosition(ccp(halfWidth, halfHeight));
 
 	if (this->getParent()) {
@@ -61,6 +61,15 @@ void ButtonSprite::updateSpriteBGSize() {
 			this->setPosition(ccp(this->getContentSize().width * 0.5f, this->getContentSize().height * 0.5f));
 		}
 	}
+}
+
+cocos2d::CCSprite* ButtonSprite::getBtnSprite() const {
+	return m_subSprite;
+}
+
+void ButtonSprite::updateSpriteOffset(cocos2d::CCPoint offset) {
+	m_spriteOffset = offset;
+	updateSpriteBGSize();
 }
 
 bool ButtonSprite::init(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage) {

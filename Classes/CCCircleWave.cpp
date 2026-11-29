@@ -100,7 +100,15 @@ void CCCircleWave::draw()
 	GLubyte alpha = opacity > 0 ? (opacity < 255 ? (GLubyte)opacity : 255) : 0;
 	ccDrawColor4B(m_color.r, m_color.g, m_color.b, alpha);
 
-	unsigned int segments = m_radius > 200 ? 50 : 30;
+	unsigned int segments;
+	if (10.0f > m_radius)
+		segments = 10;
+	else if (20.0f > m_radius)
+		segments = 15;
+	else if (40.0f > m_radius)
+		segments = 20;
+	else
+		segments = 200.0f > m_radius ? 30 : 50;
 	if (m_circleMode == CircleMode::Filled) {
 		ccDrawFilledCircle(m_position, m_radius, 0, segments);
 	}

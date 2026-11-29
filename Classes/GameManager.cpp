@@ -117,6 +117,9 @@ GameManager::GameManager()
     m_loadedBGIdx = 0;
     m_loadedGIdx = 0;
     m_totalAttempts = 0;
+	m_bootups = 0;
+	m_hasRatedGame = false;
+	m_quickSave = false;
     m_enableTutorial = false;
     m_editMode = false;
     m_wasHigh = false;
@@ -201,8 +204,10 @@ void GameManager::encodeDataTo(DS_Dictionary* dict)
 	dict->setBoolForKey("showedRateDiffDialog", m_showedRateDiffDialog);
 	dict->setBoolForKey("showedRateStarDialog", m_showedRateStarDialog);
 	dict->setBoolForKey("showedLowDetailDialog", m_showedLowDetailDialog);
+	dict->setIntegerForKey("bootups", m_bootups);
+	dict->setBoolForKey("hasRatedGame", m_hasRatedGame);
 	dict->setBoolForKey("kEnableTutorial", m_fullUnlocked);
-	dict->setIntegerForKey("binaryVersion", 11);
+	dict->setIntegerForKey("binaryVersion", 12);
 
 	dict->setIntegerForKey("timeCounter", getValidationNumber());
 	dict->setBoolForKey("playerScoreValid", m_playerScoreValid);
@@ -278,22 +283,28 @@ void GameManager::dataLoaded(DS_Dictionary* dict)
 	m_showedRateDiffDialog = dict->getBoolForKey("showedRateDiffDialog");
 	m_showedRateStarDialog = dict->getBoolForKey("showedRateStarDialog");
 	m_showedLowDetailDialog = dict->getBoolForKey("showedLowDetailDialog");
+	m_hasRatedGame = dict->getBoolForKey("hasRatedGame");
+	m_bootups = dict->getIntegerForKey("bootups") + 1;
 
+	AchievementManager::sharedState()->setDontNotifyAch(true);
 	if (binaryVersion <= 0)
 		m_autoRetryLevel = true;
-
 	verifyAchievementUnlocks();
-	AchievementManager::sharedState()->setDontNotifyAch(true);
 
-	if (binaryVersion <= 10) {
-		if (binaryVersion <= 3)
-			verifyStarUnlocks();
-		if (binaryVersion <= 9)
-			verifyCoinUnlocks();
+	if (binaryVersion <= 11) {
+		if (binaryVersion <= 10) {
+			if (binaryVersion <= 3)
+				verifyStarUnlocks();
+			if (binaryVersion <= 9)
+				verifyCoinUnlocks();
 
-		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(14);
-		if (GameStatsManager::sharedState()->hasCompletedLevel(level))
-			GameStatsManager::sharedState()->completedDemonLevel(level);
+			GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(14);
+			if (GameStatsManager::sharedState()->hasCompletedLevel(level))
+				GameStatsManager::sharedState()->completedDemonLevel(level);
+		}
+
+		setGameVariable("0002", true);
+		setGameVariable("0001", true);
 
 		GameStatsManager::sharedState()->incrementStat("3", 0);
 		GameStatsManager::sharedState()->incrementStat("6", 0);
@@ -328,7 +339,7 @@ void GameManager::verifyAchievementUnlocks()
 
 void GameManager::verifyStarUnlocks()
 {
-	for (int i = 1; i != 16; i++) {
+	for (int i = 1; i != 17; i++) {
 		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
 		if (GameStatsManager::sharedState()->hasCompletedLevel(level))
 			GameStatsManager::sharedState()->completedStarLevel(level);
@@ -337,79 +348,64 @@ void GameManager::verifyStarUnlocks()
 
 void GameManager::verifyCoinUnlocks()
 {
-	// TODO: 9781-byte function (0x1acfe0) not decompiled yet
+	// TODO: not decompiled yet (1.8: 0x1e1c50; its main-level loop now runs over levels 1-16)
 }
 
 void GameManager::loadBackground(int backID)
 {
-	int bgID = backID;
-	if (3 < backID) {
-        bgID = 4;
-    }
-	if (backID < 1) {
-        bgID = 1;
-    }
-    if (bgID != m_loadedBGIdx) {
-		CCString* bgStr;
-		CCTextureCache* pTextureCache = CCTextureCache::sharedTextureCache();
-		if (m_loadedBGIdx != 0)
-		{
-			bgStr = CCString::createWithFormat("game_bg_%02d_001.png", bgID);
-			// pTextureCache->removeTextureForKey(bgStr->getCString);
-		}
-		bgStr = CCString::createWithFormat("game_bg_%02d_001.png", bgID);
-		pTextureCache->addImage(bgStr->getCString());
-		m_loadedBGIdx = bgID;
-    }
+	int bgID = 1;
+	if (backID > 0)
+		bgID = backID > 5 ? 5 : backID;
+	if (bgID == m_loadedBGIdx)
+		return;
+
+	if (m_loadedBGIdx != 0)
+		CCTextureCache::sharedTextureCache()->removeTextureForKey(CCString::createWithFormat("game_bg_%02d_001.png", m_loadedBGIdx)->getCString());
+	char const* bgStr = CCString::createWithFormat("game_bg_%02d_001.png", bgID)->getCString();
+	CCTextureCache::sharedTextureCache()->addImage(bgStr, AppDelegate::get()->getEnableFPSTricks() || m_performanceMode);
+	m_loadedBGIdx = bgID;
+}
+
+void GameManager::unloadBackground()
+{
+	if (m_loadedBGIdx == 0)
+		return;
+	CCTextureCache::sharedTextureCache()->removeTextureForKey(CCString::createWithFormat("game_bg_%02d_001.png", m_loadedBGIdx)->getCString());
+	m_loadedBGIdx = 0;
+	for (int i = 1; i < 6; i++)
+		CCFileUtils::sharedFileUtils()->removeFullPath(CCString::createWithFormat("game_bg_%02d_001.png", i)->getCString());
 }
 
 void GameManager::loadGround(int gID)
 {
-    int groundID = gID;
-    if (3 < gID) {
-        groundID = 4;
-    }
-    if (gID < 1) {
-        groundID = 1;
-    }
-    if (groundID != m_loadedGIdx)
-    {
-        CCString* groundStr;
-        CCTextureCache* pTextureCache = CCTextureCache::sharedTextureCache();
-        if (m_loadedGIdx != 0)
-        {
-            groundStr = CCString::createWithFormat("groundSquare_%02d_001.png", groundID);
-            // MISSING CC FUNCTION: pTextureCache->removeTextureForKey(groundStr->getCString);
-        }
-        groundStr = CCString::createWithFormat("groundSquare_%02d_001.png", groundID);
-        pTextureCache->addImage(groundStr->getCString());
-        m_loadedGIdx = groundID;
-    }
+	int groundID = 1;
+	if (gID > 0)
+		groundID = gID > 5 ? 5 : gID;
+	if (groundID == m_loadedGIdx)
+		return;
+
+	if (m_loadedGIdx != 0)
+		CCTextureCache::sharedTextureCache()->removeTextureForKey(CCString::createWithFormat("groundSquare_%02d_001.png", m_loadedGIdx)->getCString());
+	char const* groundStr = CCString::createWithFormat("groundSquare_%02d_001.png", groundID)->getCString();
+	CCTextureCache::sharedTextureCache()->addImage(groundStr, false);
+	m_loadedGIdx = groundID;
 }
 
 // m_id in these 2 functions is a temporary variable used as a failsafe for overshooting on ground and background ids
 char const* GameManager::getBGTexture(int bgID)
 {
-    int m_id = bgID;
-    if (3 < bgID) {
-        m_id = 4;
-    }
-    if (bgID < 1) {
-        m_id = 1;
-    }
+    int m_id = 1;
+    if (bgID > 0)
+        m_id = bgID > 5 ? 5 : bgID;
 	this->loadBackground(m_id);
 	return CCString::createWithFormat("game_bg_%02d_001.png", m_id)->getCString();
 }
 
 char const* GameManager::getGTexture(int gID)
 {
-    int m_id = gID;
-    if (3 < gID) {
-        m_id = 4;
-    }
-    if (gID < 1) {
-        m_id = 1;
-    }
+    int m_id = 1;
+    if (gID > 0)
+        m_id = gID > 5 ? 5 : gID;
     this->loadGround(m_id);
     return CCString::createWithFormat("groundSquare_%02d_001.png", m_id)->getCString();
 }
@@ -621,25 +617,23 @@ char const* GameManager::colorKey(int col, bool first)
 }
 
 int GameManager::colorForPos(int color)
-
 {
-    switch(color) {
-        case 4: color = 16; break;
-        case 5: color = 4; break;
-        case 6: color = 5; break;
-        case 7: color = 6; break;
-        case 8: color = 13; break;
-        case 9: color = 7; break;
-        case 10: color = 8; break;
-        case 11: color = 9; break;
-        case 12: color = 10; break;
-        case 13: color = 14; break;
-        case 14: color = 11; break;
-        case 15: color = 12; break;
-        case 16: color = 17; break;
-        case 17: color = 15;
-    }
-    return color;
+	switch (color) {
+	case 4: return 16;
+	case 5: return 4;
+	case 6: return 5;
+	case 7: return 6;
+	case 8: return 13;
+	case 9: return 7;
+	case 10: return 8;
+	case 11: return 9;
+	case 12: return 19;
+	case 13: return 10;
+	case 15: return 11;
+	case 16: return 12;
+	case 19: return 15;
+	default: return color;
+	}
 }
 
 ccColor3B GameManager::colorForIdx(int col)
@@ -663,6 +657,8 @@ ccColor3B GameManager::colorForIdx(int col)
 	case 15: return ccc3(0, 0, 0);
 	case 16: return ccc3(0, 200, 255);
 	case 17: return ccc3(175, 175, 175);
+	case 18: return ccc3(90, 90, 90);
+	case 19: return ccc3(255, 125, 125);
 	default: return ccc3(255, 255, 255);
 	}
 }
@@ -670,8 +666,9 @@ ccColor3B GameManager::colorForIdx(int col)
 void GameManager::rateGame()
 {
     if (GameToolbox::doWeHaveInternet()) {
-        PlatformToolbox::openAppPage();
+        GameToolbox::openAppPage();
         m_didRateGame = true;
+        m_hasRatedGame = true;
     }
 }
 
@@ -720,6 +717,8 @@ void GameManager::firstLoad()
 	m_showedLowDetailDialog = false;
 	m_recordGameplay = false;
 	m_playerScoreValid = false;
+	setGameVariable("0002", true);
+	setGameVariable("0001", true);
 }
 
 void GameManager::resetMusic()
@@ -788,7 +787,23 @@ void GameManager::openEditorGuide()
 
 void GameManager::reportPercentageForLevel(int levelID, int percent, bool practiceMode)
 {
-	// todo
+	// two jump tables over levelID 1-16 in the binary; practice runs report the "a" achievements
+	static char const* const practiceAch[] = { nullptr,
+		"geometry.ach.level01a", "geometry.ach.level02a", "geometry.ach.level03a", "geometry.ach.level04a",
+		"geometry.ach.level05a", "geometry.ach.level06a", "geometry.ach.level07a", "geometry.ach.level08a",
+		"geometry.ach.level09a", "geometry.ach.level10a", "geometry.ach.level11a", "geometry.ach.level12a",
+		"geometry.ach.level13a", "geometry.ach.level14a", "geometry.ach.level15a", "geometry.ach.level16a" };
+	static char const* const normalAch[] = { nullptr,
+		"geometry.ach.level01b", "geometry.ach.level02b", "geometry.ach.level03b", "geometry.ach.level04b",
+		"geometry.ach.level05b", "geometry.ach.level06b", "geometry.ach.level07b", "geometry.ach.level08b",
+		"geometry.ach.level09b", "geometry.ach.level10b", "geometry.ach.level11b", "geometry.ach.level12b",
+		"geometry.ach.level13b", "geometry.ach.level14b", "geometry.ach.level15b", "geometry.ach.level16b" };
+
+	if (!practiceMode && percent == 99)
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.special01", 100, false);
+	if ((unsigned int)levelID > 16 || levelID == 0)
+		return;
+	GameManager::sharedState()->reportAchievementWithID(practiceMode ? practiceAch[levelID] : normalAch[levelID], percent, false);
 }
 
 void GameManager::resetAchievement(char const* ach_ID)
@@ -910,7 +925,6 @@ bool GameManager::hasShownAdRecently()
 void GameManager::tryCacheAd()
 {
 	if (getTime() - m_lastAdCacheTime >= 60.0f) {
-		if (AdToolbox::hasCachedInterstitial()) return;
 		m_lastAdCacheTime = getTime();
 		AdToolbox::cacheInterstitial();
 	}
@@ -940,4 +954,36 @@ void GameManager::reactivateTutorial()
 	for (int i = 0; i < 10; i++)
 		m_valueKeeper->setObject(CCString::createWithFormat("%i", 0), CCString::createWithFormat("tut_%02d", i)->getCString());
 	m_showedFirstTutorial = false;
+}
+bool GameManager::getGameVariable(char const* key)
+{
+	return m_valueKeeper->valueForKey(CCString::createWithFormat("gv_%s", key)->getCString())->boolValue();
+}
+
+void GameManager::setGameVariable(char const* key, bool value)
+{
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", value), CCString::createWithFormat("gv_%s", key)->getCString());
+}
+
+void GameManager::toggleGameVariable(char const* key)
+{
+	bool value = !GameManager::sharedState()->getGameVariable(key);
+	GameManager::sharedState()->setGameVariable(key, value);
+}
+
+int GameManager::getIntGameVariable(char const* key)
+{
+	return m_valueKeeper->valueForKey(CCString::createWithFormat("gv_%s", key)->getCString())->intValue();
+}
+
+void GameManager::setIntGameVariable(char const* key, int value)
+{
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", value), CCString::createWithFormat("gv_%s", key)->getCString());
+}
+
+void GameManager::doQuickSave()
+{
+	m_quickSave = true;
+	save();
+	m_quickSave = false;
 }

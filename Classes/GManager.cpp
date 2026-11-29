@@ -37,9 +37,24 @@ void GManager::load(){
 	loadDataFromFile(m_saveFile);
 }
 
+bool GManager::tryLoadData(DS_Dictionary* dict, std::string file){
+	return dict->loadRootSubDictFromFile(file.c_str());
+}
+
 void GManager::loadDataFromFile(std::string file){
 	DS_Dictionary* dict = new DS_Dictionary(); // the binary never deletes it
-	if (dict->loadRootSubDictFromFile(file.c_str()))
+	if (tryLoadData(dict, file)) {
+		dataLoaded(dict);
+		return;
+	}
+
+	// 1.8: fall back to the backup copy and restore it over the main file
+	std::string backup = file;
+	backup.append(".bak");
+	bool loaded = tryLoadData(dict, backup);
+	if (loaded)
+		DS_Dictionary::copyFile(backup.c_str(), file.c_str());
+	if (loaded)
 		dataLoaded(dict);
 	else
 		firstLoad();

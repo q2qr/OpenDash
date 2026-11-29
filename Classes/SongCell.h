@@ -2,11 +2,11 @@
 #define __SONG_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 
 class SongObject;
 
-class SongCell : public CCTableViewCell {
+class SongCell : public TableViewCell {
 public:
 	SongCell(const char* identifier, float width, float height);
 

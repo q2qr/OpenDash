@@ -3,7 +3,7 @@
 
 #include "cocos2d.h"
 
-// RobTop's global CCIndexPath (row/section pair used by CCTableView)
+// RobTop's global CCIndexPath (row/section pair used by TableView)
 class CCIndexPath : public cocos2d::CCObject {
 public:
 	CCIndexPath() : m_row(0), m_section(0) {}

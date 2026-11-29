@@ -22,8 +22,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/CCCounterLabel.cpp \
                    ../../Classes/CCIndexPath.cpp \
                    ../../Classes/CCScrollLayerExt.cpp \
-                   ../../Classes/CCTableView.cpp \
-                   ../../Classes/CCTableViewCell.cpp \
                    ../../Classes/CustomListView.cpp \
                    ../../Classes/EditLevelLayer.cpp \
                    ../../Classes/GJComment.cpp \
@@ -92,6 +90,18 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/JniToCpp.cpp \
                    ../../Classes/FileOperation.cpp \
                    ../../Classes/FileSaveManager.cpp \
+                   ../../Classes/GJHttpResult.cpp \
+                   ../../Classes/GJObjectDecoder.cpp \
+                   ../../Classes/GravityEffectSprite.cpp \
+                   ../../Classes/OBB2D.cpp \
+                   ../../Classes/PlayerCheckpoint.cpp \
+                   ../../Classes/StartPosObject.cpp \
+                   ../../Classes/GJRotationControl.cpp \
+                   ../../Classes/GameObjectCopy.cpp \
+                   ../../Classes/MoreOptionsLayer.cpp \
+                   ../../Classes/NodePoint.cpp \
+                   ../../Classes/TableView.cpp \
+                   ../../Classes/TableViewCell.cpp \
                    ../../Classes/AppDelegate.cpp \
                    ../../Classes/BoomListView.cpp \
                    ../../Classes/BoomScrollLayer.cpp \

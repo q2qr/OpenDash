@@ -24,6 +24,7 @@ public:
 	void setFrames(char const* firstLayer, char const* secondLayer, char const* birdDome, char const* outlineSprite);
 	void setColor(cocos2d::ccColor3B const& color);
 	void setSecondColor(cocos2d::ccColor3B const& color);
+	virtual void setOpacity(GLubyte opacity);
 	void updateColors();
 protected:
 	cocos2d::CCSprite* m_firstLayer; // 0x1b8

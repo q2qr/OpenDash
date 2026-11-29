@@ -2,9 +2,9 @@
 #define __ACHIEVEMENT_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 
-class AchievementCell : public CCTableViewCell {
+class AchievementCell : public TableViewCell {
 public:
 	AchievementCell(const char* identifier, float width, float height);
 

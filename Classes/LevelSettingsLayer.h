@@ -31,6 +31,10 @@ public:
 	void onGArt(cocos2d::CCObject* sender);
 	void onLine(cocos2d::CCObject* sender);
 	void onMiniMode(cocos2d::CCObject* sender);
+	void onDualMode(cocos2d::CCObject* sender);
+	void onTwoPlayerMode(cocos2d::CCObject* sender);
+	void onTwoPlayerModeInfo(cocos2d::CCObject* sender);
+	void onGravityFlipped(cocos2d::CCObject* sender);
 	void onObj(cocos2d::CCObject* sender);
 	void onSelectMode(cocos2d::CCObject* sender);
 	void onSelectSpeed(cocos2d::CCObject* sender);

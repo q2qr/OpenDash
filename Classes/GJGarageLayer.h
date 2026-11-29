@@ -33,6 +33,7 @@ public:
     
 	void onBack(cocos2d::CCObject* sender);
 	void onSelectTab(cocos2d::CCObject* sender);
+	void onInfo(cocos2d::CCObject* sender);
 	
 	void onPlayerIcon(cocos2d::CCObject* sender);
 	void onShipIcon(cocos2d::CCObject* sender);

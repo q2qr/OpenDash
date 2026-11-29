@@ -22,7 +22,7 @@ void SongsLayer::customSetup()
 	int i = 0;
 	do {
 		songs->addObject(SongObject::create(i++));
-	} while (i != 15);
+	} while (i != 16);
 	songs->addObject(SongObject::create(-1));
 
 	CustomListView* listView = CustomListView::create(songs, 220.0f, 356.0f, 0, kBoomListTypeSong);

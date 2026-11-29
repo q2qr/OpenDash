@@ -265,14 +265,18 @@ void EditLevelLayer::setupLevelInfo()
 	const char* idText = "ID: na";
 	if (m_level->getLevelID())
 		idText = CCString::createWithFormat("ID: %i", m_level->getLevelID())->getCString();
+	if (m_level->getOriginalLevel())
+		idText = CCString::createWithFormat("%s (%i)", idText, m_level->getOriginalLevel())->getCString();
 	CCLabelBMFont* idLabel = CCLabelBMFont::create(idText, "goldFont.fnt");
 	addChild(idLabel);
 
 	CCPoint bottomPos = ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 14.0f);
-	versionLabel->setPosition(bottomPos + ccp(-50, 0));
-	idLabel->setPosition(bottomPos + ccp(50, 0));
+	versionLabel->setPosition(bottomPos + ccp(-75, 0));
+	idLabel->setPosition(bottomPos + ccp(75, 0));
 	versionLabel->setScale(0.6f);
-	idLabel->setScale(0.6f);
+	if (idLabel->getContentSize().width > 150.0f)
+		idLabel->setScale(150.0f / idLabel->getContentSize().width);
+	idLabel->setScale(0.6f > idLabel->getScale() ? idLabel->getScale() : 0.6f);
 }
 
 void EditLevelLayer::closeTextInputs()
@@ -297,7 +301,9 @@ void EditLevelLayer::updateDescText(char const* text)
 
 void EditLevelLayer::textChanged(CCTextInputNode* input)
 {
-	if (input->getTag() == 2)
+	if (input->getTag() == 1)
+		m_level->setLevelName(input->getString().c_str());
+	else if (input->getTag() == 2)
 		updateDescText(input->getString().c_str());
 }
 

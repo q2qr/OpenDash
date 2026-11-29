@@ -12,6 +12,7 @@ public:
     static cocos2d::CCDictionary* stringSetupToDict(std::string str);
 
 	char const* keyToFrame(char const* key);
+	char const* intKeyToFrame(int key);
 	char const* frameToKey(char const* frame);
 	// TODO: static vs member is not visible in the binary (no callers, args unused)
 	float gridNodeSizeForKey(int key);

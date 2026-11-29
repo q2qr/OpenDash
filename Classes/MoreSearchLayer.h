@@ -16,6 +16,8 @@ public:
 	void createToggleButton(std::string text, cocos2d::SEL_MenuHandler selector, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint position);
 	void onClose(cocos2d::CCObject* sender);
 	void onFeatured(cocos2d::CCObject* sender);
+	void onOriginal(cocos2d::CCObject* sender);
+	void onTwoPlayer(cocos2d::CCObject* sender);
 	void onUncompleted(cocos2d::CCObject* sender);
 	void onSongFilter(cocos2d::CCObject* sender);
 	void audioPrevious(cocos2d::CCObject* sender);

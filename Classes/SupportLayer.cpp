@@ -57,9 +57,12 @@ void SupportLayer::customSetup()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
+	ButtonSprite* faqSpr = ButtonSprite::create("FAQ", 220, 0, 1.0f, true);
+	CCMenuItemSpriteExtra* faqBtn = CCMenuItemSpriteExtra::create(faqSpr, NULL, this, menu_selector(SupportLayer::onFAQ));
 	ButtonSprite* emailSpr = ButtonSprite::create("Email Support", 220, 0, 1.0f, true);
 	CCMenuItemSpriteExtra* emailBtn = CCMenuItemSpriteExtra::create(emailSpr, NULL, this, menu_selector(SupportLayer::onEmail));
-	CCMenu* menu = CCMenu::create(emailBtn, NULL);
+	CCMenu* menu = CCMenu::create(faqBtn, emailBtn, NULL);
+	menu->alignItemsVerticallyWithPadding(15.0f);
 	menu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 60.0f));
 
 	createToggleButton("Low Detail Mode", menu_selector(SupportLayer::onLowDetail), !GM->getPerformanceMode(), menu,
@@ -105,13 +108,19 @@ void SupportLayer::onEmail(CCObject* sender)
 
 	int platform = AppDelegate::get()->getIsIOS();
 	std::string body = CCString::createWithFormat("\n\nGame: %s\n\nUserID: %s\n\nPlatform: %i\n\nVersion: %i - %i",
-		"Geometry Dash", GM->getPlayerUDID().c_str(), platform, 10, 11)->getCString();
+		"Geometry Dash", GM->getPlayerUDID().c_str(), platform, 11, 12)->getCString();
 
 	PlatformToolbox::sendMail("Geometry Dash Support", body.c_str(), "support@robtopgames.com");
 }
 
+void SupportLayer::onFAQ(CCObject* sender)
+{
+	CCApplication::sharedApplication()->openURL("http://www.robtopgames.com/gd/faq");
+}
+
 void SupportLayer::onLowDetail(CCObject* sender)
 {
+	GM->unloadBackground();
 	GM->setPerformanceMode(!GM->getPerformanceMode());
 
 	if (!GM->getShowedLowDetailDialog())

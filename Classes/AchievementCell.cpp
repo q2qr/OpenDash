@@ -7,7 +7,7 @@
 USING_NS_CC;
 
 AchievementCell::AchievementCell(const char* identifier, float width, float height)
-	: CCTableViewCell(identifier, width, height)
+	: TableViewCell(identifier, width, height)
 {
 	init();
 }

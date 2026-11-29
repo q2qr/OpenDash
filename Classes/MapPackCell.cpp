@@ -11,7 +11,7 @@
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
-MapPackCell::MapPackCell(const char* identifier, float width, float height) : CCTableViewCell(identifier, width, height)
+MapPackCell::MapPackCell(const char* identifier, float width, float height) : TableViewCell(identifier, width, height)
 {
 	init();
 }

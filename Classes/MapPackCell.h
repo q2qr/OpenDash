@@ -2,12 +2,12 @@
 #define __MAP_PACK_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 
 class GJMapPack;
 class CCMenuItemSpriteExtra;
 
-class MapPackCell : public CCTableViewCell {
+class MapPackCell : public TableViewCell {
 public:
 	MapPackCell(const char* identifier, float width, float height);
 	virtual ~MapPackCell();

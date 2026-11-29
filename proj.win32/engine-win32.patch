@@ -1,5 +1,5 @@
 diff --git a/CocosDenshion/win32/MciPlayer.cpp b/CocosDenshion/win32/MciPlayer.cpp
-index 753edc1..ab77b5c 100644
+index 753edc1..157605b 100644
 --- a/CocosDenshion/win32/MciPlayer.cpp
 +++ b/CocosDenshion/win32/MciPlayer.cpp
 @@ -1,4 +1,5 @@
@@ -16,7 +16,7 @@ index 753edc1..ab77b5c 100644
      m_bPlaying = false;
  }
  
-@@ -153,6 +155,27 @@ void MciPlayer::Rewind()
+@@ -153,6 +155,44 @@ void MciPlayer::Rewind()
      m_bPlaying = mciSendCommand(m_hDev, MCI_PLAY, MCI_NOTIFY,(DWORD)&mciPlay) ? false : true;
  }
  
@@ -41,10 +41,27 @@ index 753edc1..ab77b5c 100644
 +    m_bPlaying = mciSendCommand(m_hDev, MCI_PLAY, MCI_NOTIFY,(DWORD_PTR)&mciPlay) ? false : true;
 +}
 +
++// Win32 port implementation (not from the binary): MCI playback position in milliseconds, 0 without a device
++UINT MciPlayer::GetPosition()
++{
++    if (! m_hDev)
++    {
++        return 0;
++    }
++    MCI_SET_PARMS mciSet = {0};
++    mciSet.dwTimeFormat = MCI_FORMAT_MILLISECONDS;
++    mciSendCommand(m_hDev, MCI_SET, MCI_SET_TIME_FORMAT, (DWORD_PTR)&mciSet);
++
++    MCI_STATUS_PARMS mciStatus = {0};
++    mciStatus.dwItem = MCI_STATUS_POSITION;
++    mciSendCommand(m_hDev, MCI_STATUS, MCI_STATUS_ITEM, (DWORD_PTR)&mciStatus);
++    return (UINT)mciStatus.dwReturn;
++}
++
  bool MciPlayer::IsPlaying()
  {
      return m_bPlaying;
-@@ -167,6 +190,29 @@ UINT MciPlayer::GetSoundID()
+@@ -167,6 +207,29 @@ UINT MciPlayer::GetSoundID()
  // private member
  //////////////////////////////////////////////////////////////////////////
  
@@ -75,10 +92,10 @@ index 753edc1..ab77b5c 100644
  {
      if (! m_hDev)
 diff --git a/CocosDenshion/win32/MciPlayer.h b/CocosDenshion/win32/MciPlayer.h
-index 730faf1..46d48c0 100644
+index 730faf1..a017fc3 100644
 --- a/CocosDenshion/win32/MciPlayer.h
 +++ b/CocosDenshion/win32/MciPlayer.h
-@@ -43,6 +43,10 @@ public:
+@@ -43,6 +43,13 @@ public:
      */
      void Rewind();
  
@@ -86,10 +103,13 @@ index 730faf1..46d48c0 100644
 +    // seek to uMilliseconds and play from there, like Rewind() does from the start
 +    void Seek(UINT uMilliseconds);
 +
++    // Win32 port for SimpleAudioEngine::getBackgroundMusicTime (1.8): playback position in milliseconds
++    UINT GetPosition();
++
      /**
      @brief 获取播放器当前是否正在播放中
      */
-@@ -54,6 +58,12 @@ public:
+@@ -54,6 +61,12 @@ public:
      */
      UINT GetSoundID();
  
@@ -103,7 +123,7 @@ index 730faf1..46d48c0 100644
      friend LRESULT WINAPI _SoundPlayProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
  
 diff --git a/CocosDenshion/win32/SimpleAudioEngine.cpp b/CocosDenshion/win32/SimpleAudioEngine.cpp
-index 870bd15..10459dd 100644
+index 870bd15..14c2dc0 100644
 --- a/CocosDenshion/win32/SimpleAudioEngine.cpp
 +++ b/CocosDenshion/win32/SimpleAudioEngine.cpp
 @@ -14,6 +14,8 @@ namespace CocosDenshion {
@@ -132,7 +152,7 @@ index 870bd15..10459dd 100644
      sharedMusic().Play((bLoop) ? -1 : 1);
  }
  
-@@ -106,6 +116,12 @@ void SimpleAudioEngine::rewindBackgroundMusic()
+@@ -106,6 +116,19 @@ void SimpleAudioEngine::rewindBackgroundMusic()
      sharedMusic().Rewind();
  }
  
@@ -142,10 +162,17 @@ index 870bd15..10459dd 100644
 +    sharedMusic().Seek((UINT)(time * 1000));
 +}
 +
++// RobTop 1.8 (@0x3a6c00 -> getBackgroundMusicTimeJNI). Win32 port: seconds, the inverse of setBackgroundMusicTime.
++// TODO: the Java side (Cocos2dxMusic.getBackgroundMusicTime) is not in the .so dump; seconds is assumed from the setter.
++float SimpleAudioEngine::getBackgroundMusicTime()
++{
++    return sharedMusic().GetPosition() / 1000.0f;
++}
++
  bool SimpleAudioEngine::willPlayBackgroundMusic()
  {
      return false;
-@@ -120,7 +136,10 @@ bool SimpleAudioEngine::isBackgroundMusicPlaying()
+@@ -120,7 +143,10 @@ bool SimpleAudioEngine::isBackgroundMusicPlaying()
  // effect function
  //////////////////////////////////////////////////////////////////////////
  
@@ -157,7 +184,7 @@ index 870bd15..10459dd 100644
  {
      unsigned int nRet = _Hash(pszFilePath);
  
-@@ -129,6 +148,8 @@ unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
+@@ -129,6 +155,8 @@ unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
      EffectList::iterator p = sharedList().find(nRet);
      if (p != sharedList().end())
      {
@@ -166,7 +193,7 @@ index 870bd15..10459dd 100644
          p->second->Play((bLoop) ? -1 : 1);
      }
  
-@@ -158,6 +179,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
+@@ -158,6 +186,7 @@ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
          sharedList().insert(Effect(nRet, new MciPlayer()));
          MciPlayer * pPlayer = sharedList()[nRet];
          pPlayer->Open(_FullPath(pszFilePath).c_str(), nRet);
@@ -174,7 +201,7 @@ index 870bd15..10459dd 100644
  
          BREAK_IF(nRet == pPlayer->GetSoundID());
  
-@@ -214,7 +236,12 @@ void SimpleAudioEngine::stopAllEffects()
+@@ -214,7 +243,12 @@ void SimpleAudioEngine::stopAllEffects()
  
  void SimpleAudioEngine::preloadBackgroundMusic(const char* pszFilePath)
  {
@@ -188,7 +215,7 @@ index 870bd15..10459dd 100644
  }
  
  void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
-@@ -236,20 +263,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+@@ -236,20 +270,27 @@ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
  
  float SimpleAudioEngine::getBackgroundMusicVolume()
  {
@@ -231,6 +258,25 @@ index f3d2dac..e623324 100644
  #define HAVE_STRUCT_TIMESPEC 1
  struct timespec {
          long tv_sec;
+diff --git a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
+index e9e3f31..f3c1510 100644
+--- a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
++++ b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
+@@ -76,6 +76,14 @@ bool CCFileUtilsWin32::isFileExist(const std::string& strFilePath)
+ 	if (!isAbsolutePath(strPath))
+ 	{ // Not absolute path, add the default root path at the beginning.
+ 		strPath.insert(0, m_strDefaultResRootPath);
++		// Win32 port: Android's isFileExist finds a relative path among the APK's bundled assets
++		// (e.g. MoreGamesManager::getMoreGamesList checking promo_*.png). Here those assets sit in
++		// the "Resources" search path, so look the file up through the search paths as well.
++		if (GetFileAttributesA(strPath.c_str()) == -1)
++		{
++			std::string strFull = fullPathForFilename(strFilePath.c_str());
++			return isAbsolutePath(strFull) && GetFileAttributesA(utf8Togbk(strFull.c_str()).c_str()) != -1;
++		}
+ 	}
+ 	return GetFileAttributesA(strPath.c_str()) != -1 ? true : false;
+ }
 diff --git a/cocos2dx/platform/win32/CCStdC.cpp b/cocos2dx/platform/win32/CCStdC.cpp
 index 8368194..1909907 100644
 --- a/cocos2dx/platform/win32/CCStdC.cpp
@@ -267,10 +313,10 @@ index 28e574a..da813cd 100644
  #endif
  
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-index c611aad..d7a91f3 100644
+index 63e23c7..4cd10c1 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-@@ -19,9 +19,17 @@ public:
+@@ -21,10 +21,18 @@ public:
  // @0x171d50
  std::string FileOperation::getFilePath()
  {
@@ -281,14 +327,15 @@ index c611aad..d7a91f3 100644
 +	std::string path(exe, GetModuleFileNameA(NULL, exe, MAX_PATH));
 +	return path.substr(0, path.find_last_of("\\/") + 1);
 +#else
+ 	// 1.8: the folder AppDelegate set with setAndroidPath
  	std::string path("");
- 	path.append("/data/data/com.robtopx.geometryjump/");
+ 	path.append(cocos2d::CCFileUtils::sharedFileUtils()->getAndroidPath());
  	return path;
 +#endif
  }
  
  DS_Dictionary::~DS_Dictionary() {}
-@@ -455,20 +463,22 @@ void DS_Dictionary::setArrayForKey(const char* key, CCArray* array)
+@@ -485,20 +493,23 @@ void DS_Dictionary::setArrayForKey(const char* key, CCArray* array)
  	stepOutOfSubDict();
  }
  
@@ -311,15 +358,16 @@ index c611aad..d7a91f3 100644
  	CCObject* object = NULL;
  	if (stepIntoSubDictWithKey(key))
  	{
--		object = ObjectDecoder::getDecodedObject(getIntegerForKey("kCEK"), this);
-+		// binary: object = ObjectDecoder::getDecodedObject(getIntegerForKey("kCEK"), this); (via the Win32 port hook)
+-		object = ObjectDecoder::sharedDecoder()->getDecodedObject(getIntegerForKey("kCEK"), this);
++		// 1.8 binary: object = ObjectDecoder::sharedDecoder()->getDecodedObject(getIntegerForKey("kCEK"), this);
++		// (via the Win32 port hook: GD registers a function that does exactly that)
 +		if (s_objectDecoder)
 +			object = s_objectDecoder(getIntegerForKey("kCEK"), this);
  		stepOutOfSubDict();
  	}
  	return object;
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.h b/cocos2dx/robtop/xml/DS_Dictionary.h
-index 5248f39..0a8fb8c 100644
+index b89998f..b716022 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.h
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.h
 @@ -9,6 +9,9 @@
@@ -384,22 +432,3 @@ index 8487dd0..942772d 100644
  
  void
  cpInitChipmunk(void)
-diff --git a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
-index 74c1517..6954b2c 100644
---- a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
-+++ b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
-@@ -76,6 +76,14 @@ bool CCFileUtilsWin32::isFileExist(const std::string& strFilePath)
- 	if (!isAbsolutePath(strPath))
- 	{ // Not absolute path, add the default root path at the beginning.
- 		strPath.insert(0, m_strDefaultResRootPath);
-+		// Win32 port: Android's isFileExist finds a relative path among the APK's bundled assets
-+		// (e.g. MoreGamesManager::getMoreGamesList checking promo_*.png). Here those assets sit in
-+		// the "Resources" search path, so look the file up through the search paths as well.
-+		if (GetFileAttributesA(strPath.c_str()) == -1)
-+		{
-+			std::string strFull = fullPathForFilename(strFilePath.c_str());
-+			return isAbsolutePath(strFull) && GetFileAttributesA(utf8Togbk(strFull.c_str()).c_str()) != -1;
-+		}
- 	}
- 	return GetFileAttributesA(strPath.c_str()) != -1 ? true : false;
- }

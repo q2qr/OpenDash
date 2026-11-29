@@ -47,12 +47,15 @@ public:
 	void showLoadingCircle(bool, bool, bool);
 	void hideLoadingCircle();
 	void setIdleTimerDisabled(bool);
+	float bgScale();
 
 	CC_SYNTHESIZE(bool, m_paused, Paused); // 0x8
 	CC_SYNTHESIZE(cocos2d::CCNode*, m_scenePointer, ScenePointer); // 0xc
 	CC_SYNTHESIZE_READONLY(bool, m_loadingFinished, LoadingFinished); // 0x10
 	CC_SYNTHESIZE(bool, m_managersLoaded, ManagersLoaded); // 0x11
 	CC_SYNTHESIZE_READONLY(bool, m_isIOS, IsIOS); // 0x12
+	CC_SYNTHESIZE_READONLY(bool, m_isLowMemoryDevice, IsLowMemoryDevice); // 0x13
+	CC_SYNTHESIZE_READONLY(bool, m_enableFPSTricks, EnableFPSTricks); // 0x14, set false in applicationDidFinishLaunching, nothing sets it true
     
 
 	static AppDelegate* get();

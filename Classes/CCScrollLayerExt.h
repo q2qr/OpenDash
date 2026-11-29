@@ -36,6 +36,7 @@ public:
 	float getMinY();
 	void moveToTop();
 	void moveToTopWithOffset(float offset);
+	void scrollLayer(float dy);
 	void scrollingEnd();
 	void setContentLayerSize(cocos2d::CCSize size);
 	void setContentOffset(cocos2d::CCPoint offset, bool animated);

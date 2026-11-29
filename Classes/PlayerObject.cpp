@@ -8,7 +8,7 @@
 #include <math.h>
 USING_NS_CC;
 
-// local helper @0x1bea30 (no symbol; sits right after PlayerObject::setRotation)
+// local helper @0x1f4970 (no symbol; sits right after PlayerObject::setRotation)
 static float getTime()
 {
 	timeb t;
@@ -47,10 +47,18 @@ static float Slerp2D(float a, float b, float t)
 	return (float)(atan2(s0 * sa + sb * s1, s0 * ca + cb * s1) * 2.0);
 }
 
-// @0x1bf070
+// @0x1f51b0
 PlayerObject::PlayerObject()
 {
-	unk_0x2bc = 0;
+	unk_0x2e4 = 0.0f;
+	unk_0x2fc = false;
+	unk_0x2fd = false;
+	unk_0x300 = nullptr;
+	unk_0x304 = nullptr;
+	unk_0x30c = 0;
+	unk_0x310 = false;
+	unk_0x314 = nullptr;
+	unk_0x318 = 0;
 	m_ghostType = GhostType::Disabled;
 	m_ghostTrail = nullptr;
 	m_iconSprite = nullptr;
@@ -60,66 +68,90 @@ PlayerObject::PlayerObject()
 	m_vehicleSpriteSecondary = nullptr;
 	m_vehicleSpriteThird = nullptr;
 	m_vehicleGlow = nullptr;
-	unk_0x2e4 = nullptr;
+	unk_0x340 = nullptr;
 	m_playerStreak = nullptr;
 	m_xVelocity = 0.0;
-	unk_0x304 = 0.0f;
 	m_jumpAccel = 0.0;
-	unk_0x308 = false;
 	m_gravity = 0.0;
-	m_canJump = false;
-	m_isHolding = false;
-	unk_0x30b = false;
-	unk_0x30c = false;
+	unk_0x360 = 0.0f;
+	unk_0x364 = 0.0f;
+	unk_0x368 = false;
+	unk_0x369 = false;
+	unk_0x36a = false;
 	m_isPlayLayer = false;
-	unk_0x30e = false;
-	unk_0x30f = false;
+	unk_0x36c = false;
 	m_dragEffectActive = false;
 	m_dragEffect3Active = false;
-	unk_0x312 = false;
-	unk_0x314 = 0.0f;
-	unk_0x318 = 0.0f;
+	unk_0x36f = false;
+	unk_0x370 = 0.0f;
+	unk_0x374 = 0.0f;
 	m_lastJumpTime = 0.0f;
 	m_lastFlipTime = 0.0f;
+	unk_0x380 = false;
+	unk_0x384 = 0.0;
+	unk_0x38c = 0.0;
 	m_snapObject = nullptr;
-	m_yVelocity = 0.0;
 	m_pendingCheckpoint = nullptr;
-	unk_0x32c = 0.0;
-	unk_0x344 = 0;
-	unk_0x334 = 0.0;
+	unk_0x39c = 0;
 	m_dragEffect = nullptr;
 	m_dragEffect2 = nullptr;
 	m_dragEffect3 = nullptr;
 	m_shipDragEffect = nullptr;
 	m_burstEffect = nullptr;
-	unk_0x364 = false;
+	unk_0x3bc = false;
 	m_landEffect1 = nullptr;
 	m_landEffect2 = nullptr;
 	m_landEffectAngle = 0.0f;
 	m_landEffectGravityY = 0.0f;
+	unk_0x3d4 = 0.0f;
+	unk_0x3d8 = 0.0f;
+	unk_0x3dc = 0.0f;
+	unk_0x3e0 = false;
+	unk_0x3e1 = false;
+	unk_0x3e4 = 0.0f;
+	unk_0x3e8 = 0.0f;
+	m_tookDamage = false;
+	m_upKeyDown = false;
+	m_upKeyPressed = false;
+	m_yVelocity = 0.0;
+	m_onSlope = false;
+	m_wasOnSlope = false;
+	m_slopeYVel = 0.0f;
 	m_flyMode = false;
 	m_birdMode = false;
 	m_rollMode = false;
 	m_gravityFlipped = false;
 	m_isDead = false;
+	m_canJump = false;
 	m_playerScale = 0.0f;
 	m_timeMod = 0.9f;
 	m_gameLayer = nullptr;
 	m_onGround = false;
 	m_isJumping = false;
 	m_isLocked = false;
+	m_allowRollJump = false;
 	m_touchedRing = nullptr;
 	m_portalObject = nullptr;
 	m_hasJumped = false;
 	m_hasRingJumped = false;
+	m_isSecondPlayer = false;
+	m_dualMode = false;
+	m_clkTimer = 0.0f;
+	m_disableEffects = false;
 }
 
-// @0x1bef90
+// @0x1f4ee0
 PlayerObject::~PlayerObject()
 {
+	for (unsigned int i = 0; i < unk_0x314->count(); i++)
+		static_cast<CCNode*>(unk_0x314->objectAtIndex(i))->cleanup();
+	CC_SAFE_RELEASE(unk_0x314);
+	CC_SAFE_RELEASE(unk_0x2ec);
+	CC_SAFE_RELEASE(unk_0x2f0);
+	CC_SAFE_RELEASE(unk_0x2e8);
 }
 
-// @0x1c4430
+// @0x1fbdb0
 PlayerObject* PlayerObject::create(int player, int ship, CCLayer* layer)
 {
 	PlayerObject* pRet = new PlayerObject();
@@ -131,13 +163,13 @@ PlayerObject* PlayerObject::create(int player, int ship, CCLayer* layer)
 	return nullptr;
 }
 
-// @0x1c3670
+// @0x1fb000
 bool PlayerObject::init(int player, int ship, CCLayer* layer)
 {
 	if (player <= 0) player = 1;
-	else player = MIN(player, 38);
+	else player = MIN(player, 42);
 	if (ship <= 0) ship = 1;
-	else ship = MIN(ship, 14);
+	else ship = MIN(ship, 16);
 
 	std::string iconFrame = CCString::createWithFormat("player_%02d_001.png", player)->getCString();
 	std::string iconFrame2 = CCString::createWithFormat("player_%02d_2_001.png", player)->getCString();
@@ -187,27 +219,37 @@ bool PlayerObject::init(int player, int ship, CCLayer* layer)
 	updateTimeMod(0.9f);
 	m_pendingCheckpoint = nullptr;
 
+	unk_0x2e8 = CCNode::create();
+	unk_0x2e8->retain();
+	unk_0x2ec = CCDictionary::create();
+	unk_0x2ec->retain();
+	unk_0x2f0 = CCDictionary::create();
+	unk_0x2f0->retain();
+	unk_0x314 = CCArray::create();
+	unk_0x314->retain();
+
+	// 1.8: the particles go into unk_0x314 here; addAllParticles() adds them to m_gameLayer
 	m_dragEffect = CCParticleSystemQuad::create("dragEffect.plist");
 	m_dragEffect->setPositionType(kCCPositionTypeFree);
-	m_gameLayer->addChild(m_dragEffect, -1);
 	m_dragEffect->stopSystem();
+	unk_0x314->addObject(m_dragEffect);
 	m_dragEffectActive = false;
 
 	m_burstEffect = CCParticleSystemQuad::create("burstEffect.plist");
 	m_burstEffect->setPositionType(kCCPositionTypeFree);
-	m_gameLayer->addChild(m_burstEffect, -1);
 	m_burstEffect->stopSystem();
+	unk_0x314->addObject(m_burstEffect);
 
 	m_dragEffect2 = CCParticleSystemQuad::create("dragEffect.plist");
 	m_dragEffect2->setPositionType(kCCPositionTypeFree);
-	m_gameLayer->addChild(m_dragEffect2, -1);
+	unk_0x314->addObject(m_dragEffect2);
 	m_dragEffect2->stopSystem();
-	unk_0x304 = m_dragEffect2->getLife();
+	unk_0x360 = m_dragEffect2->getLife();
 	m_dragEffect2->setPosVar(ccp(0.0f, 2.0f));
 
 	m_dragEffect3 = CCParticleSystemQuad::create("dragEffect.plist");
 	m_dragEffect3->setPositionType(kCCPositionTypeFree);
-	m_gameLayer->addChild(m_dragEffect3, -1);
+	unk_0x314->addObject(m_dragEffect3);
 	m_dragEffect3->stopSystem();
 
 	m_dragEffect2->setSpeed(m_dragEffect2->getSpeed() * 0.2f);
@@ -228,40 +270,40 @@ bool PlayerObject::init(int player, int ship, CCLayer* layer)
 
 	m_shipDragEffect = CCParticleSystemQuad::create("shipDragEffect.plist");
 	m_shipDragEffect->setPositionType(kCCPositionTypeGrouped);
-	m_gameLayer->addChild(m_shipDragEffect, 1);
+	unk_0x314->addObject(m_shipDragEffect);
 	m_shipDragEffect->stopSystem();
 
 	m_landEffect1 = CCParticleSystemQuad::create("landEffect.plist");
 	m_landEffect1->setPositionType(kCCPositionTypeGrouped);
-	m_gameLayer->addChild(m_landEffect1, 1);
+	unk_0x314->addObject(m_landEffect1);
 	m_landEffect1->stopSystem();
 	m_landEffectAngle = m_landEffect1->getAngle();
 	m_landEffectGravityY = m_landEffect1->getGravity().y;
 
 	m_landEffect2 = CCParticleSystemQuad::create("landEffect.plist");
 	m_landEffect2->setPositionType(kCCPositionTypeGrouped);
-	m_gameLayer->addChild(m_landEffect2, 1);
+	unk_0x314->addObject(m_landEffect2);
 	m_landEffect2->stopSystem();
 
 	setupStreak();
 
 	ccBlendFunc additive = { GL_SRC_ALPHA, GL_ONE };
 
-	unk_0x2e4 = CCSprite::createWithSpriteFrameName(iconFrame.c_str());
-	unk_0x2e4->setTextureRect(CCRectZero);
-	unk_0x2e4->setBlendFunc(additive);
+	unk_0x340 = CCSprite::createWithSpriteFrameName(iconFrame.c_str());
+	unk_0x340->setTextureRect(CCRectZero);
+	unk_0x340->setBlendFunc(additive);
 	if (!m_isPlayLayer)
-		m_gameLayer->addChild(unk_0x2e4);
+		m_gameLayer->addChild(unk_0x340);
 	else
-		PLAY_LAYER->getBatchNodeAdd()->addChild(unk_0x2e4, 20);
+		PLAY_LAYER->getBatchNodeAdd()->addChild(unk_0x340, 20);
 
 	m_iconGlow = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("player_%02d_glow_001.png", player)->getCString());
 	m_iconGlow->setVisible(false);
 	m_iconGlow->setBlendFunc(additive);
-	unk_0x2e4->addChild(m_iconGlow, 2);
+	unk_0x340->addChild(m_iconGlow, 2);
 
 	m_vehicleGlow = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("ship_%02d_glow_001.png", ship)->getCString());
-	unk_0x2e4->addChild(m_vehicleGlow, -3);
+	unk_0x340->addChild(m_vehicleGlow, -3);
 	m_vehicleGlow->setVisible(false);
 	m_vehicleGlow->setBlendFunc(additive);
 
@@ -270,7 +312,7 @@ bool PlayerObject::init(int player, int ship, CCLayer* layer)
 	return true;
 }
 
-// @0x1c6320
+// @0x1ff900
 void PlayerObject::update(float dt)
 {
 	if (m_isDead)
@@ -286,7 +328,7 @@ void PlayerObject::update(float dt)
 
 	if (isFlying()) {
 		if (m_flyMode) {
-			if (m_isHolding && !levelFlipping()) {
+			if (m_upKeyDown && !levelFlipping()) {
 				if (!m_dragEffect3Active)
 					m_dragEffect3->resumeSystem();
 				m_dragEffect3Active = true;
@@ -296,7 +338,7 @@ void PlayerObject::update(float dt)
 				m_dragEffect3Active = false;
 			}
 		}
-		if (m_onGround && m_yVelocity > -1.0)
+		if (m_onGround && (m_gravityFlipped ? 1.0 > m_yVelocity : m_yVelocity > -1.0) && !m_isLocked)
 			m_shipDragEffect->resumeSystem();
 		else
 			m_shipDragEffect->stopSystem();
@@ -317,71 +359,101 @@ void PlayerObject::update(float dt)
 		stopActionByTag(2);
 	}
 
-	if (isFlying()) {
-		unk_0x344++;
-		if (unk_0x344 > 19) {
-			unk_0x344 = 0;
+	if (isFlying() && m_ID == 1) {
+		unk_0x39c++;
+		if (unk_0x39c > 19) {
+			unk_0x39c = 0;
 			tryPlaceCheckpoint();
 		}
 	}
 
-	if (unk_0x314 != 0.0f && getTime() - unk_0x318 > 0.1f)
-		unk_0x314 = 0.0f;
+	if (unk_0x370 != 0.0f && getTime() - unk_0x374 > 0.1f)
+		unk_0x370 = 0.0f;
 }
 
-// @0x1c26e0
+// @0x1f9cb0
 void PlayerObject::updateJump(float dt)
 {
+	m_allowRollJump = true;
 	float gravity = (m_rollMode || isFlying()) ? 0.9581990242004395f : (float)m_gravity;
 	float scale = m_playerScale == 1.0f ? 1.0f : 0.8f;
 
 	if (isFlying()) {
 		scale = m_playerScale == 1.0f ? 1.0f : 0.85f;
-		float delta;
-		if (m_flyMode) {
-			float upMod = -1.0f;
-			if (!m_isHolding)
-				upMod = playerIsFalling() ? 0.8f : 1.2f;
-			float holdMod = (m_isHolding && playerIsFalling()) ? 0.5f : 0.4f;
-			delta = flipMod() * (gravity * dt) * upMod * holdMod;
+		float maxUp = 8.0f / scale;
+		float maxDown = -6.4f / scale;
+		if (!m_gravityFlipped) {
+			if ((m_yVelocity >= 0.0 && maxUp > m_yVelocity) || (0.0 >= m_yVelocity && m_yVelocity > maxDown))
+				unk_0x3e0 = false;
 		} else {
-			if (unk_0x30e && m_isHolding) {
-				unk_0x30e = false;
+			if ((0.0 >= m_yVelocity && m_yVelocity > -maxUp) || (m_yVelocity >= 0.0 && -maxDown > m_yVelocity))
+				unk_0x3e0 = false;
+		}
+
+		if (m_flyMode) {
+			float upMod = m_upKeyDown ? -1.0f : 0.8f;
+			if (unk_0x3e0)
+				upMod = (m_gravityFlipped ? m_yVelocity > 0.0 : 0.0 > m_yVelocity) ? -1.0f : 0.8f;
+			if (!m_upKeyDown && !playerIsFalling())
+				upMod = 1.2f;
+			float holdMod = (m_upKeyDown && playerIsFalling()) ? 0.5f : 0.4f;
+			m_yVelocity -= (double)(flipMod() * (gravity * dt) * upMod * holdMod / scale);
+		} else {
+			if (m_upKeyPressed && m_upKeyDown) {
+				m_upKeyPressed = false;
 				float flap = m_playerScale == 1.0f ? 7.0f : 8.0f;
-				m_yVelocity = (double)(flipMod() * flap * scale);
+				double flapVel = (double)(flipMod() * flap * scale);
+				if (m_gravityFlipped ? m_yVelocity > flapVel : flapVel > m_yVelocity) {
+					m_yVelocity = flapVel;
+					if ((m_wasOnSlope || m_onSlope) && m_slopeYVel > 0.0f)
+						m_yVelocity = MIN((double)(float)(m_yVelocity * 1.4), m_slopeYVel * 0.5f + m_yVelocity);
+				}
 				playBurstEffect();
 			}
 			float fallMod = playerIsFalling() ? 0.8f : 1.2f;
-			delta = flipMod() * (gravity * dt) * fallMod * 0.5f;
+			m_yVelocity -= (double)(flipMod() * (gravity * dt) * fallMod * 0.5f / scale);
 		}
-		m_yVelocity -= (double)(delta / scale);
-		if (!m_gravityFlipped)
-			m_yVelocity = MIN((double)(8.0f / scale), MAX((double)(-6.4f / scale), m_yVelocity));
-		else
-			m_yVelocity = MIN((double)(6.4f / scale), MAX((double)(-8.0f / scale), m_yVelocity));
-		if (m_isHolding)
+		if (m_upKeyDown)
 			m_onGround = false;
+
+		if (!unk_0x3e0) {
+			if (!m_gravityFlipped)
+				m_yVelocity = MIN((double)maxUp, MAX((double)maxDown, m_yVelocity));
+			else
+				m_yVelocity = MIN((double)(6.4f / scale), MAX((double)(-8.0f / scale), m_yVelocity));
+		}
 		return;
 	}
 
 	float rollMod = m_rollMode ? 0.6f : 1.0f;
 
-	if (m_isHolding && m_canJump) {
+	if (m_upKeyDown && m_canJump) {
 		m_isJumping = true;
 		m_onGround = false;
 		m_canJump = false;
-		unk_0x30e = false;
+		m_upKeyPressed = false;
 		m_yVelocity = (double)flipMod() * m_jumpAccel * (double)scale;
-		unk_0x30c = true;
+		if ((m_wasOnSlope || m_onSlope) && flipMod() * m_slopeYVel > 0.0f) {
+			float maxVel = (float)(1.4 * m_yVelocity);
+			float slopeVel = getModifiedSlopeYVel();
+			if (m_rollMode)
+				slopeVel = m_slopeYVel;
+			m_yVelocity += slopeVel * 0.25f;
+			if (!m_gravityFlipped)
+				m_yVelocity = MIN((double)maxVel, m_yVelocity);
+			else
+				m_yVelocity = MAX((double)maxVel, m_yVelocity);
+		}
+		unk_0x36a = true;
 		m_lastJumpTime = getTime();
 		incrementJumps();
 		if (m_rollMode) {
 			flipGravity(!m_gravityFlipped, true);
-			unk_0x312 = false;
+			unk_0x36f = false;
 			m_yVelocity *= 0.6f; // the binary's double constant is (double)0.6f = 0.6000000238418579
-			m_isHolding = false;
+			m_upKeyDown = false;
 		} else {
-			runRotateAction();
+			runRotateAction(true);
 		}
 		return;
 	}
@@ -390,7 +462,7 @@ void PlayerObject::updateJump(float dt)
 		m_yVelocity -= (double)(flipMod() * (gravity * dt) * rollMod);
 		if (playerIsFalling()) {
 			m_isJumping = false;
-			unk_0x30b = true;
+			unk_0x369 = true;
 			m_onGround = false;
 		}
 		return;
@@ -406,25 +478,25 @@ void PlayerObject::updateJump(float dt)
 		m_yVelocity = MIN(15.0, m_yVelocity);
 
 	if (playerIsFalling()) {
-		if (!m_rollMode && !getActionByTag(0))
-			runRotateAction();
+		if (!m_rollMode && !getActionByTag(0) && !m_onSlope)
+			runRotateAction(true);
 		bool falling = !m_gravityFlipped ? (-4.0 > m_yVelocity) : (m_yVelocity > 4.0);
 		if (falling)
 			m_onGround = false;
 	}
 }
 
-// @0x1c2d20
+// @0x1fa680
 void PlayerObject::pushButton(PlayerButton button)
 {
 	if (m_isLocked || button != PlayerButton::Jump)
 		return;
 
 	if (m_isPlayLayer)
-		PLAY_LAYER->recordAction(true);
+		PLAY_LAYER->recordAction(true, this);
 
-	m_isHolding = true;
-	unk_0x30e = true;
+	m_upKeyDown = true;
+	m_upKeyPressed = true;
 
 	if (m_rollMode) {
 		if (m_touchedRing) {
@@ -438,7 +510,7 @@ void PlayerObject::pushButton(PlayerButton button)
 		}
 		if (isFlying())
 			return;
-		if (!m_isHolding)
+		if (!m_upKeyDown)
 			return;
 	}
 
@@ -446,100 +518,105 @@ void PlayerObject::pushButton(PlayerButton button)
 		updateJump(0.0f);
 }
 
-// @0x1bfc40
+// @0x1f6630
 void PlayerObject::releaseButton(PlayerButton button)
 {
 	if (button == PlayerButton::Jump) {
 		if (m_isPlayLayer)
-			PLAY_LAYER->recordAction(false);
-		m_isHolding = false;
-		unk_0x30e = false;
+			PLAY_LAYER->recordAction(false, this);
+		m_upKeyDown = false;
+		m_upKeyPressed = false;
 	}
 }
 
-// @0x1c0940
+// @0x1f73c0
+// 0x1f73c0
 bool PlayerObject::playerIsFalling()
 {
-	double g2 = m_gravity + m_gravity;
+	// 1.8: in dual mode the unflipped player tests against negated gravity (float math), so the two
+	// dual players don't fall/fly symmetrically; the flipped test is unchanged (double math)
+	float g = (float)m_gravity;
+	if (m_dualMode)
+		g = -g;
 	if (m_gravityFlipped)
-		return m_yVelocity > g2;
-	return g2 > m_yVelocity;
+		return m_yVelocity > m_gravity + m_gravity;
+	return (double)(g + g) > m_yVelocity;
 }
 
-// @0x1c0980
+// @0x1f7430
 bool PlayerObject::isFlying()
 {
 	return m_flyMode || m_birdMode;
 }
 
-// @0x1bfcc0
+// @0x1f66d0
 int PlayerObject::flipMod()
 {
 	return m_gravityFlipped ? -1 : 1;
 }
 
-// @0x1c0ac0
+// @0x1f78c0
 bool PlayerObject::levelFlipping()
 {
 	return m_isPlayLayer && PLAY_LAYER->isFlipping();
 }
 
-// @0x1c6680
+// @0x1ffca0
 void PlayerObject::logValues()
 {
 }
 
-// @0x1c5440
+// @0x1fd150
 void PlayerObject::touchedObject(GameObject* obj)
 {
 }
 
-// @0x1c6750
+// @0x1ffd70
 void PlayerObject::speedUp()
 {
 	m_xVelocity += 0.005f;
 	logValues();
 }
 
-// @0x1c6710
+// @0x1ffd30
 void PlayerObject::speedDown()
 {
 	m_xVelocity -= 0.005f;
 	logValues();
 }
 
-// @0x1c67d0
+// @0x1ffdf0
 void PlayerObject::gravityUp()
 {
 	m_gravity += 0.001f;
 	logValues();
 }
 
-// @0x1c6790
+// @0x1ffdb0
 void PlayerObject::gravityDown()
 {
 	m_gravity -= 0.001f;
 	logValues();
 }
 
-// @0x1c66d0
+// @0x1ffcf0
 void PlayerObject::yStartUp()
 {
 	m_jumpAccel += 0.01f;
 	logValues();
 }
 
-// @0x1c6690
+// @0x1ffcb0
 void PlayerObject::yStartDown()
 {
 	m_jumpAccel -= 0.01f;
 	logValues();
 }
 
-// @0x1c34b0
+// @0x1fae30
 void PlayerObject::updateTimeMod(float timeMod)
 {
-	if (!unk_0x308 && timeMod != m_timeMod)
+	if (!unk_0x368 && m_isPlayLayer && timeMod != m_timeMod)
 		PLAY_LAYER->playSpeedParticle(timeMod);
 
 	m_timeMod = timeMod;
@@ -565,17 +642,17 @@ void PlayerObject::updateTimeMod(float timeMod)
 	}
 
 	if (m_rollMode)
-		runRotateAction();
+		runRotateAction(false);
 }
 
-// @0x1c51e0
+// @0x1fcdc0
 void PlayerObject::hitGround(bool arg)
 {
 	m_yVelocity = 0.0;
 
 	if (!m_onGround && !arg && !levelFlipping()) {
-		CCParticleSystemQuad* land = unk_0x364 ? m_landEffect1 : m_landEffect2;
-		unk_0x364 = !unk_0x364;
+		CCParticleSystemQuad* land = unk_0x3bc ? m_landEffect1 : m_landEffect2;
+		unk_0x3bc = !unk_0x3bc;
 		land->setAngle(m_landEffectAngle * flipMod());
 		land->setGravity(ccp(m_landEffect1->getGravity().x, m_landEffectGravityY * flipMod()));
 		land->setPosition(getPosition() + ccp(0.0f, (flipMod() * -15) * m_playerScale));
@@ -584,12 +661,21 @@ void PlayerObject::hitGround(bool arg)
 
 	m_onGround = true;
 	m_canJump = true;
-	unk_0x312 = true;
+	unk_0x36f = true;
 
-	if (!m_rollMode && getActionByTag(0))
-		stopRotation();
-	if (m_rollMode && !getActionByTag(0))
-		runRotateAction();
+	if (m_rollMode) {
+		if (unk_0x2fc && !m_onSlope)
+			stopRotation(true);
+		if (getActionByTag(1))
+			stopRotation(false);
+		if (!getActionByTag(0))
+			runRotateAction(false);
+	} else {
+		if (getActionByTag(0) || m_wasOnSlope)
+			stopRotation(true);
+		if (!isFlying() && !m_onSlope && !m_wasOnSlope && (int)getRotation() % 90 != 0)
+			stopRotation(true);
+	}
 
 	m_lastGroundPos = getPosition();
 
@@ -598,16 +684,21 @@ void PlayerObject::hitGround(bool arg)
 		tryPlaceCheckpoint();
 	}
 
-	unk_0x30c = false;
+	unk_0x36a = false;
 }
 
-// @0x1c5970
-void PlayerObject::collidedWithObject(float dt, GameObject* obj)
+// @0x1fd790
+bool PlayerObject::collidedWithObject(float dt, GameObject* obj, CCRect rect)
 {
+	int id = obj ? obj->getM_ID() : 0;
 	CCRect playerRect = getObjectRect();
-	CCRect objRect = obj->getObjectRect();
+	if (!rect.equals(CCRectZero))
+		obj = nullptr;
+	CCRect objRect = obj ? obj->getObjectRect() : rect;
 
 	double offset = flipMod() * (isFlying() ? 6.0f : 10.0f);
+	if (m_wasOnSlope)
+		offset += flipMod() * unk_0x308;
 	float height = playerRect.size.height;
 
 	double bottom = (getPosition().y - flipMod() * (height * 0.5f)) + offset;
@@ -615,94 +706,140 @@ void PlayerObject::collidedWithObject(float dt, GameObject* obj)
 	double top = (getPosition().y - (-flipMod()) * (height * 0.5f)) - offset;
 	double lastTop = (m_lastPosition.y - (-flipMod()) * (height * 0.5f)) - offset;
 
-	double objTop = objRect.getMaxY();
-	double objBottom = objRect.getMinY();
+	float objTopF = objRect.getMaxY();
+	double objTop = objTopF;
+	float objBottomF = objRect.getMinY();
+	double objBottom = objBottomF;
 
-	bool notOnTop;
-	bool checkBottom = false;
+	bool slopeHit = false;
+	if (m_onSlope || m_wasOnSlope || (unk_0x300 && (!obj
+		|| (obj->getPosition().x > unk_0x300->getObjectRect().getMinX()
+			&& unk_0x300->getObjectRect().getMaxX() > obj->getPosition().x)))) {
+		GameObject* slope = unk_0x304 ? unk_0x304 : unk_0x300;
+		slopeHit = objRect.intersectsRect(slope->getObjectRect(1.1f, 1.1f));
+	}
 
-	if (!m_gravityFlipped || isFlying()) {
-		double cur = bottom;
-		double last = lastBottom;
-		if (m_gravityFlipped) {
-			cur = top;
-			last = lastTop;
+	bool isHazard = obj && obj->getType() == unk22;
+	bool checkBottom;
+	if (!m_gravityFlipped) {
+		checkBottom = objBottom >= bottom || objBottom >= lastBottom;
+		if (checkBottom && !isHazard)
+			updateCollideTop(objBottomF, id);
+	} else {
+		checkBottom = bottom >= objTop || lastBottom >= objTop;
+		if (checkBottom && !isHazard)
+			updateCollideTop(objTopF, id);
+	}
+
+	bool notOnTop = true;
+	if (!m_gravityFlipped || isFlying() || m_rollMode) {
+		double cur = m_gravityFlipped ? top : bottom;
+		double last = m_gravityFlipped ? lastTop : lastBottom;
+		bool onSlopeTop = false;
+		if (slopeHit) {
+			GameObject* slope = unk_0x304 ? unk_0x304 : unk_0x300;
+			onSlopeTop = slope->slopeYPos(objRect) + 2.0f >= objTop;
 		}
 		if (cur >= objTop || last >= objTop) {
-			if (m_gravityFlipped && m_birdMode && obj->getType() == unk22) {
+			notOnTop = false;
+			if (m_gravityFlipped && m_birdMode && obj && obj->getType() == unk22) {
 				if (getObjectRect(0.3f, 0.3f).intersectsRect(objRect)) {
 					obj->destroyObject();
+					return true;
 				}
-			} else if (0.0 > m_yVelocity) {
-				unk_0x32c = getPosition().x - obj->getPosition().x;
+			} else if ((0.0 >= m_yVelocity || m_wasOnSlope || slopeHit) && !onSlopeTop) {
 				setPosition(ccp(getPosition().x, (float)(height * 0.5f + objTop)));
 				checkSnapJumpToObject(obj);
 				hitGround(m_gravityFlipped ? isFlying() : false);
+				if (!checkBottom)
+					updateCollide(true, id);
 				touchedObject(obj);
+				return true;
 			}
-			notOnTop = false;
-		} else {
-			notOnTop = true;
 		}
-		checkBottom = objBottom >= cur || objBottom >= last;
-	} else {
-		notOnTop = true;
 	}
 
-	if (m_gravityFlipped || isFlying()) {
+	if (m_gravityFlipped || isFlying() || m_rollMode) {
 		if (!notOnTop)
-			return;
+			return false;
 		double cur = m_gravityFlipped ? bottom : top;
 		double last = m_gravityFlipped ? lastBottom : lastTop;
+		bool underSlope = false;
+		if (slopeHit) {
+			GameObject* slope = unk_0x304 ? unk_0x304 : unk_0x300;
+			underSlope = objBottom >= slope->slopeYPos(objRect) - 2.0f;
+		}
 		if (objBottom >= cur || objBottom >= last) {
-			if (!m_gravityFlipped && m_birdMode && obj->getType() == unk22) {
+			if (!m_gravityFlipped && m_birdMode && obj && obj->getType() == unk22) {
 				if (getObjectRect(0.3f, 0.3f).intersectsRect(objRect)) {
 					obj->destroyObject();
+					return true;
 				}
-			} else if (m_yVelocity > 0.0) {
+				return false;
+			}
+			if ((m_yVelocity >= 0.0 || m_wasOnSlope || slopeHit) && !underSlope) {
 				setPosition(ccp(getPosition().x, (float)(objBottom - height * 0.5f)));
 				checkSnapJumpToObject(obj);
 				hitGround(m_gravityFlipped ? false : isFlying());
+				if (!checkBottom)
+					updateCollide(true, id);
 				touchedObject(obj);
+				return true;
 			}
-			return;
+			return false;
 		}
-		checkBottom = cur >= objTop || last >= objTop;
+	} else if (!notOnTop) {
+		return false;
 	}
 
-	if (!notOnTop)
-		return;
-
 	if (getObjectRect(0.3f, 0.3f).intersectsRect(objRect)) {
-		if (checkBottom && isSafeFlip()) {
+		if (checkBottom && isSafeFlip(0.1f)) {
 			if (!m_gravityFlipped)
 				setPosition(ccp(getPosition().x, (float)(objBottom - height * 0.5f)));
 			else
 				setPosition(ccp(getPosition().x, (float)(height * 0.5f + objTop)));
 			hitGround(true);
 			m_onGround = false;
-		} else if (obj->getType() == unk22) {
-			obj->destroyObject();
-		} else if (!PLAY_LAYER->getPlaybackMode()) {
-			PLAY_LAYER->destroyPlayer();
+			return true;
 		}
+		if (obj && obj->getType() == unk22) {
+			obj->destroyObject();
+			return true;
+		}
+		if (m_isPlayLayer && !PLAY_LAYER->getPlaybackMode()) {
+			PLAY_LAYER->destroyPlayer(this);
+			return true;
+		}
+		if (m_isPlayLayer)
+			return false;
+		m_tookDamage = true;
+		return true;
 	}
+	return false;
 }
 
-// @0x1c1e30
-bool PlayerObject::isSafeFlip()
+// @0x1f91c0
+bool PlayerObject::isSafeFlip(float time)
 {
-	float t = getTime();
 	if (m_lastFlipTime == 0.0f)
 		return false;
-	if (!(0.1f > t - m_lastFlipTime))
-		return false;
-	return m_yVelocity >= -15.0;
+	return time > m_clkTimer - m_lastFlipTime;
 }
 
-// @0x1c0110
+// @0x1f9210
+bool PlayerObject::isSafeMode(float time)
+{
+	if (unk_0x364 == 0.0f)
+		return false;
+	return time > m_clkTimer - unk_0x364;
+}
+
+// @0x1f6c60
 void PlayerObject::checkSnapJumpToObject(GameObject* obj)
 {
+	if (!obj)
+		return;
+
 	if (m_snapObject && m_snapObject->getM_ID() != obj->getM_ID() && m_snapObject->getType() == None) {
 		CCPoint snapPos = m_snapObject->getPosition();
 		CCPoint objPos = obj->getPosition();
@@ -742,7 +879,7 @@ void PlayerObject::checkSnapJumpToObject(GameObject* obj)
 			snap = true;
 
 		if (snap) {
-			float targetX = (float)(obj->getPosition().x + unk_0x334);
+			float targetX = (float)(obj->getPosition().x + unk_0x38c);
 			float curX = getPosition().x;
 			float newX;
 			if (fabsf(targetX - curX) <= tol)
@@ -756,19 +893,19 @@ void PlayerObject::checkSnapJumpToObject(GameObject* obj)
 	}
 
 	m_snapObject = obj;
-	unk_0x334 = getPosition().x - obj->getPosition().x;
+	unk_0x38c = getPosition().x - obj->getPosition().x;
 }
 
-// @0x1c22c0
+// @0x1f9810
 void PlayerObject::ringJump()
 {
-	if (!m_touchedRing || !unk_0x30e || !m_isHolding)
+	if (!m_touchedRing || !m_upKeyPressed || !m_upKeyDown)
 		return;
 
 	m_isJumping = true;
 	m_onGround = false;
 	m_canJump = false;
-	unk_0x30e = false;
+	m_upKeyPressed = false;
 
 	float scale = m_playerScale == 1.0f ? 1.0f : 0.8f;
 	float jump = (float)m_jumpAccel;
@@ -790,9 +927,10 @@ void PlayerObject::ringJump()
 	if (m_rollMode)
 		runBallRotation2();
 	else
-		runRotateAction();
+		runRotateAction(false);
 
-	if (!unk_0x308) {
+	if (!unk_0x368 && !GameManager::sharedState()->getPerformanceMode()
+		&& !m_touchedRing->hasBeenActivated() && m_isPlayLayer) {
 		ccColor3B color = ccc3(255, 200, 0);
 		if (type == unk14)
 			color = ccc3(0, 255, 255);
@@ -812,73 +950,85 @@ void PlayerObject::ringJump()
 	m_hasRingJumped = true;
 
 	if (m_rollMode) {
-		m_isHolding = false;
+		m_upKeyDown = false;
 		m_yVelocity *= 0.7f;
 	}
 
-	if (type == unk14) {
-		flipGravity(!m_gravityFlipped, true);
-		PLAY_LAYER->playGravityEffect(m_gravityFlipped);
+	if (m_touchedRing->getType() == unk14) {
+		if (m_isPlayLayer) {
+			PLAY_LAYER->flipGravity(this, !m_gravityFlipped, true);
+			PLAY_LAYER->playGravityEffect(m_gravityFlipped);
+		} else {
+			flipGravity(!m_gravityFlipped, true);
+		}
 	}
 
-	m_touchedRing->triggerActivated();
+	m_touchedRing->activatedByPlayer(this);
 	m_touchedRing->powerOffObject();
 	m_touchedRing = nullptr;
 	incrementJumps();
 }
 
-// @0x1c1a00
+// @0x1f8d80
 void PlayerObject::propellPlayer(float power)
 {
 	m_isJumping = true;
 	m_onGround = false;
 	m_canJump = false;
-	unk_0x30c = true;
+	unk_0x36a = true;
 
 	float scale = m_playerScale == 1.0f ? 1.0f : 0.8f;
 	m_yVelocity = (double)(power * 16.0f * flipMod() * scale);
 	if (m_rollMode)
 		m_yVelocity *= 0.6f;
 
-	runRotateAction();
+	runRotateAction(false);
 
-	CCCircleWave* wave = CCCircleWave::create(10.0f, 40.0f, 0.25f, false);
-	ccColor3B color;
-	if (power == 0.8f)
-		color = ccc3(0, 255, 255);
-	else if (1.0f > power)
-		color = ccc3(255, 0, 255);
-	else
-		color = ccc3(255, 200, 0);
-	wave->setColor(color);
-	wave->setPosition(m_portalP);
-	if (m_portalObject) {
-		wave->followObject(m_portalObject, true);
-		wave->setDelegate(PLAY_LAYER);
-		PLAY_LAYER->addCircle(wave);
+	if (!GameManager::sharedState()->getPerformanceMode() && m_isPlayLayer) {
+		CCCircleWave* wave = CCCircleWave::create(10.0f, 40.0f, 0.25f, false);
+		ccColor3B color;
+		if (power == 0.8f)
+			color = ccc3(0, 255, 255);
+		else if (1.0f > power)
+			color = ccc3(255, 0, 255);
+		else
+			color = ccc3(255, 200, 0);
+		wave->setColor(color);
+		wave->setPosition(m_portalP);
+		if (m_portalObject) {
+			wave->followObject(m_portalObject, true);
+			wave->setDelegate(PLAY_LAYER);
+			PLAY_LAYER->addCircle(wave);
+		}
+		m_gameLayer->addChild(wave, 0);
 	}
-	m_gameLayer->addChild(wave, 0);
 
 	activateStreak();
 	m_lastGroundPos = getPosition();
 }
 
-// @0x1c1f50
+// @0x1f93a0
 void PlayerObject::flipGravity(bool flip, bool noEffect)
 {
 	if (m_gravityFlipped == flip)
 		return;
 
 	m_gravityFlipped = flip;
-	m_lastFlipTime = getTime();
-	m_yVelocity *= 0.5;
+	m_lastFlipTime = m_clkTimer;
+	unk_0x3e8 = 0.0f;
+	unk_0x3e4 = 0.0f;
+	if (m_wasOnSlope || m_onSlope)
+		unk_0x310 = !unk_0x310;
+	resetCollisionLog();
+	if (!unk_0x368)
+		m_yVelocity *= 0.5;
 
 	m_dragEffect->setAngle(m_dragEffect->getAngle() + 180.0f);
 	m_dragEffect->setGravity(ccp(m_dragEffect->getGravity().x, -m_dragEffect->getGravity().y));
 	m_burstEffect->setAngle(m_burstEffect->getAngle() + 180.0f);
 	m_burstEffect->setGravity(ccp(m_burstEffect->getGravity().x, -m_burstEffect->getGravity().y));
 
-	if (!unk_0x308 && !noEffect)
+	if (!unk_0x368 && !noEffect)
 		spawnPortalCircle(flip ? ccc3(255, 200, 0) : ccc3(0, 150, 255), 45.0f);
 
 	updatePlayerScale();
@@ -886,26 +1036,29 @@ void PlayerObject::flipGravity(bool flip, bool noEffect)
 	m_shipDragEffect->setAngle(m_shipDragEffect->getAngle() + 180.0f);
 	m_shipDragEffect->setGravity(ccp(m_shipDragEffect->getGravity().x, -m_shipDragEffect->getGravity().y));
 
-	if (!m_rollMode)
+	if (!m_rollMode && PLAY_LAYER && !PLAY_LAYER->getCleanReset())
 		activateStreak();
 
 	m_lastGroundPos = m_portalP;
 	m_canJump = false;
 
 	if (m_rollMode) {
-		stopRotation();
+		stopRotation(true);
 		runBallRotation2();
 	}
 }
 
-// @0x1bf740
+// @0x1f5e80
 void PlayerObject::updateShipRotation(float dt)
 {
+	if (m_onSlope)
+		return;
+
 	CCPoint pos = getPosition();
 	float dy = -(pos.y - m_lastP.y);
 	float dx = pos.x - m_lastP.x;
 
-	if (SquareDistance(0.0f, 0.0f, dx, dy) >= 1.2f) {
+	if (SquareDistance(0.0f, 0.0f, dx, dy) >= dt * 1.2f) {
 		float angle = (float)atan2(dy, dx);
 		float current = getRotation() * 0.017453292f;
 		float t = 0.15f;
@@ -913,15 +1066,15 @@ void PlayerObject::updateShipRotation(float dt)
 			angle = MAX(angle * -0.4f, -0.08f);
 			t = 0.07f;
 		}
-		setRotation(Slerp2D(current, angle, MIN(t * dt, 1.0f)) * 57.29578f);
+		setRotation(Slerp2D(current, angle, MIN(t * dt, dt)) * 57.29578f);
 	}
 }
 
-// @0x1c44e0
-void PlayerObject::saveToCheckpoint(CheckpointObject* check)
+// @0x1fbe60
+void PlayerObject::saveToCheckpoint(PlayerCheckpoint* check)
 {
 	if (PLAY_LAYER->isFlipping())
-		check->setPlayerPos(PLAY_LAYER->getRealPlayerPos());
+		check->setPlayerPos(m_realPlayerPos);
 	else
 		check->setPlayerPos(getPosition());
 
@@ -934,15 +1087,12 @@ void PlayerObject::saveToCheckpoint(CheckpointObject* check)
 	check->setGhostType((int)m_ghostType);
 	check->setIsScaled(m_playerScale != 1.0f);
 	check->setTimeMod(m_timeMod);
-
-	if ((isFlying() || m_rollMode) && PLAY_LAYER->getCameraPortal())
-		check->setPortalObject(PLAY_LAYER->getCameraPortal());
 }
 
-// @0x1c46d0
-void PlayerObject::loadFromCheckpoint(CheckpointObject* check)
+// @0x1fbff0
+void PlayerObject::loadFromCheckpoint(PlayerCheckpoint* check)
 {
-	unk_0x308 = true;
+	unk_0x368 = true;
 
 	setPosition(check->getPlayerPos());
 	m_yVelocity = check->getPlayerYVel();
@@ -953,22 +1103,24 @@ void PlayerObject::loadFromCheckpoint(CheckpointObject* check)
 	updateTimeMod(check->getTimeMod());
 
 	if (check->getFlyMode())
-		PLAY_LAYER->switchToFlyMode(check->getPortalObject(), true, false);
+		PLAY_LAYER->switchToFlyMode(this, PLAY_LAYER->getCameraPortal(), true, false);
 	else if (check->getRollMode())
-		PLAY_LAYER->switchToRollMode(check->getPortalObject(), true);
+		PLAY_LAYER->switchToRollMode(this, PLAY_LAYER->getCameraPortal(), true);
 	else if (check->getBirdMode())
-		PLAY_LAYER->switchToFlyMode(check->getPortalObject(), true, true);
+		PLAY_LAYER->switchToFlyMode(this, PLAY_LAYER->getCameraPortal(), true, true);
 
 	resetStreak();
-	unk_0x308 = false;
+	unk_0x368 = false;
 }
 
-// @0x1c4f70
+// @0x1fcb40
 void PlayerObject::tryPlaceCheckpoint()
 {
 	if (!PLAY_LAYER || !PLAY_LAYER->getPracticeMode())
 		return;
 	if (!GameManager::sharedState()->getAutoCheckpoints())
+		return;
+	if (m_ID != 1)
 		return;
 
 	if (isFlying()) {
@@ -986,19 +1138,19 @@ void PlayerObject::tryPlaceCheckpoint()
 			removePendingCheckpoint();
 		}
 	} else {
-		if (!unk_0x30c)
+		if (!unk_0x36a)
 			return;
-		unk_0x30c = false;
+		unk_0x36a = false;
 		CheckpointObject* last = PLAY_LAYER->getLastCheckpoint();
 		if (last && !(getPosition().x - last->getObject()->getStartPos().x > 600.0f))
 			return;
-		unk_0x314 = 1.0f;
-		unk_0x318 = getTime();
+		unk_0x370 = 1.0f;
+		unk_0x374 = getTime();
 		PLAY_LAYER->markCheckpoint();
 	}
 }
 
-// @0x1c48b0
+// @0x1fc200
 void PlayerObject::removePendingCheckpoint()
 {
 	if (m_pendingCheckpoint) {
@@ -1011,21 +1163,37 @@ void PlayerObject::removePendingCheckpoint()
 	}
 }
 
-// @0x1c56e0
+// @0x1fd440
 void PlayerObject::resetObject()
 {
-	unk_0x308 = true;
+	unk_0x368 = true;
 
 	deactivateStreak();
 	removePendingCheckpoint();
-	unk_0x314 = 0.0f;
+	unk_0x370 = 0.0f;
 	m_lastGroundPos = CCPointZero;
 	m_portalObject = nullptr;
-	m_snapObject = nullptr;
+	m_portalP = CCPointZero;
 	m_isLocked = false;
-	unk_0x30c = false;
+	m_snapObject = nullptr;
+	unk_0x36a = false;
+	m_onSlope = false;
+	m_wasOnSlope = false;
+	m_slopeYVel = 0.0f;
+	unk_0x30c = -1;
+	unk_0x3d8 = 0.0f;
+	unk_0x3e0 = false;
+	unk_0x3d4 = 0.0f;
+	unk_0x304 = nullptr;
+	unk_0x300 = nullptr;
+	unk_0x2fd = false;
+	unk_0x3e4 = 0.0f;
+	unk_0x3e8 = 0.0f;
+	m_clkTimer = 0.0f;
+	m_isJumping = false;
 
-	setPosition(PLAY_LAYER->getStartPos());
+	if (m_isPlayLayer)
+		setPosition(PLAY_LAYER->getStartPos());
 	m_yVelocity = 0.0;
 
 	flipGravity(false, false);
@@ -1033,7 +1201,7 @@ void PlayerObject::resetObject()
 	toggleRollMode(false);
 	toggleBirdMode(false);
 	togglePlayerScale(false);
-	stopRotation();
+	stopRotation(false);
 	setRotation(0.0f);
 	m_isDead = false;
 	stopActionByTag(3);
@@ -1041,7 +1209,7 @@ void PlayerObject::resetObject()
 	toggleGhostEffect(GhostType::Disabled);
 	updateTimeMod(0.9f);
 
-	if (PLAY_LAYER && !PLAY_LAYER->getCleanReset()) {
+	if (PLAY_LAYER && !PLAY_LAYER->getCleanReset() && !m_disableEffects) {
 		runAction(CCSequence::create(CCBlink::create(0.4f, 4), CCShow::create(), nullptr));
 		if (!GameManager::sharedState()->getPerformanceMode()) {
 			for (int i = 0; i != 4; i++) {
@@ -1057,27 +1225,32 @@ void PlayerObject::resetObject()
 	levelFlipFinished();
 	touchedObject(nullptr);
 
-	unk_0x308 = false;
+	unk_0x368 = false;
 }
 
-// @0x1c5450
-void PlayerObject::playerDestroyed()
+// @0x1fd160
+void PlayerObject::playerDestroyed(bool skipEffects)
 {
-	if (unk_0x314 != 0.0f) {
+	if (unk_0x370 != 0.0f) {
 		PLAY_LAYER->removeLastCheckpoint();
-		unk_0x314 = 0.0f;
+		unk_0x370 = 0.0f;
 	}
 
 	getTime(); // result unused in the binary
 
 	m_isDead = true;
-	stopRotation();
+	stopRotation(true);
 	deactivateParticle();
 	touchedObject(nullptr);
 	m_dragEffect2->stopSystem();
 	m_dragEffect3->stopSystem();
 	m_shipDragEffect->stopSystem();
 	toggleGhostEffect(GhostType::Disabled);
+
+	if (!m_isPlayLayer || skipEffects) {
+		setOpacity(0);
+		return;
+	}
 
 	CCAction* fade = CCFadeTo::create(0.05f, 0);
 	fade->setTag(3);
@@ -1098,7 +1271,7 @@ void PlayerObject::playerDestroyed()
 	m_gameLayer->addChild(wave, 0);
 }
 
-// @0x1c1940
+// @0x1f8780
 void PlayerObject::lockPlayer()
 {
 	m_isLocked = true;
@@ -1109,27 +1282,27 @@ void PlayerObject::lockPlayer()
 	m_onGround = false;
 }
 
-// @0x1c19b0
+// @0x1f8d20
 void PlayerObject::activateStreak()
 {
-	if (!levelFlipping())
+	if (!levelFlipping() && m_isPlayLayer)
 		m_playerStreak->resumeStroke();
 }
 
-// @0x1c1cc0
+// @0x1f9050
 void PlayerObject::deactivateStreak()
 {
 	m_playerStreak->stopStroke();
 }
 
-// @0x1bf640
+// @0x1f5ad0
 void PlayerObject::resetStreak()
 {
 	m_playerStreak->reset();
 	m_playerStreak->setPosition(getPosition() + ccp(-5.0f, 0.0f));
 }
 
-// @0x1c1cf0
+// @0x1f9080
 void PlayerObject::setupStreak()
 {
 	m_streakID = MIN(MAX(GameManager::sharedState()->getPlayerStreak(), 1), 2);
@@ -1143,7 +1316,7 @@ void PlayerObject::setupStreak()
 	deactivateStreak();
 }
 
-// @0x1c1eb0
+// @0x1f9300
 void PlayerObject::updatePlayerScale()
 {
 	stopActionByTag(5);
@@ -1154,23 +1327,23 @@ void PlayerObject::updatePlayerScale()
 		setScaleY(m_playerScale);
 }
 
-// @0x1bf6f0
+// @0x1f5b80
 void PlayerObject::levelWillFlip()
 {
-	m_dragEffect2->setLife(unk_0x304 * 0.3f);
+	m_dragEffect2->setLife(unk_0x360 * 0.3f);
 }
 
-// @0x1c1c60
+// @0x1f8ff0
 void PlayerObject::levelFlipFinished()
 {
-	m_dragEffect2->setLife(unk_0x304);
+	m_dragEffect2->setLife(unk_0x360);
 	if (isFlying()) {
 		resetStreak();
 		activateStreak();
 	}
 }
 
-// @0x1bf8c0
+// @0x1f5bd0
 void PlayerObject::incrementJumps()
 {
 	if (m_isPlayLayer) {
@@ -1179,7 +1352,7 @@ void PlayerObject::incrementJumps()
 	}
 }
 
-// @0x1c0b00
+// @0x1f7900
 void PlayerObject::playBurstEffect()
 {
 	if (!levelFlipping()) {
@@ -1194,13 +1367,13 @@ void PlayerObject::playBurstEffect()
 	}
 }
 
-// @0x1bef10
+// @0x1f4e60
 void PlayerObject::stopBurstEffect()
 {
 	m_burstEffect->stopSystem();
 }
 
-// @0x1bef40
+// @0x1f4e90
 void PlayerObject::deactivateParticle()
 {
 	if (m_dragEffectActive)
@@ -1208,9 +1381,12 @@ void PlayerObject::deactivateParticle()
 	m_dragEffectActive = false;
 }
 
-// @0x1bec10
+// @0x1f5050
 void PlayerObject::spawnCircle()
 {
+	if (GameManager::sharedState()->getPerformanceMode())
+		return;
+
 	CCCircleWave* wave = CCCircleWave::create(70.0f, 2.0f, 0.3f, true);
 	wave->setColor(m_glowColor1);
 	wave->setPosition(getPosition());
@@ -1221,10 +1397,12 @@ void PlayerObject::spawnCircle()
 	wave->setCircleMode(CircleMode::Outline);
 }
 
-// @0x1bf910
+// @0x1f6140
 void PlayerObject::spawnPortalCircle(ccColor3B color, float radius)
 {
-	if (m_isPlayLayer && !unk_0x308 && !PLAY_LAYER->getIsResetting()) {
+	if (m_isPlayLayer && !unk_0x368 && !PLAY_LAYER->getIsResetting()
+		&& !GameManager::sharedState()->getPerformanceMode()
+		&& !m_portalP.equals(CCPointZero)) {
 		CCCircleWave* wave = CCCircleWave::create(radius, 5.0f, 0.3f, true);
 		wave->setColor(color);
 		wave->setPosition(m_portalP);
@@ -1237,10 +1415,12 @@ void PlayerObject::spawnPortalCircle(ccColor3B color, float radius)
 	}
 }
 
-// @0x1bfa80
+// @0x1f62e0
 void PlayerObject::spawnScaleCircle()
 {
-	if (unk_0x308 || PLAY_LAYER->getIsResetting())
+	if (unk_0x368 || PLAY_LAYER->getIsResetting())
+		return;
+	if (GameManager::sharedState()->getPerformanceMode())
 		return;
 
 	ccColor3B color;
@@ -1260,19 +1440,19 @@ void PlayerObject::spawnScaleCircle()
 	PLAY_LAYER->addCircle(wave);
 }
 
-// @0x1c0a40
-void PlayerObject::runRotateAction()
+// @0x1f7620
+void PlayerObject::runRotateAction(bool arg)
 {
 	if (m_isLocked)
 		return;
-	stopRotation();
+	stopRotation(arg);
 	if (m_rollMode)
-		runBallRotation();
+		runBallRotation(1.0f);
 	else
 		runNormalRotation();
 }
 
-// @0x1c09a0
+// @0x1f7580
 void PlayerObject::runNormalRotation()
 {
 	if (isFlying())
@@ -1282,9 +1462,10 @@ void PlayerObject::runNormalRotation()
 	runAction(rotate);
 }
 
-// @0x1c0710
-void PlayerObject::runBallRotation()
+// @0x1f7280
+void PlayerObject::runBallRotation(float mod)
 {
+	unk_0x2fc = mod != 1.0f;
 	float scale = m_playerScale == 1.0f ? 1.0f : 0.8f;
 	float speed;
 	if (m_timeMod == 0.7f)
@@ -1296,12 +1477,12 @@ void PlayerObject::runBallRotation()
 	else
 		speed = 1.0f;
 
-	CCAction* rotate = CCRepeatForever::create(CCRotateBy::create(scale * 0.2f * speed, (float)(flipMod() * 120)));
+	CCAction* rotate = CCRepeatForever::create(CCRotateBy::create(scale * 0.2f * speed, (float)(flipMod() * 120) * mod));
 	rotate->setTag(0);
 	runAction(rotate);
 }
 
-// @0x1c05e0
+// @0x1f7150
 void PlayerObject::runBallRotation2()
 {
 	float scale = m_playerScale == 1.0f ? 1.0f : 0.8f;
@@ -1320,41 +1501,33 @@ void PlayerObject::runBallRotation2()
 	runAction(rotate);
 }
 
-// @0x1c0820
-void PlayerObject::stopRotation()
+// @0x1f5c20
+void PlayerObject::stopRotation(bool arg)
 {
 	stopActionByTag(0);
 	stopActionByTag(1);
-
-	if (getRotation() != 0.0f && !m_rollMode) {
-		int rot = (int)getRotation() % 360;
-		float snapped;
-		if (flipMod() == 1)
-			snapped = (float)((int)roundf(rot / 90.0f) * 90);
-		else
-			snapped = (float)((int)roundf(rot / -90.0f) * -90);
-		setRotation(snapped);
-	}
+	unk_0x2fc = false;
 }
 
-// @0x1c4940
+// @0x1fc290
 void PlayerObject::toggleFlyMode(bool enable)
 {
 	if (m_flyMode == enable)
 		return;
 
+	unk_0x364 = m_clkTimer;
 	m_flyMode = enable;
 	if (enable) {
 		toggleRollMode(false);
 		toggleBirdMode(false);
 	}
 
-	stopRotation();
+	stopRotation(false);
 	m_yVelocity *= 0.5;
 	setRotation(0.0f);
 	m_onGround = false;
 	m_canJump = false;
-	unk_0x30c = false;
+	unk_0x36a = false;
 	removePendingCheckpoint();
 
 	if (!m_flyMode) {
@@ -1378,24 +1551,25 @@ void PlayerObject::toggleFlyMode(bool enable)
 	updatePlayerScale();
 }
 
-// @0x1c4cd0
+// @0x1fc640
 void PlayerObject::toggleBirdMode(bool enable)
 {
 	if (m_birdMode == enable)
 		return;
 
+	unk_0x364 = m_clkTimer;
 	m_birdMode = enable;
 	if (enable) {
 		toggleRollMode(false);
 		toggleFlyMode(false);
 	}
 
-	stopRotation();
+	stopRotation(false);
 	m_yVelocity *= 0.5;
 	setRotation(0.0f);
 	m_onGround = false;
 	m_canJump = false;
-	unk_0x30c = false;
+	unk_0x36a = false;
 	removePendingCheckpoint();
 
 	if (!m_birdMode) {
@@ -1420,12 +1594,13 @@ void PlayerObject::toggleBirdMode(bool enable)
 	m_vehicleSpriteThird->setVisible(true);
 }
 
-// @0x1c4b60
+// @0x1fc4c0
 void PlayerObject::toggleRollMode(bool enable)
 {
 	if (m_rollMode == enable)
 		return;
 
+	unk_0x364 = m_clkTimer;
 	m_rollMode = enable;
 	if (enable) {
 		toggleFlyMode(false);
@@ -1436,15 +1611,15 @@ void PlayerObject::toggleRollMode(bool enable)
 		updatePlayerRollFrame(m_playerScale == 1.0f ? GameManager::sharedState()->getPlayerBall() : 0);
 		spawnPortalCircle(ccc3(255, 50, 50), 50.0f);
 	} else {
-		if (!unk_0x308)
+		if (!unk_0x368)
 			spawnPortalCircle(ccc3(0, 255, 100), 50.0f);
 		updatePlayerFrame(m_playerScale == 1.0f ? GameManager::sharedState()->getPlayerFrame() : 0);
 	}
 
-	stopRotation();
+	stopRotation(true);
 }
 
-// @0x1c30d0
+// @0x1faa50
 void PlayerObject::togglePlayerScale(bool scaled)
 {
 	if (m_playerScale == 1.0f) {
@@ -1487,7 +1662,7 @@ void PlayerObject::togglePlayerScale(bool scaled)
 	if (m_gravityFlipped && isFlying())
 		scaleY = -m_playerScale;
 
-	if (unk_0x308 || PLAY_LAYER->getIsResetting()) {
+	if (!m_isPlayLayer || unk_0x368 || PLAY_LAYER->getIsResetting()) {
 		setScaleX(m_playerScale);
 		setScaleY(scaleY);
 	} else {
@@ -1502,10 +1677,10 @@ void PlayerObject::togglePlayerScale(bool scaled)
 	}
 
 	if (m_rollMode && getActionByTag(0))
-		runRotateAction();
+		runRotateAction(false);
 }
 
-// @0x1c1680
+// @0x1f84c0
 void PlayerObject::toggleGhostEffect(GhostType type)
 {
 	if (m_ghostType == type)
@@ -1545,10 +1720,10 @@ void PlayerObject::toggleGhostEffect(GhostType type)
 	PLAY_LAYER->getGameLayer()->addChild(m_ghostTrail);
 }
 
-// @0x1c2f60
+// @0x1fa8d0
 void PlayerObject::resetPlayerIcon()
 {
-	runRotateAction();
+	runRotateAction(false);
 	m_iconSprite->setScale(1.0f);
 	m_iconSprite->setPosition(CCPointZero);
 	m_vehicleSprite->setVisible(false);
@@ -1559,13 +1734,13 @@ void PlayerObject::resetPlayerIcon()
 	m_shipDragEffect->stopSystem();
 	m_dragEffect2->setStartColor(ccc4f(1.0f, 100.0f / 255.0f, 0.0f, 1.0f));
 	m_dragEffect2->setEndColor(ccc4f(1.0f, 0.0f, 0.0f, 1.0f));
-	if (!unk_0x308)
+	if (!unk_0x368)
 		spawnPortalCircle(ccc3(0, 255, 100), 50.0f);
 	deactivateStreak();
 	updatePlayerScale();
 }
 
-// @0x1c2e00
+// @0x1fa770
 void PlayerObject::updatePlayerGlow()
 {
 	ccColor3B color = m_iconSprite->getColor();
@@ -1585,7 +1760,7 @@ void PlayerObject::updatePlayerGlow()
 	m_vehicleGlow->setPosition(m_vehicleSprite->getPosition());
 }
 
-// @0x1c0c00
+// @0x1f7a40
 void PlayerObject::updateGlowColor()
 {
 	ccColor3B c1 = m_iconSprite->getColor();
@@ -1633,10 +1808,10 @@ void PlayerObject::updateGlowColor()
 	m_vehicleGlow->setColor(m_glowColor2);
 }
 
-// @0x1c0f90
+// @0x1f7dd0
 void PlayerObject::updatePlayerFrame(int frame)
 {
-	frame = MIN(frame, 38);
+	frame = MIN(frame, 42); // 1.8: 42 icons
 	if (frame < 0)
 		frame = 0;
 
@@ -1649,13 +1824,13 @@ void PlayerObject::updatePlayerFrame(int frame)
 	m_iconSpriteSecondary->setPosition(ccp(size.width * 0.5f, size.height * 0.5f));
 }
 
-// @0x1c1130
+// @0x1f7f70
 void PlayerObject::updatePlayerShipFrame(int frame)
 {
 	if (frame <= 0)
 		frame = 1;
 	else
-		frame = MIN(frame, 14);
+		frame = MIN(frame, 16); // 1.8: 16 ships
 
 	CCSpriteFrameCache* cache = CCSpriteFrameCache::sharedSpriteFrameCache();
 	m_vehicleSprite->setDisplayFrame(cache->spriteFrameByName(CCString::createWithFormat("ship_%02d_001.png", frame)->getCString()));
@@ -1666,10 +1841,10 @@ void PlayerObject::updatePlayerShipFrame(int frame)
 	m_vehicleSpriteSecondary->setPosition(ccp(size.width * 0.5f, size.height * 0.5f));
 }
 
-// @0x1c14e0
+// @0x1f8320
 void PlayerObject::updatePlayerRollFrame(int frame)
 {
-	frame = MIN(frame, 7);
+	frame = MIN(frame, 8); // 1.8: 8 balls / UFOs
 	if (frame < 0)
 		frame = 0;
 
@@ -1682,13 +1857,13 @@ void PlayerObject::updatePlayerRollFrame(int frame)
 	m_iconSpriteSecondary->setPosition(ccp(size.width * 0.5f, size.height * 0.5f));
 }
 
-// @0x1c12d0
+// @0x1f8110
 void PlayerObject::updatePlayerBirdFrame(int frame)
 {
 	if (frame <= 0)
 		frame = 1;
 	else
-		frame = MIN(frame, 7);
+		frame = MIN(frame, 8); // 1.8: 8 balls / UFOs
 
 	CCSpriteFrameCache* cache = CCSpriteFrameCache::sharedSpriteFrameCache();
 	m_vehicleSprite->setDisplayFrame(cache->spriteFrameByName(CCString::createWithFormat("bird_%02d_001.png", frame)->getCString()));
@@ -1701,25 +1876,31 @@ void PlayerObject::updatePlayerBirdFrame(int frame)
 	m_vehicleSpriteThird->setPosition(m_vehicleSpriteSecondary->getPosition());
 }
 
-// @0x1bfce0
+// @0x1f66f0
 void PlayerObject::setPosition(const CCPoint& position)
 {
+	m_objectRectDirty = true;
+	m_orientedBoxDirty = true;
 	GameObject::setPosition(position);
-	unk_0x2e4->setPosition(position);
+	unk_0x340->setPosition(position);
 
+	CCPoint worldPos;
 	CCPoint offset = m_birdMode ? ccp(0.0f, -3.0f) : ccp(-12.0f, -4.0f);
-	CCPoint worldPos = convertToWorldSpace(m_vehicleSprite->getPosition() + offset);
-	m_dragEffect2->setPosition(m_dragEffect2->getParent()->convertToNodeSpace(worldPos));
+	worldPos = convertToWorldSpace(m_vehicleSprite->getPosition() + offset);
+	if (m_dragEffect2->getParent())
+		m_dragEffect2->setPosition(m_dragEffect2->getParent()->convertToNodeSpace(worldPos));
 	m_dragEffect3->setPosition(m_dragEffect2->getPosition());
 	m_burstEffect->setPosition(m_dragEffect2->getPosition());
 
-	int groundFlip = unk_0x312 ? flipMod() : -flipMod();
+	int groundFlip = unk_0x36f ? flipMod() : -flipMod();
 	m_dragEffect->setPosition(getPosition() + ccp(m_playerScale * -10.0f, (groundFlip * -13) * m_playerScale));
 	m_shipDragEffect->setPosition(getPosition() + ccp(m_playerScale, (flipMod() * -15) * m_playerScale));
 
 	if (m_flyMode) {
 		m_playerStreak->setPosition(m_dragEffect2->getPosition() + ccp(1.0f, 0.0f));
 	} else if (m_birdMode) {
+		if (!m_playerStreak->getParent())
+			return;
 		CCPoint streakWorld = convertToWorldSpace(m_vehicleSprite->getPosition() + ccp(0.0f, 0.0f));
 		m_playerStreak->setPosition(m_playerStreak->getParent()->convertToNodeSpace(streakWorld));
 	} else {
@@ -1727,13 +1908,13 @@ void PlayerObject::setPosition(const CCPoint& position)
 	}
 }
 
-// @0x1bea80
+// @0x1f49c0
 CCPoint PlayerObject::getRealPosition()
 {
 	return getPosition();
 }
 
-// @0x1beea0
+// @0x1f4df0
 void PlayerObject::setColor(const ccColor3B& color)
 {
 	CCSprite::setColor(color);
@@ -1741,70 +1922,76 @@ void PlayerObject::setColor(const ccColor3B& color)
 	m_vehicleSprite->setColor(color);
 }
 
-// @0x1c0bb0
+// @0x1f79b0
 void PlayerObject::setSecondColor(const ccColor3B& color)
 {
 	m_iconSpriteSecondary->setColor(color);
 	m_vehicleSpriteSecondary->setColor(color);
 }
 
-// @0x1be790
+// @0x1f4660
 void PlayerObject::setVisible(bool visible)
 {
 	GameObject::setVisible(visible);
-	if (unk_0x2e4)
-		unk_0x2e4->setVisible(visible);
+	if (unk_0x340)
+		unk_0x340->setVisible(visible);
 }
 
-// @0x1be7f0
+// @0x1f46c0
 void PlayerObject::setScale(float scale)
 {
 	GameObject::setScale(scale);
-	if (unk_0x2e4)
-		unk_0x2e4->setScale(scale);
+	if (unk_0x340)
+		unk_0x340->setScale(scale);
 }
 
-// @0x1be8b0
+// @0x1f4780
 void PlayerObject::setScaleX(float scale)
 {
 	GameObject::setScaleX(scale);
-	if (unk_0x2e4)
-		unk_0x2e4->setScaleX(scale);
+	if (unk_0x340)
+		unk_0x340->setScaleX(scale);
 }
 
-// @0x1be850
+// @0x1f4720
 void PlayerObject::setScaleY(float scale)
 {
 	GameObject::setScaleY(scale);
-	if (unk_0x2e4)
-		unk_0x2e4->setScaleY(scale);
+	if (unk_0x340)
+		unk_0x340->setScaleY(scale);
 }
 
-// @0x1be9d0
+// @0x1f4910
 void PlayerObject::setRotation(float rotation)
 {
 	GameObject::setRotation(rotation);
-	if (unk_0x2e4)
-		unk_0x2e4->setRotation(rotation);
+	if (unk_0x340)
+		unk_0x340->setRotation(rotation);
 }
 
-// @0x1be970
+// @0x1f4840
 void PlayerObject::setFlipX(bool flip)
 {
 	GameObject::setFlipX(flip);
-	if (unk_0x2e4)
-		unk_0x2e4->CCSprite::setFlipX(flip);
+	if (unk_0x340)
+		unk_0x340->CCSprite::setFlipX(flip);
+	m_iconSprite->CCSprite::setFlipX(flip);
+	m_iconSpriteSecondary->CCSprite::setFlipX(flip);
+	m_vehicleSprite->CCSprite::setFlipX(flip);
+	m_vehicleSpriteSecondary->CCSprite::setFlipX(flip);
+	m_vehicleSpriteThird->CCSprite::setFlipX(flip);
+	m_vehicleGlow->CCSprite::setFlipX(flip);
 }
 
-// @0x1be910
+// @0x1f47e0
 void PlayerObject::setFlipY(bool flip)
 {
 	GameObject::setFlipY(flip);
-	if (unk_0x2e4)
-		unk_0x2e4->CCSprite::setFlipY(flip);
+	if (unk_0x340)
+		unk_0x340->CCSprite::setFlipY(flip);
 }
 
-// @0x1bedb0
+// @0x1f4d00
 void PlayerObject::setOpacity(GLubyte opacity)
 {
 	GameObject::setOpacity(opacity);
@@ -1815,4 +2002,573 @@ void PlayerObject::setOpacity(GLubyte opacity)
 	m_vehicleSpriteSecondary->setOpacity(opacity);
 	m_vehicleSpriteThird->setOpacity(opacity);
 	m_vehicleGlow->setOpacity(opacity);
+}
+
+// @0x1f66b0
+bool PlayerObject::buttonDown(PlayerButton button)
+{
+	if (button == PlayerButton::Jump)
+		return m_upKeyDown;
+	return false;
+}
+
+// @0x1f4bf0
+OBB2D* PlayerObject::getOrientedBox()
+{
+	updateOrientedBox();
+	return m_orientedBox;
+}
+
+// @0x1f5e00
+float PlayerObject::getModifiedSlopeYVel()
+{
+	float mod;
+	float time = m_clkTimer - unk_0x2e4;
+	if (0.1f > time)
+		mod = MAX(time * 10.0f, 0.4f);
+	else
+		mod = 1.0f;
+	return mod * m_slopeYVel;
+}
+
+// @0x1f5e70
+void PlayerObject::updateSlopeYVelocity(float dt)
+{
+}
+
+// @0x1f5d40
+void PlayerObject::preCollision()
+{
+	unk_0x3e4 = 0.0f;
+	unk_0x3e8 = 0.0f;
+	m_wasOnSlope = m_onSlope;
+	m_onSlope = false;
+	if (unk_0x2fd)
+		unk_0x300 = nullptr;
+	else
+		unk_0x2fd = true;
+}
+
+// @0x1f5c70
+void PlayerObject::resetCollisionLog()
+{
+	unk_0x2ec->removeAllObjects();
+	unk_0x2f0->removeAllObjects();
+	unk_0x2f4 = 0;
+	unk_0x2f8 = 0;
+}
+
+// @0x1f5cd0
+void PlayerObject::storeCollision(bool top, int id)
+{
+	CCDictionary* log;
+	if (top) {
+		if (unk_0x2f8 == id) return;
+		unk_0x2f8 = id;
+		log = unk_0x2ec;
+	} else {
+		if (unk_0x2f4 == id) return;
+		unk_0x2f4 = id;
+		log = unk_0x2f0;
+	}
+	log->setObject(unk_0x2e8, id);
+}
+
+// @0x1f60b0
+void PlayerObject::updateCollideTop(float y, int id)
+{
+	if (unk_0x3e4 == 0.0f)
+		unk_0x3e4 = y;
+	else if (m_gravityFlipped)
+		unk_0x3e4 = y > unk_0x3e4 ? y : unk_0x3e4;
+	else
+		unk_0x3e4 = y < unk_0x3e4 ? y : unk_0x3e4;
+	if (id)
+		storeCollision(true, id);
+}
+
+// @0x1f6020
+void PlayerObject::updateCollideBottom(float y, int id)
+{
+	if (unk_0x3e8 == 0.0f)
+		unk_0x3e8 = y;
+	else if (m_gravityFlipped)
+		unk_0x3e8 = y < unk_0x3e8 ? y : unk_0x3e8;
+	else
+		unk_0x3e8 = y > unk_0x3e8 ? y : unk_0x3e8;
+	if (id)
+		storeCollision(false, id);
+}
+
+// @0x1f6b60
+void PlayerObject::updateCollide(bool bottom, int id)
+{
+	float halfHeight = getObjectRect().size.height * 0.5f;
+	if (bottom)
+		updateCollideBottom(getPosition().y - flipMod() * halfHeight, id);
+	else
+		updateCollideTop(flipMod() * halfHeight + getPosition().y, id);
+}
+
+// @0x1f5d90
+bool PlayerObject::isBoostValid(float yVel)
+{
+	if (m_gravityFlipped) {
+		if (unk_0x3e1 || !unk_0x310) return true;
+		return yVel > m_yVelocity;
+	}
+	if (!unk_0x3e1 || !unk_0x310) return true;
+	return m_yVelocity > yVel;
+}
+
+// @0x1f9260
+void PlayerObject::pushDown()
+{
+	m_yVelocity = 0.0;
+	m_onGround = false;
+	m_canJump = false;
+}
+
+// @0x1f5940
+void PlayerObject::addAllParticles()
+{
+	m_gameLayer->addChild(m_dragEffect, -1);
+	m_gameLayer->addChild(m_burstEffect, -1);
+	m_gameLayer->addChild(m_dragEffect2, -1);
+	m_gameLayer->addChild(m_dragEffect3, -1);
+	m_gameLayer->addChild(m_shipDragEffect, 1);
+	m_gameLayer->addChild(m_landEffect1, 1);
+	m_gameLayer->addChild(m_landEffect2, 1);
+}
+
+// @0x1f5a50
+void PlayerObject::removeAllParticles()
+{
+	for (unsigned int i = 0; i < unk_0x314->count(); i++) {
+		CCParticleSystemQuad* particle = static_cast<CCParticleSystemQuad*>(unk_0x314->objectAtIndex(i));
+		particle->resetSystem();
+		particle->stopSystem();
+		particle->removeFromParentAndCleanup(false);
+	}
+}
+
+// @0x1f7a00
+ccColor3B PlayerObject::getSecondColor()
+{
+	return m_iconSpriteSecondary->getColor();
+}
+
+// @0x1f9280
+void PlayerObject::specialGroundHit()
+{
+	m_yVelocity = (double)(-(flipMod() * 5));
+	if (!m_rollMode && !isFlying())
+		stopRotation(false);
+}
+
+// @0x1f97a0
+void PlayerObject::hardFlipGravity()
+{
+	flipGravity(!m_gravityFlipped, true);
+	m_yVelocity = (double)(-flipMod() * 2);
+}
+
+// @0x1f76b0
+float PlayerObject::convertToClosestRotation(float rotation)
+{
+	if (isFlying())
+		return rotation;
+
+	float current = (float)((int)getRotation() % 360);
+	float next;
+	if (rotation > current) {
+		while ((next = rotation - 90.0f) > current)
+			rotation = next;
+	} else if (current > rotation) {
+		while (current > (next = rotation + 90.0f))
+			rotation = next;
+	} else {
+		return rotation;
+	}
+	if (fabsf(current - rotation) > fabsf(current - next))
+		return next;
+	return rotation;
+}
+
+// @0x1f7450
+void PlayerObject::updateRotation(float dt, float rotation)
+{
+	float target = rotation * 0.017453292f;
+	float current = getRotation() * 0.017453292f;
+	float speed = 0.175f * m_timeMod;
+	if (m_flyMode)
+		speed *= 0.5f;
+	else if (!isFlying() && !m_rollMode && m_onGround && !m_onSlope && !m_wasOnSlope)
+		speed *= 3.0f;
+	float t = speed * dt;
+	if (!(t < dt)) t = dt;
+	setRotation(Slerp2D(current, target, t) * 57.29578f);
+}
+
+// @0x1f77a0
+void PlayerObject::updateSlopeRotation(float dt)
+{
+	updateRotation(dt, convertToClosestRotation(unk_0x3d4 * 57.29578f));
+}
+
+// @0x1f7800
+void PlayerObject::updateRotation(float dt)
+{
+	if (m_onSlope) {
+		updateSlopeRotation(dt);
+	} else if (isFlying()) {
+		updateShipRotation(dt);
+	} else if (!isFlying() && !m_rollMode && m_onGround && !m_onSlope && !m_wasOnSlope) {
+		updateRotation(dt, convertToClosestRotation(0.0f));
+	}
+}
+
+// @0x1f87f0
+void PlayerObject::boostPlayer(float yVel)
+{
+	m_yVelocity = yVel;
+	m_isJumping = true;
+	m_onGround = false;
+	m_canJump = false;
+	unk_0x36a = true;
+	unk_0x3e0 = true;
+	if (!isFlying() && !m_rollMode) {
+		stopRotation(true);
+		CCAction* rotate = CCRotateBy::create(m_playerScale == 1.0f ? 0.8666667f : 0.6666667f, (float)(flipMod() * -180));
+		rotate->setTag(0);
+		runAction(rotate);
+	}
+	m_lastGroundPos = getPosition();
+}
+
+// @0x1fc8f0
+void PlayerObject::copyAttributes(PlayerObject* player)
+{
+	unk_0x368 = true;
+	m_clkTimer = player->getClkTimer();
+	m_realPlayerPos = player->getRealPlayerPos();
+	setPosition(player->getPosition());
+	m_lastP = player->getLastP();
+	flipGravity(player->getGravityFlipped(), true);
+	toggleFlyMode(player->getFlyMode());
+	toggleBirdMode(player->getBirdMode());
+	toggleRollMode(player->getRollMode());
+	updateTimeMod(player->getTimeMod());
+	togglePlayerScale(player->getPlayerScale() != 1.0f);
+	m_yVelocity = player->getYVelocity();
+	unk_0x368 = false;
+	m_upKeyDown = player->getUpKeyDown();
+	m_upKeyPressed = player->getUpKeyPressed();
+}
+
+// @0x1fca90
+void PlayerObject::spawnFromPlayer(PlayerObject* player)
+{
+	setOpacity(255);
+	copyAttributes(player);
+	flipGravity(!player->getGravityFlipped(), true);
+	m_yVelocity = -player->getYVelocity();
+	m_canJump = false;
+	m_onGround = false;
+}
+
+// @0x1f64a0
+void PlayerObject::spawnDualCircle()
+{
+	if (unk_0x368 || PLAY_LAYER->getIsResetting())
+		return;
+	if (GameManager::sharedState()->getPerformanceMode())
+		return;
+
+	CCCircleWave* wave = CCCircleWave::create(50.0f, 2.0f, 0.25f, true);
+	wave->setColor(getGlowColor2());
+	wave->setPosition(getPosition());
+	m_gameLayer->addChild(wave, 0);
+	wave->followObject(this, true);
+	wave->setDelegate(PLAY_LAYER);
+	PLAY_LAYER->addCircle(wave);
+}
+
+// @0x1fe3e0
+bool PlayerObject::collidedWithObject(float dt, GameObject* obj)
+{
+	return collidedWithObject(dt, obj, CCRectZero);
+}
+
+
+// @0x1fe440
+bool PlayerObject::preSlopeCollision(float dt, GameObject* obj)
+{
+	if (obj->getM_ID() == unk_0x30c)
+		return false;
+
+	CCRect objRect = obj->getObjectRect();
+	CCRect playerRect = getObjectRect();
+	bool wallLeft = obj->slopeWallLeft();
+	bool floorTop = obj->slopeFloorTop();
+	bool ret = false;
+	float offset = 0.0f;
+
+	if (wallLeft && objRect.origin.x > getPosition().x) {
+		ret = true;
+		CCRect wall = CCRect(objRect.origin.x, offset + objRect.origin.y, 1.0f, objRect.size.height);
+		if (playerRect.intersectsRect(wall))
+			collidedWithObject(dt, obj, wall);
+	}
+
+	CCRect floor;
+	bool hit;
+	if (floorTop) {
+		floor = CCRect(offset + objRect.origin.x, objRect.origin.y + objRect.size.height - 1.0f, objRect.size.width, 1.0f);
+		hit = getPosition().y >= floor.origin.y + floor.size.height;
+	} else {
+		floor = CCRect(offset + objRect.origin.x, objRect.origin.y, objRect.size.width, 1.0f);
+		hit = floor.origin.y + floor.size.height >= getPosition().y;
+	}
+
+	if (hit) {
+		if (playerRect.intersectsRect(floor))
+			collidedWithObject(dt, obj, floor);
+		ret = true;
+	} else if (!ret) {
+		unk_0x2fd = false;
+		if (!m_onSlope) {
+			if (!unk_0x300
+				|| (!(unk_0x300->getUpSlope() && !unk_0x300->slopeFloorTop())
+					&& !(obj->getUpSlope() && !obj->slopeFloorTop())
+					&& unk_0x300->getPosition().x > obj->getPosition().x)
+				|| (unk_0x300->getUpSlope() && !unk_0x300->slopeFloorTop()
+					&& obj->getPosition().x > unk_0x300->getPosition().x))
+				unk_0x300 = obj;
+		}
+	}
+
+	if (!objRect.intersectsRect(playerRect))
+		ret = true;
+	return ret;
+}
+
+// @0x1fe880
+void PlayerObject::collidedWithSlope(float dt, GameObject* obj)
+{
+	if (preSlopeCollision(dt, obj))
+		return;
+
+	CCRect playerRect = getObjectRect();
+	CCRect objRect = obj->getObjectRect();
+	bool dir = obj->getUpSlope();
+	bool floorTop = obj->slopeFloorTop();
+	if (!m_gravityFlipped)
+		dir = !dir;
+
+	if (m_wasOnSlope && flipMod() * m_slopeYVel > 0.0f && dir && floorTop == unk_0x3e1 && floorTop == m_gravityFlipped)
+		return;
+
+	float slopeVel = objRect.size.height / (float)(objRect.size.width / (m_timeMod * m_xVelocity));
+	if (m_wasOnSlope && flipMod() * m_slopeYVel > 0.0f && unk_0x3d8 > slopeVel)
+		return;
+
+	float extra = (float)(m_wasOnSlope ? dir * 4 : dir);
+
+	float halfHeight = (float)(playerRect.size.height * 0.5f / cos(unk_0x3d4));
+	float edgeY;
+	if (m_gravityFlipped)
+		edgeY = halfHeight + getPosition().y + extra;
+	else
+		edgeY = getPosition().y - halfHeight - extra;
+
+	if (m_wasOnSlope) {
+		if (m_gravityFlipped ? objRect.origin.y > edgeY : edgeY > objRect.origin.y + objRect.size.height)
+			return;
+	} else if (!playerRect.intersectsRect(CCRect(objRect.origin.x, 1.0f + objRect.origin.y, objRect.size.width, objRect.size.height - 2.0f))) {
+		return;
+	}
+
+	CCPoint pos = getPosition();
+	float objMinY = objRect.getMinY();
+	float objMaxY = objRect.getMaxY();
+	float angle = obj->getSlopeAngle();
+	float slopeHalfHeight = (float)(playerRect.size.height / cos(obj->getSlopeAngle()) * 0.5);
+
+	bool switched = false;
+	float snapDist = 0.0f;
+	if (m_wasOnSlope && unk_0x30c != obj->getM_ID() && floorTop != unk_0x3e1) {
+		switched = true;
+		snapDist = 20.0f * m_playerScale;
+	}
+
+	float slopeY = obj->slopeYPos(pos.x);
+	float targetY;
+	if (floorTop)
+		targetY = MIN(objMaxY, MAX(objMinY - playerRect.size.height * 0.5f + snapDist, slopeY - slopeHalfHeight + snapDist));
+	else
+		targetY = MAX(objMinY, MIN(playerRect.size.height * 0.5f + objMaxY - snapDist, slopeY + slopeHalfHeight - snapDist));
+
+	bool snap;
+	bool pushUp = false;
+	bool pushDown = false;
+	bool airborne = false;
+	bool keepAir = false;
+	if (floorTop == m_gravityFlipped) {
+		bool canSnap = !switched && dir && !m_onSlope && (!m_isJumping || isFlying()) && (!m_flyMode || !m_upKeyDown);
+		if (m_gravityFlipped)
+			snap = pos.y > targetY || (canSnap && pos.y > targetY - extra && (!m_birdMode || m_yVelocity >= 0.0));
+		else
+			snap = targetY > pos.y || (canSnap && extra + targetY > pos.y && (!m_birdMode || 0.0 >= m_yVelocity));
+		if (m_upKeyDown && isFlying()) {
+			pushUp = !dir;
+			keepAir = !dir;
+		}
+	} else {
+		if (dir)
+			extra = 0.0f;
+		else if (isFlying() && m_upKeyDown)
+			extra = m_wasOnSlope ? 2.0f : 1.0f;
+		bool canSnap = !switched && !(isFlying() && dir) && !m_onSlope;
+		if (m_gravityFlipped)
+			snap = targetY > pos.y || (canSnap && extra + targetY > pos.y);
+		else
+			snap = pos.y > targetY || (canSnap && pos.y > targetY - extra);
+		keepAir = !m_upKeyDown && (isFlying() || m_rollMode) && dir && m_wasOnSlope;
+		pushDown = !m_upKeyDown && isFlying() && dir;
+		if (snap && !isFlying() && !m_rollMode) {
+			if (isSafeMode(0.1f) || isSafeFlip(0.1f)) {
+				setPosition(ccp(getPosition().x, targetY));
+				m_yVelocity = m_gravityFlipped ? MAX(2.0, m_yVelocity) : MIN(-2.0, m_yVelocity);
+			} else if (m_gravityFlipped ? targetY > 2.0f + pos.y : pos.y - 2.0f > targetY) {
+				if (m_isPlayLayer)
+					PLAY_LAYER->destroyPlayer(this);
+				else
+					m_tookDamage = true;
+				return;
+			}
+			m_canJump = false;
+			m_onGround = false;
+			return;
+		}
+		airborne = true;
+	}
+
+	if (snap && (switched || obj->getDamaging())) {
+		if (m_isPlayLayer)
+			PLAY_LAYER->destroyPlayer(this);
+		else
+			m_tookDamage = true;
+		return;
+	}
+	if (m_wasOnSlope && targetY == unk_0x3dc)
+		return;
+	if (!snap)
+		return;
+
+	unk_0x304 = obj;
+	unk_0x300 = obj;
+	unk_0x3e1 = floorTop;
+	unk_0x3dc = targetY;
+	unk_0x308 = slopeHalfHeight - playerRect.size.height * 0.5f;
+	unk_0x30c = obj->getM_ID();
+	unk_0x310 = dir;
+	float oldRotation = unk_0x3d4;
+	unk_0x3d4 = CC_DEGREES_TO_RADIANS(CC_RADIANS_TO_DEGREES(angle) * (dir ? flipMod() : -flipMod()));
+	setPosition(ccp(getPosition().x, targetY));
+	m_onSlope = true;
+	if (!m_wasOnSlope)
+		unk_0x2e4 = m_clkTimer;
+
+	if (!keepAir) {
+		if (!airborne) {
+			hitGround(false);
+			updateCollide(true, obj->getM_ID());
+		} else {
+			m_yVelocity = m_gravityFlipped ? MAX(0.0, m_yVelocity) : MIN(0.0, m_yVelocity);
+			m_canJump = false;
+			m_onGround = false;
+			updateCollide(false, obj->getM_ID());
+		}
+	}
+	if (pushDown && (m_gravityFlipped ? 2.0 > m_yVelocity : m_yVelocity > -2.0))
+		m_yVelocity = flipMod() * -2.0f;
+	if (pushUp && (m_gravityFlipped ? m_yVelocity > -2.0 : 2.0 > m_yVelocity))
+		m_yVelocity = flipMod() * 2.0f;
+
+	unk_0x3d8 = slopeVel;
+	m_slopeYVel = MIN(0.8f / angle, 1.1f) * (slopeVel * 1.4f);
+	if (dir)
+		m_slopeYVel = -m_slopeYVel;
+	m_slopeYVel = flipMod() * m_slopeYVel;
+	if (isFlying() || m_rollMode)
+		m_slopeYVel *= 0.75f;
+
+	if (!m_rollMode) {
+		updateSlopeRotation(dt);
+		return;
+	}
+	if (unk_0x3d4 != oldRotation) {
+		float mod = ((float)(1.0 / cos(unk_0x3d4)) - 1.0f) * 0.7f;
+		stopRotation(true);
+		runBallRotation(mod + 1.0f);
+	}
+}
+
+// @0x1f88d0
+void PlayerObject::postCollision()
+{
+	if (m_onSlope != m_wasOnSlope && !m_onSlope) {
+		bool boost = (0.0f > m_slopeYVel && m_yVelocity > m_slopeYVel && unk_0x3e1)
+			|| (m_slopeYVel > 0.0f && m_slopeYVel > m_yVelocity && !unk_0x3e1);
+		if ((!m_isJumping || isFlying() || m_rollMode) && boost) {
+			float yVel = getModifiedSlopeYVel();
+			if (isBoostValid(yVel))
+				boostPlayer(yVel);
+		} else if ((m_gravityFlipped ? m_slopeYVel > 0.0f : 0.0f > m_slopeYVel)
+			&& !m_isJumping && !m_upKeyDown && !m_upKeyPressed && m_gravityFlipped == unk_0x3e1) {
+			m_onGround = false;
+			m_yVelocity = flipMod() * -unk_0x3d8;
+			m_canJump = false;
+			runRotateAction(false);
+		}
+		unk_0x3d8 = 0.0f;
+		m_slopeYVel = 0.0f;
+		unk_0x3d4 = 0.0f;
+		unk_0x304 = nullptr;
+	}
+
+	if (unk_0x3e4 != 0.0f && unk_0x3e8 != 0.0f) {
+		CCRect rect = getObjectRect();
+		float diff = fabsf(unk_0x3e4 - unk_0x3e8);
+		float y = getPosition().y;
+		if (diff != 0.0f) {
+			bool skip;
+			if (!m_gravityFlipped)
+				skip = y > unk_0x3e4 && m_lastPosition.y > unk_0x3e4;
+			else
+				skip = unk_0x3e8 > y && unk_0x3e8 > m_lastPosition.y;
+			if (!skip && rect.size.height * 0.8f > diff) {
+				setPosition(m_lastPosition);
+				if (m_isPlayLayer)
+					PLAY_LAYER->destroyPlayer(this);
+				else
+					m_tookDamage = true;
+			}
+		}
+	}
+
+	if (unk_0x2ec->count() && unk_0x2f0->count()) {
+		CCArray* keys = unk_0x2ec->allKeys();
+		for (unsigned int i = 0; i < keys->count(); i++) {
+			if (unk_0x2f0->objectForKey(static_cast<CCInteger*>(keys->objectAtIndex(i))->getValue())) {
+				setPosition(m_lastPosition);
+				if (m_isPlayLayer)
+					PLAY_LAYER->destroyPlayer(this);
+				else
+					m_tookDamage = true;
+				return;
+			}
+		}
+	}
 }

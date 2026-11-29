@@ -41,6 +41,11 @@ public:
 	static bool doesFileExist(std::string path);
 	static void downloadAndSavePromoImage(std::string fileName, std::string gameName);
 	static cocos2d::CCSprite* spriteFromSavedFile(std::string fileName);
+	static void gameDidSave();
+	static void toggleFullScreen();
+	static bool isLowMemoryDevice();
+	static void downloadAndSaveFile(std::string url, std::string fileName);
+	static std::string pathForFile(std::string fileName);
 };
 
 #endif /* defined(__GeometryDash__PlatformToolbox__) */

@@ -24,6 +24,7 @@ public:
     static const char* fbURLForArtist(int artist);
     static int getAudioBPM(int audio);
     static float offsetBPMForTrack(int audio);
+    static float timeForXPos(float xPos, cocos2d::CCArray* speedObjects, int startSpeed);
 };
 
 #endif

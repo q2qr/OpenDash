@@ -1,17 +1,17 @@
-#ifndef __CC_TABLE_VIEW_CELL_H__
-#define __CC_TABLE_VIEW_CELL_H__
+#ifndef __TABLE_VIEW_CELL_H__
+#define __TABLE_VIEW_CELL_H__
 
 #include "cocos2d.h"
 #include "CCIndexPath.h"
 #include <string>
 
-class CCTableView;
+class TableView;
 
-// RobTop's global CCTableViewCell (not cocos2d::extension::CCTableViewCell)
-class CCTableViewCell : public cocos2d::CCLayer {
+// RobTop's global TableViewCell (not cocos2d::extension::CCTableViewCell)
+class TableViewCell : public cocos2d::CCLayer {
 public:
-	CCTableViewCell(const char* identifier, float width, float height);
-	virtual ~CCTableViewCell();
+	TableViewCell(const char* identifier, float width, float height);
+	virtual ~TableViewCell();
 
 	void deleteButtonSelector(cocos2d::CCObject* sender);
 	bool isDeleteButtonShow();
@@ -20,7 +20,7 @@ public:
 	void updateVisibility();
 
 	cocos2d::CCMenu* m_deleteMenu; // 0x10c
-	CCTableView* m_tableView; // 0x110
+	TableView* m_tableView; // 0x110
 	CCIndexPath m_indexPath; // 0x114
 
 	CC_SYNTHESIZE(bool, m_editable, Editable); // 0x134
@@ -35,4 +35,4 @@ public:
 	cocos2d::CCLayer* m_mainLayer; // 0x14c
 };
 
-#endif /* __CC_TABLE_VIEW_CELL_H__ */
+#endif /* __TABLE_VIEW_CELL_H__ */

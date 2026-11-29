@@ -4,6 +4,8 @@
 #include "cocos2d.h"
 #include "cocos-ext.h"
 
+class CCMenuItemToggler;
+
 class GameToolbox: public cocos2d::CCLayer {
 public:
     
@@ -17,6 +19,10 @@ public:
     static void postClipVisit();
     static void openRateURL(std::string a, std::string b);
     static std::string getResponse(cocos2d::extension::CCHttpResponse* response);
+    static void openAppPage();
+    static CCMenuItemToggler* createToggleButton(std::string text, cocos2d::SEL_MenuHandler selector, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint position, cocos2d::CCNode* target, cocos2d::CCNode* labelParent, float checkScale, float maxLabelScale, float maxLabelWidth, cocos2d::CCPoint labelOffset);
+    static CCMenuItemToggler* createToggleButton(std::string text, cocos2d::SEL_MenuHandler selector, bool toggled, cocos2d::CCMenu* menu, cocos2d::CCPoint position, cocos2d::CCNode* target, cocos2d::CCNode* labelParent);
+    static cocos2d::CCPoint getRelativeOffset(cocos2d::CCSprite* sprite, cocos2d::CCPoint offset);
 };
 
 // Global helpers @0x177b10-0x177be0. TODO: their original source file is unknown (they sit between

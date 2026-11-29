@@ -8,7 +8,7 @@
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
-LevelCell::LevelCell(const char* identifier, float width, float height) : CCTableViewCell(identifier, width, height)
+LevelCell::LevelCell(const char* identifier, float width, float height) : TableViewCell(identifier, width, height)
 {
 	init();
 }
@@ -105,7 +105,7 @@ void LevelCell::loadCustomLevelCell()
 		btnTexture = "GJ_button_01.png";
 		btnText = "View";
 	}
-	else if (m_level->getGameVersion() > 10)
+	else if (m_level->getGameVersion() > 11)
 	{
 		btnTexture = "GJ_button_04.png";
 		btnText = "NA";
@@ -195,6 +195,14 @@ void LevelCell::loadCustomLevelCell()
 		percentLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 		percentLabel->setPosition(ccp(nameLabel->getPosition().x + nameLabel->getContentSize().width * nameLabel->getScale() + 10.0f, nameLabel->getPosition().y - 1.0f));
 	}
+
+	if (m_level->getOriginalLevel() != 0)
+	{
+		CCSprite* collabIcon = CCSprite::createWithSpriteFrameName("collaborationIcon_001.png");
+		collabIcon->setAnchorPoint(ccp(0.0f, 0.5f));
+		m_mainLayer->addChild(collabIcon);
+		collabIcon->setPosition(ccp(authorLabel->getPosition().x + authorLabel->getContentSize().width * authorLabel->getScale() + 6.0f, authorLabel->getPosition().y - 1.0f));
+	}
 }
 
 void LevelCell::loadLocalLevelCell()
@@ -258,7 +266,7 @@ void LevelCell::loadLocalLevelCell()
 
 void LevelCell::onClick(CCObject* sender)
 {
-	if (m_level->getGameVersion() > 10)
+	if (m_level->getGameVersion() > 11)
 	{
 		FLAlertLayer::create(nullptr, "Unavailable", "Please update your application to download this level.", "Close", nullptr)->show();
 		return;

@@ -94,10 +94,10 @@ index b3dfd70..954b3c4 100644
          std::string key = std::string(pszFilePath);
          struct soundData *sound;
 diff --git a/CocosDenshion/include/SimpleAudioEngine.h b/CocosDenshion/include/SimpleAudioEngine.h
-index e16cbbb..bd0a033 100644
+index e16cbbb..16168ce 100644
 --- a/CocosDenshion/include/SimpleAudioEngine.h
 +++ b/CocosDenshion/include/SimpleAudioEngine.h
-@@ -140,6 +140,12 @@ public:
+@@ -140,6 +140,18 @@ public:
      @js rewindMusic
      */
      void rewindBackgroundMusic();
@@ -107,10 +107,16 @@ index e16cbbb..bd0a033 100644
 +    (Android forwards it to Cocos2dxMusic.setBackgroundMusicTime, which seeks to time * 1000 ms and starts playback)
 +    */
 +    void setBackgroundMusicTime(float time);
++
++    /**
++    @brief RobTop 1.8 (@0x3a6c00): current background music time (Android: getBackgroundMusicTimeJNI,
++    a static Java float getBackgroundMusicTime())
++    */
++    float getBackgroundMusicTime();
      /**
       *  @js willPlayMusic
       */
-@@ -183,10 +189,10 @@ public:
+@@ -183,10 +195,10 @@ public:
      @param pszFilePath The path of the effect file,or the FileName of T_SoundResInfo
      @bLoop Whether to loop the effect playing, default value is false
      */
@@ -271,10 +277,21 @@ index e0b8a9a..de08ba2 100644
      unsigned int sound;
      sharedAudioController()->PlaySoundEffect(pszFilePath, bLoop, sound);
 diff --git a/cocos2dx/Android.mk b/cocos2dx/Android.mk
-index 76da77b..9fb976f 100644
+index 76da77b..cfef825 100644
 --- a/cocos2dx/Android.mk
 +++ b/cocos2dx/Android.mk
-@@ -141,6 +141,8 @@ tilemap_parallax_nodes/CCTileMapAtlas.cpp \
+@@ -58,6 +58,10 @@ kazmath/src/GL/mat4stack.c \
+ kazmath/src/GL/matrix.c \
+ keypad_dispatcher/CCKeypadDelegate.cpp \
+ keypad_dispatcher/CCKeypadDispatcher.cpp \
++keyboard_dispatcher/CCKeyboardDelegate.cpp \
++keyboard_dispatcher/CCKeyboardDispatcher.cpp \
++mouse_dispatcher/CCMouseDelegate.cpp \
++mouse_dispatcher/CCMouseDispatcher.cpp \
+ label_nodes/CCLabelAtlas.cpp \
+ label_nodes/CCLabelBMFont.cpp \
+ label_nodes/CCLabelTTF.cpp \
+@@ -141,6 +145,8 @@ tilemap_parallax_nodes/CCTileMapAtlas.cpp \
  touch_dispatcher/CCTouchDispatcher.cpp \
  touch_dispatcher/CCTouchHandler.cpp \
  touch_dispatcher/CCTouch.cpp \
@@ -284,34 +301,64 @@ index 76da77b..9fb976f 100644
  robtop/xml/DS_Dictionary.cpp
  
 diff --git a/cocos2dx/CCDirector.cpp b/cocos2dx/CCDirector.cpp
-index b02e274..489411a 100644
+index b02e274..ba283fd 100644
 --- a/cocos2dx/CCDirector.cpp
 +++ b/cocos2dx/CCDirector.cpp
-@@ -143,6 +143,11 @@ bool CCDirector::init(void)
-     m_pobOpenGLView = NULL;
+@@ -52,6 +52,8 @@ THE SOFTWARE.
+ #include "actions/CCActionManager.h"
+ #include "CCConfiguration.h"
+ #include "keypad_dispatcher/CCKeypadDispatcher.h"
++#include "keyboard_dispatcher/CCKeyboardDispatcher.h"
++#include "mouse_dispatcher/CCMouseDispatcher.h"
+ #include "CCAccelerometer.h"
+ #include "sprite_nodes/CCAnimationCache.h"
+ #include "touch_dispatcher/CCTouch.h"
+@@ -144,6 +146,10 @@ bool CCDirector::init(void)
  
      m_fContentScaleFactor = 1.0f;
-+    m_fImageScaleFactor = 1.0f;
-+
+ 
 +    // the 1.71 binary never initializes the scene delegate (it relies on zeroed memory);
 +    // cleared here so willSwitchToScene can't read garbage before LoadingLayer sets it
 +    m_pSceneDelegate = NULL;
- 
++
      // scheduler
      m_pScheduler = new CCScheduler();
-@@ -456,10 +461,7 @@ void CCDirector::setProjection(ccDirectorProjection kProjection)
+     // action manager
+@@ -156,6 +162,10 @@ bool CCDirector::init(void)
+     // KeypadDispatcher
+     m_pKeypadDispatcher = new CCKeypadDispatcher();
+ 
++    // RobTop 1.8
++    m_pKeyboardDispatcher = new CCKeyboardDispatcher();
++    m_pMouseDispatcher = new CCMouseDispatcher();
++
+     // Accelerometer
+     m_pAccelerometer = new CCAccelerometer();
+ 
+@@ -180,6 +190,8 @@ CCDirector::~CCDirector(void)
+     CC_SAFE_RELEASE(m_pActionManager);
+     CC_SAFE_RELEASE(m_pTouchDispatcher);
+     CC_SAFE_RELEASE(m_pKeypadDispatcher);
++    CC_SAFE_RELEASE(m_pKeyboardDispatcher);
++    CC_SAFE_RELEASE(m_pMouseDispatcher);
+     CC_SAFE_DELETE(m_pAccelerometer);
+ 
+     // pop the autorelease pool
+@@ -455,12 +467,7 @@ void CCDirector::setProjection(ccDirectorProjection kProjection)
+ 
  void CCDirector::purgeCachedData(void)
  {
-     CCLabelBMFont::purgeCachedData();
+-    CCLabelBMFont::purgeCachedData();
 -    if (s_SharedDirector->getOpenGLView())
 -    {
 -        CCTextureCache::sharedTextureCache()->removeUnusedTextures();
 -    }
-+    // RobTop removed the removeUnusedTextures() call here (1.71 @0x296f10)
-     CCFileUtils::sharedFileUtils()->purgeCachedEntries();
+-    CCFileUtils::sharedFileUtils()->purgeCachedEntries();
++    // RobTop 1.8: empty (1.71 purged the CCLabelBMFont cache and the CCFileUtils cache here)
  }
  
-@@ -616,6 +618,20 @@ void CCDirector::replaceScene(CCScene *pScene)
+ float CCDirector::getZEye(void)
+@@ -616,6 +623,20 @@ void CCDirector::replaceScene(CCScene *pScene)
      m_pobScenesStack->replaceObjectAtIndex(index - 1, pScene);
  
      m_pNextScene = pScene;
@@ -332,29 +379,178 @@ index b02e274..489411a 100644
  }
  
  void CCDirector::pushScene(CCScene *pScene)
-@@ -990,6 +1006,16 @@ void CCDirector::setContentScaleFactor(float scaleFactor)
-     }
+@@ -873,95 +894,52 @@ void CCDirector::getFPSImageData(unsigned char** datapointer, unsigned int* leng
+ 
+ void CCDirector::createStatsLabel()
+ {
+-    CCTexture2D *texture = NULL;
+-    CCTextureCache *textureCache = CCTextureCache::sharedTextureCache();
+-
+-    if( m_pFPSLabel && m_pSPFLabel )
+-    {
+-        CC_SAFE_RELEASE_NULL(m_pFPSLabel);
+-        CC_SAFE_RELEASE_NULL(m_pSPFLabel);
+-        CC_SAFE_RELEASE_NULL(m_pDrawsLabel);
+-        textureCache->removeTextureForKey("cc_fps_images");
+-        CCFileUtils::sharedFileUtils()->purgeCachedEntries();
+-    }
+-
+-    CCTexture2DPixelFormat currentFormat = CCTexture2D::defaultAlphaPixelFormat();
+-    CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA4444);
+-    unsigned char *data = NULL;
+-    unsigned int data_len = 0;
+-    getFPSImageData(&data, &data_len);
+-
+-    CCImage* image = new CCImage();
+-    bool isOK = image->initWithImageData(data, data_len);
+-    if (!isOK) {
+-        CCLOGERROR("%s", "Fails: init fps_images");
+-        return;
+-    }
+-
+-    texture = textureCache->addUIImage(image, "cc_fps_images");
+-    CC_SAFE_RELEASE(image);
+-
+-    /*
+-     We want to use an image which is stored in the file named ccFPSImage.c 
+-     for any design resolutions and all resource resolutions. 
+-     
+-     To achieve this,
+-     
+-     Firstly, we need to ignore 'contentScaleFactor' in 'CCAtlasNode' and 'CCLabelAtlas'.
+-     So I added a new method called 'setIgnoreContentScaleFactor' for 'CCAtlasNode',
+-     this is not exposed to game developers, it's only used for displaying FPS now.
+-     
+-     Secondly, the size of this image is 480*320, to display the FPS label with correct size, 
+-     a factor of design resolution ratio of 480x320 is also needed.
+-     */
+-    float factor = CCEGLView::sharedOpenGLView()->getDesignResolutionSize().height / 320.0f;
+-
+-    m_pFPSLabel = new CCLabelAtlas();
+-    m_pFPSLabel->setIgnoreContentScaleFactor(true);
+-    m_pFPSLabel->initWithString("00.0", texture, 12, 32 , '.');
+-    m_pFPSLabel->setScale(factor);
+-
+-    m_pSPFLabel = new CCLabelAtlas();
+-    m_pSPFLabel->setIgnoreContentScaleFactor(true);
+-    m_pSPFLabel->initWithString("0.000", texture, 12, 32, '.');
+-    m_pSPFLabel->setScale(factor);
+-
+-    m_pDrawsLabel = new CCLabelAtlas();
+-    m_pDrawsLabel->setIgnoreContentScaleFactor(true);
+-    m_pDrawsLabel->initWithString("000", texture, 12, 32, '.');
+-    m_pDrawsLabel->setScale(factor);
+-
+-    CCTexture2D::setDefaultAlphaPixelFormat(currentFormat);
+-
+-    m_pDrawsLabel->setPosition(ccpAdd(ccp(0, 34*factor), CC_DIRECTOR_STATS_POSITION));
+-    m_pSPFLabel->setPosition(ccpAdd(ccp(0, 17*factor), CC_DIRECTOR_STATS_POSITION));
+-    m_pFPSLabel->setPosition(CC_DIRECTOR_STATS_POSITION);
++    // RobTop 1.8: empty (the stats labels are no longer created)
  }
  
-+void CCDirector::setImageScaleFactor(float scaleFactor)
-+{
-+    m_fImageScaleFactor = scaleFactor;
-+}
-+
-+float CCDirector::getImageScaleFactor(void)
-+{
-+    return m_fImageScaleFactor;
-+}
-+
- float CCDirector::getScreenScaleFactor()
+ // not 100% accurate, but this is functionally accurate
+-void CCDirector::setupScreenScale(CCSize contentSize)
++void CCDirector::setupScreenScale(CCSize contentSize, bool skipContentScale)
  {
- 	return m_fScreenScaleFactor;
+ 	CCEGLView* pEGLView = CCEGLView::sharedOpenGLView();
+ 	CCSize screenSize = pEGLView->getFrameSize();
+ 
+-	ResolutionPolicy policy;
++	ResolutionPolicy policy = (screenSize.height / contentSize.height > screenSize.width / contentSize.width)
++		? kResolutionFixedWidth : kResolutionFixedHeight;
+ 
+-	// found the bug lol
+-	// - zyann
+-	if ((contentSize.width / screenSize.width) <= (contentSize.height / screenSize.height)) {
+-		if (screenSize.height >= contentSize.height * 1.5f)
+-			setContentScaleFactor(2);
+-		
+-		policy = kResolutionFixedHeight;
++	if (!skipContentScale) {
++		if (policy == kResolutionFixedHeight) {
++			if (screenSize.height >= contentSize.height * 1.5f)
++				setContentScaleFactor(2);
++		}
++		else {
++			if (screenSize.width >= contentSize.width * 1.5f)
++				setContentScaleFactor(2);
++		}
+ 	}
+-	else {
+-		if (screenSize.width >= contentSize.width * 1.5f)
+-			setContentScaleFactor(2);
+ 
+-		policy = kResolutionFixedWidth;
+-	}
++	CCEGLView::sharedOpenGLView()->setDesignResolutionSize(contentSize.width, contentSize.height, policy);
++
++	CCSize winSize = sharedDirector()->getWinSize();
++	auto scaledWidth = winSize.width / contentSize.width;
++	auto scaledHeight = winSize.height / contentSize.height;
++	m_fScreenBottom = 0;
++	m_fScreenTop = winSize.height;
++	m_fScreenLeft = 0;
++	m_fScreenRight = winSize.width;
++	m_fScreenScaleFactorW = scaledWidth;
++	m_fScreenScaleFactorH = scaledHeight;
++	m_fScreenScaleFactor = MIN(scaledWidth, scaledHeight);
++	m_fScreenScaleFactorMax = MAX(scaledWidth, scaledHeight);
++}
+ 
+-	pEGLView->setDesignResolutionSize(contentSize.width, contentSize.height, policy);
++void CCDirector::updateScreenScale(CCSize contentSize, CCSize frameSize)
++{
++	CCEGLView::sharedOpenGLView()->setFrameSize(frameSize.width, frameSize.height);
++
++	ResolutionPolicy policy = (frameSize.height / contentSize.height > frameSize.width / contentSize.width)
++		? kResolutionFixedWidth : kResolutionFixedHeight;
++
++	CCEGLView::sharedOpenGLView()->setDesignResolutionSize(contentSize.width, contentSize.height, policy);
+ 
+ 	CCSize winSize = sharedDirector()->getWinSize();
+ 	auto scaledWidth = winSize.width / contentSize.width;
+@@ -1110,6 +1088,30 @@ CCKeypadDispatcher* CCDirector::getKeypadDispatcher()
+     return m_pKeypadDispatcher;
+ }
+ 
++void CCDirector::setKeyboardDispatcher(CCKeyboardDispatcher* pKeyboardDispatcher)
++{
++    CC_SAFE_RETAIN(pKeyboardDispatcher);
++    CC_SAFE_RELEASE(m_pKeyboardDispatcher);
++    m_pKeyboardDispatcher = pKeyboardDispatcher;
++}
++
++CCKeyboardDispatcher* CCDirector::getKeyboardDispatcher()
++{
++    return m_pKeyboardDispatcher;
++}
++
++void CCDirector::setMouseDispatcher(CCMouseDispatcher* pMouseDispatcher)
++{
++    CC_SAFE_RETAIN(pMouseDispatcher);
++    CC_SAFE_RELEASE(m_pMouseDispatcher);
++    m_pMouseDispatcher = pMouseDispatcher;
++}
++
++CCMouseDispatcher* CCDirector::getMouseDispatcher()
++{
++    return m_pMouseDispatcher;
++}
++
+ void CCDirector::setAccelerometer(CCAccelerometer* pAccelerometer)
+ {
+     if (m_pAccelerometer != pAccelerometer)
 diff --git a/cocos2dx/CCDirector.h b/cocos2dx/CCDirector.h
-index 61ca690..04a1097 100644
+index 61ca690..bd48366 100644
 --- a/cocos2dx/CCDirector.h
 +++ b/cocos2dx/CCDirector.h
-@@ -74,6 +74,13 @@ class CCTouchDispatcher;
+@@ -72,8 +72,17 @@ class CCScheduler;
+ class CCActionManager;
+ class CCTouchDispatcher;
  class CCKeypadDispatcher;
++class CCKeyboardDispatcher;
++class CCMouseDispatcher;
  class CCAccelerometer;
  
 +/** RobTop: notified by the director right before it switches to a new scene. */
@@ -367,7 +563,7 @@ index 61ca690..04a1097 100644
  /**
  @brief Class that creates and handle the main Window and manages how
  and when to execute the Scenes.
-@@ -260,6 +267,9 @@ public:
+@@ -260,6 +269,9 @@ public:
       */
      void replaceScene(CCScene *pScene);
  
@@ -377,18 +573,39 @@ index 61ca690..04a1097 100644
      /** Ends the execution, releases the running scene.
       It doesn't remove the OpenGL view from its parent. You have to do it manually.
       */
-@@ -325,6 +335,10 @@ public:
+@@ -316,7 +328,10 @@ public:
+     void setDepthTest(bool bOn);
+ 
+     virtual void mainLoop(void) = 0;
+-	void setupScreenScale(CCSize contentSize);
++	// RobTop 1.8: skipContentScale = don't switch to content scale 2 on big screens
++	void setupScreenScale(CCSize contentSize, bool skipContentScale);
++	// RobTop 1.8: sets the frame size, then redoes the design resolution and screen scale
++	void updateScreenScale(CCSize contentSize, CCSize frameSize);
+ 
+     /** The size in pixels of the surface. It could be different than the screen size.
+     High-res devices might have a higher surface size than the screen size.
+@@ -325,7 +340,7 @@ public:
      */
      void setContentScaleFactor(float scaleFactor);
      float getContentScaleFactor(void);
+-    
 +
-+    /* RobTop */
-+    void setImageScaleFactor(float scaleFactor);
-+    float getImageScaleFactor(void);
-     
  	/* screen scaling */
  	float getScreenScaleFactor();
-@@ -375,6 +389,10 @@ public:
+ 	float getScreenScaleFactorMax();
+@@ -366,6 +381,10 @@ public:
+      */
+     CC_PROPERTY(CCKeypadDispatcher*, m_pKeypadDispatcher, KeypadDispatcher);
+ 
++    /* RobTop 1.8 */
++    CC_PROPERTY(CCKeyboardDispatcher*, m_pKeyboardDispatcher, KeyboardDispatcher);
++    CC_PROPERTY(CCMouseDispatcher*, m_pMouseDispatcher, MouseDispatcher);
++
+     /** CCAccelerometer associated with this director
+      @since v2.0
+      @js NA
+@@ -375,6 +394,10 @@ public:
  
      /* delta time since last tick to main loop */
  	CC_PROPERTY_READONLY(float, m_fDeltaTime, DeltaTime);
@@ -399,17 +616,7 @@ index 61ca690..04a1097 100644
  	
  public:
      /** returns a shared instance of the director 
-@@ -451,6 +469,9 @@ protected:
-     /* content scale factor */
-     float    m_fContentScaleFactor;
- 
-+    /* RobTop: image scale factor */
-+    float    m_fImageScaleFactor;
-+
-     /* store the fps string */
-     char *m_pszFPS;
- 
-@@ -459,6 +480,9 @@ protected:
+@@ -459,6 +482,9 @@ protected:
  
      /* Projection protocol delegate */
      CCDirectorDelegate *m_pProjectionDelegate;
@@ -420,7 +627,7 @@ index 61ca690..04a1097 100644
      // CCEGLViewProtocol will recreate stats labels to fit visible rect
      friend class CCEGLViewProtocol;
 diff --git a/cocos2dx/actions/CCAction.cpp b/cocos2dx/actions/CCAction.cpp
-index a0e5f7b..671dd3e 100644
+index a0e5f7b..5208858 100644
 --- a/cocos2dx/actions/CCAction.cpp
 +++ b/cocos2dx/actions/CCAction.cpp
 @@ -27,6 +27,7 @@ THE SOFTWARE.
@@ -431,52 +638,6 @@ index a0e5f7b..671dd3e 100644
  #include "support/CCPointExtension.h"
  #include "CCDirector.h"
  #include "cocoa/CCZone.h"
-@@ -239,6 +240,7 @@ bool CCFollow::initWithTarget(CCNode *pFollowedNode, const CCRect& rect/* = CCRe
-     }
-     
-     m_bBoundaryFullyCovered = false;
-+    m_bLockedMode = false;
- 
-     CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-     m_obFullScreenSize = CCPointMake(winSize.width, winSize.height);
-@@ -308,6 +310,14 @@ void CCFollow::step(float dt)
-         m_pTarget->setPosition(ccp(clampf(tempPos.x, m_fLeftBoundary, m_fRightBoundary), 
-                                    clampf(tempPos.y, m_fBottomBoundary, m_fTopBoundary)));
-     }
-+    else if (m_bLockedMode)
-+    {
-+        // RobTop: locked mode mirrors the followed node (both are treated as sprites for the flip)
-+        m_pTarget->setPosition(m_pobFollowedNode->getPosition());
-+        m_pTarget->setRotation(m_pobFollowedNode->getRotation());
-+        ((CCSprite*)m_pTarget)->setFlipX(((CCSprite*)m_pobFollowedNode)->isFlipX());
-+        ((CCSprite*)m_pTarget)->setFlipY(((CCSprite*)m_pobFollowedNode)->isFlipY());
-+    }
-     else
-     {
-         m_pTarget->setPosition(ccpSub(m_obHalfScreenSize, m_pobFollowedNode->getPosition()));
-diff --git a/cocos2dx/actions/CCAction.h b/cocos2dx/actions/CCAction.h
-index 08a25a2..9cd734e 100644
---- a/cocos2dx/actions/CCAction.h
-+++ b/cocos2dx/actions/CCAction.h
-@@ -239,6 +239,7 @@ public:
-         , m_fRightBoundary(0.0)
-         , m_fTopBoundary(0.0)
-         , m_fBottomBoundary(0.0)
-+        , m_bLockedMode(false)
-     {}
-     /**
-      *  @js NA
-@@ -285,6 +286,10 @@ protected:
-     float m_fRightBoundary;
-     float m_fTopBoundary;
-     float m_fBottomBoundary;
-+
-+    // RobTop: when set (and no boundary), the target copies the followed node's
-+    // position, rotation and flipX/flipY instead of centering on it
-+    CC_SYNTHESIZE(bool, m_bLockedMode, LockedMode);
- };
- 
- // end of actions group
 diff --git a/cocos2dx/actions/CCActionTween.cpp b/cocos2dx/actions/CCActionTween.cpp
 index 0608e79..7b761a5 100644
 --- a/cocos2dx/actions/CCActionTween.cpp
@@ -512,6 +673,29 @@ index 2a2c723..66a8ed7 100644
  }
  
  // CCNodeRGBA
+diff --git a/cocos2dx/base_nodes/CCNode.h b/cocos2dx/base_nodes/CCNode.h
+index d729ffb..f821305 100644
+--- a/cocos2dx/base_nodes/CCNode.h
++++ b/cocos2dx/base_nodes/CCNode.h
+@@ -663,6 +663,8 @@ public:
+      * @js removeFromParent
+      */
+     virtual void removeFromParentAndCleanup(bool cleanup);
++	// @note RobTop addition (virtual since 1.8: vtable slot right after removeFromParentAndCleanup)
++	virtual void removeMeAndCleanup();
+     /** 
+      * Removes a child from the container with a cleanup
+      *
+@@ -1385,9 +1387,6 @@ public:
+ 	// @note RobTop addition
+ 	virtual void updateTweenAction(float, char const*);
+ 
+-	// @note RobTop addition
+-	void removeMeAndCleanup();
+-
+ private:
+     /// lazy allocs
+     void childrenAlloc(void);
 diff --git a/cocos2dx/cocoa/CCDictionary.cpp b/cocos2dx/cocoa/CCDictionary.cpp
 index b7f15d3..ff8dc17 100644
 --- a/cocos2dx/cocoa/CCDictionary.cpp
@@ -683,10 +867,23 @@ index cb667d3..725c866 100644
  /** draws a quad bezier path
   @warning This function could be pretty slow. Use it only for debugging purposes.
 diff --git a/cocos2dx/include/cocos2d.h b/cocos2dx/include/cocos2d.h
-index 6842777..7be8785 100644
+index 6842777..83851ab 100644
 --- a/cocos2dx/include/cocos2d.h
 +++ b/cocos2dx/include/cocos2d.h
-@@ -302,6 +302,8 @@ THE SOFTWARE.
+@@ -95,6 +95,12 @@ THE SOFTWARE.
+ #include "keypad_dispatcher/CCKeypadDelegate.h"
+ #include "keypad_dispatcher/CCKeypadDispatcher.h"
+ 
++// keyboard_dispatcher / mouse_dispatcher (RobTop 1.8)
++#include "keyboard_dispatcher/CCKeyboardDelegate.h"
++#include "keyboard_dispatcher/CCKeyboardDispatcher.h"
++#include "mouse_dispatcher/CCMouseDelegate.h"
++#include "mouse_dispatcher/CCMouseDispatcher.h"
++
+ // label_nodes
+ #include "label_nodes/CCLabelAtlas.h"
+ #include "label_nodes/CCLabelTTF.h"
+@@ -302,6 +308,8 @@ THE SOFTWARE.
  
  // DS_Dictionary
  #include "../robtop/xml/DS_Dictionary.h"
@@ -695,6 +892,323 @@ index 6842777..7be8785 100644
  
  NS_CC_BEGIN
  
+diff --git a/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.cpp b/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.cpp
+new file mode 100644
+index 0000000..88ee5de
+--- /dev/null
++++ b/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.cpp
+@@ -0,0 +1,57 @@
++#include "CCKeyboardDelegate.h"
++#include "ccMacros.h"
++
++NS_CC_BEGIN
++
++CCKeyboardDelegate* CCKeyboardHandler::getDelegate()
++{
++    return m_pDelegate;
++}
++
++CCKeyboardHandler::~CCKeyboardHandler()
++{
++    if (m_pDelegate)
++    {
++        dynamic_cast<CCObject*>(m_pDelegate)->release();
++    }
++}
++
++void CCKeyboardHandler::setDelegate(CCKeyboardDelegate *pDelegate)
++{
++    if (pDelegate)
++    {
++        dynamic_cast<CCObject*>(pDelegate)->retain();
++    }
++
++    if (m_pDelegate)
++    {
++        dynamic_cast<CCObject*>(m_pDelegate)->release();
++    }
++    m_pDelegate = pDelegate;
++}
++
++bool CCKeyboardHandler::initWithDelegate(CCKeyboardDelegate *pDelegate)
++{
++    m_pDelegate = pDelegate;
++    dynamic_cast<CCObject*>(pDelegate)->retain();
++
++    return true;
++}
++
++CCKeyboardHandler* CCKeyboardHandler::handlerWithDelegate(CCKeyboardDelegate *pDelegate)
++{
++    CCKeyboardHandler* pHandler = new CCKeyboardHandler;
++
++    if (pHandler->initWithDelegate(pDelegate))
++    {
++        pHandler->autorelease();
++    }
++    else
++    {
++        CC_SAFE_RELEASE_NULL(pHandler);
++    }
++
++    return pHandler;
++}
++
++NS_CC_END
+diff --git a/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.h b/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.h
+new file mode 100644
+index 0000000..0ae80ee
+--- /dev/null
++++ b/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.h
+@@ -0,0 +1,36 @@
++#ifndef __CCKEYBOARD_DELEGATE_H__
++#define __CCKEYBOARD_DELEGATE_H__
++
++// RobTop 1.8: keyboard input, laid out like CCKeypadDelegate.
++
++#include "cocoa/CCObject.h"
++
++NS_CC_BEGIN
++
++class CC_DLL CCKeyboardDelegate
++{
++public:
++    virtual void keyDown(int key) {}
++    virtual void keyUp(int key) {}
++};
++
++class CC_DLL CCKeyboardHandler : public CCObject
++{
++public:
++    virtual ~CCKeyboardHandler(void);
++
++    CCKeyboardDelegate* getDelegate();
++    void setDelegate(CCKeyboardDelegate *pDelegate);
++
++    virtual bool initWithDelegate(CCKeyboardDelegate *pDelegate);
++
++public:
++    static CCKeyboardHandler* handlerWithDelegate(CCKeyboardDelegate *pDelegate);
++
++protected:
++    CCKeyboardDelegate* m_pDelegate;
++};
++
++NS_CC_END
++
++#endif // __CCKEYBOARD_DELEGATE_H__
+diff --git a/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.cpp b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.cpp
+new file mode 100644
+index 0000000..1c5d9e3
+--- /dev/null
++++ b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.cpp
+@@ -0,0 +1,154 @@
++#include "CCKeyboardDispatcher.h"
++#include "support/data_support/ccCArray.h"
++
++NS_CC_BEGIN
++
++CCKeyboardDispatcher::CCKeyboardDispatcher()
++: m_bLocked(false)
++, m_bToAdd(false)
++, m_bToRemove(false)
++, m_bShiftPressed(false)
++, m_bControlPressed(false)
++, m_bAltPressed(false)
++, m_bCommandPressed(false)
++{
++    m_pDelegates = CCArray::create();
++    m_pDelegates->retain();
++
++    m_pHandlersToAdd    = ccCArrayNew(8);
++    m_pHandlersToRemove = ccCArrayNew(8);
++}
++
++CCKeyboardDispatcher::~CCKeyboardDispatcher()
++{
++    CC_SAFE_RELEASE(m_pDelegates);
++    if (m_pHandlersToAdd)
++    {
++        ccCArrayFree(m_pHandlersToAdd);
++    }
++
++    if (m_pHandlersToRemove)
++    {
++        ccCArrayFree(m_pHandlersToRemove);
++    }
++}
++
++void CCKeyboardDispatcher::removeDelegate(CCKeyboardDelegate* pDelegate)
++{
++    if (!pDelegate)
++    {
++        return;
++    }
++    if (! m_bLocked)
++    {
++        forceRemoveDelegate(pDelegate);
++    }
++    else
++    {
++        ccCArrayAppendValue(m_pHandlersToRemove, pDelegate);
++        m_bToRemove = true;
++    }
++}
++
++void CCKeyboardDispatcher::addDelegate(CCKeyboardDelegate* pDelegate)
++{
++    if (!pDelegate)
++    {
++        return;
++    }
++
++    if (! m_bLocked)
++    {
++        forceAddDelegate(pDelegate);
++    }
++    else
++    {
++        ccCArrayAppendValue(m_pHandlersToAdd, pDelegate);
++        m_bToAdd = true;
++    }
++}
++
++void CCKeyboardDispatcher::forceAddDelegate(CCKeyboardDelegate* pDelegate)
++{
++    CCKeyboardHandler* pHandler = CCKeyboardHandler::handlerWithDelegate(pDelegate);
++
++    if (pHandler)
++    {
++        m_pDelegates->addObject(pHandler);
++    }
++}
++
++void CCKeyboardDispatcher::forceRemoveDelegate(CCKeyboardDelegate* pDelegate)
++{
++    CCKeyboardHandler* pHandler = NULL;
++    CCObject* pObj = NULL;
++    CCARRAY_FOREACH(m_pDelegates, pObj)
++    {
++        pHandler = (CCKeyboardHandler*)pObj;
++        if (pHandler && pHandler->getDelegate() == pDelegate)
++        {
++            m_pDelegates->removeObject(pHandler);
++            break;
++        }
++    }
++}
++
++bool CCKeyboardDispatcher::dispatchKeyboardMSG(int key, bool down)
++{
++    CCKeyboardHandler*  pHandler = NULL;
++    CCKeyboardDelegate* pDelegate = NULL;
++
++    m_bLocked = true;
++
++    if (m_pDelegates->count() > 0)
++    {
++        // walk from the most recently added delegate and only the first one gets the key
++        bool handled = false;
++        for (unsigned int i = 0; i < m_pDelegates->count(); i++)
++        {
++            pHandler = (CCKeyboardHandler*)m_pDelegates->objectAtIndex(m_pDelegates->count() - 1 - i);
++            if (!pHandler || handled)
++                break;
++
++            pDelegate = pHandler->getDelegate();
++            if (down)
++                pDelegate->keyDown(key);
++            else
++                pDelegate->keyUp(key);
++            handled = true;
++        }
++    }
++
++    m_bLocked = false;
++    if (m_bToRemove)
++    {
++        m_bToRemove = false;
++        for (unsigned int i = 0; i < m_pHandlersToRemove->num; ++i)
++        {
++            forceRemoveDelegate((CCKeyboardDelegate*)m_pHandlersToRemove->arr[i]);
++        }
++        ccCArrayRemoveAllValues(m_pHandlersToRemove);
++    }
++
++    if (m_bToAdd)
++    {
++        m_bToAdd = false;
++        for (unsigned int i = 0; i < m_pHandlersToAdd->num; ++i)
++        {
++            forceAddDelegate((CCKeyboardDelegate*)m_pHandlersToAdd->arr[i]);
++        }
++        ccCArrayRemoveAllValues(m_pHandlersToAdd);
++    }
++
++    return true;
++}
++
++void CCKeyboardDispatcher::updateModifierKeys(bool shift, bool ctrl, bool alt, bool cmd)
++{
++    m_bShiftPressed = shift;
++    m_bControlPressed = ctrl;
++    m_bAltPressed = alt;
++    m_bCommandPressed = cmd;
++}
++
++NS_CC_END
+diff --git a/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.h b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.h
+new file mode 100644
+index 0000000..3aea5fc
+--- /dev/null
++++ b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.h
+@@ -0,0 +1,46 @@
++#ifndef __CCKEYBOARD_DISPATCHER_H__
++#define __CCKEYBOARD_DISPATCHER_H__
++
++// RobTop 1.8: keyboard input, laid out like CCKeypadDispatcher.
++
++#include "CCKeyboardDelegate.h"
++#include "cocoa/CCArray.h"
++
++NS_CC_BEGIN
++
++struct _ccCArray;
++
++class CC_DLL CCKeyboardDispatcher : public CCObject
++{
++public:
++    CCKeyboardDispatcher();
++    ~CCKeyboardDispatcher();
++
++    void addDelegate(CCKeyboardDelegate* pDelegate);
++    void removeDelegate(CCKeyboardDelegate* pDelegate);
++    void forceAddDelegate(CCKeyboardDelegate* pDelegate);
++    void forceRemoveDelegate(CCKeyboardDelegate* pDelegate);
++
++    // only the most recently added delegate gets the key
++    bool dispatchKeyboardMSG(int key, bool down);
++
++    void updateModifierKeys(bool shift, bool ctrl, bool alt, bool cmd);
++
++protected:
++    CCArray* m_pDelegates;
++    bool m_bLocked;
++    bool m_bToAdd;
++    bool m_bToRemove;
++
++    struct _ccCArray *m_pHandlersToAdd;
++    struct _ccCArray *m_pHandlersToRemove;
++
++    CC_SYNTHESIZE_READONLY(bool, m_bShiftPressed, ShiftKeyPressed);
++    CC_SYNTHESIZE_READONLY(bool, m_bControlPressed, ControlKeyPressed);
++    CC_SYNTHESIZE_READONLY(bool, m_bAltPressed, AltKeyPressed);
++    CC_SYNTHESIZE_READONLY(bool, m_bCommandPressed, CommandKeyPressed);
++};
++
++NS_CC_END
++
++#endif //__CCKEYBOARD_DISPATCHER_H__
 diff --git a/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp b/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
 index d2ccb71..4fda0d7 100644
 --- a/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
@@ -750,6 +1264,167 @@ index 9d1c789..13628a6 100644
    
    CCAssert(((CCString*)dict->objectForKey("version"))->intValue() == 1, "Unsupported version. Upgrade cocos2d version");
      
+diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
+index 660ece7..826cefd 100644
+--- a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
++++ b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
+@@ -28,6 +28,8 @@ THE SOFTWARE.
+ #include "CCLayer.h"
+ #include "touch_dispatcher/CCTouchDispatcher.h"
+ #include "keypad_dispatcher/CCKeypadDispatcher.h"
++#include "keyboard_dispatcher/CCKeyboardDispatcher.h"
++#include "mouse_dispatcher/CCMouseDispatcher.h"
+ #include "CCAccelerometer.h"
+ #include "CCDirector.h"
+ #include "support/CCPointExtension.h"
+@@ -46,6 +48,8 @@ CCLayer::CCLayer()
+ : m_bTouchEnabled(false)
+ , m_bAccelerometerEnabled(false)
+ , m_bKeypadEnabled(false)
++, m_bKeyboardEnabled(false)
++, m_bMouseEnabled(false)
+ , m_pScriptTouchHandlerEntry(NULL)
+ , m_pScriptKeypadHandlerEntry(NULL)
+ , m_pScriptAccelerateHandlerEntry(NULL)
+@@ -300,6 +304,58 @@ void CCLayer::setKeypadEnabled(bool enabled)
+     }
+ }
+ 
++bool CCLayer::isKeyboardEnabled()
++{
++    return m_bKeyboardEnabled;
++}
++
++void CCLayer::setKeyboardEnabled(bool enabled)
++{
++    if (enabled != m_bKeyboardEnabled)
++    {
++        m_bKeyboardEnabled = enabled;
++
++        if (m_bRunning)
++        {
++            CCDirector* pDirector = CCDirector::sharedDirector();
++            if (enabled)
++            {
++                pDirector->getKeyboardDispatcher()->addDelegate(this);
++            }
++            else
++            {
++                pDirector->getKeyboardDispatcher()->removeDelegate(this);
++            }
++        }
++    }
++}
++
++bool CCLayer::isMouseEnabled()
++{
++    return m_bMouseEnabled;
++}
++
++void CCLayer::setMouseEnabled(bool enabled)
++{
++    if (enabled != m_bMouseEnabled)
++    {
++        m_bMouseEnabled = enabled;
++
++        if (m_bRunning)
++        {
++            CCDirector* pDirector = CCDirector::sharedDirector();
++            if (enabled)
++            {
++                pDirector->getMouseDispatcher()->addDelegate(this);
++            }
++            else
++            {
++                pDirector->getMouseDispatcher()->removeDelegate(this);
++            }
++        }
++    }
++}
++
+ void CCLayer::registerScriptKeypadHandler(int nHandler)
+ {
+     unregisterScriptKeypadHandler();
+@@ -353,6 +409,17 @@ void CCLayer::onEnter()
+     {
+         pDirector->getKeypadDispatcher()->addDelegate(this);
+     }
++
++    // RobTop 1.8
++    if (m_bKeyboardEnabled)
++    {
++        pDirector->getKeyboardDispatcher()->addDelegate(this);
++    }
++
++    if (m_bMouseEnabled)
++    {
++        pDirector->getMouseDispatcher()->addDelegate(this);
++    }
+ }
+ 
+ void CCLayer::onExit()
+@@ -377,6 +444,17 @@ void CCLayer::onExit()
+         pDirector->getKeypadDispatcher()->removeDelegate(this);
+     }
+ 
++    // RobTop 1.8
++    if (m_bKeyboardEnabled)
++    {
++        pDirector->getKeyboardDispatcher()->removeDelegate(this);
++    }
++
++    if (m_bMouseEnabled)
++    {
++        pDirector->getMouseDispatcher()->removeDelegate(this);
++    }
++
+     CCNode::onExit();
+ }
+ 
+diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h
+index 2c98c40..89508e0 100644
+--- a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h
++++ b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h
+@@ -32,6 +32,8 @@ THE SOFTWARE.
+ #include "touch_dispatcher/CCTouchDelegateProtocol.h"
+ #include "platform/CCAccelerometerDelegate.h"
+ #include "keypad_dispatcher/CCKeypadDelegate.h"
++#include "keyboard_dispatcher/CCKeyboardDelegate.h"
++#include "mouse_dispatcher/CCMouseDelegate.h"
+ #include "cocoa/CCArray.h"
+ #ifdef EMSCRIPTEN
+ #include "base_nodes/CCGLBufferedNode.h"
+@@ -60,7 +62,7 @@ All features from CCNode are valid, plus the following new features:
+ - It can receive iPhone Touches
+ - It can receive Accelerometer input
+ */
+-class CC_DLL CCLayer : public CCNode, public CCTouchDelegate, public CCAccelerometerDelegate, public CCKeypadDelegate
++class CC_DLL CCLayer : public CCNode, public CCTouchDelegate, public CCAccelerometerDelegate, public CCKeypadDelegate, public CCKeyboardDelegate, public CCMouseDelegate
+ {
+ public:
+     /**
+@@ -158,6 +160,12 @@ public:
+     virtual bool isKeypadEnabled();
+     virtual void setKeypadEnabled(bool value);
+ 
++    /* RobTop 1.8: keyboard / mouse events, same pattern as the keypad */
++    virtual bool isKeyboardEnabled();
++    virtual void setKeyboardEnabled(bool value);
++    virtual bool isMouseEnabled();
++    virtual void setMouseEnabled(bool value);
++
+     /** Register keypad events handler */
+     void registerScriptKeypadHandler(int nHandler);
+     /** Unregister keypad events handler */
+@@ -173,6 +181,8 @@ protected:
+     bool m_bTouchEnabled;
+     bool m_bAccelerometerEnabled;
+     bool m_bKeypadEnabled;
++    bool m_bKeyboardEnabled;
++    bool m_bMouseEnabled;
+     
+ private:
+     // Script touch events handler
 diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp b/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp
 index 9d7d8cd..286456c 100644
 --- a/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp
@@ -875,6 +1550,302 @@ index 076c3cc..e86e6ac 100644
  };
  
  // end of misc_nodes group
+diff --git a/cocos2dx/mouse_dispatcher/CCMouseDelegate.cpp b/cocos2dx/mouse_dispatcher/CCMouseDelegate.cpp
+new file mode 100644
+index 0000000..f8510d0
+--- /dev/null
++++ b/cocos2dx/mouse_dispatcher/CCMouseDelegate.cpp
+@@ -0,0 +1,57 @@
++#include "CCMouseDelegate.h"
++#include "ccMacros.h"
++
++NS_CC_BEGIN
++
++CCMouseDelegate* CCMouseHandler::getDelegate()
++{
++    return m_pDelegate;
++}
++
++CCMouseHandler::~CCMouseHandler()
++{
++    if (m_pDelegate)
++    {
++        dynamic_cast<CCObject*>(m_pDelegate)->release();
++    }
++}
++
++void CCMouseHandler::setDelegate(CCMouseDelegate *pDelegate)
++{
++    if (pDelegate)
++    {
++        dynamic_cast<CCObject*>(pDelegate)->retain();
++    }
++
++    if (m_pDelegate)
++    {
++        dynamic_cast<CCObject*>(m_pDelegate)->release();
++    }
++    m_pDelegate = pDelegate;
++}
++
++bool CCMouseHandler::initWithDelegate(CCMouseDelegate *pDelegate)
++{
++    m_pDelegate = pDelegate;
++    dynamic_cast<CCObject*>(pDelegate)->retain();
++
++    return true;
++}
++
++CCMouseHandler* CCMouseHandler::handlerWithDelegate(CCMouseDelegate *pDelegate)
++{
++    CCMouseHandler* pHandler = new CCMouseHandler;
++
++    if (pHandler->initWithDelegate(pDelegate))
++    {
++        pHandler->autorelease();
++    }
++    else
++    {
++        CC_SAFE_RELEASE_NULL(pHandler);
++    }
++
++    return pHandler;
++}
++
++NS_CC_END
+diff --git a/cocos2dx/mouse_dispatcher/CCMouseDelegate.h b/cocos2dx/mouse_dispatcher/CCMouseDelegate.h
+new file mode 100644
+index 0000000..e1af8cf
+--- /dev/null
++++ b/cocos2dx/mouse_dispatcher/CCMouseDelegate.h
+@@ -0,0 +1,37 @@
++#ifndef __CCMOUSE_DELEGATE_H__
++#define __CCMOUSE_DELEGATE_H__
++
++// RobTop 1.8: mouse input, laid out like CCKeypadDelegate.
++
++#include "cocoa/CCObject.h"
++
++NS_CC_BEGIN
++
++class CC_DLL CCMouseDelegate
++{
++public:
++    virtual void rightKeyDown() {}
++    virtual void rightKeyUp() {}
++    virtual void scrollWheel(float y, float x) {}
++};
++
++class CC_DLL CCMouseHandler : public CCObject
++{
++public:
++    virtual ~CCMouseHandler(void);
++
++    CCMouseDelegate* getDelegate();
++    void setDelegate(CCMouseDelegate *pDelegate);
++
++    virtual bool initWithDelegate(CCMouseDelegate *pDelegate);
++
++public:
++    static CCMouseHandler* handlerWithDelegate(CCMouseDelegate *pDelegate);
++
++protected:
++    CCMouseDelegate* m_pDelegate;
++};
++
++NS_CC_END
++
++#endif // __CCMOUSE_DELEGATE_H__
+diff --git a/cocos2dx/mouse_dispatcher/CCMouseDispatcher.cpp b/cocos2dx/mouse_dispatcher/CCMouseDispatcher.cpp
+new file mode 100644
+index 0000000..d8d8bdd
+--- /dev/null
++++ b/cocos2dx/mouse_dispatcher/CCMouseDispatcher.cpp
+@@ -0,0 +1,139 @@
++#include "CCMouseDispatcher.h"
++#include "support/data_support/ccCArray.h"
++
++NS_CC_BEGIN
++
++CCMouseDispatcher::CCMouseDispatcher()
++: m_bLocked(false)
++, m_bToAdd(false)
++, m_bToRemove(false)
++{
++    m_pDelegates = CCArray::create();
++    m_pDelegates->retain();
++
++    m_pHandlersToAdd    = ccCArrayNew(8);
++    m_pHandlersToRemove = ccCArrayNew(8);
++}
++
++CCMouseDispatcher::~CCMouseDispatcher()
++{
++    CC_SAFE_RELEASE(m_pDelegates);
++    if (m_pHandlersToAdd)
++    {
++        ccCArrayFree(m_pHandlersToAdd);
++    }
++
++    if (m_pHandlersToRemove)
++    {
++        ccCArrayFree(m_pHandlersToRemove);
++    }
++}
++
++void CCMouseDispatcher::removeDelegate(CCMouseDelegate* pDelegate)
++{
++    if (!pDelegate)
++    {
++        return;
++    }
++    if (! m_bLocked)
++    {
++        forceRemoveDelegate(pDelegate);
++    }
++    else
++    {
++        ccCArrayAppendValue(m_pHandlersToRemove, pDelegate);
++        m_bToRemove = true;
++    }
++}
++
++void CCMouseDispatcher::addDelegate(CCMouseDelegate* pDelegate)
++{
++    if (!pDelegate)
++    {
++        return;
++    }
++
++    if (! m_bLocked)
++    {
++        forceAddDelegate(pDelegate);
++    }
++    else
++    {
++        ccCArrayAppendValue(m_pHandlersToAdd, pDelegate);
++        m_bToAdd = true;
++    }
++}
++
++void CCMouseDispatcher::forceAddDelegate(CCMouseDelegate* pDelegate)
++{
++    CCMouseHandler* pHandler = CCMouseHandler::handlerWithDelegate(pDelegate);
++
++    if (pHandler)
++    {
++        m_pDelegates->addObject(pHandler);
++    }
++}
++
++void CCMouseDispatcher::forceRemoveDelegate(CCMouseDelegate* pDelegate)
++{
++    CCMouseHandler* pHandler = NULL;
++    CCObject* pObj = NULL;
++    CCARRAY_FOREACH(m_pDelegates, pObj)
++    {
++        pHandler = (CCMouseHandler*)pObj;
++        if (pHandler && pHandler->getDelegate() == pDelegate)
++        {
++            m_pDelegates->removeObject(pHandler);
++            break;
++        }
++    }
++}
++
++bool CCMouseDispatcher::dispatchScrollMSG(float y, float x)
++{
++    CCMouseHandler*  pHandler = NULL;
++    CCMouseDelegate* pDelegate = NULL;
++
++    m_bLocked = true;
++
++    if (m_pDelegates->count() > 0)
++    {
++        // walk from the most recently added delegate and only the first one gets the scroll
++        bool handled = false;
++        for (unsigned int i = 0; i < m_pDelegates->count(); i++)
++        {
++            pHandler = (CCMouseHandler*)m_pDelegates->objectAtIndex(m_pDelegates->count() - 1 - i);
++            if (!pHandler || handled)
++                break;
++
++            pDelegate = pHandler->getDelegate();
++            pDelegate->scrollWheel(y, x);
++            handled = true;
++        }
++    }
++
++    m_bLocked = false;
++    if (m_bToRemove)
++    {
++        m_bToRemove = false;
++        for (unsigned int i = 0; i < m_pHandlersToRemove->num; ++i)
++        {
++            forceRemoveDelegate((CCMouseDelegate*)m_pHandlersToRemove->arr[i]);
++        }
++        ccCArrayRemoveAllValues(m_pHandlersToRemove);
++    }
++
++    if (m_bToAdd)
++    {
++        m_bToAdd = false;
++        for (unsigned int i = 0; i < m_pHandlersToAdd->num; ++i)
++        {
++            forceAddDelegate((CCMouseDelegate*)m_pHandlersToAdd->arr[i]);
++        }
++        ccCArrayRemoveAllValues(m_pHandlersToAdd);
++    }
++
++    return true;
++}
++
++NS_CC_END
+diff --git a/cocos2dx/mouse_dispatcher/CCMouseDispatcher.h b/cocos2dx/mouse_dispatcher/CCMouseDispatcher.h
+new file mode 100644
+index 0000000..ce8c985
+--- /dev/null
++++ b/cocos2dx/mouse_dispatcher/CCMouseDispatcher.h
+@@ -0,0 +1,39 @@
++#ifndef __CCMOUSE_DISPATCHER_H__
++#define __CCMOUSE_DISPATCHER_H__
++
++// RobTop 1.8: mouse input, laid out like CCKeypadDispatcher.
++
++#include "CCMouseDelegate.h"
++#include "cocoa/CCArray.h"
++
++NS_CC_BEGIN
++
++struct _ccCArray;
++
++class CC_DLL CCMouseDispatcher : public CCObject
++{
++public:
++    CCMouseDispatcher();
++    ~CCMouseDispatcher();
++
++    void addDelegate(CCMouseDelegate* pDelegate);
++    void removeDelegate(CCMouseDelegate* pDelegate);
++    void forceAddDelegate(CCMouseDelegate* pDelegate);
++    void forceRemoveDelegate(CCMouseDelegate* pDelegate);
++
++    // only the most recently added delegate gets the scroll
++    bool dispatchScrollMSG(float y, float x);
++
++protected:
++    CCArray* m_pDelegates;
++    bool m_bLocked;
++    bool m_bToAdd;
++    bool m_bToRemove;
++
++    struct _ccCArray *m_pHandlersToAdd;
++    struct _ccCArray *m_pHandlersToRemove;
++};
++
++NS_CC_END
++
++#endif //__CCMOUSE_DISPATCHER_H__
 diff --git a/cocos2dx/particle_nodes/CCParticleSystem.cpp b/cocos2dx/particle_nodes/CCParticleSystem.cpp
 index 52ebfc1..ba915d0 100644
 --- a/cocos2dx/particle_nodes/CCParticleSystem.cpp
@@ -936,8 +1907,22 @@ index 52ebfc1..ba915d0 100644
              particle->modeB.deltaRadius = (endRadius - startRadius) / particle->timeToLive;
          }
  
+diff --git a/cocos2dx/platform/CCApplicationProtocol.h b/cocos2dx/platform/CCApplicationProtocol.h
+index 2dcd554..1b9870e 100644
+--- a/cocos2dx/platform/CCApplicationProtocol.h
++++ b/cocos2dx/platform/CCApplicationProtocol.h
+@@ -91,6 +91,9 @@ public:
+      @brief Get target platform
+      */
+     virtual TargetPlatform getTargetPlatform() = 0;
++
++    /** RobTop 1.8: empty by default, the platform CCApplication overrides it */
++    virtual void openURL(const char* url) {}
+ };
+ 
+ // end of platform group
 diff --git a/cocos2dx/platform/CCFileUtils.cpp b/cocos2dx/platform/CCFileUtils.cpp
-index da096ef..ce507ed 100644
+index da096ef..0aae362 100644
 --- a/cocos2dx/platform/CCFileUtils.cpp
 +++ b/cocos2dx/platform/CCFileUtils.cpp
 @@ -600,21 +600,32 @@ bool CCFileUtils::shouldUseHD()
@@ -967,7 +1952,8 @@ index da096ef..ce507ed 100644
 +	return ret;
  }
  
- std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
+-std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
++std::string CCFileUtils::fullPathForFilename(const char* pszFileName, bool bSkipSuffix)
  {
  	CCAssert(pszFileName != NULL, "CCFileUtils: Invalid path");
  
@@ -979,11 +1965,50 @@ index da096ef..ce507ed 100644
  	if (isAbsolutePath(pszFileName))
  	{
  		return pszFileName;
+@@ -639,7 +650,7 @@ std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
+ 			for (int j = 0; j != 2; ++j)
+ 			{
+ 				std::string candidate;
+-				if (shouldUseHD())
++				if (!bSkipSuffix && shouldUseHD())
+ 				{
+ 					if (!j)
+ 					{
+@@ -670,6 +681,16 @@ std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
+ 	return pszFileName;
+ }
+ 
++void CCFileUtils::removeFullPath(const char* pszFileName)
++{
++	std::string key = pszFileName;
++	std::map<std::string, std::string>::iterator cacheIter = m_fullPathCache.find(key);
++	if (cacheIter != m_fullPathCache.end())
++	{
++		m_fullPathCache.erase(cacheIter);
++	}
++}
++
+ const char* CCFileUtils::fullPathFromRelativeFile(const char *pszFilename, const char *pszRelativeFile)
+ {
+ 	std::string relativeFile = pszRelativeFile;
 diff --git a/cocos2dx/platform/CCFileUtils.h b/cocos2dx/platform/CCFileUtils.h
-index 5d4ef1d..4c79ad2 100644
+index 5d4ef1d..b4fb911 100644
 --- a/cocos2dx/platform/CCFileUtils.h
 +++ b/cocos2dx/platform/CCFileUtils.h
-@@ -353,6 +353,13 @@ protected:
+@@ -155,7 +155,11 @@ public:
+ 
+      @since v2.1
+      */
+-    virtual std::string fullPathForFilename(const char* pszFileName);
++    // RobTop 1.8: bSkipSuffix = don't try the "-hd" variant even when shouldUseHD()
++    virtual std::string fullPathForFilename(const char* pszFileName, bool bSkipSuffix = false);
++
++    /** RobTop 1.8: drops pszFileName's entry from the full path cache */
++    virtual void removeFullPath(const char* pszFileName);
+     
+     /**
+      * Loads the filenameLookup dictionary from the contents of a filename.
+@@ -353,6 +357,13 @@ protected:
       *          If the original filename wasn't in the dictionary, it will return the original filename.
       */
      virtual std::string getNewFilename(const char* pszFileName);
@@ -997,7 +2022,16 @@ index 5d4ef1d..4c79ad2 100644
      
      /**
       *  Gets full path for filename, resolution directory and search path.
-@@ -435,8 +442,6 @@ protected:
+@@ -429,14 +440,15 @@ protected:
+      *  This variable is used for improving the performance of file search.
+      */
+     std::map<std::string, std::string> m_fullPathCache;
++
++    /* RobTop 1.8 */
++    CC_SYNTHESIZE(std::string, m_sAndroidPath, AndroidPath);
+     
+     /**
+      *  The singleton pointer of CCFileUtils.
       */
      static CCFileUtils* s_sharedFileUtils;
      
@@ -1105,11 +2139,65 @@ index bb88e82..b5d59db 100644
  						
  						// remove it from array, because we will break here
  						// so it is safe to do
+diff --git a/cocos2dx/platform/win32/CCApplication.h b/cocos2dx/platform/win32/CCApplication.h
+index 822e52b..120f43c 100644
+--- a/cocos2dx/platform/win32/CCApplication.h
++++ b/cocos2dx/platform/win32/CCApplication.h
+@@ -36,7 +36,7 @@ public:
+      */
+     virtual TargetPlatform getTargetPlatform();
+ 
+-	void openURL(char const* url);
++	virtual void openURL(char const* url);
+ 
+     /**
+      *  Sets the Resource root path.
+diff --git a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
+index 74c1517..e9e3f31 100644
+--- a/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
++++ b/cocos2dx/platform/win32/CCFileUtilsWin32.cpp
+@@ -91,10 +91,10 @@ bool CCFileUtilsWin32::isAbsolutePath(const std::string& strPath)
+ 	}
+ 	return false;
+ }
+-std::string CCFileUtilsWin32::fullPathForFilename(const char* pszFileName)
++std::string CCFileUtilsWin32::fullPathForFilename(const char* pszFileName, bool bSkipSuffix)
+ {
+ 	std::string pszFileNameAscii = utf8Togbk(pszFileName);
+-	return CCFileUtils::fullPathForFilename(pszFileNameAscii.c_str());
++	return CCFileUtils::fullPathForFilename(pszFileNameAscii.c_str(), bSkipSuffix);
+ }
+ 
+ string CCFileUtilsWin32::getWritablePath()
+diff --git a/cocos2dx/platform/win32/CCFileUtilsWin32.h b/cocos2dx/platform/win32/CCFileUtilsWin32.h
+index 9446240..22d1d46 100644
+--- a/cocos2dx/platform/win32/CCFileUtilsWin32.h
++++ b/cocos2dx/platform/win32/CCFileUtilsWin32.h
+@@ -55,7 +55,7 @@ public:
+ 	/* transfer utf8 to gbk */
+ 	std::string utf8Togbk(const char *src);
+ 
+-	virtual std::string fullPathForFilename(const char* pszFileName);
++	virtual std::string fullPathForFilename(const char* pszFileName, bool bSkipSuffix = false);
+ 
+ 	protected:
+     /**
 diff --git a/cocos2dx/proj.linux/Makefile b/cocos2dx/proj.linux/Makefile
-index 7e2e870..3664a70 100644
+index 7e2e870..fbbb969 100644
 --- a/cocos2dx/proj.linux/Makefile
 +++ b/cocos2dx/proj.linux/Makefile
-@@ -113,6 +113,8 @@ SOURCES = ../actions/CCAction.cpp \
+@@ -42,6 +42,10 @@ SOURCES = ../actions/CCAction.cpp \
+ ../effects/CCGrid.cpp \
+ ../keypad_dispatcher/CCKeypadDelegate.cpp \
+ ../keypad_dispatcher/CCKeypadDispatcher.cpp \
++../keyboard_dispatcher/CCKeyboardDelegate.cpp \
++../keyboard_dispatcher/CCKeyboardDispatcher.cpp \
++../mouse_dispatcher/CCMouseDelegate.cpp \
++../mouse_dispatcher/CCMouseDispatcher.cpp \
+ ../label_nodes/CCLabelAtlas.cpp \
+ ../label_nodes/CCLabelBMFont.cpp \
+ ../label_nodes/CCLabelTTF.cpp \
+@@ -113,6 +117,8 @@ SOURCES = ../actions/CCAction.cpp \
  ../touch_dispatcher/CCTouchDispatcher.cpp \
  ../touch_dispatcher/CCTouchHandler.cpp \
  ../touch_dispatcher/CCTouch.cpp \
@@ -1119,7 +2207,7 @@ index 7e2e870..3664a70 100644
  ../robtop/xml/DS_Dictionary.cpp \
  ../shaders/CCGLProgram.cpp \
 diff --git a/cocos2dx/proj.win32/cocos2d.vcxproj b/cocos2dx/proj.win32/cocos2d.vcxproj
-index 5d19156..c25886c 100644
+index 5d19156..5440ebb 100644
 --- a/cocos2dx/proj.win32/cocos2d.vcxproj
 +++ b/cocos2dx/proj.win32/cocos2d.vcxproj
 @@ -206,6 +206,8 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
@@ -1131,7 +2219,18 @@ index 5d19156..c25886c 100644
      <ClCompile Include="..\robtop\xml\DS_Dictionary.cpp" />
      <ClCompile Include="..\robtop\xml\pugixml.cpp" />
      <ClCompile Include="..\shaders\CCGLProgram.cpp" />
-@@ -353,6 +355,8 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
+@@ -251,6 +253,10 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
+     <ClCompile Include="..\touch_dispatcher\CCTouchHandler.cpp" />
+     <ClCompile Include="..\keypad_dispatcher\CCKeypadDelegate.cpp" />
+     <ClCompile Include="..\keypad_dispatcher\CCKeypadDispatcher.cpp" />
++    <ClCompile Include="..\keyboard_dispatcher\CCKeyboardDelegate.cpp" />
++    <ClCompile Include="..\keyboard_dispatcher\CCKeyboardDispatcher.cpp" />
++    <ClCompile Include="..\mouse_dispatcher\CCMouseDelegate.cpp" />
++    <ClCompile Include="..\mouse_dispatcher\CCMouseDispatcher.cpp" />
+     <ClCompile Include="..\text_input_node\CCIMEDispatcher.cpp" />
+     <ClCompile Include="..\text_input_node\CCTextFieldTTF.cpp" />
+     <ClCompile Include="..\script_support\CCScriptSupport.cpp" />
+@@ -353,6 +359,8 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
      <ClInclude Include="..\platform\win32\CCPlatformDefine.h" />
      <ClInclude Include="..\platform\win32\CCStdC.h" />
      <ClInclude Include="..\robtop\Hekkus\include\include\Array.h" />
@@ -1140,6 +2239,17 @@ index 5d19156..c25886c 100644
      <ClInclude Include="..\robtop\xml\DS_Dictionary.h" />
      <ClInclude Include="..\robtop\xml\DS_Dictionary_Extra.h" />
      <ClInclude Include="..\robtop\xml\pugiconfig.hpp" />
+@@ -419,6 +427,10 @@ xcopy /Y /Q "$(ProjectDir)..\platform\third_party\win32\libraries\*.*" "$(OutDir
+     <ClInclude Include="..\touch_dispatcher\CCTouchHandler.h" />
+     <ClInclude Include="..\keypad_dispatcher\CCKeypadDelegate.h" />
+     <ClInclude Include="..\keypad_dispatcher\CCKeypadDispatcher.h" />
++    <ClInclude Include="..\keyboard_dispatcher\CCKeyboardDelegate.h" />
++    <ClInclude Include="..\keyboard_dispatcher\CCKeyboardDispatcher.h" />
++    <ClInclude Include="..\mouse_dispatcher\CCMouseDelegate.h" />
++    <ClInclude Include="..\mouse_dispatcher\CCMouseDispatcher.h" />
+     <ClInclude Include="..\text_input_node\CCIMEDelegate.h" />
+     <ClInclude Include="..\text_input_node\CCIMEDispatcher.h" />
+     <ClInclude Include="..\text_input_node\CCTextFieldTTF.h" />
 diff --git a/cocos2dx/robtop/content/CCContentManager.cpp b/cocos2dx/robtop/content/CCContentManager.cpp
 new file mode 100644
 index 0000000..c3c0b19
@@ -1524,12 +2634,14 @@ index 0000000..88c4551
 +
 +#endif // __CCLIGHTNING_H__
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-index 5764c12..c611aad 100644
+index 5764c12..63e23c7 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-@@ -1,7 +1,7 @@
+@@ -1,7 +1,9 @@
  #include "DS_Dictionary.h"
 +#include <sstream>
++#include <fstream>
++#include <iterator>
  
 -// source: https://forum.cocosengine.org/t/c-c-plist-reader-parser/1256/4
 -// other source: https://github.com/matcool/cocos2d-x-gd/blob/main/cocos2dx/robtop/xml/DS_Dictionary.cpp
@@ -1537,7 +2649,7 @@ index 5764c12..c611aad 100644
  // fun fact: the DS stands for DigitalSynapses, which is the guy who originally made this
  using namespace std;
  using namespace cocos2d;
-@@ -9,27 +9,36 @@ using namespace pugi;
+@@ -9,27 +11,37 @@ using namespace pugi;
  
  #include "DS_Dictionary_Extra.h"
  
@@ -1552,8 +2664,9 @@ index 5764c12..c611aad 100644
 +// @0x171d50
 +std::string FileOperation::getFilePath()
 +{
++	// 1.8: the folder AppDelegate set with setAndroidPath
 +	std::string path("");
-+	path.append("/data/data/com.robtopx.geometryjump/");
++	path.append(cocos2d::CCFileUtils::sharedFileUtils()->getAndroidPath());
 +	return path;
 +}
  
@@ -1587,7 +2700,7 @@ index 5764c12..c611aad 100644
  string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
  {
  	string cleanStr = _str;
-@@ -37,6 +46,540 @@ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
+@@ -37,6 +49,567 @@ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
  	return cleanStr;
  }
  
@@ -1637,7 +2750,34 @@ index 5764c12..c611aad 100644
 +// @0x309a30
 +bool DS_Dictionary::saveRootSubDictToFile(const char* fileName)
 +{
-+	return doc.save_file(FileOperation::getFilePath().append(fileName, strlen(fileName)).c_str(), "\t", format_indent, encoding_auto);
++	// 1.8: the old file is moved to <file>.bak first and copied back if the save fails
++	std::string path = FileOperation::getFilePath().append(fileName, strlen(fileName));
++	std::string backup(path.c_str());
++	backup.append(".bak", 4);
++	rename(path.c_str(), backup.c_str());
++
++	bool saved = doc.save_file(path.c_str(), "\t", format_indent, encoding_auto);
++	if (!saved)
++	{
++		std::ifstream in(backup.c_str());
++		std::ofstream out(path.c_str());
++		std::copy(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), std::ostreambuf_iterator<char>(out));
++	}
++	return saved;
++}
++
++// 1.8 @0x3792c0
++void DS_Dictionary::copyFile(const char* from, const char* to)
++{
++	std::string path = FileOperation::getFilePath();
++	std::string src = path;
++	src.append(from, strlen(from));
++	std::string dst = path;
++	dst.append(to, strlen(to));
++
++	std::ifstream in(src.c_str());
++	std::ofstream out(dst.c_str());
++	std::copy(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), std::ostreambuf_iterator<char>(out));
 +}
 +
 +// @0x309af0
@@ -2013,7 +3153,7 @@ index 5764c12..c611aad 100644
 +	CCObject* object = NULL;
 +	if (stepIntoSubDictWithKey(key))
 +	{
-+		object = ObjectDecoder::getDecodedObject(getIntegerForKey("kCEK"), this);
++		object = ObjectDecoder::sharedDecoder()->getDecodedObject(getIntegerForKey("kCEK"), this);
 +		stepOutOfSubDict();
 +	}
 +	return object;
@@ -2128,7 +3268,7 @@ index 5764c12..c611aad 100644
  void DS_Dictionary::split(const string& src, const char* token, vector<string>& vect)
  {
  	int nend = 0;
-@@ -52,69 +595,353 @@ void DS_Dictionary::split(const string& src, const char* token, vector<string>&
+@@ -52,69 +625,353 @@ void DS_Dictionary::split(const string& src, const char* token, vector<string>&
  	}
  }
  
@@ -2172,13 +3312,11 @@ index 5764c12..c611aad 100644
 +
 +// @0x30c840
 +bool DS_Dictionary::vec2FromString(const string& str, CCPoint& point)
- {
--	/*for (xml_node node = dictTree.back().child(COMPAT_STR("key")); node; node = node.next_sibling(COMPAT_STR("key")))
++{
 +	bool bRet = false;
 +	vector<string> strs;
 +	if (splitWithForm(cleanStringWhiteSpace(str), strs))
- 	{
--		if (node.child_value() == string(key) && node.next_sibling() == node.next_sibling(COMPAT_STR("dict")))
++	{
 +		point = CCPoint((float)strtod(strs[0].c_str(), NULL), (float)strtod(strs[1].c_str(), NULL));
 +		bRet = true;
 +	}
@@ -2187,12 +3325,14 @@ index 5764c12..c611aad 100644
 +
 +// @0x30c9c0
 +bool DS_Dictionary::rectFromString(const string& str, CCRect& rect)
-+{
+ {
+-	/*for (xml_node node = dictTree.back().child(COMPAT_STR("key")); node; node = node.next_sibling(COMPAT_STR("key")))
 +	bool bRet = false;
 +	string content = cleanStringWhiteSpace(str);
 +
 +	do
-+	{
+ 	{
+-		if (node.child_value() == string(key) && node.next_sibling() == node.next_sibling(COMPAT_STR("dict")))
 +		int nPosLeft = content.find('{');
 +		int nPosRight = content.find('}');
 +		for (int i = 1; i < 3; ++i)
@@ -2418,7 +3558,7 @@ index 5764c12..c611aad 100644
 +	stream << "{" << point.x << "," << point.y << "}";
 +
 +	removeKey(key);
- 
++
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
@@ -2435,23 +3575,23 @@ index 5764c12..c611aad 100644
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
 +	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++}
+ 
++// @0x30f4a0
++void DS_Dictionary::setVec2ForKey(const char* key, const CCPoint& point)
++{
++	setVec2ForKey(key, point, false);
  }
  
 -void DS_Dictionary::setStringForKey(char const* key, const string& value)
-+// @0x30f4a0
-+void DS_Dictionary::setVec2ForKey(const char* key, const CCPoint& point)
- {
-+	setVec2ForKey(key, point, false);
-+}
-+
 +// @0x30f4e0
 +void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect, bool alphaNumericallySorted)
-+{
+ {
 +	stringstream stream;
 +	stream << "{{" << rect.origin.x << "," << rect.origin.y << "},{" << rect.size.width << "," << rect.size.height << "}}";
 +
 +	removeKey(key);
-+
+ 
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
@@ -2468,18 +3608,18 @@ index 5764c12..c611aad 100644
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
 +	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
-+}
- 
-+// @0x30fb80
-+void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect)
-+{
-+	setRectForKey(key, rect, false);
  }
  
 -void DS_Dictionary::setBoolForKey(char const* key, bool value)
++// @0x30fb80
++void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect)
+ {
++	setRectForKey(key, rect, false);
++}
+ 
 +// @0x30fbc0
 +void DS_Dictionary::setFloatForKey(const char* key, float value, bool alphaNumericallySorted)
- {
++{
 +	stringstream stream;
 +	stream << value;
 +
@@ -2502,14 +3642,14 @@ index 5764c12..c611aad 100644
 +	keyNode.append_child(node_pcdata).set_value(key);
 +	dictTree.back().insert_child_after("real", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
 +}
- 
++
 +// @0x310190
 +void DS_Dictionary::setFloatForKey(const char* key, float value)
 +{
 +	setFloatForKey(key, value, false);
  }
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.h b/cocos2dx/robtop/xml/DS_Dictionary.h
-index fcfc16b..5248f39 100644
+index fcfc16b..b89998f 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.h
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.h
 @@ -6,11 +6,11 @@
@@ -2527,7 +3667,7 @@ index fcfc16b..5248f39 100644
  
  public:
  	std::string cleanStringWhiteSpace(const std::string&);
-@@ -23,16 +23,12 @@ public:
+@@ -23,16 +23,14 @@ public:
  	DS_Dictionary();
  	~DS_Dictionary();
  
@@ -2543,10 +3683,12 @@ index fcfc16b..5248f39 100644
  
  	bool saveRootSubDictToFile(const char*);
 -	bool saveRootSubDictToCompressedFile(const char*);
++	// 1.8: copies file `from` to file `to`, both relative to FileOperation::getFilePath()
++	static void copyFile(const char* from, const char* to);
  	std::string saveRootSubDictToString();
  
  	bool stepIntoSubDictWithKey(const char*);
-@@ -80,16 +76,10 @@ public:
+@@ -80,16 +78,10 @@ public:
  	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&);
  	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&, bool);
  	void setArrayForKey(const char*, cocos2d::CCArray*);
@@ -2759,26 +3901,22 @@ index 77b4dcf..67ec81f 100644
  		xml_node document_element() const;
  	};
 diff --git a/cocos2dx/sprite_nodes/CCSprite.cpp b/cocos2dx/sprite_nodes/CCSprite.cpp
-index 1fc613b..5883bf8 100644
+index 1fc613b..a0fce8a 100644
 --- a/cocos2dx/sprite_nodes/CCSprite.cpp
 +++ b/cocos2dx/sprite_nodes/CCSprite.cpp
-@@ -543,9 +543,13 @@ void CCSprite::updateTransform(void)
+@@ -543,11 +543,6 @@ void CCSprite::updateTransform(void)
  #endif // CC_SPRITE_DEBUG_DRAW
  }
  
 -void CCSprite::updateTweenAction(float, char const*)
-+// RobTop addition (0x2ddf20): CCActionTween key "opacity" drives setOpacity.
-+void CCSprite::updateTweenAction(float value, char const* key)
- {
+-{
 -	// robtop addition
-+	if (std::string(key) == std::string("opacity"))
-+	{
-+		setOpacity((GLubyte)(int)value);
-+	}
- }
- 
+-}
+-
  // draw
-@@ -568,7 +572,7 @@ void CCSprite::draw(void)
+ 
+ void CCSprite::draw(void)
+@@ -568,7 +563,7 @@ void CCSprite::draw(void)
      long offset = 0;
      setGLBufferData(&m_sQuad, 4 * kQuadSize, 0);
  #else
@@ -2787,6 +3925,88 @@ index 1fc613b..5883bf8 100644
  #endif // EMSCRIPTEN
  
      // vertex
+diff --git a/cocos2dx/sprite_nodes/CCSprite.h b/cocos2dx/sprite_nodes/CCSprite.h
+index 160f71b..7d986f7 100644
+--- a/cocos2dx/sprite_nodes/CCSprite.h
++++ b/cocos2dx/sprite_nodes/CCSprite.h
+@@ -322,9 +322,6 @@ public:
+      */
+     virtual void updateTransform(void);
+     
+-	// @note RobTop Addition
+-	virtual void updateTweenAction(float, char const*);
+-
+     /**
+      * Returns the batch node object if this sprite is rendered by CCSpriteBatchNode
+      *
+diff --git a/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp b/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
+index 5b4b8fc..ec059d5 100644
+--- a/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
++++ b/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
+@@ -116,7 +116,9 @@ bool CCSpriteBatchNode::initWithFile(const char* fileImage, unsigned int capacit
+ CCSpriteBatchNode::CCSpriteBatchNode()
+ : m_pobTextureAtlas(NULL)
+ , m_pobDescendants(NULL)
++, m_bManualSortChildren(false)
+ {
++    // the 1.8 binary leaves m_bManualSortAllChildrenDirty uninitialized here
+ }
+ 
+ CCSpriteBatchNode::~CCSpriteBatchNode()
+@@ -243,10 +245,19 @@ void CCSpriteBatchNode::removeAllChildrenWithCleanup(bool bCleanup)
+ }
+ 
+ //override sortAllChildren
++void CCSpriteBatchNode::manualSortAllChildren()
++{
++    m_bManualSortAllChildrenDirty = true;
++}
++
+ void CCSpriteBatchNode::sortAllChildren()
+ {
+     if (m_bReorderChildDirty)
+     {
++        // RobTop 1.8: manual sort mode waits for manualSortAllChildren()
++        if (m_bManualSortChildren && !m_bManualSortAllChildrenDirty)
++            return;
++
+         int i = 0,j = 0,length = m_pChildren->data->num;
+         CCNode ** x = (CCNode**)m_pChildren->data->arr;
+         CCNode *tempItem = NULL;
+@@ -286,6 +297,7 @@ void CCSpriteBatchNode::sortAllChildren()
+         }
+ 
+         m_bReorderChildDirty=false;
++        m_bManualSortAllChildrenDirty=false;
+     }
+ }
+ 
+diff --git a/cocos2dx/sprite_nodes/CCSpriteBatchNode.h b/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
+index 62035fa..509a8cf 100644
+--- a/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
++++ b/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
+@@ -154,6 +154,9 @@ public:
+     virtual void sortAllChildren();
+     virtual void draw(void);
+ 
++    /* RobTop 1.8: with manual sort on, sortAllChildren only sorts after manualSortAllChildren() was called */
++    void manualSortAllChildren();
++
+ protected:
+     /** Inserts a quad at a certain index into the texture atlas. The CCSprite won't be added into the children array.
+      This method should be called only when you are dealing with very big AtlasSrite and when most of the CCSprite won't be updated.
+@@ -181,6 +184,11 @@ protected:
+ 
+     // all descendants: children, gran children, etc...
+     CCArray* m_pobDescendants;
++
++    /* RobTop 1.8 */
++    CC_SYNTHESIZE(bool, m_bManualSortChildren, ManualSortChildren);
++protected:
++    bool m_bManualSortAllChildrenDirty;
+ };
+ 
+ // end of sprite_nodes group
 diff --git a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp b/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
 index de55c8f..f88e0ed 100644
 --- a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
@@ -2836,6 +4056,1751 @@ index de55c8f..f88e0ed 100644
          dict->release();
      }
  
+diff --git a/cocos2dx/support/ccUTF8.cpp b/cocos2dx/support/ccUTF8.cpp
+index 963d5cd..32a0722 100644
+--- a/cocos2dx/support/ccUTF8.cpp
++++ b/cocos2dx/support/ccUTF8.cpp
+@@ -1,125 +1,1033 @@
+-/* 
+- * This file uses some implementations of gutf8.c in glib.
++/****************************************************************************
++ Copyright (c) 2014 cocos2d-x.org
++ Copyright (c) 2014 Chukong Technologies Inc.
++
++ http://www.cocos2d-x.org
++
++ Permission is hereby granted, free of charge, to any person obtaining a copy
++ of this software and associated documentation files (the "Software"), to deal
++ in the Software without restriction, including without limitation the rights
++ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ copies of the Software, and to permit persons to whom the Software is
++ furnished to do so, subject to the following conditions:
++
++ The above copyright notice and this permission notice shall be included in
++ all copies or substantial portions of the Software.
++
++ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
++ THE SOFTWARE.
++ ****************************************************************************/
++
++#include "ccUTF8.h"
++#include "platform/CCCommon.h"
++
++/** source code from ConvertUTF.c */
++
++/*===--- ConvertUTF.c - Universal Character Names conversions ---------------===
+  *
+- * gutf8.c - Operations on UTF-8 strings.
++ *                     The LLVM Compiler Infrastructure
+  *
+- * Copyright (C) 1999 Tom Tromey
+- * Copyright (C) 2000 Red Hat, Inc.
++ * This file is distributed under the University of Illinois Open Source
++ * License. See LICENSE.TXT for details.
++ *
++ *===------------------------------------------------------------------------=*/
++/*
++ * Copyright 2001-2004 Unicode, Inc.
+  *
+- * This library is free software; you can redistribute it and/or
+- * modify it under the terms of the GNU Lesser General Public
+- * License as published by the Free Software Foundation; either
+- * version 2 of the License, or (at your option) any later version.
++ * Disclaimer
+  *
+- * This library is distributed in the hope that it will be useful,
+- * but WITHOUT ANY WARRANTY; without even the implied warranty of
+- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.	 See the GNU
+- * Lesser General Public License for more details.
++ * This source code is provided as is by Unicode, Inc. No claims are
++ * made as to fitness for any particular purpose. No warranties of any
++ * kind are expressed or implied. The recipient agrees to determine
++ * applicability of information provided. If this file has been
++ * purchased on magnetic or optical media from Unicode, Inc., the
++ * sole remedy for any claim will be exchange of defective media
++ * within 90 days of receipt.
+  *
+- * You should have received a copy of the GNU Lesser General Public
+- * License along with this library; if not, write to the
+- * Free Software Foundation, Inc., 59 Temple Place - Suite 330,
+- * Boston, MA 02111-1307, USA.
++ * Limitations on Rights to Redistribute This Code
++ *
++ * Unicode, Inc. hereby grants the right to freely use the information
++ * supplied in this file in the creation of products supporting the
++ * Unicode Standard, and to make copies of this file in any form
++ * for internal or external distribution as long as this notice
++ * remains attached.
+  */
+ 
+-#include "ccUTF8.h"
+-#include "platform/CCCommon.h"
++/* ---------------------------------------------------------------------
++ 
++ Conversions between UTF32, UTF-16, and UTF-8. Source code file.
++ Author: Mark E. Davis, 1994.
++ Rev History: Rick McGowan, fixes & updates May 2001.
++ Sept 2001: fixed const & error conditions per
++ mods suggested by S. Parent & A. Lillich.
++ June 2002: Tim Dodd added detection and handling of incomplete
++ source sequences, enhanced error detection, added casts
++ to eliminate compiler warnings.
++ July 2003: slight mods to back out aggressive FFFE detection.
++ Jan 2004: updated switches in from-UTF8 conversions.
++ Oct 2004: updated to use UNI_MAX_LEGAL_UTF32 in UTF-32 conversions.
++ 
++ See the header file "ConvertUTF.h" for complete documentation.
++ 
++ ------------------------------------------------------------------------ */
+ 
+-NS_CC_BEGIN
+ 
+-int cc_wcslen(const unsigned short* str)
++#ifdef CVTUTF_DEBUG
++#include <stdio.h>
++#endif
++
++
++/** source codes from ConvertUTF.h */
++
++/*===--- ConvertUTF.h - Universal Character Names conversions ---------------===
++ *
++ *                     The LLVM Compiler Infrastructure
++ *
++ * This file is distributed under the University of Illinois Open Source
++ * License. See LICENSE.TXT for details.
++ *
++ *==------------------------------------------------------------------------==*/
++/*
++ * Copyright 2001-2004 Unicode, Inc.
++ *
++ * Disclaimer
++ *
++ * This source code is provided as is by Unicode, Inc. No claims are
++ * made as to fitness for any particular purpose. No warranties of any
++ * kind are expressed or implied. The recipient agrees to determine
++ * applicability of information provided. If this file has been
++ * purchased on magnetic or optical media from Unicode, Inc., the
++ * sole remedy for any claim will be exchange of defective media
++ * within 90 days of receipt.
++ *
++ * Limitations on Rights to Redistribute This Code
++ *
++ * Unicode, Inc. hereby grants the right to freely use the information
++ * supplied in this file in the creation of products supporting the
++ * Unicode Standard, and to make copies of this file in any form
++ * for internal or external distribution as long as this notice
++ * remains attached.
++ */
++
++/* ---------------------------------------------------------------------
++ 
++ Conversions between UTF32, UTF-16, and UTF-8.  Header file.
++ 
++ Several funtions are included here, forming a complete set of
++ conversions between the three formats.  UTF-7 is not included
++ here, but is handled in a separate source file.
++ 
++ Each of these routines takes pointers to input buffers and output
++ buffers.  The input buffers are const.
++ 
++ Each routine converts the text between *sourceStart and sourceEnd,
++ putting the result into the buffer between *targetStart and
++ targetEnd. Note: the end pointers are *after* the last item: e.g.
++ *(sourceEnd - 1) is the last item.
++ 
++ The return result indicates whether the conversion was successful,
++ and if not, whether the problem was in the source or target buffers.
++ (Only the first encountered problem is indicated.)
++ 
++ After the conversion, *sourceStart and *targetStart are both
++ updated to point to the end of last text successfully converted in
++ the respective buffers.
++ 
++ Input parameters:
++ sourceStart - pointer to a pointer to the source buffer.
++ The contents of this are modified on return so that
++ it points at the next thing to be converted.
++ targetStart - similarly, pointer to pointer to the target buffer.
++ sourceEnd, targetEnd - respectively pointers to the ends of the
++ two buffers, for overflow checking only.
++ 
++ These conversion functions take a ConversionFlags argument. When this
++ flag is set to strict, both irregular sequences and isolated surrogates
++ will cause an error.  When the flag is set to lenient, both irregular
++ sequences and isolated surrogates are converted.
++ 
++ Whether the flag is strict or lenient, all illegal sequences will cause
++ an error return. This includes sequences such as: <F4 90 80 80>, <C0 80>,
++ or <A0> in UTF-8, and values above 0x10FFFF in UTF-32. Conformant code
++ must check for illegal sequences.
++ 
++ When the flag is set to lenient, characters over 0x10FFFF are converted
++ to the replacement character; otherwise (when the flag is set to strict)
++ they constitute an error.
++ 
++ Output parameters:
++ The value "sourceIllegal" is returned from some routines if the input
++ sequence is malformed.  When "sourceIllegal" is returned, the source
++ value will point to the illegal value that caused the problem. E.g.,
++ in UTF-8 when a sequence is malformed, it points to the start of the
++ malformed sequence.
++ 
++ Author: Mark E. Davis, 1994.
++ Rev History: Rick McGowan, fixes & updates May 2001.
++ Fixes & updates, Sept 2001.
++ 
++ ------------------------------------------------------------------------ */
++
++//#ifndef LLVM_SUPPORT_CONVERTUTF_H
++//#define LLVM_SUPPORT_CONVERTUTF_H
++
++#include <stddef.h>   /* ptrdiff_t */
++/* ---------------------------------------------------------------------
++ The following 4 definitions are compiler-specific.
++ The C standard does not guarantee that wchar_t has at least
++ 16 bits, so wchar_t is no less portable than unsigned short!
++ All should be unsigned values to avoid sign extension during
++ bit mask & shift operations.
++ ------------------------------------------------------------------------ */
++
++typedef unsigned int    UTF32;  /* at least 32 bits */
++typedef unsigned short  UTF16;  /* at least 16 bits */
++typedef unsigned char   UTF8;   /* typically 8 bits */
++typedef unsigned char   Boolean; /* 0 or 1 */
++
++/* Some fundamental constants */
++#define UNI_REPLACEMENT_CHAR (UTF32)0x0000FFFD
++#define UNI_MAX_BMP (UTF32)0x0000FFFF
++#define UNI_MAX_UTF16 (UTF32)0x0010FFFF
++#define UNI_MAX_UTF32 (UTF32)0x7FFFFFFF
++#define UNI_MAX_LEGAL_UTF32 (UTF32)0x0010FFFF
++
++#define UNI_MAX_UTF8_BYTES_PER_CODE_POINT 4
++
++#define UNI_UTF16_BYTE_ORDER_MARK_NATIVE  0xFEFF
++#define UNI_UTF16_BYTE_ORDER_MARK_SWAPPED 0xFFFE
++
++typedef enum {
++    conversionOK,           /* conversion successful */
++    sourceExhausted,        /* partial character in source, but hit end */
++    targetExhausted,        /* insuff. room in target for conversion */
++    sourceIllegal           /* source sequence is illegal/malformed */
++} ConversionResult;
++
++typedef enum {
++    strictConversion = 0,
++    lenientConversion
++} ConversionFlags;
++
++/* This is for C++ and does no harm in C */
++//#ifdef __cplusplus
++//extern "C" {
++//#endif
++
++ConversionResult ConvertUTF8toUTF16 (
++                                     const UTF8** sourceStart, const UTF8* sourceEnd,
++                                     UTF16** targetStart, UTF16* targetEnd, ConversionFlags flags);
++
++ConversionResult ConvertUTF8toUTF32 (
++                                     const UTF8** sourceStart, const UTF8* sourceEnd,
++                                     UTF32** targetStart, UTF32* targetEnd, ConversionFlags flags);
++
++ConversionResult ConvertUTF16toUTF8 (
++                                     const UTF16** sourceStart, const UTF16* sourceEnd,
++                                     UTF8** targetStart, UTF8* targetEnd, ConversionFlags flags);
++
++ConversionResult ConvertUTF32toUTF8 (
++                                     const UTF32** sourceStart, const UTF32* sourceEnd,
++                                     UTF8** targetStart, UTF8* targetEnd, ConversionFlags flags);
++
++ConversionResult ConvertUTF16toUTF32 (
++                                      const UTF16** sourceStart, const UTF16* sourceEnd,
++                                      UTF32** targetStart, UTF32* targetEnd, ConversionFlags flags);
++
++ConversionResult ConvertUTF32toUTF16 (
++                                      const UTF32** sourceStart, const UTF32* sourceEnd,
++                                      UTF16** targetStart, UTF16* targetEnd, ConversionFlags flags);
++
++Boolean isLegalUTF8Sequence(const UTF8 *source, const UTF8 *sourceEnd);
++
++Boolean isLegalUTF8String(const UTF8 **source, const UTF8 *sourceEnd);
++
++unsigned getNumBytesForUTF8(UTF8 firstByte);
++
++int getUTF8StringLength(const UTF8* utf8, int max);
++    
++//#ifdef __cplusplus
++//}
++
++/*************************************************************************/
++/* Below are LLVM-specific wrappers of the functions above. */
++
++//#include "llvm/ADT/ArrayRef.h"
++//#include "llvm/ADT/StringRef.h"
++
++#include <vector>
++#include <string>
++
++typedef std::basic_string<unsigned short> CCWideString;
++
++namespace llvm {
++    
++    /**
++     * Convert an UTF8 StringRef to UTF8, UTF16, or UTF32 depending on
++     * WideCharWidth. The converted data is written to ResultPtr, which needs to
++     * point to at least WideCharWidth * (Source.Size() + 1) bytes. On success,
++     * ResultPtr will point one after the end of the copied string. On failure,
++     * ResultPtr will not be changed, and ErrorPtr will be set to the location of
++     * the first character which could not be converted.
++     * \return true on success.
++     */
++    bool ConvertUTF8toWide(unsigned WideCharWidth, const std::string& Source,
++                           char *&ResultPtr, const UTF8 *&ErrorPtr);
++    
++    /**
++     * Convert an Unicode code point to UTF8 sequence.
++     *
++     * \param Source a Unicode code point.
++     * \param [in,out] ResultPtr pointer to the output buffer, needs to be at least
++     * \c UNI_MAX_UTF8_BYTES_PER_CODE_POINT bytes.  On success \c ResultPtr is
++     * updated one past end of the converted sequence.
++     *
++     * \returns true on success.
++     */
++    bool ConvertCodePointToUTF8(unsigned Source, char *&ResultPtr);
++    
++    /**
++     * Convert the first UTF8 sequence in the given source buffer to a UTF32
++     * code point.
++     *
++     * \param [in,out] source A pointer to the source buffer. If the conversion
++     * succeeds, this pointer will be updated to point to the byte just past the
++     * end of the converted sequence.
++     * \param sourceEnd A pointer just past the end of the source buffer.
++     * \param [out] target The converted code
++     * \param flags Whether the conversion is strict or lenient.
++     *
++     * \returns conversionOK on success
++     *
++     * \sa ConvertUTF8toUTF32
++     */
++    static inline ConversionResult convertUTF8Sequence(const UTF8 **source,
++                                                       const UTF8 *sourceEnd,
++                                                       UTF32 *target,
++                                                       ConversionFlags flags) {
++        if (*source == sourceEnd)
++            return sourceExhausted;
++        unsigned size = getNumBytesForUTF8(**source);
++        if ((ptrdiff_t)size > sourceEnd - *source)
++            return sourceExhausted;
++        return ConvertUTF8toUTF32(source, *source + size, &target, target + 1, flags);
++    }
++    
++    /**
++     * Returns true if a blob of text starts with a UTF-16 big or little endian byte
++     * order mark.
++     */
++    bool hasUTF16ByteOrderMark(const char* SrcBytes, size_t len);
++    
++    /**
++     * Converts a stream of raw bytes assumed to be UTF16 into a UTF8 std::string.
++     *
++     * \param [in] SrcBytes A buffer of what is assumed to be UTF-16 encoded text.
++     * \param [out] Out Converted UTF-8 is stored here on success.
++     * \returns true on success
++     */
++    bool convertUTF16ToUTF8String(const CCWideString& utf16, std::string &Out);
++    
++} /* end namespace llvm */
++
++//#endif
++
++/* --------------------------------------------------------------------- */
++
++//#endif
++
++
++static const int halfShift  = 10; /* used for shifting by 10 bits */
++
++static const UTF32 halfBase = 0x0010000UL;
++static const UTF32 halfMask = 0x3FFUL;
++
++#define UNI_SUR_HIGH_START  (UTF32)0xD800
++#define UNI_SUR_HIGH_END    (UTF32)0xDBFF
++#define UNI_SUR_LOW_START   (UTF32)0xDC00
++#define UNI_SUR_LOW_END     (UTF32)0xDFFF
++#define false      0
++#define true        1
++
++/* --------------------------------------------------------------------- */
++
++/*
++ * Index into the table below with the first byte of a UTF-8 sequence to
++ * get the number of trailing bytes that are supposed to follow it.
++ * Note that *legal* UTF-8 values can't have 4 or 5-bytes. The table is
++ * left as-is for anyone who may want to do such conversion, which was
++ * allowed in earlier algorithms.
++ */
++static const char trailingBytesForUTF8[256] = {
++    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
++    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
++    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
++    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
++    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
++    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
++    1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
++    2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2, 3,3,3,3,3,3,3,3,4,4,4,4,5,5,5,5
++};
++
++/*
++ * Magic values subtracted from a buffer value during UTF8 conversion.
++ * This table contains as many values as there might be trailing bytes
++ * in a UTF-8 sequence.
++ */
++static const UTF32 offsetsFromUTF8[6] = { 0x00000000UL, 0x00003080UL, 0x000E2080UL,
++    0x03C82080UL, 0xFA082080UL, 0x82082080UL };
++
++/*
++ * Once the bits are split out into bytes of UTF-8, this is a mask OR-ed
++ * into the first byte, depending on how many bytes follow.  There are
++ * as many entries in this table as there are UTF-8 sequence types.
++ * (I.e., one byte sequence, two byte... etc.). Remember that sequencs
++ * for *legal* UTF-8 will be 4 or fewer bytes total.
++ */
++static const UTF8 firstByteMark[7] = { 0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC };
++
++/* --------------------------------------------------------------------- */
++
++/* The interface converts a whole buffer to avoid function-call overhead.
++ * Constants have been gathered. Loops & conditionals have been removed as
++ * much as possible for efficiency, in favor of drop-through switches.
++ * (See "Note A" at the bottom of the file for equivalent code.)
++ * If your compiler supports it, the "isLegalUTF8" call can be turned
++ * into an inline function.
++ */
++
++
++/* --------------------------------------------------------------------- */
++
++ConversionResult ConvertUTF32toUTF16 (
++                                      const UTF32** sourceStart, const UTF32* sourceEnd,
++                                      UTF16** targetStart, UTF16* targetEnd, ConversionFlags flags) {
++    ConversionResult result = conversionOK;
++    const UTF32* source = *sourceStart;
++    UTF16* target = *targetStart;
++    while (source < sourceEnd) {
++        UTF32 ch;
++        if (target >= targetEnd) {
++            result = targetExhausted; break;
++        }
++        ch = *source++;
++        if (ch <= UNI_MAX_BMP) { /* Target is a character <= 0xFFFF */
++            /* UTF-16 surrogate values are illegal in UTF-32; 0xffff or 0xfffe are both reserved values */
++            if (ch >= UNI_SUR_HIGH_START && ch <= UNI_SUR_LOW_END) {
++                if (flags == strictConversion) {
++                    --source; /* return to the illegal value itself */
++                    result = sourceIllegal;
++                    break;
++                } else {
++                    *target++ = UNI_REPLACEMENT_CHAR;
++                }
++            } else {
++                *target++ = (UTF16)ch; /* normal case */
++            }
++        } else if (ch > UNI_MAX_LEGAL_UTF32) {
++            if (flags == strictConversion) {
++                result = sourceIllegal;
++            } else {
++                *target++ = UNI_REPLACEMENT_CHAR;
++            }
++        } else {
++            /* target is a character in range 0xFFFF - 0x10FFFF. */
++            if (target + 1 >= targetEnd) {
++                --source; /* Back up source pointer! */
++                result = targetExhausted; break;
++            }
++            ch -= halfBase;
++            *target++ = (UTF16)((ch >> halfShift) + UNI_SUR_HIGH_START);
++            *target++ = (UTF16)((ch & halfMask) + UNI_SUR_LOW_START);
++        }
++    }
++    *sourceStart = source;
++    *targetStart = target;
++    return result;
++}
++
++/* --------------------------------------------------------------------- */
++
++ConversionResult ConvertUTF16toUTF32 (
++                                      const UTF16** sourceStart, const UTF16* sourceEnd,
++                                      UTF32** targetStart, UTF32* targetEnd, ConversionFlags flags) {
++    ConversionResult result = conversionOK;
++    const UTF16* source = *sourceStart;
++    UTF32* target = *targetStart;
++    UTF32 ch, ch2;
++    while (source < sourceEnd) {
++        const UTF16* oldSource = source; /*  In case we have to back up because of target overflow. */
++        ch = *source++;
++        /* If we have a surrogate pair, convert to UTF32 first. */
++        if (ch >= UNI_SUR_HIGH_START && ch <= UNI_SUR_HIGH_END) {
++            /* If the 16 bits following the high surrogate are in the source buffer... */
++            if (source < sourceEnd) {
++                ch2 = *source;
++                /* If it's a low surrogate, convert to UTF32. */
++                if (ch2 >= UNI_SUR_LOW_START && ch2 <= UNI_SUR_LOW_END) {
++                    ch = ((ch - UNI_SUR_HIGH_START) << halfShift)
++                    + (ch2 - UNI_SUR_LOW_START) + halfBase;
++                    ++source;
++                } else if (flags == strictConversion) { /* it's an unpaired high surrogate */
++                    --source; /* return to the illegal value itself */
++                    result = sourceIllegal;
++                    break;
++                }
++            } else { /* We don't have the 16 bits following the high surrogate. */
++                --source; /* return to the high surrogate */
++                result = sourceExhausted;
++                break;
++            }
++        } else if (flags == strictConversion) {
++            /* UTF-16 surrogate values are illegal in UTF-32 */
++            if (ch >= UNI_SUR_LOW_START && ch <= UNI_SUR_LOW_END) {
++                --source; /* return to the illegal value itself */
++                result = sourceIllegal;
++                break;
++            }
++        }
++        if (target >= targetEnd) {
++            source = oldSource; /* Back up source pointer! */
++            result = targetExhausted; break;
++        }
++        *target++ = ch;
++    }
++    *sourceStart = source;
++    *targetStart = target;
++#ifdef CVTUTF_DEBUG
++    if (result == sourceIllegal) {
++        fprintf(stderr, "ConvertUTF16toUTF32 illegal seq 0x%04x,%04x\n", ch, ch2);
++        fflush(stderr);
++    }
++#endif
++    return result;
++}
++ConversionResult ConvertUTF16toUTF8 (
++                                     const UTF16** sourceStart, const UTF16* sourceEnd,
++                                     UTF8** targetStart, UTF8* targetEnd, ConversionFlags flags) {
++    ConversionResult result = conversionOK;
++    const UTF16* source = *sourceStart;
++    UTF8* target = *targetStart;
++    while (source < sourceEnd) {
++        UTF32 ch;
++        unsigned short bytesToWrite = 0;
++        const UTF32 byteMask = 0xBF;
++        const UTF32 byteMark = 0x80;
++        const UTF16* oldSource = source; /* In case we have to back up because of target overflow. */
++        ch = *source++;
++        /* If we have a surrogate pair, convert to UTF32 first. */
++        if (ch >= UNI_SUR_HIGH_START && ch <= UNI_SUR_HIGH_END) {
++            /* If the 16 bits following the high surrogate are in the source buffer... */
++            if (source < sourceEnd) {
++                UTF32 ch2 = *source;
++                /* If it's a low surrogate, convert to UTF32. */
++                if (ch2 >= UNI_SUR_LOW_START && ch2 <= UNI_SUR_LOW_END) {
++                    ch = ((ch - UNI_SUR_HIGH_START) << halfShift)
++                    + (ch2 - UNI_SUR_LOW_START) + halfBase;
++                    ++source;
++                } else if (flags == strictConversion) { /* it's an unpaired high surrogate */
++                    --source; /* return to the illegal value itself */
++                    result = sourceIllegal;
++                    break;
++                }
++            } else { /* We don't have the 16 bits following the high surrogate. */
++                --source; /* return to the high surrogate */
++                result = sourceExhausted;
++                break;
++            }
++        } else if (flags == strictConversion) {
++            /* UTF-16 surrogate values are illegal in UTF-32 */
++            if (ch >= UNI_SUR_LOW_START && ch <= UNI_SUR_LOW_END) {
++                --source; /* return to the illegal value itself */
++                result = sourceIllegal;
++                break;
++            }
++        }
++        /* Figure out how many bytes the result will require */
++        if (ch < (UTF32)0x80) {      bytesToWrite = 1;
++        } else if (ch < (UTF32)0x800) {     bytesToWrite = 2;
++        } else if (ch < (UTF32)0x10000) {   bytesToWrite = 3;
++        } else if (ch < (UTF32)0x110000) {  bytesToWrite = 4;
++        } else {                            bytesToWrite = 3;
++            ch = UNI_REPLACEMENT_CHAR;
++        }
++        
++        target += bytesToWrite;
++        if (target > targetEnd) {
++            source = oldSource; /* Back up source pointer! */
++            target -= bytesToWrite; result = targetExhausted; break;
++        }
++        switch (bytesToWrite) { /* note: everything falls through. */
++            case 4: *--target = (UTF8)((ch | byteMark) & byteMask); ch >>= 6;
++            case 3: *--target = (UTF8)((ch | byteMark) & byteMask); ch >>= 6;
++            case 2: *--target = (UTF8)((ch | byteMark) & byteMask); ch >>= 6;
++            case 1: *--target =  (UTF8)(ch | firstByteMark[bytesToWrite]);
++        }
++        target += bytesToWrite;
++    }
++    *sourceStart = source;
++    *targetStart = target;
++    return result;
++}
++
++/* --------------------------------------------------------------------- */
++
++ConversionResult ConvertUTF32toUTF8 (
++                                     const UTF32** sourceStart, const UTF32* sourceEnd,
++                                     UTF8** targetStart, UTF8* targetEnd, ConversionFlags flags) {
++    ConversionResult result = conversionOK;
++    const UTF32* source = *sourceStart;
++    UTF8* target = *targetStart;
++    while (source < sourceEnd) {
++        UTF32 ch;
++        unsigned short bytesToWrite = 0;
++        const UTF32 byteMask = 0xBF;
++        const UTF32 byteMark = 0x80;
++        ch = *source++;
++        if (flags == strictConversion ) {
++            /* UTF-16 surrogate values are illegal in UTF-32 */
++            if (ch >= UNI_SUR_HIGH_START && ch <= UNI_SUR_LOW_END) {
++                --source; /* return to the illegal value itself */
++                result = sourceIllegal;
++                break;
++            }
++        }
++        /*
++         * Figure out how many bytes the result will require. Turn any
++         * illegally large UTF32 things (> Plane 17) into replacement chars.
++         */
++        if (ch < (UTF32)0x80) {      bytesToWrite = 1;
++        } else if (ch < (UTF32)0x800) {     bytesToWrite = 2;
++        } else if (ch < (UTF32)0x10000) {   bytesToWrite = 3;
++        } else if (ch <= UNI_MAX_LEGAL_UTF32) {  bytesToWrite = 4;
++        } else {                            bytesToWrite = 3;
++            ch = UNI_REPLACEMENT_CHAR;
++            result = sourceIllegal;
++        }
++        
++        target += bytesToWrite;
++        if (target > targetEnd) {
++            --source; /* Back up source pointer! */
++            target -= bytesToWrite; result = targetExhausted; break;
++        }
++        switch (bytesToWrite) { /* note: everything falls through. */
++            case 4: *--target = (UTF8)((ch | byteMark) & byteMask); ch >>= 6;
++            case 3: *--target = (UTF8)((ch | byteMark) & byteMask); ch >>= 6;
++            case 2: *--target = (UTF8)((ch | byteMark) & byteMask); ch >>= 6;
++            case 1: *--target = (UTF8) (ch | firstByteMark[bytesToWrite]);
++        }
++        target += bytesToWrite;
++    }
++    *sourceStart = source;
++    *targetStart = target;
++    return result;
++}
++
++/* --------------------------------------------------------------------- */
++
++/*
++ * Utility routine to tell whether a sequence of bytes is legal UTF-8.
++ * This must be called with the length pre-determined by the first byte.
++ * If not calling this from ConvertUTF8to*, then the length can be set by:
++ *  length = trailingBytesForUTF8[*source]+1;
++ * and the sequence is illegal right away if there aren't that many bytes
++ * available.
++ * If presented with a length > 4, this returns false.  The Unicode
++ * definition of UTF-8 goes up to 4-byte sequences.
++ */
++
++static Boolean isLegalUTF8(const UTF8 *source, int length) {
++    UTF8 a;
++    const UTF8 *srcptr = source+length;
++    switch (length) {
++        default: return false;
++            /* Everything else falls through when "true"... */
++        case 4: if ((a = (*--srcptr)) < 0x80 || a > 0xBF) return false;
++        case 3: if ((a = (*--srcptr)) < 0x80 || a > 0xBF) return false;
++        case 2: if ((a = (*--srcptr)) < 0x80 || a > 0xBF) return false;
++            
++            switch (*source) {
++                    /* no fall-through in this inner switch */
++                case 0xE0: if (a < 0xA0) return false; break;
++                case 0xED: if (a > 0x9F) return false; break;
++                case 0xF0: if (a < 0x90) return false; break;
++                case 0xF4: if (a > 0x8F) return false; break;
++                default:   if (a < 0x80) return false;
++            }
++            
++        case 1: if (*source >= 0x80 && *source < 0xC2) return false;
++    }
++    if (*source > 0xF4) return false;
++    return true;
++}
++
++/* --------------------------------------------------------------------- */
++
++/*
++ * Exported function to return whether a UTF-8 sequence is legal or not.
++ * This is not used here; it's just exported.
++ */
++Boolean isLegalUTF8Sequence(const UTF8 *source, const UTF8 *sourceEnd) {
++    int length = trailingBytesForUTF8[*source]+1;
++    if (length > sourceEnd - source) {
++        return false;
++    }
++    return isLegalUTF8(source, length);
++}
++
++/* --------------------------------------------------------------------- */
++
++/*
++ * Exported function to return the total number of bytes in a codepoint
++ * represented in UTF-8, given the value of the first byte.
++ */
++unsigned getNumBytesForUTF8(UTF8 first) {
++    return trailingBytesForUTF8[first] + 1;
++}
++
++int getUTF8StringLength(const UTF8* utf8)
+ {
+-    int i=0;
+-    while(*str++) i++;
+-    return i;
++    size_t len = strlen((const char*)utf8);
++    if (len == 0)
++        return 0;
++
++    const UTF8** source = &utf8;
++    const UTF8* sourceEnd = utf8 + len;
++    int ret = 0;
++    while (*source != sourceEnd) {
++        int length = trailingBytesForUTF8[**source] + 1;
++        if (length > sourceEnd - *source || !isLegalUTF8(*source, length))
++            return 0;
++        *source += length;
++        ++ret;
++    }
++    return ret;
+ }
+ 
+-/* Code from GLIB gutf8.c starts here. */
+-
+-#define UTF8_COMPUTE(Char, Mask, Len)        \
+-if (Char < 128)                \
+-{                        \
+-Len = 1;                    \
+-Mask = 0x7f;                \
+-}                        \
+-else if ((Char & 0xe0) == 0xc0)        \
+-{                        \
+-Len = 2;                    \
+-Mask = 0x1f;                \
+-}                        \
+-else if ((Char & 0xf0) == 0xe0)        \
+-{                        \
+-Len = 3;                    \
+-Mask = 0x0f;                \
+-}                        \
+-else if ((Char & 0xf8) == 0xf0)        \
+-{                        \
+-Len = 4;                    \
+-Mask = 0x07;                \
+-}                        \
+-else if ((Char & 0xfc) == 0xf8)        \
+-{                        \
+-Len = 5;                    \
+-Mask = 0x03;                \
+-}                        \
+-else if ((Char & 0xfe) == 0xfc)        \
+-{                        \
+-Len = 6;                    \
+-Mask = 0x01;                \
+-}                        \
+-else                        \
+-Len = -1;
+-
+-#define UTF8_LENGTH(Char)            \
+-((Char) < 0x80 ? 1 :                \
+-((Char) < 0x800 ? 2 :            \
+-((Char) < 0x10000 ? 3 :            \
+-((Char) < 0x200000 ? 4 :            \
+-((Char) < 0x4000000 ? 5 : 6)))))
+-
+-
+-#define UTF8_GET(Result, Chars, Count, Mask, Len)    \
+-(Result) = (Chars)[0] & (Mask);            \
+-for ((Count) = 1; (Count) < (Len); ++(Count))        \
+-{                            \
+-if (((Chars)[(Count)] & 0xc0) != 0x80)        \
+-{                        \
+-(Result) = -1;                \
+-break;                    \
+-}                        \
+-(Result) <<= 6;                    \
+-(Result) |= ((Chars)[(Count)] & 0x3f);        \
++
++/* --------------------------------------------------------------------- */
++
++/*
++ * Exported function to return whether a UTF-8 string is legal or not.
++ * This is not used here; it's just exported.
++ */
++Boolean isLegalUTF8String(const UTF8 **source, const UTF8 *sourceEnd) {
++    while (*source != sourceEnd) {
++        int length = trailingBytesForUTF8[**source] + 1;
++        if (length > sourceEnd - *source || !isLegalUTF8(*source, length))
++            return false;
++        *source += length;
++    }
++    return true;
+ }
+ 
+-#define UNICODE_VALID(Char)            \
+-((Char) < 0x110000 &&                \
+-(((Char) & 0xFFFFF800) != 0xD800) &&        \
+-((Char) < 0xFDD0 || (Char) > 0xFDEF) &&    \
+-((Char) & 0xFFFE) != 0xFFFE)
+-
+-
+-static const char utf8_skip_data[256] = {
+-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+-    1, 1, 1, 1, 1, 1, 1,
+-    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+-    2, 2, 2, 2, 2, 2, 2,
+-    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5,
+-    5, 5, 5, 6, 6, 1, 1
+-};
++/* --------------------------------------------------------------------- */
++
++ConversionResult ConvertUTF8toUTF16 (
++                                     const UTF8** sourceStart, const UTF8* sourceEnd,
++                                     UTF16** targetStart, UTF16* targetEnd, ConversionFlags flags) {
++    ConversionResult result = conversionOK;
++    const UTF8* source = *sourceStart;
++    UTF16* target = *targetStart;
++    while (source < sourceEnd) {
++        UTF32 ch = 0;
++        unsigned short extraBytesToRead = trailingBytesForUTF8[*source];
++        if (extraBytesToRead >= sourceEnd - source) {
++            result = sourceExhausted; break;
++        }
++        /* Do this check whether lenient or strict */
++        if (!isLegalUTF8(source, extraBytesToRead+1)) {
++            result = sourceIllegal;
++            break;
++        }
++        /*
++         * The cases all fall through. See "Note A" below.
++         */
++        switch (extraBytesToRead) {
++            case 5: ch += *source++; ch <<= 6; /* remember, illegal UTF-8 */
++            case 4: ch += *source++; ch <<= 6; /* remember, illegal UTF-8 */
++            case 3: ch += *source++; ch <<= 6;
++            case 2: ch += *source++; ch <<= 6;
++            case 1: ch += *source++; ch <<= 6;
++            case 0: ch += *source++;
++        }
++        ch -= offsetsFromUTF8[extraBytesToRead];
++        
++        if (target >= targetEnd) {
++            source -= (extraBytesToRead+1); /* Back up source pointer! */
++            result = targetExhausted; break;
++        }
++        if (ch <= UNI_MAX_BMP) { /* Target is a character <= 0xFFFF */
++            /* UTF-16 surrogate values are illegal in UTF-32 */
++            if (ch >= UNI_SUR_HIGH_START && ch <= UNI_SUR_LOW_END) {
++                if (flags == strictConversion) {
++                    source -= (extraBytesToRead+1); /* return to the illegal value itself */
++                    result = sourceIllegal;
++                    break;
++                } else {
++                    *target++ = UNI_REPLACEMENT_CHAR;
++                }
++            } else {
++                *target++ = (UTF16)ch; /* normal case */
++            }
++        } else if (ch > UNI_MAX_UTF16) {
++            if (flags == strictConversion) {
++                result = sourceIllegal;
++                source -= (extraBytesToRead+1); /* return to the start */
++                break; /* Bail out; shouldn't continue */
++            } else {
++                *target++ = UNI_REPLACEMENT_CHAR;
++            }
++        } else {
++            /* target is a character in range 0xFFFF - 0x10FFFF. */
++            if (target + 1 >= targetEnd) {
++                source -= (extraBytesToRead+1); /* Back up source pointer! */
++                result = targetExhausted; break;
++            }
++            ch -= halfBase;
++            *target++ = (UTF16)((ch >> halfShift) + UNI_SUR_HIGH_START);
++            *target++ = (UTF16)((ch & halfMask) + UNI_SUR_LOW_START);
++        }
++    }
++    *sourceStart = source;
++    *targetStart = target;
++    return result;
++}
++
++/* --------------------------------------------------------------------- */
++
++ConversionResult ConvertUTF8toUTF32 (
++                                     const UTF8** sourceStart, const UTF8* sourceEnd,
++                                     UTF32** targetStart, UTF32* targetEnd, ConversionFlags flags) {
++    ConversionResult result = conversionOK;
++    const UTF8* source = *sourceStart;
++    UTF32* target = *targetStart;
++    while (source < sourceEnd) {
++        UTF32 ch = 0;
++        unsigned short extraBytesToRead = trailingBytesForUTF8[*source];
++        if (extraBytesToRead >= sourceEnd - source) {
++            result = sourceExhausted; break;
++        }
++        /* Do this check whether lenient or strict */
++        if (!isLegalUTF8(source, extraBytesToRead+1)) {
++            result = sourceIllegal;
++            break;
++        }
++        /*
++         * The cases all fall through. See "Note A" below.
++         */
++        switch (extraBytesToRead) {
++            case 5: ch += *source++; ch <<= 6;
++            case 4: ch += *source++; ch <<= 6;
++            case 3: ch += *source++; ch <<= 6;
++            case 2: ch += *source++; ch <<= 6;
++            case 1: ch += *source++; ch <<= 6;
++            case 0: ch += *source++;
++        }
++        ch -= offsetsFromUTF8[extraBytesToRead];
++        
++        if (target >= targetEnd) {
++            source -= (extraBytesToRead+1); /* Back up the source pointer! */
++            result = targetExhausted; break;
++        }
++        if (ch <= UNI_MAX_LEGAL_UTF32) {
++            /*
++             * UTF-16 surrogate values are illegal in UTF-32, and anything
++             * over Plane 17 (> 0x10FFFF) is illegal.
++             */
++            if (ch >= UNI_SUR_HIGH_START && ch <= UNI_SUR_LOW_END) {
++                if (flags == strictConversion) {
++                    source -= (extraBytesToRead+1); /* return to the illegal value itself */
++                    result = sourceIllegal;
++                    break;
++                } else {
++                    *target++ = UNI_REPLACEMENT_CHAR;
++                }
++            } else {
++                *target++ = ch;
++            }
++        } else { /* i.e., ch > UNI_MAX_LEGAL_UTF32 */
++            result = sourceIllegal;
++            *target++ = UNI_REPLACEMENT_CHAR;
++        }
++    }
++    *sourceStart = source;
++    *targetStart = target;
++    return result;
++}
++
++/* ---------------------------------------------------------------------
++ 
++ Note A.
++ The fall-through switches in UTF-8 reading code save a
++ temp variable, some decrements & conditionals.  The switches
++ are equivalent to the following loop:
++ {
++ int tmpBytesToRead = extraBytesToRead+1;
++ do {
++ ch += *source++;
++ --tmpBytesToRead;
++ if (tmpBytesToRead) ch <<= 6;
++ } while (tmpBytesToRead > 0);
++ }
++ In UTF-8 writing code, the switches on "bytesToWrite" are
++ similarly unrolled loops.
++ 
++ --------------------------------------------------------------------- */
++
++/** Source codes from ConvertUTFWrapper.cpp */
++
++//===-- ConvertUTFWrapper.cpp - Wrap ConvertUTF.h with clang data types -----===
++//
++//                     The LLVM Compiler Infrastructure
++//
++// This file is distributed under the University of Illinois Open Source
++// License. See LICENSE.TXT for details.
++//
++//===----------------------------------------------------------------------===//
++
++//#include "ConvertUTF.h"
++//#include "llvm/Support/SwapByteOrder.h"
++#include <string>
++#include <vector>
++#include <stdint.h>  // uint16_t
++#include <assert.h>
++#include <memory.h>
++
++namespace llvm {
++    
++    bool ConvertUTF8toWide(unsigned WideCharWidth, const std::string& Source,
++                           char *&ResultPtr, const UTF8 *&ErrorPtr) {
++        assert(WideCharWidth == 1 || WideCharWidth == 2 || WideCharWidth == 4);
++        ConversionResult result = conversionOK;
++        // Copy the character span over.
++        if (WideCharWidth == 1) {
++            const UTF8 *Pos = reinterpret_cast<const UTF8*>(Source.data());
++            if (!isLegalUTF8String(&Pos, reinterpret_cast<const UTF8*>(Source.data() + Source.length()))) {
++                result = sourceIllegal;
++                ErrorPtr = Pos;
++            } else {
++                memcpy(ResultPtr, Source.data(), Source.size());
++                ResultPtr += Source.size();
++            }
++        } else if (WideCharWidth == 2) {
++            const UTF8 *sourceStart = (const UTF8*)Source.data();
++            // FIXME: Make the type of the result buffer correct instead of
++            // using reinterpret_cast.
++            UTF16 *targetStart = reinterpret_cast<UTF16*>(ResultPtr);
++            ConversionFlags flags = strictConversion;
++            result = ConvertUTF8toUTF16(
++                                        &sourceStart, sourceStart + Source.size(),
++                                        &targetStart, targetStart + 2*Source.size(), flags);
++            if (result == conversionOK)
++                ResultPtr = reinterpret_cast<char*>(targetStart);
++            else
++                ErrorPtr = sourceStart;
++        } else if (WideCharWidth == 4) {
++            const UTF8 *sourceStart = (const UTF8*)Source.data();
++            // FIXME: Make the type of the result buffer correct instead of
++            // using reinterpret_cast.
++            UTF32 *targetStart = reinterpret_cast<UTF32*>(ResultPtr);
++            ConversionFlags flags = strictConversion;
++            result = ConvertUTF8toUTF32(
++                                        &sourceStart, sourceStart + Source.size(),
++                                        &targetStart, targetStart + 4*Source.size(), flags);
++            if (result == conversionOK)
++                ResultPtr = reinterpret_cast<char*>(targetStart);
++            else
++                ErrorPtr = sourceStart;
++        }
++        assert((result != targetExhausted)
++               && "ConvertUTF8toUTFXX exhausted target buffer");
++        return result == conversionOK;
++    }
++    
++    bool ConvertCodePointToUTF8(unsigned Source, char *&ResultPtr) {
++        const UTF32 *SourceStart = &Source;
++        const UTF32 *SourceEnd = SourceStart + 1;
++        UTF8 *TargetStart = reinterpret_cast<UTF8 *>(ResultPtr);
++        UTF8 *TargetEnd = TargetStart + 4;
++        ConversionResult CR = ConvertUTF32toUTF8(&SourceStart, SourceEnd,
++                                                 &TargetStart, TargetEnd,
++                                                 strictConversion);
++        if (CR != conversionOK)
++            return false;
++        
++        ResultPtr = reinterpret_cast<char*>(TargetStart);
++        return true;
++    }
++    
++    bool hasUTF16ByteOrderMark(const char* S, size_t len) {
++        return (len >= 2 &&
++                ((S[0] == '\xff' && S[1] == '\xfe') ||
++                 (S[0] == '\xfe' && S[1] == '\xff')));
++    }
++    
++    /// SwapByteOrder_16 - This function returns a byte-swapped representation of
++    /// the 16-bit argument.
++    inline uint16_t SwapByteOrder_16(uint16_t value) {
++#if defined(_MSC_VER) && !defined(_DEBUG)
++        // The DLL version of the runtime lacks these functions (bug!?), but in a
++        // release build they're replaced with BSWAP instructions anyway.
++        return _byteswap_ushort(value);
++#else
++        uint16_t Hi = value << 8;
++        uint16_t Lo = value >> 8;
++        return Hi | Lo;
++#endif
++    }
++    
++    bool convertUTF16ToUTF8String(const CCWideString& utf16, std::string &Out) {
++        assert(Out.empty());
++        
++        // Avoid OOB by returning early on empty input.
++        if (utf16.empty())
++            return true;
++        
++        const UTF16 *Src = reinterpret_cast<const UTF16 *>(utf16.data());
++        const UTF16 *SrcEnd = reinterpret_cast<const UTF16 *>(utf16.data() + utf16.length());
++        
++        // Byteswap if necessary.
++        std::vector<UTF16> ByteSwapped;
++        if (Src[0] == UNI_UTF16_BYTE_ORDER_MARK_SWAPPED) {
++            ByteSwapped.insert(ByteSwapped.end(), Src, SrcEnd);
++            for (size_t I = 0, E = ByteSwapped.size(); I != E; ++I)
++                ByteSwapped[I] = SwapByteOrder_16(ByteSwapped[I]);
++            Src = &ByteSwapped[0];
++            SrcEnd = &ByteSwapped[ByteSwapped.size() - 1] + 1;
++        }
++        
++        // Skip the BOM for conversion.
++        if (Src[0] == UNI_UTF16_BYTE_ORDER_MARK_NATIVE)
++            Src++;
++        
++        // Just allocate enough space up front.  We'll shrink it later.
++        Out.resize(utf16.length() * UNI_MAX_UTF8_BYTES_PER_CODE_POINT + 1);
++        UTF8 *Dst = reinterpret_cast<UTF8 *>(&Out[0]);
++        UTF8 *DstEnd = Dst + Out.size();
++        
++        ConversionResult CR =
++        ConvertUTF16toUTF8(&Src, SrcEnd, &Dst, DstEnd, strictConversion);
++        assert(CR != targetExhausted);
++        
++        if (CR != conversionOK) {
++            Out.clear();
++            return false;
++        }
++        
++        Out.resize(reinterpret_cast<char *>(Dst) - &Out[0]);
++        return true;
++    }
++    
++} // end namespace llvm
+ 
+-static const char *const g_utf8_skip = utf8_skip_data;
+ 
+-#define cc_utf8_next_char(p) (char *)((p) + g_utf8_skip[*(unsigned char *)(p)])
++NS_CC_BEGIN
+ 
+ /*
+  * @str:    the string to search through.
+@@ -127,9 +1035,9 @@ static const char *const g_utf8_skip = utf8_skip_data;
+  *
+  * Return value: the index of the last character that is not c.
+  * */
+-unsigned int cc_utf8_find_last_not_char(std::vector<unsigned short> str, unsigned short c)
++unsigned int cc_utf8_find_last_not_char(const std::vector<unsigned short>& str, unsigned short c)
+ {
+-    int len = str.size();
++    int len = static_cast<int>(str.size());
+     
+     int i = len - 1;
+     for (; i >= 0; --i)
+@@ -148,10 +1056,10 @@ unsigned int cc_utf8_find_last_not_char(std::vector<unsigned short> str, unsigne
+  * */
+ static void cc_utf8_trim_from(std::vector<unsigned short>* str, int index)
+ {
+-    int size = str->size();
++    int size = static_cast<int>(str->size());
+     if (index >= size || index < 0)
+         return;
+-    
++
+     str->erase(str->begin() + index, str->begin() + size);
+ }
+ 
+@@ -169,6 +1077,18 @@ bool isspace_unicode(unsigned short ch)
+     ||  ch == 0x205F || ch == 0x3000;
+ }
+ 
++bool iscjk_unicode(unsigned short ch)
++{
++    return (ch >= 0x4E00 && ch <= 0x9FBF)   // CJK Unified Ideographs
++        || (ch >= 0x2E80 && ch <= 0x2FDF)   // CJK Radicals Supplement & Kangxi Radicals
++        || (ch >= 0x2FF0 && ch <= 0x30FF)   // Ideographic Description Characters, CJK Symbols and Punctuation & Japanese
++        || (ch >= 0x3100 && ch <= 0x31BF)   // Korean
++        || (ch >= 0xAC00 && ch <= 0xD7AF)   // Hangul Syllables
++        || (ch >= 0xF900 && ch <= 0xFAFF)   // CJK Compatibility Ideographs
++        || (ch >= 0xFE30 && ch <= 0xFE4F)   // CJK Compatibility Forms
++        || (ch >= 0x31C0 && ch <= 0x4DFF);  // Other exiensions
++}
++
+ void cc_utf8_trim_ws(std::vector<unsigned short>* str)
+ {
+     int len = str->size();
+@@ -193,105 +1113,23 @@ void cc_utf8_trim_ws(std::vector<unsigned short>* str)
+     }
+ }
+ 
+-/*
+- * cc_utf8_strlen:
+- * @p: pointer to the start of a UTF-8 encoded string.
+- * @max: the maximum number of bytes to examine. If @max
+- *       is less than 0, then the string is assumed to be
+- *       null-terminated. If @max is 0, @p will not be examined and
+- *       may be %NULL.
+- *
+- * Returns the length of the string in characters.
+- *
+- * Return value: the length of the string in characters
+- **/
+-long
+-cc_utf8_strlen (const char * p, int max)
++long getCharacterCountInUTF8String(const std::string& utf8)
+ {
+-    long len = 0;
+-    const char *start = p;
+-    
+-    if (!(p != NULL || max == 0))
+-    {
+-        return 0;
+-    }
+-    
+-    if (max < 0)
+-    {
+-        while (*p)
+-        {
+-            p = cc_utf8_next_char (p);
+-            ++len;
+-        }
+-    }
+-    else
+-    {
+-        if (max == 0 || !*p)
+-            return 0;
+-        
+-        p = cc_utf8_next_char (p);
+-        
+-        while (p - start < max && *p)
+-        {
+-            ++len;
+-            p = cc_utf8_next_char (p);
+-        }
+-        
+-        /* only do the last len increment if we got a complete
+-         * char (don't count partial chars)
+-         */
+-        if (p - start == max)
+-            ++len;
+-    }
+-    
+-    return len;
++    return getUTF8StringLength((const UTF8*)utf8.c_str());
+ }
+ 
+-/*
+- * g_utf8_get_char:
+- * @p: a pointer to Unicode character encoded as UTF-8
+- *
+- * Converts a sequence of bytes encoded as UTF-8 to a Unicode character.
+- * If @p does not point to a valid UTF-8 encoded character, results are
+- * undefined. If you are not sure that the bytes are complete
+- * valid Unicode characters, you should use g_utf8_get_char_validated()
+- * instead.
+- *
+- * Return value: the resulting character
+- **/
+-static unsigned int
+-cc_utf8_get_char (const char * p)
++int cc_wcslen(const unsigned short* str)
+ {
+-    int i, mask = 0, len;
+-    unsigned int result;
+-    unsigned char c = (unsigned char) *p;
+-    
+-    UTF8_COMPUTE (c, mask, len);
+-    if (len == -1)
+-        return (unsigned int) - 1;
+-    UTF8_GET (result, p, i, mask, len);
+-    
+-    return result;
++    int i=0;
++    while(*str++) i++;
++    return i;
+ }
+ 
+-
+-unsigned short* cc_utf8_to_utf16(const char* str_old, int length/* = -1 */, int* rUtf16Size/* = NULL */)
++long cc_utf8_strlen (const char * p)
+ {
+-    int len = cc_utf8_strlen(str_old, length);
+-    if (rUtf16Size != NULL) {
+-        *rUtf16Size = len;
+-    }
+-    
+-    unsigned short* str_new = new unsigned short[len + 1];
+-    str_new[len] = 0;
+-    
+-    for (int i = 0; i < len; ++i)
+-    {
+-        str_new[i] = cc_utf8_get_char(str_old);
+-        str_old = cc_utf8_next_char(str_old);
+-    }
+-    
+-    return str_new;
++    if (p == NULL)
++        return 0;
++    return getCharacterCountInUTF8String(p);
+ }
+ 
+ std::vector<unsigned short> cc_utf16_vec_from_utf16_str(const unsigned short* str)
+@@ -306,209 +1144,72 @@ std::vector<unsigned short> cc_utf16_vec_from_utf16_str(const unsigned short* st
+     return str_new;
+ }
+ 
+-/**
+- * cc_unichar_to_utf8:
+- * @c: a ISO10646 character code
+- * @outbuf: output buffer, must have at least 6 bytes of space.
+- *       If %NULL, the length will be computed and returned
+- *       and nothing will be written to @outbuf.
+- *
+- * Converts a single character to UTF-8.
+- *
+- * Return value: number of bytes written
+- **/
+-int
+-cc_unichar_to_utf8 (unsigned short c,
+-                   char   *outbuf)
++unsigned short* cc_utf8_to_utf16(const char* utf8, int* outUTF16CharacterCount /*= NULL*/)
+ {
+-    unsigned int len = 0;
+-    int first;
+-    int i;
++    if (utf8 == NULL)
++        return NULL;
+     
+-    if (c < 0x80)
+-    {
+-        first = 0;
+-        len = 1;
+-    }
+-    else if (c < 0x800)
+-    {
+-        first = 0xc0;
+-        len = 2;
+-    }
+-    else if (c < 0x10000)
+-    {
+-        first = 0xe0;
+-        len = 3;
+-    }
+-    else if (c < 0x200000)
+-    {
+-        first = 0xf0;
+-        len = 4;
+-    }
+-    else if (c < 0x4000000)
+-    {
+-        first = 0xf8;
+-        len = 5;
+-    }
+-    else
+-    {
+-        first = 0xfc;
+-        len = 6;
+-    }
++    unsigned short* ret = NULL;
++    
++    std::string utf8Str = utf8;
+     
+-    if (outbuf)
++    const size_t utf16Size = utf8Str.length()+1;
++    unsigned short* utf16 = new unsigned short[utf16Size];
++    memset(utf16, 0, utf16Size * sizeof(unsigned short));
++    
++    char* utf16ptr = reinterpret_cast<char*>(utf16);
++    const UTF8* error = NULL;
++    
++    if (utf8Str.empty() || llvm::ConvertUTF8toWide(2, utf8Str, utf16ptr, error))
+     {
+-        for (i = len - 1; i > 0; --i)
++        ret = utf16;
++        if (outUTF16CharacterCount)
+         {
+-            outbuf[i] = (c & 0x3f) | 0x80;
+-            c >>= 6;
++            *outUTF16CharacterCount = cc_wcslen(ret);
+         }
+-        outbuf[0] = c | first;
++    }
++    else
++    {
++        delete [] utf16;
+     }
+     
+-    return len;
++    return ret;
+ }
+ 
+-#define SURROGATE_VALUE(h,l) (((h) - 0xd800) * 0x400 + (l) - 0xdc00 + 0x10000)
+-
+-/**
+- * cc_utf16_to_utf8:
+- * @str: a UTF-16 encoded string
+- * @len: the maximum length of @str to use. If @len < 0, then
+- *       the string is terminated with a 0 character.
+- * @items_read: location to store number of words read, or %NULL.
+- *              If %NULL, then %G_CONVERT_ERROR_PARTIAL_INPUT will be
+- *              returned in case @str contains a trailing partial
+- *              character. If an error occurs then the index of the
+- *              invalid input is stored here.
+- * @items_written: location to store number of bytes written, or %NULL.
+- *                 The value stored here does not include the trailing
+- *                 0 byte.
+- * @error: location to store the error occuring, or %NULL to ignore
+- *         errors. Any of the errors in #GConvertError other than
+- *         %G_CONVERT_ERROR_NO_CONVERSION may occur.
+- *
+- * Convert a string from UTF-16 to UTF-8. The result will be
+- * terminated with a 0 byte.
+- *
+- * Return value: a pointer to a newly allocated UTF-8 string.
+- *               This value must be freed with free(). If an
+- *               error occurs, %NULL will be returned and
+- *               @error set.
+- **/
+-char *
+-cc_utf16_to_utf8 (const unsigned short  *str,
+-                 long             len,
+-                 long            *items_read,
+-                 long            *items_written)
++char * cc_utf16_to_utf8(const unsigned short* utf16, int* outUTF8CharacterCount /*= NULL*/)
+ {
+-    /* This function and g_utf16_to_ucs4 are almost exactly identical - The lines that differ
+-     * are marked.
+-     */
+-    const unsigned short *in;
+-    char *out;
+-    char *result = NULL;
+-    int n_bytes;
+-    unsigned short high_surrogate;
++    if (utf16 == NULL)
++        return NULL;
+     
+-    if (str == 0) return NULL;
++    CCWideString utf16Str;
++    int utf16Len = cc_wcslen(utf16);
+     
+-    n_bytes = 0;
+-    in = str;
+-    high_surrogate = 0;
+-    while ((len < 0 || in - str < len) && *in)
++    for (int i = 0; i < utf16Len; ++i)
+     {
+-        unsigned short c = *in;
+-        unsigned short wc;
+-        
+-        if (c >= 0xdc00 && c < 0xe000) /* low surrogate */
+-        {
+-            if (high_surrogate)
+-            {
+-                wc = SURROGATE_VALUE (high_surrogate, c);
+-                high_surrogate = 0;
+-            }
+-            else
+-            {
+-                CCLOGERROR("Invalid sequence in conversion input");
+-                goto err_out;
+-            }
+-        }
+-        else
+-        {
+-            if (high_surrogate)
+-            {
+-                CCLOGERROR("Invalid sequence in conversion input");
+-                goto err_out;
+-            }
+-            
+-            if (c >= 0xd800 && c < 0xdc00) /* high surrogate */
+-            {
+-                high_surrogate = c;
+-                goto next1;
+-            }
+-            else
+-                wc = c;
+-        }
+-        
+-        /********** DIFFERENT for UTF8/UCS4 **********/
+-        n_bytes += UTF8_LENGTH (wc);
+-        
+-    next1:
+-        in++;
++        utf16Str.push_back(utf16[i]);
+     }
+     
+-    if (high_surrogate && !items_read)
+-    {        
+-        CCLOGERROR("Partial character sequence at end of input");
+-        goto err_out;
+-    }
+-    
+-    /* At this point, everything is valid, and we just need to convert
+-     */
+-    /********** DIFFERENT for UTF8/UCS4 **********/
+-    result = new char[n_bytes + 1];
++    char* ret = NULL;
++    std::string outUtf8;
+     
+-    high_surrogate = 0;
+-    out = result;
+-    in = str;
+-    while (out < result + n_bytes)
++    if (utf16Len == 0 || llvm::convertUTF16ToUTF8String(utf16Str, outUtf8))
+     {
+-        unsigned short c = *in;
+-        unsigned short wc;
+-        
+-        if (c >= 0xdc00 && c < 0xe000) /* low surrogate */
++
++        ret = new char[outUtf8.length() + 1];
++        ret[outUtf8.length()] = '\0';
++        if (utf16Len > 0)
+         {
+-            wc = SURROGATE_VALUE (high_surrogate, c);
+-            high_surrogate = 0;
++            memcpy(ret, outUtf8.data(), outUtf8.length());
+         }
+-        else if (c >= 0xd800 && c < 0xdc00) /* high surrogate */
++        
++        if (outUTF8CharacterCount)
+         {
+-            high_surrogate = c;
+-            goto next2;
++            *outUTF8CharacterCount = outUtf8.length();
+         }
+-        else
+-            wc = c;
+-        
+-        /********** DIFFERENT for UTF8/UCS4 **********/
+-        out += cc_unichar_to_utf8 (wc, out);
+-        
+-    next2:
+-        in++;
+     }
+     
+-    /********** DIFFERENT for UTF8/UCS4 **********/
+-    *out = '\0';
+-    
+-    if (items_written)
+-    /********** DIFFERENT for UTF8/UCS4 **********/
+-        *items_written = out - result;
+-    
+-err_out:
+-    if (items_read)
+-        *items_read = in - str;
+-    
+-    return result;
++    return ret;
+ }
+ 
++
+ NS_CC_END
+diff --git a/cocos2dx/support/ccUTF8.h b/cocos2dx/support/ccUTF8.h
+index 87c7a46..2f4111f 100644
+--- a/cocos2dx/support/ccUTF8.h
++++ b/cocos2dx/support/ccUTF8.h
+@@ -1,96 +1,113 @@
+-//
+-//  ccUTF8.h
+-//  cocos2dx
+-//
+-//  Created by James Chen on 2/27/13.
+-//
++/****************************************************************************
++ Copyright (c) 2014 cocos2d-x.org
++ Copyright (c) 2014 Chukong Technologies Inc.
++
++ http://www.cocos2d-x.org
++
++ Permission is hereby granted, free of charge, to any person obtaining a copy
++ of this software and associated documentation files (the "Software"), to deal
++ in the Software without restriction, including without limitation the rights
++ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ copies of the Software, and to permit persons to whom the Software is
++ furnished to do so, subject to the following conditions:
++
++ The above copyright notice and this permission notice shall be included in
++ all copies or substantial portions of the Software.
++
++ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
++ THE SOFTWARE.
++ ****************************************************************************/
+ 
+ #ifndef __cocos2dx__ccUTF8__
+ #define __cocos2dx__ccUTF8__
+ 
+ #include "platform/CCPlatformMacros.h"
+ #include <vector>
++#include <string>
+ 
+ NS_CC_BEGIN
+ 
+-CC_DLL int cc_wcslen(const unsigned short* str);
+ 
++/** Trims the space characters at the end of UTF8 string */
+ CC_DLL void cc_utf8_trim_ws(std::vector<unsigned short>* str);
+ 
+-/*
+- * @ch is the unicode character whitespace?
++/**
++ * Whether the character is a whitespace character.
+  *
+- * Reference: http://en.wikipedia.org/wiki/Whitespace_character#Unicode
++ * @param ch    the unicode character
++ * @returns     whether the character is a white space character.
+  *
+- * Return value: weather the character is a whitespace character.
++ * @see http://en.wikipedia.org/wiki/Whitespace_character#Unicode
+  * */
+ CC_DLL bool isspace_unicode(unsigned short ch);
+ 
+-/*
+- * cc_utf8_strlen:
+- * @p: pointer to the start of a UTF-8 encoded string.
+- * @max: the maximum number of bytes to examine. If @max
+- *       is less than 0, then the string is assumed to be
+- *       null-terminated. If @max is 0, @p will not be examined and
+- *       may be %NULL.
++/**
++ * Whether the character is a Chinese/Japanese/Korean character.
++ *
++ * @param ch    the unicode character
++ * @returns     whether the character is a Chinese character.
+  *
++ * @see http://www.searchtb.com/2012/04/chinese_encode.html
++ * @see http://tieba.baidu.com/p/748765987
++ * */
++CC_DLL bool iscjk_unicode(unsigned short ch);
++
++
++/**
++ * Returns the character count in UTF16 string
++ * @param str pointer to the start of a UTF-16 encoded string. It must be an NULL terminal UTF8 string.
++ */
++CC_DLL int cc_wcslen(const unsigned short* str);
++
++/**
+  * Returns the length of the string in characters.
+  *
+- * Return value: the length of the string in characters
++ * @param p pointer to the start of a UTF-8 encoded string. It must be an NULL terminal UTF8 string.
++ *
++ * @returns the length of the string in characters
+  **/
+-CC_DLL long
+-cc_utf8_strlen (const char * p, int max);
++CC_DLL long cc_utf8_strlen (const char * p);
+ 
+-/*
+- * @str:    the string to search through.
+- * @c:        the character to not look for.
++/**
++ * Find the last character that is not equal to the character given.
++ *
++ * @param str   the string to be searched.
++ * @param c     the character to be searched for.
+  *
+- * Return value: the index of the last character that is not c.
++ * @returns the index of the last character that is not \p c.
+  * */
+-CC_DLL unsigned int cc_utf8_find_last_not_char(std::vector<unsigned short> str, unsigned short c);
++CC_DLL unsigned int cc_utf8_find_last_not_char(const std::vector<unsigned short>& str, unsigned short c);
+ 
++/** Gets UTF16 character vector from UTF16 string */
+ CC_DLL std::vector<unsigned short> cc_utf16_vec_from_utf16_str(const unsigned short* str);
+ 
+-/*
+- * cc_utf8_to_utf16:
+- * @str_old: pointer to the start of a C string.
++/**
++ * Creates an utf8 string from a c string. The result will be null terminated.
+  *
+- * Creates a utf8 string from a cstring.
++ * @param utf8 pointer to the start of a C string. It must be an NULL terminal UTF8 string.
++ * @param outUTF16CharacterCount The character count in the return UTF16 string.
+  *
+- * Return value: the newly created utf8 string.
++ * @returns the newly created utf16 string, it must be released with `delete[]`,
++ *          If an error occurs, %NULL will be returned.
+  * */
+-CC_DLL unsigned short* cc_utf8_to_utf16(const char* str_old, int length = -1, int* rUtf16Size = NULL);
++CC_DLL unsigned short* cc_utf8_to_utf16(const char* utf8, int* outUTF16CharacterCount = NULL);
+ 
+ /**
+- * cc_utf16_to_utf8:
+- * @str: a UTF-16 encoded string
+- * @len: the maximum length of @str to use. If @len < 0, then
+- *       the string is terminated with a 0 character.
+- * @items_read: location to store number of words read, or %NULL.
+- *              If %NULL, then %G_CONVERT_ERROR_PARTIAL_INPUT will be
+- *              returned in case @str contains a trailing partial
+- *              character. If an error occurs then the index of the
+- *              invalid input is stored here.
+- * @items_written: location to store number of bytes written, or %NULL.
+- *                 The value stored here does not include the trailing
+- *                 0 byte.
+- * @error: location to store the error occuring, or %NULL to ignore
+- *         errors. Any of the errors in #GConvertError other than
+- *         %G_CONVERT_ERROR_NO_CONVERSION may occur.
++ * Converts a string from UTF-16 to UTF-8. The result will be null terminated.
+  *
+- * Convert a string from UTF-16 to UTF-8. The result will be
+- * terminated with a 0 byte.
++ * @param utf16 an UTF-16 encoded string, It must be an NULL terminal UTF16 string.
++ * @param outUTF8CharacterCount The character count in the return UTF8 string.
+  *
+- * Return value: a pointer to a newly allocated UTF-8 string.
+- *               This value must be freed with free(). If an
+- *               error occurs, %NULL will be returned and
+- *               @error set.
++ * @returns a pointer to a newly allocated UTF-8 string. This value must be
++ *          released with `delete[]`. If an error occurs, %NULL will be returned.
+  **/
+-CC_DLL char *
+-cc_utf16_to_utf8 (const unsigned short  *str,
+-                  long             len,
+-                  long            *items_read,
+-                  long            *items_written);
++CC_DLL char* cc_utf16_to_utf8(const unsigned short* utf16, int* outUTF8CharacterCount = NULL);
++
+ 
+ NS_CC_END
+ 
+diff --git a/cocos2dx/support/component/CCComponentContainer.cpp b/cocos2dx/support/component/CCComponentContainer.cpp
+index 597c388..f6b2a6a 100644
+--- a/cocos2dx/support/component/CCComponentContainer.cpp
++++ b/cocos2dx/support/component/CCComponentContainer.cpp
+@@ -64,7 +64,7 @@ bool CCComponentContainer::add(CCComponent *pCom)
+         {
+             m_pComponents = CCDictionary::create();
+             m_pComponents->retain();
+-            m_pOwner->scheduleUpdate();
++            // RobTop 1.8: no longer schedules the owner update here
+         }
+         CCComponent *pComponent = dynamic_cast<CCComponent*>(m_pComponents->objectForKey(pCom->getName()));
+         
 diff --git a/cocos2dx/text_input_node/CCTextFieldTTF.cpp b/cocos2dx/text_input_node/CCTextFieldTTF.cpp
 index 8213937..03dcb6a 100644
 --- a/cocos2dx/text_input_node/CCTextFieldTTF.cpp
@@ -2874,6 +5839,104 @@ index 3d927f5..b087d9f 100644
  };
  
  /**
+diff --git a/cocos2dx/textures/CCTexture2D.cpp b/cocos2dx/textures/CCTexture2D.cpp
+index 0f764a1..3d8b263 100644
+--- a/cocos2dx/textures/CCTexture2D.cpp
++++ b/cocos2dx/textures/CCTexture2D.cpp
+@@ -161,6 +161,15 @@ void CCTexture2D::releaseData(void *data)
+     free(data);
+ }
+ 
++void CCTexture2D::releaseGLTexture()
++{
++    if (m_uName)
++    {
++        ccGLDeleteTexture(m_uName);
++    }
++    m_uName = 0;
++}
++
+ void* CCTexture2D::keepData(void *data, unsigned int length)
+ {
+     CC_UNUSED_PARAM(length);
+@@ -205,6 +214,12 @@ bool CCTexture2D::initWithData(const void *data, CCTexture2DPixelFormat pixelFor
+         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+     }
+ 
++    // RobTop 1.8: drop the old GL texture first
++    if (m_uName)
++    {
++        ccGLDeleteTexture(m_uName);
++        m_uName = 0;
++    }
+ 
+     glGenTextures(1, &m_uName);
+     ccGLBindTexture2D(m_uName);
+diff --git a/cocos2dx/textures/CCTexture2D.h b/cocos2dx/textures/CCTexture2D.h
+index fb4a429..5120f5a 100644
+--- a/cocos2dx/textures/CCTexture2D.h
++++ b/cocos2dx/textures/CCTexture2D.h
+@@ -131,6 +131,9 @@ public:
+      * @js NA
+      */
+     void releaseData(void *data);
++
++    /** RobTop 1.8: deletes the GL texture (if any) and clears the name */
++    void releaseGLTexture();
+     /**
+      * @js NA
+      */
+diff --git a/cocos2dx/textures/CCTextureCache.cpp b/cocos2dx/textures/CCTextureCache.cpp
+index e1df4e0..0cb9f75 100644
+--- a/cocos2dx/textures/CCTextureCache.cpp
++++ b/cocos2dx/textures/CCTextureCache.cpp
+@@ -391,7 +391,7 @@ void CCTextureCache::addImageAsyncCallBack(float dt)
+     }
+ }
+ 
+-CCTexture2D * CCTextureCache::addImage(const char * path)
++CCTexture2D * CCTextureCache::addImage(const char * path, bool bSkipSuffix)
+ {
+     CCAssert(path != NULL, "TextureCache: fileimage MUST not be NULL");
+ 
+@@ -405,7 +405,7 @@ CCTexture2D * CCTextureCache::addImage(const char * path)
+ 
+     std::string pathKey = path;
+ 
+-    pathKey = CCFileUtils::sharedFileUtils()->fullPathForFilename(pathKey.c_str());
++    pathKey = CCFileUtils::sharedFileUtils()->fullPathForFilename(pathKey.c_str(), bSkipSuffix);
+     if (pathKey.size() == 0)
+     {
+         return NULL;
+@@ -881,6 +881,14 @@ void VolatileTexture::reloadAllTextures()
+     CCLOG("reload all texture");
+     std::list<VolatileTexture *>::iterator iter = textures.begin();
+ 
++    // RobTop 1.8: release every GL texture before reloading
++    while (iter != textures.end())
++    {
++        VolatileTexture *vt = *iter++;
++        vt->texture->releaseGLTexture();
++    }
++
++    iter = textures.begin();
+     while (iter != textures.end())
+     {
+         VolatileTexture *vt = *iter++;
+diff --git a/cocos2dx/textures/CCTextureCache.h b/cocos2dx/textures/CCTextureCache.h
+index 3d704e1..56ab5d0 100644
+--- a/cocos2dx/textures/CCTextureCache.h
++++ b/cocos2dx/textures/CCTextureCache.h
+@@ -100,7 +100,8 @@ public:
+     * Otherwise it will return a reference of a previously loaded image.
+     * Supported image extensions: .png, .bmp, .tiff, .jpeg, .pvr, .gif
+     */
+-    CCTexture2D* addImage(const char* fileimage);
++    // RobTop 1.8: bSkipSuffix is passed on to CCFileUtils::fullPathForFilename
++    CCTexture2D* addImage(const char* fileimage, bool bSkipSuffix = false);
+ 
+     /* Returns a Texture2D object given a file image
+     * If the file image was not previously loaded, it will create a new CCTexture2D object and it will return it.
 diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
 index 9af2566..32d66a4 100644
 --- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
@@ -3147,3 +6210,86 @@ index b9445f3..cf639f2 100644
      void hueSliderValueChanged(CCObject * sender, CCControlEvent controlEvent);
      void colourSliderValueChanged(CCObject * sender, CCControlEvent controlEvent);
  
+diff --git a/extensions/GUI/CCEditBox/CCEditBoxImplAndroid.cpp b/extensions/GUI/CCEditBox/CCEditBoxImplAndroid.cpp
+index d5d92e8..6175a07 100644
+--- a/extensions/GUI/CCEditBox/CCEditBoxImplAndroid.cpp
++++ b/extensions/GUI/CCEditBox/CCEditBoxImplAndroid.cpp
+@@ -164,7 +164,7 @@ void CCEditBoxImplAndroid::setText(const char* pText)
+ 			
+             if (kEditBoxInputFlagPassword == m_eEditBoxInputFlag)
+             {
+-                long length = cc_utf8_strlen(m_strText.c_str(), -1);
++                long length = cc_utf8_strlen(m_strText.c_str());
+                 for (long i = 0; i < length; i++)
+                 {
+                     strToShow.append("\u25CF");
+diff --git a/extensions/GUI/CCEditBox/CCEditBoxImplTizen.cpp b/extensions/GUI/CCEditBox/CCEditBoxImplTizen.cpp
+index 089a5e5..f81ea8b 100644
+--- a/extensions/GUI/CCEditBox/CCEditBoxImplTizen.cpp
++++ b/extensions/GUI/CCEditBox/CCEditBoxImplTizen.cpp
+@@ -162,7 +162,7 @@ void CCEditBoxImplTizen::setText(const char* pText)
+ 
+             if (kEditBoxInputFlagPassword == m_eEditBoxInputFlag)
+             {
+-                long length = cc_utf8_strlen(m_strText.c_str(), -1);
++                long length = cc_utf8_strlen(m_strText.c_str());
+                 for (long i = 0; i < length; i++)
+                 {
+                     strToShow.append("*");
+diff --git a/extensions/GUI/CCEditBox/CCEditBoxImplWin.cpp b/extensions/GUI/CCEditBox/CCEditBoxImplWin.cpp
+index 4ad7a7b..a6babe0 100644
+--- a/extensions/GUI/CCEditBox/CCEditBoxImplWin.cpp
++++ b/extensions/GUI/CCEditBox/CCEditBoxImplWin.cpp
+@@ -157,7 +157,7 @@ void CCEditBoxImplWin::setText(const char* pText)
+ 
+             if (kEditBoxInputFlagPassword == m_eEditBoxInputFlag)
+             {
+-                long length = cc_utf8_strlen(m_strText.c_str(), -1);
++                long length = cc_utf8_strlen(m_strText.c_str());
+                 for (long i = 0; i < length; i++)
+                 {
+                     strToShow.append("*");
+diff --git a/extensions/GUI/CCEditBox/CCEditBoxImplWp8.cpp b/extensions/GUI/CCEditBox/CCEditBoxImplWp8.cpp
+index f9a6b65..9373a9d 100644
+--- a/extensions/GUI/CCEditBox/CCEditBoxImplWp8.cpp
++++ b/extensions/GUI/CCEditBox/CCEditBoxImplWp8.cpp
+@@ -188,7 +188,7 @@ void CCEditBoxImplWp8::setText( const char* pText )
+ 
+ 			if (kEditBoxInputFlagPassword == m_eEditBoxInputFlag)
+ 			{
+-				long length = cc_utf8_strlen(m_strText.c_str(), -1);
++				long length = cc_utf8_strlen(m_strText.c_str());
+ 				for (long i = 0; i < length; i++)
+ 				{
+ 					strToShow.append("*");
+diff --git a/extensions/network/HttpRequest.h b/extensions/network/HttpRequest.h
+index 30097d7..8f5d2f8 100644
+--- a/extensions/network/HttpRequest.h
++++ b/extensions/network/HttpRequest.h
+@@ -71,6 +71,7 @@ public:
+         _pTarget = NULL;
+         _pSelector = NULL;
+         _pUserData = NULL;
++        _type = 0;
+     };
+     
+     /** Destructor */
+@@ -136,6 +137,10 @@ public:
+     
+     /** Option field. You can set a string tag to identify your request, this tag can be found in HttpResponse->getHttpRequest->getTag()
+      */
++    // RobTop 1.8 (inlined in GameLevelManager::ProcessHttpRequest / onProcessHttpRequestCompleted)
++    inline void setType(int type) { _type = type; }
++    inline int getType() { return _type; }
++
+     inline void setTag(const char* tag)
+     {
+         _tag = tag;
+@@ -228,6 +233,7 @@ protected:
+     SEL_HttpResponse            _pSelector;      /// callback function, e.g. MyLayer::onHttpResponse(CCHttpClient *sender, CCHttpResponse * response)
+     void*                       _pUserData;      /// You can add your customed data here 
+     std::vector<std::string>    _headers;		      /// custom http headers
++    int                         _type;           /// RobTop 1.8: GD's GJHttpType for this request (accessors are inlined in the binary; names are ours)
+ };
+ 
+ NS_CC_EXT_END

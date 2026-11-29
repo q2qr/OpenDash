@@ -45,14 +45,18 @@ bool BoomListView::init(CCArray* entries, float height, float width, int page, B
 	setTouchEnabled(true);
 	setContentSize(CCSize(m_width, m_height));
 
-	m_tableView = CCTableView::create(this, this, CCRect(0, 0, m_width, m_height));
+	m_tableView = TableView::create(this, this, CCRect(0, 0, m_width, m_height));
 	addChild(m_tableView);
 
 	m_type = type;
 	setupList();
 
 	if (m_height > m_entries->count() * m_itemSeparation)
+	{
 		m_tableView->setTouchEnabled(false);
+		m_tableView->setMouseEnabled(false);
+		m_tableView->setKeyboardEnabled(false);
+	}
 
 	m_tableView->setBottomPadding(2.0f);
 	return true;
@@ -81,33 +85,33 @@ void BoomListView::setupList()
 		m_tableView->moveToTop();
 }
 
-void BoomListView::ccTableViewWillDisplayCellForRowAtIndexPath(CCIndexPath& indexPath, CCTableViewCell* cell, CCTableView* tableView)
+void BoomListView::TableViewWillDisplayCellForRowAtIndexPath(CCIndexPath& indexPath, TableViewCell* cell, TableView* tableView)
 {
 }
 
-float BoomListView::cellHeightForRowAtIndexPath(CCIndexPath& indexPath, CCTableView* tableView)
+float BoomListView::cellHeightForRowAtIndexPath(CCIndexPath& indexPath, TableView* tableView)
 {
 	return m_itemSeparation;
 }
 
-void BoomListView::didSelectRowAtIndexPath(CCIndexPath& indexPath, CCTableView* tableView)
+void BoomListView::didSelectRowAtIndexPath(CCIndexPath& indexPath, TableView* tableView)
 {
 }
 
-int BoomListView::numberOfRowsInSection(unsigned int section, CCTableView* tableView)
+int BoomListView::numberOfRowsInSection(unsigned int section, TableView* tableView)
 {
 	return m_entries->count();
 }
 
-unsigned int BoomListView::numberOfSectionsInCCTableView(CCTableView* tableView)
+unsigned int BoomListView::numberOfSectionsInTableView(TableView* tableView)
 {
 	return 1;
 }
 
-CCTableViewCell* BoomListView::cellForRowAtIndexPath(CCIndexPath& indexPath, CCTableView* tableView)
+TableViewCell* BoomListView::cellForRowAtIndexPath(CCIndexPath& indexPath, TableView* tableView)
 {
 	int row = indexPath.m_row;
-	CCTableViewCell* cell = tableView->dequeueReusableCellWithIdentifier("cell-identifier");
+	TableViewCell* cell = tableView->dequeueReusableCellWithIdentifier("cell-identifier");
 	if (!cell) {
 		cell = getListCell("cell-identifier");
 		cell->autorelease();
@@ -117,22 +121,22 @@ CCTableViewCell* BoomListView::cellForRowAtIndexPath(CCIndexPath& indexPath, CCT
 	return cell;
 }
 
-void BoomListView::ccTableViewCommitCellEditingStyleForRowAtIndexPath(CCTableView* tableView, CCTableViewCellEditingStyle style, CCIndexPath& indexPath)
+void BoomListView::TableViewCommitCellEditingStyleForRowAtIndexPath(TableView* tableView, TableViewCellEditingStyle style, CCIndexPath& indexPath)
 {
 }
 
-void BoomListView::ccTableViewWillReloadCellForRowAtIndexPath(CCIndexPath& indexPath, CCTableViewCell* cell, CCTableView* tableView)
+void BoomListView::TableViewWillReloadCellForRowAtIndexPath(CCIndexPath& indexPath, TableViewCell* cell, TableView* tableView)
 {
 }
 
-CCTableViewCell* BoomListView::getListCell(const char* identifier)
+TableViewCell* BoomListView::getListCell(const char* identifier)
 {
 	if (m_type == kBoomListTypeGame)
 		return new GameCell(identifier, m_width, 117.0f);
 	return new ListCell(identifier, m_width, 40.0f);
 }
 
-void BoomListView::loadCell(CCTableViewCell* cell, int index)
+void BoomListView::loadCell(TableViewCell* cell, int index)
 {
 	if (m_type == kBoomListTypeGame) {
 		CCString* str = static_cast<CCString*>(m_entries->objectAtIndex(index));

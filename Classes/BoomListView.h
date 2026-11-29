@@ -2,7 +2,7 @@
 #define _BOOM_LIST_VIEW_H_
 
 #include "cocos2d.h"
-#include "CCTableView.h"
+#include "TableView.h"
 
 // values from BoomListView::getListCell / CustomListView::getListCell / CustomListView::loadCell
 // TODO: names are descriptive only; 1, 2 and 7 are not referenced by those functions
@@ -18,7 +18,7 @@ enum BoomListType {
 	kBoomListTypeMapPack = 11,
 };
 
-class BoomListView : public cocos2d::CCLayer, public CCTableViewDelegate, public CCTableViewDataSource {
+class BoomListView : public cocos2d::CCLayer, public TableViewDelegate, public TableViewDataSource {
 public:
 	BoomListView();
 	virtual ~BoomListView();
@@ -27,18 +27,18 @@ public:
 	virtual void draw();
 
 	virtual void setupList();
-	virtual void ccTableViewWillDisplayCellForRowAtIndexPath(CCIndexPath& indexPath, CCTableViewCell* cell, CCTableView* tableView);
-	virtual float cellHeightForRowAtIndexPath(CCIndexPath& indexPath, CCTableView* tableView);
-	virtual void didSelectRowAtIndexPath(CCIndexPath& indexPath, CCTableView* tableView);
-	virtual int numberOfRowsInSection(unsigned int section, CCTableView* tableView);
-	virtual unsigned int numberOfSectionsInCCTableView(CCTableView* tableView);
-	virtual CCTableViewCell* cellForRowAtIndexPath(CCIndexPath& indexPath, CCTableView* tableView);
-	virtual void ccTableViewCommitCellEditingStyleForRowAtIndexPath(CCTableView* tableView, CCTableViewCellEditingStyle style, CCIndexPath& indexPath);
-	virtual void ccTableViewWillReloadCellForRowAtIndexPath(CCIndexPath& indexPath, CCTableViewCell* cell, CCTableView* tableView);
-	virtual CCTableViewCell* getListCell(const char* identifier);
-	virtual void loadCell(CCTableViewCell* cell, int index);
+	virtual void TableViewWillDisplayCellForRowAtIndexPath(CCIndexPath& indexPath, TableViewCell* cell, TableView* tableView);
+	virtual float cellHeightForRowAtIndexPath(CCIndexPath& indexPath, TableView* tableView);
+	virtual void didSelectRowAtIndexPath(CCIndexPath& indexPath, TableView* tableView);
+	virtual int numberOfRowsInSection(unsigned int section, TableView* tableView);
+	virtual unsigned int numberOfSectionsInTableView(TableView* tableView);
+	virtual TableViewCell* cellForRowAtIndexPath(CCIndexPath& indexPath, TableView* tableView);
+	virtual void TableViewCommitCellEditingStyleForRowAtIndexPath(TableView* tableView, TableViewCellEditingStyle style, CCIndexPath& indexPath);
+	virtual void TableViewWillReloadCellForRowAtIndexPath(CCIndexPath& indexPath, TableViewCell* cell, TableView* tableView);
+	virtual TableViewCell* getListCell(const char* identifier);
+	virtual void loadCell(TableViewCell* cell, int index);
 
-	CCTableView* m_tableView; // 0x114
+	TableView* m_tableView; // 0x114
 	cocos2d::CCArray* m_entries; // 0x118
 	BoomListType m_type; // 0x11c
 	float m_height; // 0x120

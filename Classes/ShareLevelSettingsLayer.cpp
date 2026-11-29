@@ -177,6 +177,7 @@ void ShareLevelSettingsLayer::onCopyable(CCObject* sender)
 void ShareLevelSettingsLayer::onEditPassword(CCObject* sender)
 {
 	NumberInputLayer* layer = NumberInputLayer::create();
+	layer->setMaxNumbers(6);
 	layer->setDelegate(this);
 	layer->show();
 }

@@ -3,7 +3,7 @@
 USING_NS_CC;
 
 StatsCell::StatsCell(const char* identifier, float width, float height)
-	: CCTableViewCell(identifier, width, height)
+	: TableViewCell(identifier, width, height)
 {
 	init();
 }
@@ -42,6 +42,8 @@ const char* StatsCell::getTitleFromKey(const char* key)
 		return "Collected Secret Coins:";
 	if (std::string(key) == "7")
 		return "Completed Map Packs:";
+	if (std::string(key) == "9")
+		return "Players destroyed:";
 	return key;
 }
 

@@ -174,7 +174,21 @@ bool GJGarageLayer::init()
     coinsLabel->setPosition(coinIcon->getPosition() + ccp(-18.0f, 0.0f));
     coinsLabel->setScale(0.5f);
 
+	if (GM->getPlayerUserID() != 0) {
+		CCSprite* infoSprite = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
+		infoSprite->setScale(0.8f);
+		CCMenuItemSpriteExtra* infoBtn = CCMenuItemSpriteExtra::create(infoSprite, NULL, this, menu_selector(GJGarageLayer::onInfo));
+		infoBtn->setSizeMult(2.0f);
+		backMenu->addChild(infoBtn);
+		infoBtn->setPosition(backMenu->convertToNodeSpace(ccp(director->getScreenRight() - 15.0f, director->getScreenTop() - 15.0f)));
+	}
+
     return true;
+}
+
+void GJGarageLayer::onInfo(CCObject* sender)
+{
+	FLAlertLayer::create(NULL, "User Info", CCString::createWithFormat("<cy>UserID:</c> %i", GM->getPlayerUserID())->getCString(), "OK", NULL, 300.0f)->show();
 }
 
 void GJGarageLayer::setupIconSelect()
@@ -265,21 +279,21 @@ void GJGarageLayer::setupColorSelect()
 	addChild(menu, 2);
 
 	m_colorSelect1 = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
-	m_colorSelect1->setScale(0.74f);
+	m_colorSelect1->setScale(0.69f);
 	addChild(m_colorSelect1, 1);
 
 	m_colorSelect2 = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
-	m_colorSelect2->setScale(0.74f);
+	m_colorSelect2->setScale(0.69f);
 	addChild(m_colorSelect2, 1);
 
 	float y = m_barTop;
 	CCArray* items = CCArray::create();
 	CCMenuItemSpriteExtra* selected = NULL;
 
-	for (int i = 0; i < 18; i++) {
+	for (int i = 0; i < 20; i++) {
 		int col = GM->colorForPos(i);
 		CCSprite* square = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-		square->setScale(0.74f);
+		square->setScale(0.69f);
 		square->setColor(GM->colorForIdx(col));
 
 		CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor1));
@@ -290,7 +304,7 @@ void GJGarageLayer::setupColorSelect()
 		if (!GM->isColorUnlocked(col, true)) {
 			std::string lockFrame("GJ_lockGray_001.png");
 			CCSprite* lock = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
-			lock->setScale(0.74f);
+			lock->setScale(0.69f);
 			square->addChild(lock);
 			lock->setPosition(ccp(square->getTextureRect().size.width * 0.5f, square->getTextureRect().size.height * 0.5f));
 		}
@@ -300,17 +314,19 @@ void GJGarageLayer::setupColorSelect()
 	}
 
 	y -= 21.0f;
-	GameToolbox::alignItemsHorisontally(items, 4.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y)));
+	GameToolbox::alignItemsHorisontally(items, 3.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y)));
+	for (unsigned int i = 0; i < items->count(); i++)
+		((CCMenuItemSpriteExtra*)items->objectAtIndex(i))->setSizeMult(1.1f);
 	if (selected)
 		m_colorSelect1->setPosition(menu->convertToWorldSpace(selected->getPosition()));
 
 	items->removeAllObjects();
 	selected = NULL;
 
-	for (int i = 0; i < 18; i++) {
+	for (int i = 0; i < 20; i++) {
 		int col = GM->colorForPos(i);
 		CCSprite* square = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-		square->setScale(0.74f);
+		square->setScale(0.69f);
 		square->setColor(GM->colorForIdx(col));
 
 		CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor2));
@@ -321,7 +337,7 @@ void GJGarageLayer::setupColorSelect()
 		if (!GM->isColorUnlocked(col, false)) {
 			std::string lockFrame("GJ_lockGray_001.png");
 			CCSprite* lock = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
-			lock->setScale(0.74f);
+			lock->setScale(0.69f);
 			square->addChild(lock);
 			lock->setPosition(ccp(square->getTextureRect().size.width * 0.5f, square->getTextureRect().size.height * 0.5f));
 		}
@@ -333,7 +349,9 @@ void GJGarageLayer::setupColorSelect()
 			m_likeSprite = square;
 	}
 
-	GameToolbox::alignItemsHorisontally(items, 4.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y - 32.0f)));
+	GameToolbox::alignItemsHorisontally(items, 3.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y - 32.0f)));
+	for (unsigned int i = 0; i < items->count(); i++)
+		((CCMenuItemSpriteExtra*)items->objectAtIndex(i))->setSizeMult(1.1f);
 	if (selected)
 		m_colorSelect2->setPosition(menu->convertToWorldSpace(selected->getPosition()));
 }
@@ -351,7 +369,7 @@ void GJGarageLayer::updatePlayerName(char const* name)
 
 void GJGarageLayer::textChanged(CCTextInputNode* input)
 {
-
+	updatePlayerName(input->getString().c_str());
 }
 
 void GJGarageLayer::textInputOpened(CCTextInputNode* input)

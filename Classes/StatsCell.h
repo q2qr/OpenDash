@@ -2,10 +2,10 @@
 #define __STATS_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 #include "StatsObject.h"
 
-class StatsCell : public CCTableViewCell {
+class StatsCell : public TableViewCell {
 public:
 	StatsCell(const char* identifier, float width, float height);
 

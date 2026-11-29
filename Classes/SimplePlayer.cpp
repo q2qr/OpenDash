@@ -27,9 +27,9 @@ SimplePlayer* SimplePlayer::create(int iconID)
 bool SimplePlayer::init(int iconID)
 {
 #if (CC_TARGET_PLATFORM != CC_PLATFORM_WIN32)
-    int id = std::min(iconID, 38) <= 0 ? 1 : std::min(iconID, 38);
+    int id = std::min(iconID, 42) <= 0 ? 1 : std::min(iconID, 42);
 #else
-	int id = (std::min)(iconID, 38) <= 0 ? 1 : (std::min)(iconID, 38);
+	int id = (std::min)(iconID, 42) <= 0 ? 1 : (std::min)(iconID, 42);
 #endif
     std::string layer1 = CCString::createWithFormat("player_%02d_001.png", id)->getCString();
     std::string layer2 = CCString::createWithFormat("player_%02d_2_001.png", id)->getCString();
@@ -67,19 +67,19 @@ void SimplePlayer::updatePlayerFrame(int iconID, IconType type)
 	switch (type) {
 	case IconType::Ball:
 		prefix = "player_ball";
-		maxID = 7;
+		maxID = 8;
 		break;
 	case IconType::UFO:
 		prefix = "bird";
-		maxID = 7;
+		maxID = 8;
 		break;
 	case IconType::Ship:
 		prefix = "ship";
-		maxID = 14;
+		maxID = 16;
 		break;
 	default:
 		prefix = "player";
-		maxID = 38;
+		maxID = 42;
 		break;
 	}
 
@@ -164,4 +164,13 @@ void SimplePlayer::setSecondColor(ccColor3B const& color)
 {
 	m_secondLayer->setColor(color);
 	updateColors();
+}
+
+// @0x2659c0
+void SimplePlayer::setOpacity(GLubyte opacity)
+{
+	m_firstLayer->setOpacity(opacity);
+	m_secondLayer->setOpacity(opacity);
+	m_birdDome->setOpacity(opacity);
+	m_outlineSprite->setOpacity(opacity);
 }

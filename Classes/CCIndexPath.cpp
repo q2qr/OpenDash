@@ -2,7 +2,7 @@
 USING_NS_CC;
 
 // no out-of-line copy in the 1.71 x86 binary: always inlined as
-// new CCIndexPath, row/section stores, autorelease (see CCTableView::checkBoundaryOfContent)
+// new CCIndexPath, row/section stores, autorelease (see TableView::checkBoundaryOfContent)
 CCIndexPath* CCIndexPath::CCIndexPathWithSectionRow(int section, int row)
 {
 	CCIndexPath* indexPath = new CCIndexPath();
@@ -13,7 +13,7 @@ CCIndexPath* CCIndexPath::CCIndexPathWithSectionRow(int section, int row)
 }
 
 // inlined in the binary: copies every CCObject field after the vtable, then row/section
-// (see the cell->m_indexPath stores in CCTableView::reloadData)
+// (see the cell->m_indexPath stores in TableView::reloadData)
 CCIndexPath& CCIndexPath::operator=(const CCIndexPath& other)
 {
 	CCObject::operator=(other);

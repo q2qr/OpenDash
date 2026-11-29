@@ -2,10 +2,10 @@
 #define __GAME_CELL_H__
 
 #include "cocos2d.h"
-#include "CCTableViewCell.h"
+#include "TableViewCell.h"
 #include <string>
 
-class GameCell : public CCTableViewCell {
+class GameCell : public TableViewCell {
 public:
 	GameCell(const char* identifier, float width, float height);
 

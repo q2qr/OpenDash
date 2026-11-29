@@ -28,6 +28,8 @@ public:
 	virtual void enterAnimFinished();
 	virtual void disableUI();
 	virtual void enableUI();
+	virtual void keyDown(int key);
+	virtual void keyUp(int key);
 
 	CC_SYNTHESIZE(bool, m_removeOnExit, RemoveOnExit); // 0x188
 };

@@ -43,6 +43,7 @@ public:
 	void onClose(cocos2d::CCObject* sender);
 	void onMore(cocos2d::CCObject* sender);
 	void onComment(cocos2d::CCObject* sender);
+	void onOriginal(cocos2d::CCObject* sender);
 	void onLevelInfo(cocos2d::CCObject* sender);
 	void confirmReport(cocos2d::CCObject* sender);
 	void onGetComments(cocos2d::CCObject* sender);

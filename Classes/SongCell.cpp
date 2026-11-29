@@ -6,7 +6,7 @@
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
-SongCell::SongCell(const char* identifier, float width, float height) : CCTableViewCell(identifier, width, height)
+SongCell::SongCell(const char* identifier, float width, float height) : TableViewCell(identifier, width, height)
 {
 	init();
 }

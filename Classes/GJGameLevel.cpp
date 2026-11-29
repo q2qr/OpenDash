@@ -1,5 +1,7 @@
 #include "GJGameLevel.h"
 #include "GameLevelManager.h"
+#include "GameManager.h"
+
 USING_NS_CC;
 
 // file-local counter backing m_M_ID (unnamed .bss int in the binary, name is ours)
@@ -58,6 +60,8 @@ GJGameLevel::GJGameLevel()
 	m_coins = 0;
 	m_levelSize = 0;
 	m_password = 0;
+	m_originalLevel = 0;
+	m_twoPlayerMode = false;
 	m_failedPasswordAttempts = 0;
 	m_starRatings = 0;
 	m_starRatingsSum = 0;
@@ -136,6 +140,8 @@ GJGameLevel* GJGameLevel::create(CCDictionary* dict)
 	int featured = dict->valueForKey("19")->intValue();
 	bool autoLevel = dict->valueForKey("25")->boolValue();
 	int password = dict->valueForKey("27")->intValue();
+	int originalLevel = dict->valueForKey("30")->intValue();
+	bool twoPlayerMode = dict->valueForKey("31")->boolValue();
 
 	GJGameLevel* level = GJGameLevel::create();
 	level->setLevelID(levelID);
@@ -151,6 +157,7 @@ GJGameLevel* GJGameLevel::create(CCDictionary* dict)
 	level->setDownloads(downloads);
 	level->setCompletes(completes);
 	level->setAudioTrack(audioTrack);
+	level->setTwoPlayerMode(twoPlayerMode);
 	level->setGameVersion(gameVersion);
 	level->setLikes(likes);
 	level->setDislikes(dislikes);
@@ -160,6 +167,7 @@ GJGameLevel* GJGameLevel::create(CCDictionary* dict)
 	level->setFeatured(featured);
 	level->setAutoLevel(autoLevel);
 	level->setPassword(password);
+	level->setOriginalLevel(originalLevel);
 
 	if (uploadDate.length() != 0)
 		level->setUploadDate(fixDateString(uploadDate.c_str()));
@@ -189,7 +197,7 @@ void GJGameLevel::encodeWithCoder(DS_Dictionary* dict)
 	dict->setIntegerForKey("k1", m_levelID);
 	dict->setStringForKey("k2", m_levelName);
 	dict->setStringForKey("k3", m_levelDesc);
-	if (m_isHidden || m_dontSave || m_levelType == GJLevelType::MainLevel)
+	if (m_isHidden || m_dontSave || m_levelType == GJLevelType::MainLevel || GameManager::sharedState()->getQuickSave())
 		dict->setStringForKey("k4", "");
 	else
 		dict->setStringForKey("k4", m_levelString);
@@ -216,7 +224,7 @@ void GJGameLevel::encodeWithCoder(DS_Dictionary* dict)
 	dict->setIntegerForKey("k16", m_levelVersion);
 	dict->setIntegerForKey("k17", m_gameVersion);
 	// read back into m_buildVersion by dataLoaded
-	dict->setIntegerForKey("k40", 11);
+	dict->setIntegerForKey("k40", 12);
 	dict->setBoolForKey("k25", m_demon);
 	dict->setIntegerForKey("k26", m_stars);
 	dict->setIntegerForKey("k27", m_featured);
@@ -224,6 +232,8 @@ void GJGameLevel::encodeWithCoder(DS_Dictionary* dict)
 	dict->setBoolForKey("k35", m_isHidden);
 	dict->setIntegerForKey("k39", m_levelSize);
 	dict->setIntegerForKey("k41", m_password);
+	dict->setIntegerForKey("k42", m_originalLevel);
+	dict->setBoolForKey("k43", m_twoPlayerMode);
 
 	if (m_levelType == GJLevelType::MainLevel) {
 		dict->setBoolForKey("k38", m_isUnlocked);
@@ -280,6 +290,8 @@ void GJGameLevel::dataLoaded(DS_Dictionary* dict)
 	m_autoLevel = dict->getBoolForKey("k33");
 	m_isHidden = dict->getBoolForKey("k35");
 	m_password = dict->getIntegerForKey("k41");
+	m_originalLevel = dict->getIntegerForKey("k42");
+	m_twoPlayerMode = dict->getBoolForKey("k43");
 	m_levelSize = dict->getIntegerForKey("k39");
 
 	if (!m_levelSize && m_buildVersion)

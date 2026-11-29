@@ -11,10 +11,14 @@ LevelSettingsObject::LevelSettingsObject()
 	m_startObjCustom = 0;
 	m_startTintObjCustom = 0;
 	m_startMiniMode = false;
+	m_startDualMode = false;
+	m_twoPlayerMode = false;
 	m_audioTrack = 0;
 	m_tintObjectsUseBlend = true;
 	m_BGIdx = 0;
 	m_GIdx = 0;
+	m_isLimited = false;
+	m_gravityFlipped = false;
 }
 
 // 0x1cd9d0
@@ -32,15 +36,21 @@ bool LevelSettingsObject::init()
 	m_BGIdx = 0;
 	m_GIdx = 0;
 	m_tintObjectsUseBlend = true;
+	m_isLimited = false;
 	return true;
 }
 
-// 0x1d4d20
+// 1.8: 0x217520
 LevelSettingsObject* LevelSettingsObject::objectFromString(std::string str) {
-	CCDictionary* dict = ObjectToolbox::stringSetupToDict(str);
-	LevelSettingsObject* obj = LevelSettingsObject::create();
+	return objectFromDict(ObjectToolbox::stringSetupToDict(str));
+}
 
-	if (dict->objectForKey("kS1")) {
+// 1.8: 0x215e20
+LevelSettingsObject* LevelSettingsObject::objectFromDict(CCDictionary* dict) {
+	LevelSettingsObject* obj = LevelSettingsObject::create();
+	bool isLimited = dict->valueForKey("kA9")->boolValue();
+
+	if (dict->objectForKey("kS1") || isLimited) {
 		obj->setStartBGColor(ccc3(
 			dict->valueForKey("kS1")->intValue(),
 			dict->valueForKey("kS2")->intValue(),
@@ -51,7 +61,7 @@ LevelSettingsObject* LevelSettingsObject::objectFromString(std::string str) {
 			dict->valueForKey("kS6")->intValue()));
 		obj->setAudioTrack(dict->valueForKey("kA1")->intValue());
 
-		if (dict->objectForKey("kS7")) {
+		if (dict->objectForKey("kS7") || isLimited) {
 			obj->setStartLineColor(ccc3(
 				dict->valueForKey("kS7")->intValue(),
 				dict->valueForKey("kS8")->intValue(),
@@ -66,6 +76,10 @@ LevelSettingsObject* LevelSettingsObject::objectFromString(std::string str) {
 				dict->valueForKey("kS15")->intValue()));
 			obj->setStartMode(dict->valueForKey("kA2")->intValue());
 			obj->setStartMiniMode(dict->valueForKey("kA3")->boolValue());
+			obj->setStartDualMode(dict->valueForKey("kA8")->boolValue());
+			obj->setIsLimited(dict->valueForKey("kA9")->boolValue());
+			obj->setTwoPlayerMode(dict->valueForKey("kA10")->boolValue());
+			obj->setGravityFlipped(dict->valueForKey("kA11")->boolValue());
 			obj->setStartSpeed(dict->valueForKey("kA4")->intValue());
 			obj->setStartBGCustom(dict->valueForKey("kS16")->intValue());
 			obj->setStartGCustom(dict->valueForKey("kS17")->intValue());
@@ -116,12 +130,6 @@ std::string LevelSettingsObject::getSaveString() {
 	arr->addObject(CCString::createWithFormat("%i", m_startTintObjColor.b));
 	arr->addObject(CCString::create("kA1"));
 	arr->addObject(CCString::createWithFormat("%i", m_audioTrack));
-	arr->addObject(CCString::create("kA2"));
-	arr->addObject(CCString::createWithFormat("%i", m_startMode));
-	arr->addObject(CCString::create("kA3"));
-	arr->addObject(CCString::createWithFormat("%i", m_startMiniMode));
-	arr->addObject(CCString::create("kA4"));
-	arr->addObject(CCString::createWithFormat("%i", m_startSpeed));
 	arr->addObject(CCString::create("kS16"));
 	arr->addObject(CCString::createWithFormat("%i", m_startBGCustom));
 	arr->addObject(CCString::create("kS17"));
@@ -138,6 +146,20 @@ std::string LevelSettingsObject::getSaveString() {
 	arr->addObject(CCString::createWithFormat("%i", m_BGIdx));
 	arr->addObject(CCString::create("kA7"));
 	arr->addObject(CCString::createWithFormat("%i", m_GIdx));
+	arr->addObject(CCString::create("kA2"));
+	arr->addObject(CCString::createWithFormat("%i", m_startMode));
+	arr->addObject(CCString::create("kA3"));
+	arr->addObject(CCString::createWithFormat("%i", m_startMiniMode));
+	arr->addObject(CCString::create("kA8"));
+	arr->addObject(CCString::createWithFormat("%i", m_startDualMode));
+	arr->addObject(CCString::create("kA4"));
+	arr->addObject(CCString::createWithFormat("%i", m_startSpeed));
+	arr->addObject(CCString::create("kA9"));
+	arr->addObject(CCString::createWithFormat("%i", m_isLimited));
+	arr->addObject(CCString::create("kA10"));
+	arr->addObject(CCString::createWithFormat("%i", m_twoPlayerMode));
+	arr->addObject(CCString::create("kA11"));
+	arr->addObject(CCString::createWithFormat("%i", m_gravityFlipped));
 
 	std::string ret = "";
 	for (unsigned int i = 0; i < arr->count(); i++) {

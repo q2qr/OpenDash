@@ -30,6 +30,7 @@ public:
 	CC_SYNTHESIZE_READONLY(SliderThumb*, m_thumb, Thumb); // 0x124
 	CC_SYNTHESIZE(Slider*, m_sliderDelegate, SliderDelegate); // 0x128
 	CC_SYNTHESIZE(bool, m_liveDragging, LiveDragging); // 0x12c
+	CC_SYNTHESIZE_READONLY(cocos2d::CCPoint, m_touchOffset, TouchOffset); // 0x13c (1.8)
 };
 
 // size 0x11c

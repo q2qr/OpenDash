@@ -1,12 +1,13 @@
-#include "CCTableView.h"
+#include "TableView.h"
 USING_NS_CC;
 
-CCTableView::CCTableView(CCRect rect) : CCScrollLayerExt(rect)
+TableView::TableView(CCRect rect) : CCScrollLayerExt(rect)
 {
 	m_delegate = NULL;
 	m_dataSource = NULL;
 	m_clipsToBounds = true;
 	setTouchEnabled(true);
+	setMouseEnabled(true);
 	m_showsHorizontalScrollIndicator = false;
 	m_showsVerticalScrollIndicator = false;
 	m_editable = true;
@@ -27,7 +28,7 @@ CCTableView::CCTableView(CCRect rect) : CCScrollLayerExt(rect)
 	m_stealTouches = false;
 }
 
-CCTableView::~CCTableView()
+TableView::~TableView()
 {
 	removeAllChildrenWithCleanup(true);
 
@@ -39,9 +40,9 @@ CCTableView::~CCTableView()
 	CC_SAFE_DELETE(m_indexPathAddedArray);
 }
 
-CCTableView* CCTableView::create(CCTableViewDelegate* delegate, CCTableViewDataSource* dataSource, CCRect rect)
+TableView* TableView::create(TableViewDelegate* delegate, TableViewDataSource* dataSource, CCRect rect)
 {
-	CCTableView* pRet = new CCTableView(rect);
+	TableView* pRet = new TableView(rect);
 	pRet->setDelegate(delegate);
 	pRet->setDataSource(dataSource);
 	pRet->setPosition(CCPoint(0.0f, 0.0f));
@@ -49,17 +50,17 @@ CCTableView* CCTableView::create(CCTableViewDelegate* delegate, CCTableViewDataS
 	return pRet;
 }
 
-void CCTableView::onEnter()
+void TableView::onEnter()
 {
 	CCLayer::onEnter();
 }
 
-void CCTableView::onExit()
+void TableView::onExit()
 {
 	CCLayer::onExit();
 }
 
-void CCTableView::registerWithTouchDispatcher()
+void TableView::registerWithTouchDispatcher()
 {
 	int prio = -138;
 	if (CCDirector::sharedDirector()->getTouchDispatcher()->getForcePrio())
@@ -68,7 +69,7 @@ void CCTableView::registerWithTouchDispatcher()
 	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, prio, false);
 }
 
-bool CCTableView::ccTouchBegan(CCTouch* pTouch, CCEvent* pEvent)
+bool TableView::ccTouchBegan(CCTouch* pTouch, CCEvent* pEvent)
 {
 	if (!CCScrollLayerExt::ccTouchBegan(pTouch, pEvent))
 		return false;
@@ -77,7 +78,7 @@ bool CCTableView::ccTouchBegan(CCTouch* pTouch, CCEvent* pEvent)
 	m_beginLocation = m_checkLocation = CCDirector::sharedDirector()->convertToGL(pTouch->getLocationInView());
 
 	if (!getIsScheduled()) {
-		schedule(schedule_selector(CCTableView::checkBoundaryOfContent));
+		schedule(schedule_selector(TableView::checkBoundaryOfContent));
 		setIsScheduled(true);
 	}
 
@@ -85,7 +86,7 @@ bool CCTableView::ccTouchBegan(CCTouch* pTouch, CCEvent* pEvent)
 	return true;
 }
 
-void CCTableView::ccTouchMoved(CCTouch* pTouch, CCEvent* pEvent)
+void TableView::ccTouchMoved(CCTouch* pTouch, CCEvent* pEvent)
 {
 	CCScrollLayerExt::ccTouchMoved(pTouch, pEvent);
 	setIsTouch(true);
@@ -102,18 +103,18 @@ void CCTableView::ccTouchMoved(CCTouch* pTouch, CCEvent* pEvent)
 	}
 }
 
-void CCTableView::ccTouchEnded(CCTouch* pTouch, CCEvent* pEvent)
+void TableView::ccTouchEnded(CCTouch* pTouch, CCEvent* pEvent)
 {
 	CCScrollLayerExt::ccTouchEnded(pTouch, pEvent);
 	touchFinish(pTouch);
 
 	if (getIsScheduled()) {
-		unschedule(schedule_selector(CCTableView::checkBoundaryOfContent));
+		unschedule(schedule_selector(TableView::checkBoundaryOfContent));
 		setIsScheduled(false);
 	}
 }
 
-void CCTableView::ccTouchCancelled(CCTouch* pTouch, CCEvent* pEvent)
+void TableView::ccTouchCancelled(CCTouch* pTouch, CCEvent* pEvent)
 {
 	if (m_inStealingTouch)
 		return;
@@ -122,12 +123,12 @@ void CCTableView::ccTouchCancelled(CCTouch* pTouch, CCEvent* pEvent)
 	touchFinish(pTouch);
 
 	if (getIsScheduled()) {
-		unschedule(schedule_selector(CCTableView::checkBoundaryOfContent));
+		unschedule(schedule_selector(TableView::checkBoundaryOfContent));
 		setIsScheduled(false);
 	}
 }
 
-void CCTableView::cancelAndStoleTouch(CCTouch* pTouch, CCEvent* pEvent)
+void TableView::cancelAndStoleTouch(CCTouch* pTouch, CCEvent* pEvent)
 {
 	CCSet* set = new CCSet();
 	set->addObject(pTouch);
@@ -140,14 +141,14 @@ void CCTableView::cancelAndStoleTouch(CCTouch* pTouch, CCEvent* pEvent)
 	claimTouch(pTouch);
 }
 
-void CCTableView::claimTouch(CCTouch* pTouch)
+void TableView::claimTouch(CCTouch* pTouch)
 {
 	CCTargetedTouchHandler* handler = (CCTargetedTouchHandler*)CCDirector::sharedDirector()->getTouchDispatcher()->findHandler(this);
 	if (!handler->getClaimedTouches()->containsObject(pTouch))
 		handler->getClaimedTouches()->addObject(pTouch);
 }
 
-void CCTableView::touchFinish(CCTouch* pTouch)
+void TableView::touchFinish(CCTouch* pTouch)
 {
 	CCPoint location = CCDirector::sharedDirector()->convertToGL(pTouch->getLocationInView());
 
@@ -170,7 +171,7 @@ void CCTableView::touchFinish(CCTouch* pTouch)
 	setIsTouch(false);
 }
 
-CCTableViewCell* CCTableView::cellForTouch(CCTouch* pTouch)
+TableViewCell* TableView::cellForTouch(CCTouch* pTouch)
 {
 	CCPoint location = CCDirector::sharedDirector()->convertToGL(pTouch->getLocationInView());
 
@@ -178,7 +179,7 @@ CCTableViewCell* CCTableView::cellForTouch(CCTouch* pTouch)
 		return NULL;
 
 	for (unsigned int i = 0; i < m_cellVisibleArray->count(); i++) {
-		CCTableViewCell* cell = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(i);
+		TableViewCell* cell = (TableViewCell*)m_cellVisibleArray->objectAtIndex(i);
 		if (!cell)
 			continue;
 
@@ -197,44 +198,44 @@ CCTableViewCell* CCTableView::cellForTouch(CCTouch* pTouch)
 	return NULL;
 }
 
-CCTableViewCell* CCTableView::cellForRowAtIndexPath(CCIndexPath& indexPath)
+TableViewCell* TableView::cellForRowAtIndexPath(CCIndexPath& indexPath)
 {
 	for (unsigned int i = 0; i < m_cellVisibleArray->count(); i++) {
-		CCTableViewCell* cell = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(i);
+		TableViewCell* cell = (TableViewCell*)m_cellVisibleArray->objectAtIndex(i);
 		if (cell && cell->m_indexPath.m_section == indexPath.m_section && cell->m_indexPath.m_row == indexPath.m_row)
 			return cell;
 	}
 	return NULL;
 }
 
-CCTableViewCell* CCTableView::dequeueReusableCellWithIdentifier(const char* identifier)
+TableViewCell* TableView::dequeueReusableCellWithIdentifier(const char* identifier)
 {
 	return NULL;
 }
 
-void CCTableView::scrollToIndexPath(CCIndexPath& indexPath)
+void TableView::scrollToIndexPath(CCIndexPath& indexPath)
 {
 }
 
-void CCTableView::scrllViewWillBeginDecelerating(CCScrollLayerExt* layer) {}
-void CCTableView::scrollViewDidEndDecelerating(CCScrollLayerExt* layer) {}
-void CCTableView::scrollViewTouchMoving(CCScrollLayerExt* layer) {}
-void CCTableView::scrollViewDidEndMoving(CCScrollLayerExt* layer) {}
+void TableView::scrllViewWillBeginDecelerating(CCScrollLayerExt* layer) {}
+void TableView::scrollViewDidEndDecelerating(CCScrollLayerExt* layer) {}
+void TableView::scrollViewTouchMoving(CCScrollLayerExt* layer) {}
+void TableView::scrollViewDidEndMoving(CCScrollLayerExt* layer) {}
 
-CCTableViewCell* CCTableView::isDuplicateInVisibleCellArray(CCIndexPath* indexPath)
+TableViewCell* TableView::isDuplicateInVisibleCellArray(CCIndexPath* indexPath)
 {
 	if (!m_cellVisibleArray || !m_cellVisibleArray->count())
 		return NULL;
 
 	for (unsigned int i = 0; i < m_cellVisibleArray->count(); i++) {
-		CCTableViewCell* cell = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(i);
+		TableViewCell* cell = (TableViewCell*)m_cellVisibleArray->objectAtIndex(i);
 		if (cell->m_indexPath.m_section == indexPath->m_section && cell->m_indexPath.m_row == indexPath->m_row)
 			return cell;
 	}
 	return NULL;
 }
 
-bool CCTableView::isDuplicateIndexPath(CCIndexPath& indexPath)
+bool TableView::isDuplicateIndexPath(CCIndexPath& indexPath)
 {
 	if (!m_indexPathAddedArray || !m_indexPathAddedArray->count())
 		return false;
@@ -247,7 +248,7 @@ bool CCTableView::isDuplicateIndexPath(CCIndexPath& indexPath)
 	return false;
 }
 
-bool CCTableView::removeIndexPathFromPathAddedArray(CCIndexPath& indexPath)
+bool TableView::removeIndexPathFromPathAddedArray(CCIndexPath& indexPath)
 {
 	if (!m_indexPathAddedArray || !m_indexPathAddedArray->count())
 		return false;
@@ -262,7 +263,7 @@ bool CCTableView::removeIndexPathFromPathAddedArray(CCIndexPath& indexPath)
 	return false;
 }
 
-bool CCTableView::deleteCCTableViewCell(CCTableViewCell* cell)
+bool TableView::deleteTableViewCell(TableViewCell* cell)
 {
 	if (!cell)
 		return false;
@@ -279,7 +280,7 @@ bool CCTableView::deleteCCTableViewCell(CCTableViewCell* cell)
 	m_cellVisibleArray->removeObject(cell, true);
 
 	for (unsigned int i = start; i < m_cellVisibleArray->count(); i++) {
-		CCTableViewCell* below = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(i);
+		TableViewCell* below = (TableViewCell*)m_cellVisibleArray->objectAtIndex(i);
 		CCPoint pos = below->getPosition();
 		below->setPosition(CCPoint(pos.x, height + pos.y));
 
@@ -290,21 +291,21 @@ bool CCTableView::deleteCCTableViewCell(CCTableViewCell* cell)
 	}
 
 	if (m_dataSource)
-		m_dataSource->ccTableViewCommitCellEditingStyleForRowAtIndexPath(this, kCCTableViewCellEditingStyleDelete, indexPath);
+		m_dataSource->TableViewCommitCellEditingStyleForRowAtIndexPath(this, kTableViewCellEditingStyleDelete, indexPath);
 
 	return true;
 }
 
-void CCTableView::reloadData()
+void TableView::reloadData()
 {
 	if (!m_delegate || !m_dataSource)
 		return;
 
-	int sections = m_dataSource->numberOfSectionsInCCTableView(this);
+	int sections = m_dataSource->numberOfSectionsInTableView(this);
 	if (sections <= 0)
 		return;
 
-	CCTableViewCell* prevCell = NULL;
+	TableViewCell* prevCell = NULL;
 	for (int section = 0; section != sections; section++) {
 		int rows = m_dataSource->numberOfRowsInSection(section, this);
 		int visibleCount = m_cellVisibleArray->count();
@@ -313,10 +314,10 @@ void CCTableView::reloadData()
 
 		for (int row = 0; row != rows; row++) {
 			if (row < visibleCount) {
-				CCTableViewCell* cell = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(row);
+				TableViewCell* cell = (TableViewCell*)m_cellVisibleArray->objectAtIndex(row);
 				if (cell) {
 					if (m_delegate)
-						m_delegate->ccTableViewWillReloadCellForRowAtIndexPath(cell->m_indexPath, cell, this);
+						m_delegate->TableViewWillReloadCellForRowAtIndexPath(cell->m_indexPath, cell, this);
 					if (row == 0)
 						cell->getPosition(); // result unused in the binary
 					prevCell = cell;
@@ -342,9 +343,9 @@ void CCTableView::reloadData()
 				CCSize size = m_contentLayer->getContentSize();
 				m_contentLayer->setContentSize(CCSize(size.width, size.height - y));
 
-				CCTableViewCell* prev = NULL;
+				TableViewCell* prev = NULL;
 				for (int i = m_cellVisibleArray->count() - 1; i >= 0; i--) {
-					CCTableViewCell* visible = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(i);
+					TableViewCell* visible = (TableViewCell*)m_cellVisibleArray->objectAtIndex(i);
 					CCPoint visiblePos;
 					if (i == (int)m_cellVisibleArray->count() - 1) {
 						visiblePos = CCPoint(visible->getPosition().x, 0.0f - y + 1.0f);
@@ -358,7 +359,7 @@ void CCTableView::reloadData()
 				}
 			}
 
-			CCTableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
+			TableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
 			if (!cell)
 				continue;
 
@@ -373,25 +374,25 @@ void CCTableView::reloadData()
 			m_indexPathAddedArray->addObject(indexPath);
 
 			if (m_delegate)
-				m_delegate->ccTableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+				m_delegate->TableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 			m_contentLayer->addChild(cell);
 			prevCell = cell;
 			if (m_delegate)
-				m_delegate->ccTableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+				m_delegate->TableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 		}
 	}
 }
 
-void CCTableView::initCCTableViewCells()
+void TableView::initTableViewCells()
 {
 	if (!m_delegate || !m_dataSource)
 		return;
 
-	int sections = m_dataSource->numberOfSectionsInCCTableView(this);
+	int sections = m_dataSource->numberOfSectionsInTableView(this);
 	if (sections <= 0)
 		return;
 
-	CCTableViewCell* prevCell = NULL;
+	TableViewCell* prevCell = NULL;
 	for (int section = 0; section != sections; section++) {
 		int rows = m_dataSource->numberOfRowsInSection(section, this);
 		if (rows <= 0)
@@ -412,7 +413,7 @@ void CCTableView::initCCTableViewCells()
 				return;
 			printf("content height =%f \n", m_contentLayer->getContentSize().height);
 
-			CCTableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
+			TableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
 			if (!cell)
 				continue;
 
@@ -427,16 +428,16 @@ void CCTableView::initCCTableViewCells()
 			m_indexPathAddedArray->addObject(indexPath);
 
 			if (m_delegate)
-				m_delegate->ccTableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+				m_delegate->TableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 			m_contentLayer->addChild(cell);
 			prevCell = cell;
 			if (m_delegate)
-				m_delegate->ccTableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+				m_delegate->TableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 		}
 	}
 }
 
-int CCTableView::checkBoundaryOfCell(CCTableViewCell* cell)
+int TableView::checkBoundaryOfCell(TableViewCell* cell)
 {
 	CCPoint pos = cell->getPosition();
 	float top = pos.y + cell->getContentSize().height - m_contentLayer->getContentSize().height + m_contentLayer->getPosition().y;
@@ -449,7 +450,7 @@ int CCTableView::checkBoundaryOfCell(CCTableViewCell* cell)
 	return bottom >= 0.0f ? 2 : 1;
 }
 
-int CCTableView::checkBoundaryOfCell(CCPoint& point, float height)
+int TableView::checkBoundaryOfCell(CCPoint& point, float height)
 {
 	CCPoint pos = point;
 	float top = height + pos.y - m_contentLayer->getContentSize().height + m_contentLayer->getPosition().y;
@@ -462,7 +463,7 @@ int CCTableView::checkBoundaryOfCell(CCPoint& point, float height)
 	return bottom >= 0.0f ? 2 : 1;
 }
 
-void CCTableView::checkFirstCell(CCTableViewCell* cell)
+void TableView::checkFirstCell(TableViewCell* cell)
 {
 	if (checkBoundaryOfCell(cell) == 1)
 		return;
@@ -482,7 +483,7 @@ void CCTableView::checkFirstCell(CCTableViewCell* cell)
 	printf("cell (%d,%d)\n", indexPath->m_section, indexPath->m_row);
 	float height = m_delegate->cellHeightForRowAtIndexPath(*indexPath, this);
 
-	CCTableViewCell* newCell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
+	TableViewCell* newCell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
 	if (!newCell)
 		return;
 
@@ -498,13 +499,13 @@ void CCTableView::checkFirstCell(CCTableViewCell* cell)
 		m_indexPathAddedArray->insertObject(indexPath, 0);
 
 	if (m_delegate)
-		m_delegate->ccTableViewWillDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
+		m_delegate->TableViewWillDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
 	m_contentLayer->addChild(newCell);
 	if (m_delegate)
-		m_delegate->ccTableViewDidDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
+		m_delegate->TableViewDidDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
 }
 
-void CCTableView::checkLastCell(CCTableViewCell* cell)
+void TableView::checkLastCell(TableViewCell* cell)
 {
 	if (checkBoundaryOfCell(cell) == 1)
 		return;
@@ -522,7 +523,7 @@ void CCTableView::checkLastCell(CCTableViewCell* cell)
 		return;
 
 	float height = m_delegate->cellHeightForRowAtIndexPath(*indexPath, this);
-	CCTableViewCell* newCell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
+	TableViewCell* newCell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
 
 	CCPoint newPos(-getContentSize().width * 0.5f, cell->getPosition().y - height);
 	float y = newPos.y;
@@ -532,9 +533,9 @@ void CCTableView::checkLastCell(CCTableViewCell* cell)
 		m_contentLayer->setContentSize(CCSize(size.width, size.height - y));
 		size = m_contentLayer->getContentSize();
 
-		CCTableViewCell* prev = NULL;
+		TableViewCell* prev = NULL;
 		for (int i = m_cellVisibleArray->count() - 1; i >= 0; i--) {
-			CCTableViewCell* visible = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(i);
+			TableViewCell* visible = (TableViewCell*)m_cellVisibleArray->objectAtIndex(i);
 			CCPoint visiblePos;
 			if (i == (int)m_cellVisibleArray->count() - 1) {
 				visiblePos = CCPoint(visible->getPosition().x, cell->getPosition().y - y);
@@ -563,19 +564,19 @@ void CCTableView::checkLastCell(CCTableViewCell* cell)
 		m_indexPathAddedArray->addObject(indexPath);
 
 	if (m_delegate)
-		m_delegate->ccTableViewWillDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
+		m_delegate->TableViewWillDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
 	m_contentLayer->addChild(newCell);
 	if (m_delegate)
-		m_delegate->ccTableViewDidDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
+		m_delegate->TableViewDidDisplayCellForRowAtIndexPath(*indexPath, newCell, this);
 }
 
-void CCTableView::checkBoundaryOfContent(float dt)
+void TableView::checkBoundaryOfContent(float dt)
 {
 	int count = m_cellVisibleArray->count();
 
 	if (count > 0 && m_cellVisibleArray) {
-		CCTableViewCell* firstCell = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(0);
-		CCTableViewCell* lastCell = (CCTableViewCell*)m_cellVisibleArray->objectAtIndex(count - 1);
+		TableViewCell* firstCell = (TableViewCell*)m_cellVisibleArray->objectAtIndex(0);
+		TableViewCell* lastCell = (TableViewCell*)m_cellVisibleArray->objectAtIndex(count - 1);
 
 		if (count == 1) {
 			int rows = m_dataSource->numberOfRowsInSection(firstCell->m_indexPath.m_section, this);
@@ -616,7 +617,7 @@ void CCTableView::checkBoundaryOfContent(float dt)
 		if (checkBoundaryOfCell(lastPos, height) == 1)
 			return;
 
-		CCTableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
+		TableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
 		if (!cell)
 			return;
 
@@ -640,10 +641,10 @@ void CCTableView::checkBoundaryOfContent(float dt)
 		}
 
 		if (m_delegate)
-			m_delegate->ccTableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+			m_delegate->TableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 		m_contentLayer->addChild(cell);
 		if (m_delegate)
-			m_delegate->ccTableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+			m_delegate->TableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 	}
 	else if (getContentSize().height >= contentPos.y) {
 		// scrolled past the top: prepend the first row
@@ -658,7 +659,7 @@ void CCTableView::checkBoundaryOfContent(float dt)
 		if (checkBoundaryOfCell(lastPos, height) == 1)
 			return;
 
-		CCTableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
+		TableViewCell* cell = m_dataSource->cellForRowAtIndexPath(*indexPath, this);
 		if (!cell)
 			return;
 
@@ -674,9 +675,16 @@ void CCTableView::checkBoundaryOfContent(float dt)
 			m_indexPathAddedArray->insertObject(indexPath, 0);
 
 		if (m_delegate)
-			m_delegate->ccTableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+			m_delegate->TableViewWillDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 		m_contentLayer->addChild(cell);
 		if (m_delegate)
-			m_delegate->ccTableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
+			m_delegate->TableViewDidDisplayCellForRowAtIndexPath(*indexPath, cell, this);
 	}
+}
+
+void TableView::scrollWheel(float y, float x)
+{
+	if (y == 0.0f)
+		return;
+	scrollLayer(y);
 }

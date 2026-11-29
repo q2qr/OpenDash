@@ -14,6 +14,7 @@
 
 #include "PlatformToolbox.h"
 #include "GameManager.h"
+#include "GameStatsManager.h"
 #include "GameToolbox.h"
 #include "GameLevelManager.h"
 #include "OptionsLayer.h"
@@ -176,6 +177,7 @@ bool MenuLayer::init() {
 	GameManager::sharedState()->setMainMenuActive(true);
 	GameManager::sharedState()->setLastScene(LastGameScene::unk0);
 	this->setKeypadEnabled(true);
+	this->setKeyboardEnabled(true);
     
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
@@ -288,6 +290,18 @@ bool MenuLayer::init() {
 	}
 
 	GameManager::sharedState()->setFirstSetup(false);
+
+	// 1.8: logs lite achievements that share an icon
+	CCArray* liteAchievements = GameStatsManager::sharedState()->getLiteAchievements();
+	CCDictionary* icons = CCDictionary::create();
+	for (unsigned int i = 0; i < liteAchievements->count(); i++) {
+		CCDictionary* achievement = (CCDictionary*)liteAchievements->objectAtIndex(i);
+		const char* icon = achievement->valueForKey("icon")->getCString();
+		if (icons->objectForKey(icon))
+			CCLog("Double: %s", icon);
+		else
+			icons->setObject(CCNode::create(), icon);
+	}
     return true;
 }
 
@@ -346,6 +360,12 @@ void MenuLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 		break;
 	}
 	}
+}
+
+void MenuLayer::keyDown(int key)
+{
+	if (key == 0x35) // the 1.8 key code for Escape
+		this->keyBackClicked();
 }
 
 void MenuLayer::keyBackClicked()

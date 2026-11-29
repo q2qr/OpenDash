@@ -64,6 +64,13 @@ void GJDropDownLayer::keyBackClicked() {
     this->exitLayer(NULL);
 }
 
+void GJDropDownLayer::keyDown(int key) {
+    if (key == 0x35) // the 1.8 key code for Escape
+        this->keyBackClicked();
+}
+
+void GJDropDownLayer::keyUp(int key) {}
+
 void GJDropDownLayer::layerHidden() {
     this->setVisible(false);
 
@@ -130,6 +137,7 @@ bool GJDropDownLayer::init(const char* title, float height) {
     
     this->setTouchEnabled(true);
     this->setKeypadEnabled(true);
+    this->setKeyboardEnabled(true);
     
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
     

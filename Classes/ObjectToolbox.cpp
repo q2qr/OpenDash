@@ -18,7 +18,7 @@ bool ObjectToolbox::init()
 	m_keys->retain();
 
 	CCString* key;
-	// all 273 entries, in order, from ObjectToolbox::init @0x237d50 (id 190 is registered twice in the binary)
+	// all 427 entries, in order, from ObjectToolbox::init @0x285ee0 (id 190 is registered twice in the binary)
 #pragma region Objects
 	CREATE_OBJ("square_01_001.png", 1);
 	CREATE_OBJ("square_02_001.png", 2);
@@ -28,6 +28,7 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("square_06_001.png", 6);
 	CREATE_OBJ("square_07_001.png", 7);
 	CREATE_OBJ("square_08_001.png", 83);
+	CREATE_OBJ("square_09_001.png", 502);
 	CREATE_OBJ("spike_01_001.png", 8);
 	CREATE_OBJ("spike_02_001.png", 39);
 	CREATE_OBJ("spike_03_001.png", 103);
@@ -82,6 +83,7 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("d_ball_06_001.png", 60);
 	CREATE_OBJ("d_ball_07_001.png", 148);
 	CREATE_OBJ("d_ball_08_001.png", 149);
+	CREATE_OBJ("d_ball_09_001.png", 405);
 	CREATE_OBJ("edit_eeFABtn_001.png", 55);
 	CREATE_OBJ("edit_eeFALBtn_001.png", 56);
 	CREATE_OBJ("edit_eeFARBtn_001.png", 57);
@@ -144,11 +146,22 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("d_thorn_04_001.png", 126);
 	CREATE_OBJ("d_thorn_05_001.png", 127);
 	CREATE_OBJ("d_thorn_06_001.png", 128);
+	CREATE_OBJ("d_thorn2_01_001.png", 461);
+	CREATE_OBJ("d_thorn2_02_001.png", 462);
+	CREATE_OBJ("d_thorn2_03_001.png", 463);
+	CREATE_OBJ("d_thorn2_04_001.png", 464);
+	CREATE_OBJ("d_thorn2_05_001.png", 465);
+	CREATE_OBJ("d_thorn2_06_001.png", 466);
 	CREATE_OBJ("pit_b_01_001.png", 135);
 	CREATE_OBJ("d_arrow_01_001.png", 132);
+	CREATE_OBJ("d_arrow_02_001.png", 460);
+	CREATE_OBJ("d_arrow_03_001.png", 494);
 	CREATE_OBJ("d_exmark_01_001.png", 133);
 	CREATE_OBJ("d_qmark_01_001.png", 136);
 	CREATE_OBJ("d_cross_01_001.png", 150);
+	CREATE_OBJ("d_circle_02_001.png", 497);
+	CREATE_OBJ("d_largeSquare_01_001.png", 495);
+	CREATE_OBJ("d_largeSquare_02_001.png", 496);
 	CREATE_OBJ("d_art_01_001.png", 134);
 	CREATE_OBJ("d_art_02_001.png", 190);
 	CREATE_OBJ("d_wheel_01_001.png", 137);
@@ -160,6 +173,7 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("brick_02_001.png", 143);
 	CREATE_OBJ("invis_spike_01_001.png", 144);
 	CREATE_OBJ("invis_spike_03_001.png", 145);
+	CREATE_OBJ("invis_spike_04_001.png", 459);
 	CREATE_OBJ("invis_square_01_001.png", 146);
 	CREATE_OBJ("invis_plank_01_001.png", 147);
 	CREATE_OBJ("d_spikeart_01_001.png", 151);
@@ -221,6 +235,7 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("colorSpike_01_001.png", 216);
 	CREATE_OBJ("colorSpike_02_001.png", 217);
 	CREATE_OBJ("colorSpike_03_001.png", 218);
+	CREATE_OBJ("colorSpike_04_001.png", 458);
 	CREATE_OBJ("colorPlank_01_small_001.png", 219);
 	CREATE_OBJ("colorSquare_01_small_001.png", 220);
 	CREATE_OBJ("edit_eTintColObjBtn_001.png", 221);
@@ -293,11 +308,150 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("d_square_03_03_001.png", 235);
 	CREATE_OBJ("d_square_04_001.png", 281);
 	CREATE_OBJ("d_square_05_001.png", 282);
+	CREATE_OBJ("portal_11_front_001.png", 286);
+	CREATE_OBJ("portal_12_front_001.png", 287);
+	CREATE_OBJ("triangle_a_02_001.png", 289);
+	CREATE_OBJ("triangle_a_04_001.png", 291);
+	CREATE_OBJ("triangle_b_01_001.png", 294);
+	CREATE_OBJ("triangle_b_02_001.png", 295);
+	CREATE_OBJ("triangle_b_square_01_001.png", 296);
+	CREATE_OBJ("triangle_b_square_02_001.png", 297);
+	CREATE_OBJ("triangle_c_02_001.png", 299);
+	CREATE_OBJ("triangle_c_04_001.png", 301);
+	CREATE_OBJ("triangle_d_02_001.png", 305);
+	CREATE_OBJ("triangle_d_04_001.png", 307);
+	CREATE_OBJ("triangle_e_02_001.png", 309);
+	CREATE_OBJ("triangle_e_04_001.png", 311);
+	CREATE_OBJ("triangle_f_02_001.png", 315);
+	CREATE_OBJ("triangle_f_04_001.png", 317);
+	CREATE_OBJ("triangle_g_02_001.png", 321);
+	CREATE_OBJ("triangle_g_04_001.png", 323);
+	CREATE_OBJ("triangle_g_square_01_001.png", 324);
+	CREATE_OBJ("triangle_g_square_02_001.png", 325);
+	CREATE_OBJ("triangle_g_square_03_001.png", 358);
+	CREATE_OBJ("triangle_h_01_001.png", 326);
+	CREATE_OBJ("triangle_h_02_001.png", 327);
+	CREATE_OBJ("triangle_h_square_01_001.png", 328);
+	CREATE_OBJ("triangle_h_square_02_001.png", 329);
+	CREATE_OBJ("lighttriangle_01_02_001.png", 331);
+	CREATE_OBJ("lighttriangle_01_04_001.png", 333);
+	CREATE_OBJ("lighttriangle_02_02_001.png", 337);
+	CREATE_OBJ("lighttriangle_02_04_001.png", 339);
+	CREATE_OBJ("lighttriangle_03_02_001.png", 343);
+	CREATE_OBJ("lighttriangle_03_04_001.png", 345);
+	CREATE_OBJ("lighttriangle_04_02_001.png", 349);
+	CREATE_OBJ("lighttriangle_04_04_001.png", 351);
+	CREATE_OBJ("lighttriangle_05_02_001.png", 353);
+	CREATE_OBJ("lighttriangle_05_04_001.png", 355);
+	CREATE_OBJ("pit_01_slope_01_001.png", 363);
+	CREATE_OBJ("pit_01_slope_02_001.png", 364);
+	CREATE_OBJ("pit_01_low_001.png", 365);
+	CREATE_OBJ("pit_04_slope_01_001.png", 366);
+	CREATE_OBJ("pit_04_slope_02_001.png", 367);
+	CREATE_OBJ("pit_04_low_001.png", 368);
+	CREATE_OBJ("plank_01_02_001.png", 369);
+	CREATE_OBJ("plank_01_03_001.png", 370);
+	CREATE_OBJ("plank_01_slope_01_001.png", 371);
+	CREATE_OBJ("plank_01_slope_02_001.png", 372);
+	CREATE_OBJ("plank_01_square_01_001.png", 373);
+	CREATE_OBJ("plank_01_square_02_001.png", 374);
+	CREATE_OBJ("d_rotatingBall_01_001.png", 375);
+	CREATE_OBJ("d_rotatingBall_02_001.png", 376);
+	CREATE_OBJ("d_rotatingBall_03_001.png", 377);
+	CREATE_OBJ("d_rotatingBall_04_001.png", 378);
+	CREATE_OBJ("spike_04_001.png", 392);
+	CREATE_OBJ("fakeSpike_04_001.png", 393);
+	CREATE_OBJ("d_geometric_01_001.png", 394);
+	CREATE_OBJ("d_geometric_02_001.png", 395);
+	CREATE_OBJ("d_geometric_03_001.png", 396);
+	CREATE_OBJ("darkblade_01_001.png", 397);
+	CREATE_OBJ("darkblade_02_001.png", 398);
+	CREATE_OBJ("darkblade_03_001.png", 399);
+	CREATE_OBJ("d_grass_01_001.png", 406);
+	CREATE_OBJ("d_grass_02_001.png", 407);
+	CREATE_OBJ("d_grass_03_001.png", 408);
+	CREATE_OBJ("d_link_b_01_001.png", 409);
+	CREATE_OBJ("d_link_b_02_001.png", 410);
+	CREATE_OBJ("d_link_b_03_001.png", 411);
+	CREATE_OBJ("d_link_b_04_001.png", 412);
+	CREATE_OBJ("d_link_b_05_001.png", 413);
+	CREATE_OBJ("d_spikeWave_01_001.png", 419);
+	CREATE_OBJ("d_spikeWave_02_001.png", 420);
+	CREATE_OBJ("pit_05_001.png", 421);
+	CREATE_OBJ("pit_05_02_001.png", 422);
+	CREATE_OBJ("square_j_01_001.png", 423);
+	CREATE_OBJ("square_j_02_001.png", 424);
+	CREATE_OBJ("square_j_03_001.png", 425);
+	CREATE_OBJ("square_j_04_001.png", 426);
+	CREATE_OBJ("square_j_05_001.png", 427);
+	CREATE_OBJ("square_j_06_001.png", 428);
+	CREATE_OBJ("square_j_07_001.png", 429);
+	CREATE_OBJ("square_j_08_001.png", 430);
+	CREATE_OBJ("square_j_09_001.png", 431);
+	CREATE_OBJ("square_j_05b_001.png", 432);
+	CREATE_OBJ("plank_j_01_001.png", 433);
+	CREATE_OBJ("plank_j_02_001.png", 434);
+	CREATE_OBJ("plank_j_slope_02_001.png", 435);
+	CREATE_OBJ("plank_j_slope_04_001.png", 436);
+	CREATE_OBJ("plank_j_slope_square_01_001.png", 437);
+	CREATE_OBJ("plank_j_slope_square_02_001.png", 438);
+	CREATE_OBJ("plank_j_slope_square_03_001.png", 439);
+	CREATE_OBJ("triangle_j_02_001.png", 440);
+	CREATE_OBJ("triangle_j_04_001.png", 441);
+	CREATE_OBJ("triangle_j_square_01_001.png", 442);
+	CREATE_OBJ("triangle_j_square_02_001.png", 443);
+	CREATE_OBJ("triangle_j_square_02b_001.png", 444);
+	CREATE_OBJ("pit_06_001.png", 446);
+	CREATE_OBJ("pit_06_2_001.png", 447);
+	CREATE_OBJ("d_pit06wave_01_001.png", 448);
+	CREATE_OBJ("d_pit06wave_02_001.png", 449);
+	CREATE_OBJ("d_pillar_01_001.png", 450);
+	CREATE_OBJ("d_pillar_02_001.png", 451);
+	CREATE_OBJ("d_pillar_03_001.png", 452);
+	CREATE_OBJ("d_link_c_01_001.png", 453);
+	CREATE_OBJ("d_link_c_02_001.png", 454);
+	CREATE_OBJ("d_link_c_03_001.png", 455);
+	CREATE_OBJ("d_link_c_04_001.png", 456);
+	CREATE_OBJ("d_link_c_05_001.png", 457);
+	CREATE_OBJ("blockOutline_01_001.png", 467);
+	CREATE_OBJ("blockOutline_02_001.png", 468);
+	CREATE_OBJ("blockOutline_03_001.png", 469);
+	CREATE_OBJ("blockOutline_04_001.png", 470);
+	CREATE_OBJ("blockOutline_05_001.png", 471);
+	CREATE_OBJ("blockOutline_06_001.png", 472);
+	CREATE_OBJ("blockOutline_07_001.png", 473);
+	CREATE_OBJ("blockOutline_08_001.png", 474);
+	CREATE_OBJ("blockOutline_09_001.png", 475);
+	CREATE_OBJ("block001_01_001.png", 476);
+	CREATE_OBJ("block001_02_001.png", 477);
+	CREATE_OBJ("block001_03_001.png", 478);
+	CREATE_OBJ("block001_04_001.png", 479);
+	CREATE_OBJ("block001_05_001.png", 480);
+	CREATE_OBJ("block001_06_001.png", 481);
+	CREATE_OBJ("block001_07_001.png", 482);
+	CREATE_OBJ("block001_slope_01_001.png", 483);
+	CREATE_OBJ("block001_slope_02_001.png", 484);
+	CREATE_OBJ("block002_01_001.png", 485);
+	CREATE_OBJ("block002_02_001.png", 486);
+	CREATE_OBJ("block002_03_001.png", 487);
+	CREATE_OBJ("block002_04_001.png", 488);
+	CREATE_OBJ("block002_05_001.png", 489);
+	CREATE_OBJ("block002_06_001.png", 490);
+	CREATE_OBJ("block002_07_001.png", 491);
+	CREATE_OBJ("block002_slope_01_001.png", 492);
+	CREATE_OBJ("block002_slope_02_001.png", 493);
+	CREATE_OBJ("d_swirve_03_001.png", 500);
+	CREATE_OBJ("d_swirve_04_001.png", 501);
+	CREATE_OBJ("d_03_chain_01_001.png", 498);
+	CREATE_OBJ("d_03_chain_02_001.png", 499);
+	CREATE_OBJ("d_gradient_01_001.png", 503);
+	CREATE_OBJ("d_gradient_02_001.png", 504);
+	CREATE_OBJ("d_gradient_03_001.png", 505);
 #pragma endregion Objects
 	return true;
 }
 
-// @0x248ea0 (the ctor is inlined here)
+// @0x2a0600 (the ctor is inlined here)
 ObjectToolbox* ObjectToolbox::sharedState()
 {
 	static ObjectToolbox* pObjectToolbox = NULL;
@@ -323,7 +477,7 @@ ObjectToolbox::~ObjectToolbox()
 	CC_SAFE_RELEASE(m_keys);
 }
 
-// @0x248f40 (the comma split is inlined splitToCCArray)
+// @0x2a06a0 (the comma split is inlined splitToCCArray)
 CCDictionary* ObjectToolbox::stringSetupToDict(std::string str)
 {
 	CCDictionary* dict = CCDictionary::create();
@@ -339,10 +493,16 @@ CCDictionary* ObjectToolbox::stringSetupToDict(std::string str)
 	return dict;
 }
 
-// @0x249260
+// @0x2a0a10
 char const* ObjectToolbox::keyToFrame(char const* key)
 {
-	return m_keys->valueForKey(atoi(key))->getCString();
+	return intKeyToFrame(atoi(key));
+}
+
+// @0x2a09d0
+char const* ObjectToolbox::intKeyToFrame(int key)
+{
+	return m_keys->valueForKey(key)->getCString();
 }
 
 // @0x2491a0
