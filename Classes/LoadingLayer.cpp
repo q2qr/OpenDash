@@ -143,10 +143,17 @@ void LoadingLayer::loadAssets() {
             break;
         case 2:
         {
+            // low-memory devices load the colour picker sheet before switching to RGBA8888, others after
+            if (AppDelegate::get()->getIsLowMemoryDevice()) {
+                pTextureCache->addImage("CCControlColourPickerSpriteSheet.png");
+                pSpriteFrameCache->addSpriteFramesWithFile("CCControlColourPickerSpriteSheet.plist");
+            }
             CCTexture2DPixelFormat oldFormat = CCTexture2D::defaultAlphaPixelFormat();
             CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA8888);
-            pTextureCache->addImage("CCControlColourPickerSpriteSheet.png");
-            pSpriteFrameCache->addSpriteFramesWithFile("CCControlColourPickerSpriteSheet.plist");
+            if (!AppDelegate::get()->getIsLowMemoryDevice()) {
+                pTextureCache->addImage("CCControlColourPickerSpriteSheet.png");
+                pSpriteFrameCache->addSpriteFramesWithFile("CCControlColourPickerSpriteSheet.plist");
+            }
             pTextureCache->addImage("GJ_gradientBG.png");
             pTextureCache->addImage("edit_barBG_001.png");
             pTextureCache->addImage("GJ_button_01.png");

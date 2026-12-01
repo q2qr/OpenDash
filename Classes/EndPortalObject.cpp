@@ -90,23 +90,7 @@ void EndPortalObject::triggerObject() {
 
 	GameManager::sharedState()->getPlayLayer()->setEndTriggered(true);
 	GameManager::sharedState()->getPlayLayer()->getUILayer()->disableMenu();
-
-	PlayerObject* player = GameManager::sharedState()->getPlayLayer()->getPlayer();
-	player->lockPlayer();
-	player->toggleGhostEffect(GhostType::Enabled);
-
-	CCPoint playerPos = player->getPosition();
-	CCPoint endPos = getStartPos() + CCPoint(50.0f, 0.0f);
-
-	ccBezierConfig bezier;
-	bezier.controlPoint_1 = CCPoint(playerPos.x, playerPos.y);
-	bezier.controlPoint_2 = CCPoint(playerPos.x + 40.0f, endPos.y + 150.0f);
-	bezier.endPosition = CCPoint(endPos.x, endPos.y - 20.0f);
-
-	CCActionInterval* move = CCEaseIn::create(CCBezierTo::create(1.0f, bezier), 1.2f);
-	CCCallFunc* complete = CCCallFunc::create(GameManager::sharedState()->getPlayLayer(), callfunc_selector(PlayLayer::levelComplete));
-	player->runAction(CCSequence::create(move, complete, NULL));
-	player->runAction(CCEaseIn::create(CCRotateBy::create(1.0f, 360.0f), 1.5f));
+	GameManager::sharedState()->getPlayLayer()->playEndAnimationToPos(getStartPos());
 }
 
 // 0x217590

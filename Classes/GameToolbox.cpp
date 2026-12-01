@@ -1,5 +1,6 @@
 #include "GameToolbox.h"
 #include "PlatformToolbox.h"
+#include "FLAlertLayer.h"
 #include "RT_COCOS/CCMenuItemToggler.h"
 USING_NS_CC;
 
@@ -13,10 +14,8 @@ bool GameToolbox::isIOS(){
 
 bool GameToolbox::doWeHaveInternet(){
     bool available = PlatformToolbox::isNetworkAvailable();
-    if (!available) {
-        std::string caption = "No Internet Connection.";
-        FLAlertLayer::create(nullptr, "Error", caption.c_str(), "OK", nullptr)->show();
-    }
+    if (!available)
+        FLAlertLayer::create(nullptr, "Error", std::string("No Internet Connection.").c_str(), "OK", nullptr)->show();
     return available;
 }
 

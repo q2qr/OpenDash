@@ -211,11 +211,8 @@ bool LevelSearchLayer::init()
 
 	GameToolbox::alignItemsHorisontally(items, 18.0f, diffMenu->convertToNodeSpace(filterPos));
 
-	CCObject* obj;
-	CCARRAY_FOREACH(diffMenu->getChildren(), obj)
-	{
-		static_cast<CCMenuItemSpriteExtra*>(obj)->setSizeMult(1.5f);
-	}
+	for (unsigned int i = 0; i < diffMenu->getChildrenCount(); i++)
+		static_cast<CCMenuItemSpriteExtra*>(diffMenu->getChildren()->objectAtIndex(i))->setSizeMult(1.5f);
 
 	// length filters
 	CCPoint timePos = CCPoint(winSize.width * 0.5f, winSize.height * 0.5f - 125.0f);
@@ -259,10 +256,8 @@ bool LevelSearchLayer::init()
 
 	GameToolbox::alignItemsHorisontally(items, 15.0f, timeMenu->convertToNodeSpace(timePos));
 
-	CCARRAY_FOREACH(timeMenu->getChildren(), obj)
-	{
-		static_cast<CCMenuItemSpriteExtra*>(obj)->setSizeMult(1.5f);
-	}
+	for (unsigned int i = 0; i < timeMenu->getChildrenCount(); i++)
+		static_cast<CCMenuItemSpriteExtra*>(timeMenu->getChildren()->objectAtIndex(i))->setSizeMult(1.5f);
 
 	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"), nullptr, this, menu_selector(LevelSearchLayer::onBack));
 	backBtn->setSizeMult(2.0f);

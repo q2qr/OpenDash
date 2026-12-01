@@ -149,7 +149,10 @@ void CommentCell::loadFromComment(GJComment* comment)
 	menu->addChild(likeBtn);
 	likeBtn->setPosition(menu->convertToNodeSpace(m_mainLayer->convertToWorldSpace(likePos)));
 
-	if (GameManager::sharedState()->getPlayerUserID() == m_comment->getUserID()) {
+	// the owner of the (saved) level may also delete comments on it
+	GJGameLevel* level = GameLevelManager::sharedState()->getSavedLevel(m_comment->getLevelID());
+	if (GameManager::sharedState()->getPlayerUserID() == m_comment->getUserID()
+		|| (level && GameManager::sharedState()->getPlayerUserID() == level->getUserID())) {
 		CCSprite* deleteSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
 		deleteSpr->setScale(0.75f);
 		CCMenuItemSpriteExtra* deleteBtn = CCMenuItemSpriteExtra::create(deleteSpr, nullptr, this, menu_selector(CommentCell::onConfirmDelete));

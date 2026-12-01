@@ -603,8 +603,8 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 	}
 
 	m_levelLength = unk_0x1c0 + 340;
-	if (!(m_levelLength > s_screenRight + 300))
-		m_levelLength = s_screenRight + 300;
+	if (!(m_levelLength > CCDirector::sharedDirector()->getScreenRight() + 300))
+		m_levelLength = CCDirector::sharedDirector()->getScreenRight() + 300;
 
 	m_endObject = EndPortalObject::create();
 	m_endObject->setStartPos(ccp(m_levelLength, 225));
@@ -1605,13 +1605,12 @@ void PlayLayer::resetLevel()
 	m_level->setAttempts(m_level->getAttempts() + 1);
 	updateProgressbar();
 
-	const char* music = LevelTools::getAudioFileName(m_level->getAudioTrack());
 	if (m_practiceMode) {
 		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	}
 	else if (m_player->getPosition().x > 0) {
 		if (!SimpleAudioEngine::sharedEngine()->isBackgroundMusicPlaying())
-			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(music, false);
+			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_level->getAudioTrack()), false);
 		SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(timeForXPos(m_player->getPosition().x, true)); // 0x1a60c9
 		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	}
@@ -1621,7 +1620,7 @@ void PlayLayer::resetLevel()
 			SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
 		}
 		else
-			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(music, false);
+			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_level->getAudioTrack()), false);
 	}
 
 	if (GameManager::sharedState()->getRecordGameplay() && !m_practiceMode && !m_testMode)
@@ -3281,8 +3280,9 @@ void PlayLayer::colorObject(int id, ccColor3B color)
 // 0x1d19a0
 void PlayLayer::flipGravity(PlayerObject* player, bool flip, bool instant)
 {
-	if (player->getGravityFlipped() != flip)
-		player->flipGravity(flip, instant);
+	if (player->getGravityFlipped() == flip)
+		return;
+	player->flipGravity(flip, instant);
 
 	if (m_dualMode && !m_levelSettings->getTwoPlayerMode()
 		&& m_player->getFlyMode() == m_player2->getFlyMode()

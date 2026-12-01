@@ -6293,3 +6293,45 @@ index 30097d7..8f5d2f8 100644
  };
  
  NS_CC_EXT_END
+diff --git a/cocos2dx/actions/CCActionInterval.cpp b/cocos2dx/actions/CCActionInterval.cpp
+index bc8c880..fdfc228 100644
+--- a/cocos2dx/actions/CCActionInterval.cpp
++++ b/cocos2dx/actions/CCActionInterval.cpp
+@@ -906,8 +906,16 @@ void CCRotateTo::update(float time)
+ {
+     if (m_pTarget)
+     {
+-        m_pTarget->setRotationX(m_fStartAngleX + m_fDiffAngleX * time);
+-        m_pTarget->setRotationY(m_fStartAngleY + m_fDiffAngleY * time);
++        // RobTop: equal angles go through setRotation (so overrides like PlayerObject::setRotation run)
++        float x = m_fStartAngleX + m_fDiffAngleX * time;
++        float y = m_fStartAngleY + m_fDiffAngleY * time;
++        if (x == y)
++            m_pTarget->setRotation(x);
++        else
++        {
++            m_pTarget->setRotationX(x);
++            m_pTarget->setRotationY(y);
++        }
+     }
+ }
+ 
+@@ -991,8 +999,16 @@ void CCRotateBy::update(float time)
+     // XXX: shall I add % 360
+     if (m_pTarget)
+     {
+-        m_pTarget->setRotationX(m_fStartAngleX + m_fAngleX * time);
+-        m_pTarget->setRotationY(m_fStartAngleY + m_fAngleY * time);
++        // RobTop: equal angles go through setRotation (so overrides like PlayerObject::setRotation run)
++        float x = m_fStartAngleX + m_fAngleX * time;
++        float y = m_fStartAngleY + m_fAngleY * time;
++        if (x == y)
++            m_pTarget->setRotation(x);
++        else
++        {
++            m_pTarget->setRotationX(x);
++            m_pTarget->setRotationY(y);
++        }
+     }
+ }
+ 

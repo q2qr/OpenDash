@@ -66,7 +66,7 @@ bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItem
 	for (unsigned int i = 0; i < pageButtons->count(); i++)
 		m_pages->addObject(ButtonPage::create((CCArray*)pageButtons->objectAtIndex(i), pos));
 
-	m_scrollLayer = BoomScrollLayer::create(m_pages, 0, true);
+	m_scrollLayer = BoomScrollLayer::create(m_pages, 0, m_pages->count() > 1);
 	this->addChild(m_scrollLayer);
 	m_scrollLayer->setPagesIndicatorPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 5.0f));
 	m_scrollLayer->setTouchEnabled(false);

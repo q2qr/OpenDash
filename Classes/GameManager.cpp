@@ -515,7 +515,19 @@ void GameManager::showTutorial(CCObject*)
 
 void GameManager::syncPlatformAchievements()
 {
-    
+	if (m_didSyncAchievements)
+		return;
+	if (!PlatformToolbox::isLocalPlayerAuthenticated() && !PlatformToolbox::isSignedInGooglePlay())
+		return;
+	m_didSyncAchievements = true;
+
+	CCArray* achievements = AchievementManager::sharedState()->getAllAchievements();
+	for (unsigned int i = 0; i < achievements->count(); i++) {
+		CCDictionary* dict = (CCDictionary*)achievements->objectAtIndex(i);
+		const char* achID = ((CCString*)dict->objectForKey("identifier"))->getCString();
+		int percent = AchievementManager::sharedState()->percentForAchievement(achID);
+		AchievementManager::sharedState()->reportPlatformAchievementWithID(achID, percent);
+	}
 }
 
 GameManager* GameManager::sharedState()
