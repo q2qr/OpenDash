@@ -346,9 +346,91 @@ void GameManager::verifyStarUnlocks()
 	}
 }
 
+// 1.8 @0x1e1c50: if the saved coin stat ("8") is higher than the coins the player can actually have
+// (main level coins + map pack rewards), reset the coin achievements, the stat and the icon/color selection
 void GameManager::verifyCoinUnlocks()
 {
-	// TODO: not decompiled yet (1.8: 0x1e1c50; its main-level loop now runs over levels 1-16)
+	int coins = GameStatsManager::sharedState()->getStat("8");
+
+	int levelCoins = 0;
+	for (int i = 1; i != 17; i++) {
+		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
+		if (GameStatsManager::sharedState()->hasCompletedLevel(level)) {
+			if (GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(1)))
+				levelCoins++;
+			if (GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(2)))
+				levelCoins++;
+			if (GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(3)))
+				levelCoins++;
+		}
+	}
+
+	// map pack ID, coins it rewards
+	CCArray* packs = CCArray::create(
+		CCString::create("1"), CCString::create("1"),
+		CCString::create("2"), CCString::create("1"),
+		CCString::create("3"), CCString::create("1"),
+		CCString::create("5"), CCString::create("1"),
+		CCString::create("6"), CCString::create("1"),
+		CCString::create("7"), CCString::create("1"),
+		CCString::create("8"), CCString::create("1"),
+		CCString::create("9"), CCString::create("1"),
+		CCString::create("10"), CCString::create("1"),
+		CCString::create("11"), CCString::create("1"),
+		CCString::create("19"), CCString::create("2"),
+		CCString::create("20"), CCString::create("2"),
+		CCString::create("21"), CCString::create("2"),
+		CCString::create("22"), CCString::create("2"),
+		CCString::create("26"), CCString::create("2"),
+		CCString::create("27"), CCString::create("2"),
+		CCString::create("28"), CCString::create("2"),
+		CCString::create("29"), CCString::create("2"),
+		CCString::create("30"), CCString::create("2"),
+		CCString::create("31"), CCString::create("2"),
+		CCString::create("32"), CCString::create("1"),
+		CCString::create("33"), CCString::create("1"),
+		CCString::create("34"), CCString::create("1"),
+		CCString::create("35"), CCString::create("1"),
+		CCString::create("36"), CCString::create("1"),
+		NULL);
+
+	int packCoins = 0;
+	for (unsigned int i = 0; i < packs->count() - 1; i += 2) {
+		int packID = ((CCString*)packs->objectAtIndex(i))->intValue();
+		int reward = ((CCString*)packs->objectAtIndex(i + 1))->intValue();
+		if (GameStatsManager::sharedState()->hasCompletedMapPack(packID))
+			packCoins += reward;
+	}
+
+	int total = packCoins + levelCoins;
+	if (coins > total) {
+		resetAchievement("geometry.ach.coins01");
+		resetAchievement("geometry.ach.coins02");
+		resetAchievement("geometry.ach.coins03");
+		resetAchievement("geometry.ach.coins04");
+		resetAchievement("geometry.ach.coins05");
+		resetAchievement("geometry.ach.coins06");
+		resetAchievement("geometry.ach.coins07");
+		resetAchievement("geometry.ach.coins08");
+		resetAchievement("geometry.ach.coins09");
+		resetAchievement("geometry.ach.coins10");
+		resetAchievement("geometry.ach.coins11");
+		resetAchievement("geometry.ach.coins12");
+		resetAchievement("geometry.ach.coins13");
+		resetAchievement("geometry.ach.coins14");
+		resetAchievement("geometry.ach.coins15");
+		resetAchievement("geometry.ach.coins16");
+		GameStatsManager::sharedState()->setStat("8", total);
+
+		m_playerColor = 0;
+		m_playerColor2 = 3;
+		m_playerFrame = 1;
+		m_playerShip = 1;
+		m_playerBall = 1;
+		m_playerBird = 1;
+		m_playerStreak = 1;
+		m_playerIconType = IconType::Cube;
+	}
 }
 
 void GameManager::loadBackground(int backID)

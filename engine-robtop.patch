@@ -1,9 +1,131 @@
+diff --git a/CocosDenshion/android/Android.mk b/CocosDenshion/android/Android.mk
+index e2dc625..7016924 100644
+--- a/CocosDenshion/android/Android.mk
++++ b/CocosDenshion/android/Android.mk
+@@ -6,9 +6,7 @@ LOCAL_MODULE := cocosdenshion_static
+ LOCAL_MODULE_FILENAME := libcocosdenshion
+ 
+ LOCAL_SRC_FILES := SimpleAudioEngine.cpp \
+-                   jni/SimpleAudioEngineJni.cpp \
+-                   opensl/OpenSLEngine.cpp \
+-                   opensl/SimpleAudioEngineOpenSL.cpp
++                   jni/SimpleAudioEngineJni.cpp
+ 
+ LOCAL_EXPORT_C_INCLUDES := $(LOCAL_PATH)/../include
+ 
 diff --git a/CocosDenshion/android/SimpleAudioEngine.cpp b/CocosDenshion/android/SimpleAudioEngine.cpp
-index 3be2f56..00c2437 100644
+index 3be2f56..5ef3d41 100644
 --- a/CocosDenshion/android/SimpleAudioEngine.cpp
 +++ b/CocosDenshion/android/SimpleAudioEngine.cpp
-@@ -192,16 +192,18 @@ void SimpleAudioEngine::setEffectsVolume(float volume)
- 	}
+@@ -24,7 +24,6 @@ THE SOFTWARE.
+ 
+ #include "SimpleAudioEngine.h"
+ #include "jni/SimpleAudioEngineJni.h"
+-#include "opensl/SimpleAudioEngineOpenSL.h"
+ 
+ #include "cocos2d.h"
+ #include <cstring>
+@@ -32,12 +31,9 @@ THE SOFTWARE.
+ #include <jni/JniHelper.h>
+ #include <jni.h>
+ 
+-#define  I9100_MODEL "GT-I9100"
+ #define  LOG_TAG     "Device Model"
+ #define  LOGD(...)  __android_log_print(ANDROID_LOG_DEBUG,LOG_TAG,__VA_ARGS__)
+ 
+-static bool s_bI9100 = false;
+-
+ USING_NS_CC;
+ /**********************************************************************************
+  *   jni
+@@ -74,13 +70,8 @@ SimpleAudioEngine::SimpleAudioEngine()
+ 	
+ 	const char* deviceModel = methodInfo.env->GetStringUTFChars(jstr, NULL);
+     
+-	LOGD("%s", deviceModel);
+-    
+-	if (strcmp(I9100_MODEL, deviceModel) == 0)
+-	{
+-		LOGD("i9100 model\nSwitch to OpenSLES");
+-		s_bI9100 = true;
+-	}
++	// RobTop 1.8 @0x3a68e0: only logs the model (1.71's GT-I9100 OpenSL ES switch is gone)
++	LOGD("SimpleAudioEngine() - deviceModel = %s", deviceModel);
+     
+ 	methodInfo.env->ReleaseStringUTFChars(jstr, deviceModel);
+ 	methodInfo.env->DeleteLocalRef(jstr);
+@@ -88,10 +79,6 @@ SimpleAudioEngine::SimpleAudioEngine()
+ 
+ SimpleAudioEngine::~SimpleAudioEngine()
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->end();
+-	}
+ }
+ 
+ SimpleAudioEngine* SimpleAudioEngine::sharedEngine()
+@@ -106,14 +93,7 @@ SimpleAudioEngine* SimpleAudioEngine::sharedEngine()
+ 
+ void SimpleAudioEngine::end()
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->end();
+-	}
+-	else
+-	{
+-		endJNI();
+-	}
++	endJNI();
+ }
+ 
+ void SimpleAudioEngine::preloadBackgroundMusic(const char* pszFilePath)
+@@ -148,6 +128,18 @@ void SimpleAudioEngine::rewindBackgroundMusic()
+     rewindBackgroundMusicJNI();
+ }
+ 
++// RobTop 1.8 @0x3a6bd0
++void SimpleAudioEngine::setBackgroundMusicTime(float time)
++{
++	setBackgroundMusicTimeJNI(time);
++}
++
++// RobTop 1.8 @0x3a6c00
++float SimpleAudioEngine::getBackgroundMusicTime()
++{
++	return getBackgroundMusicTimeJNI();
++}
++
+ bool SimpleAudioEngine::willPlayBackgroundMusic()
+ {
+     return true;
+@@ -170,139 +162,63 @@ void SimpleAudioEngine::setBackgroundMusicVolume(float volume)
+ 
+ float SimpleAudioEngine::getEffectsVolume()
+ {
+-	if (s_bI9100)
+-	{
+-		return SimpleAudioEngineOpenSL::sharedEngine()->getEffectsVolume();
+-	}
+-	else
+-	{
+-		return getEffectsVolumeJNI();
+-	}
++	return getEffectsVolumeJNI();
+ }
+ 
+ void SimpleAudioEngine::setEffectsVolume(float volume)
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->setEffectsVolume(volume);
+-	}
+-	else
+-	{
+-		setEffectsVolumeJNI(volume);
+-	}
++	setEffectsVolumeJNI(volume);
  }
  
 -unsigned int SimpleAudioEngine::playEffect(const char* pszFilePath, bool bLoop)
@@ -11,23 +133,169 @@ index 3be2f56..00c2437 100644
 +                                           float pitch, float pan, float gain)
  {
  	std::string fullPath = getFullPathWithoutAssetsPrefix(pszFilePath);
- 	if (s_bI9100)
- 	{
-+		// the OpenSL path drops pitch/pan/gain (binary @0x32f4a0)
- 		return SimpleAudioEngineOpenSL::sharedEngine()->playEffect(fullPath.c_str(), bLoop);
- 	}
- 	else 
- 	{
+-	if (s_bI9100)
+-	{
+-		return SimpleAudioEngineOpenSL::sharedEngine()->playEffect(fullPath.c_str(), bLoop);
+-	}
+-	else 
+-	{
 -		return playEffectJNI(fullPath.c_str(), bLoop);
-+		return playEffectJNI(fullPath.c_str(), bLoop, pitch, pan, gain);
- 	}
+-	}
++	return playEffectJNI(fullPath.c_str(), bLoop, pitch, pan, gain);
  }
  
+ void SimpleAudioEngine::stopEffect(unsigned int nSoundId)
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->stopEffect(nSoundId);
+-	}
+-	else
+-	{
+-		stopEffectJNI(nSoundId);
+-	}
++	stopEffectJNI(nSoundId);
+ }
+ 
+ void SimpleAudioEngine::preloadEffect(const char* pszFilePath)
+ {
+ 	std::string fullPath = getFullPathWithoutAssetsPrefix(pszFilePath);
+ 
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->preloadEffect(fullPath.c_str());
+-	}
+-	else
+-	{
+-		preloadEffectJNI(fullPath.c_str());
+-	}
++	preloadEffectJNI(fullPath.c_str());
+ }
+ 
+ void SimpleAudioEngine::unloadEffect(const char* pszFilePath)
+ {
+ 	std::string fullPath = getFullPathWithoutAssetsPrefix(pszFilePath);
+ 
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->unloadEffect(fullPath.c_str());
+-	}
+-	else
+-	{
+-		unloadEffectJNI(fullPath.c_str());
+-	}
++	unloadEffectJNI(fullPath.c_str());
+ }
+ 
+ void SimpleAudioEngine::pauseEffect(unsigned int nSoundId)
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->pauseEffect(nSoundId);
+-	}
+-	else
+-	{
+-		pauseEffectJNI(nSoundId);
+-	}
++	pauseEffectJNI(nSoundId);
+ }
+ 
+ void SimpleAudioEngine::pauseAllEffects()
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->pauseAllEffects();
+-	}
+-	else
+-	{
+-		pauseAllEffectsJNI();
+-	}
++	pauseAllEffectsJNI();
+ }
+ 
+ void SimpleAudioEngine::resumeEffect(unsigned int nSoundId)
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->resumeEffect(nSoundId);
+-	}
+-	else
+-	{
+-		resumeEffectJNI(nSoundId);
+-	}
++	resumeEffectJNI(nSoundId);
+ }
+ 
+ void SimpleAudioEngine::resumeAllEffects()
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->resumeAllEffects();
+-	}
+-	else
+-	{
+-		resumeAllEffectsJNI();
+-	}
++	resumeAllEffectsJNI();
+ }
+ 
+ void SimpleAudioEngine::stopAllEffects()
+ {
+-	if (s_bI9100)
+-	{
+-		SimpleAudioEngineOpenSL::sharedEngine()->stopAllEffects();
+-	}
+-	else
+-	{
+-		stopAllEffectsJNI();
+-	}
++	stopAllEffectsJNI();
+ }
+ 
+ }
 diff --git a/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp b/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp
-index 829b911..69d22b8 100644
+index 829b911..925e93e 100644
 --- a/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp
 +++ b/CocosDenshion/android/jni/SimpleAudioEngineJni.cpp
-@@ -250,20 +250,20 @@ extern "C"
+@@ -199,6 +199,37 @@ extern "C"
+         methodInfo.env->DeleteLocalRef(methodInfo.classID);
+     }
+     
++    // RobTop 1.8 @0x3a74e0
++    void setBackgroundMusicTimeJNI(float time)
++    {
++        JniMethodInfo methodInfo;
++        
++        if (! getStaticMethodInfo(methodInfo, "setBackgroundMusicTime", "(F)V"))
++        {
++            return;
++        }
++        
++        methodInfo.env->CallStaticVoidMethod(methodInfo.classID, methodInfo.methodID, time);
++        methodInfo.env->DeleteLocalRef(methodInfo.classID);
++    }
++    
++    // RobTop 1.8 @0x3a7550
++    float getBackgroundMusicTimeJNI()
++    {
++        JniMethodInfo methodInfo;
++        jfloat ret = -1.0;
++        
++        if (! getStaticMethodInfo(methodInfo, "getBackgroundMusicTime", "()F"))
++        {
++            return ret;
++        }
++        
++        ret = methodInfo.env->CallStaticFloatMethod(methodInfo.classID, methodInfo.methodID);
++        methodInfo.env->DeleteLocalRef(methodInfo.classID);
++        
++        return ret;
++    }
++    
+     bool isBackgroundMusicPlayingJNI()
+     {
+         // boolean rewindBackgroundMusic()
+@@ -250,20 +281,20 @@ extern "C"
          methodInfo.env->DeleteLocalRef(methodInfo.classID);
      }
      
@@ -53,10 +321,15 @@ index 829b911..69d22b8 100644
          methodInfo.env->DeleteLocalRef(methodInfo.classID);
          
 diff --git a/CocosDenshion/android/jni/SimpleAudioEngineJni.h b/CocosDenshion/android/jni/SimpleAudioEngineJni.h
-index d3e27b4..34995dc 100644
+index d3e27b4..00ae7b1 100644
 --- a/CocosDenshion/android/jni/SimpleAudioEngineJni.h
 +++ b/CocosDenshion/android/jni/SimpleAudioEngineJni.h
-@@ -14,7 +14,7 @@ extern "C"
+@@ -11,10 +11,12 @@ extern "C"
+     extern void pauseBackgroundMusicJNI();
+     extern void resumeBackgroundMusicJNI();
+     extern void rewindBackgroundMusicJNI();
++    extern void setBackgroundMusicTimeJNI(float time);
++    extern float getBackgroundMusicTimeJNI();
      extern bool isBackgroundMusicPlayingJNI();
      extern float getBackgroundMusicVolumeJNI();
      extern void setBackgroundMusicVolumeJNI(float volume);
@@ -638,6 +911,48 @@ index a0e5f7b..5208858 100644
  #include "support/CCPointExtension.h"
  #include "CCDirector.h"
  #include "cocoa/CCZone.h"
+diff --git a/cocos2dx/actions/CCActionInterval.cpp b/cocos2dx/actions/CCActionInterval.cpp
+index bc8c880..fdfc228 100644
+--- a/cocos2dx/actions/CCActionInterval.cpp
++++ b/cocos2dx/actions/CCActionInterval.cpp
+@@ -906,8 +906,16 @@ void CCRotateTo::update(float time)
+ {
+     if (m_pTarget)
+     {
+-        m_pTarget->setRotationX(m_fStartAngleX + m_fDiffAngleX * time);
+-        m_pTarget->setRotationY(m_fStartAngleY + m_fDiffAngleY * time);
++        // RobTop: equal angles go through setRotation (so overrides like PlayerObject::setRotation run)
++        float x = m_fStartAngleX + m_fDiffAngleX * time;
++        float y = m_fStartAngleY + m_fDiffAngleY * time;
++        if (x == y)
++            m_pTarget->setRotation(x);
++        else
++        {
++            m_pTarget->setRotationX(x);
++            m_pTarget->setRotationY(y);
++        }
+     }
+ }
+ 
+@@ -991,8 +999,16 @@ void CCRotateBy::update(float time)
+     // XXX: shall I add % 360
+     if (m_pTarget)
+     {
+-        m_pTarget->setRotationX(m_fStartAngleX + m_fAngleX * time);
+-        m_pTarget->setRotationY(m_fStartAngleY + m_fAngleY * time);
++        // RobTop: equal angles go through setRotation (so overrides like PlayerObject::setRotation run)
++        float x = m_fStartAngleX + m_fAngleX * time;
++        float y = m_fStartAngleY + m_fAngleY * time;
++        if (x == y)
++            m_pTarget->setRotation(x);
++        else
++        {
++            m_pTarget->setRotationX(x);
++            m_pTarget->setRotationY(y);
++        }
+     }
+ }
+ 
 diff --git a/cocos2dx/actions/CCActionTween.cpp b/cocos2dx/actions/CCActionTween.cpp
 index 0608e79..7b761a5 100644
 --- a/cocos2dx/actions/CCActionTween.cpp
@@ -6293,45 +6608,3 @@ index 30097d7..8f5d2f8 100644
  };
  
  NS_CC_EXT_END
-diff --git a/cocos2dx/actions/CCActionInterval.cpp b/cocos2dx/actions/CCActionInterval.cpp
-index bc8c880..fdfc228 100644
---- a/cocos2dx/actions/CCActionInterval.cpp
-+++ b/cocos2dx/actions/CCActionInterval.cpp
-@@ -906,8 +906,16 @@ void CCRotateTo::update(float time)
- {
-     if (m_pTarget)
-     {
--        m_pTarget->setRotationX(m_fStartAngleX + m_fDiffAngleX * time);
--        m_pTarget->setRotationY(m_fStartAngleY + m_fDiffAngleY * time);
-+        // RobTop: equal angles go through setRotation (so overrides like PlayerObject::setRotation run)
-+        float x = m_fStartAngleX + m_fDiffAngleX * time;
-+        float y = m_fStartAngleY + m_fDiffAngleY * time;
-+        if (x == y)
-+            m_pTarget->setRotation(x);
-+        else
-+        {
-+            m_pTarget->setRotationX(x);
-+            m_pTarget->setRotationY(y);
-+        }
-     }
- }
- 
-@@ -991,8 +999,16 @@ void CCRotateBy::update(float time)
-     // XXX: shall I add % 360
-     if (m_pTarget)
-     {
--        m_pTarget->setRotationX(m_fStartAngleX + m_fAngleX * time);
--        m_pTarget->setRotationY(m_fStartAngleY + m_fAngleY * time);
-+        // RobTop: equal angles go through setRotation (so overrides like PlayerObject::setRotation run)
-+        float x = m_fStartAngleX + m_fAngleX * time;
-+        float y = m_fStartAngleY + m_fAngleY * time;
-+        if (x == y)
-+            m_pTarget->setRotation(x);
-+        else
-+        {
-+            m_pTarget->setRotationX(x);
-+            m_pTarget->setRotationY(y);
-+        }
-     }
- }
- 
