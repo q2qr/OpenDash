@@ -432,3 +432,54 @@ index 8487dd0..942772d 100644
  
  void
  cpInitChipmunk(void)
+diff --git a/cocos2dx/platform/win32/CCEGLView.cpp b/cocos2dx/platform/win32/CCEGLView.cpp
+index 90e46b2..2f30230 100644
+--- a/cocos2dx/platform/win32/CCEGLView.cpp
++++ b/cocos2dx/platform/win32/CCEGLView.cpp
+@@ -49,6 +49,8 @@ typedef WINUSERAPI BOOL (WINAPI *CloseTouchInputHandleFn)(_In_ HTOUCHINPUT hTouc
+ 
+ static RegisterTouchWindowFn s_pfRegisterTouchWindowFunction = NULL;
+ static UnregisterTouchWindowFn s_pfUnregisterTouchWindowFunction = NULL;
++// Win32 port: set while WM_SIZE rescales the game, so setFrameSize leaves the window where it is
++static bool s_bInSizeMessage = false;
+ static GetMessageExtraInfoFn s_pfGetMessageExtraInfoFunction = NULL;
+ static GetTouchInputInfoFn s_pfGetTouchInputInfoFunction = NULL;
+ static CloseTouchInputHandleFn s_pfCloseTouchInputHandleFunction = NULL;
+@@ -300,7 +302,7 @@ bool CCEGLView::Create()
+             WS_EX_APPWINDOW | WS_EX_WINDOWEDGE,    // Extended Style For The Window
+             kWindowClassName,                                    // Class Name
+             wszBuf,                                                // Window Title
+-            WS_CAPTION | WS_POPUPWINDOW | WS_MINIMIZEBOX,        // Defined Window Style
++            WS_CAPTION | WS_POPUPWINDOW | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME, // Defined Window Style (Win32 port: resizable)
+             0, 0,                                                // Window Position
+             //TODO: Initializing width with a large value to avoid getting a wrong client area by 'GetClientRect' function.
+             1000,                                               // Window Width
+@@ -438,6 +440,19 @@ LRESULT CCEGLView::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
+       break;
+ #endif /* #if(_MSC_VER >= 1600) */
+     case WM_SIZE:
++        // Win32 port: a resized window rescales the game through 1.8's CCDirector::updateScreenScale
++        // (same design size AppDelegate passed to setupScreenScale; screens laid out earlier keep their layout)
++        if ((wParam == SIZE_RESTORED || wParam == SIZE_MAXIMIZED) && CCDirector::sharedDirector()->getOpenGLView())
++        {
++            CCSize design = getDesignResolutionSize();
++            int width = LOWORD(lParam), height = HIWORD(lParam);
++            if (width > 0 && height > 0 && design.width > 0 && (width != m_obScreenSize.width || height != m_obScreenSize.height))
++            {
++                s_bInSizeMessage = true;
++                CCDirector::sharedDirector()->updateScreenScale(design, CCSizeMake(width, height));
++                s_bInSizeMessage = false;
++            }
++        }
+         switch (wParam)
+         {
+         case SIZE_RESTORED:
+@@ -669,6 +684,8 @@ float CCEGLView::getFrameZoomFactor()
+ void CCEGLView::setFrameSize(float width, float height)
+ {
+     CCEGLViewProtocol::setFrameSize(width, height);
++    if (s_bInSizeMessage)
++        return; // Win32 port: the user is resizing the window; don't resize or re-centre it
+ 
+     resize(width, height); // adjust window size for menubar
+     centerWindow();
