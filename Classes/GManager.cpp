@@ -1,4 +1,5 @@
 #include "GManager.h"
+#include "support/zip_support/ZipUtils.h"
 USING_NS_CC;
 
 bool GManager::init(){
@@ -33,18 +34,46 @@ void GManager::saveGMTo(std::string file){
 	delete dict;
 }
 
+// 1.93
+std::string GManager::getSaveString(){
+	DS_Dictionary* dict = new DS_Dictionary();
+	encodeDataTo(dict);
+	std::string str = dict->saveRootSubDictToString();
+	delete dict;
+	return str;
+}
+
+// 1.93
+std::string GManager::getCompressedSaveString(){
+	return ZipUtils::compressString(getSaveString(), false);
+}
+
+// 1.93
+void GManager::loadFromString(std::string str){
+	DS_Dictionary* dict = new DS_Dictionary();
+	if (dict->loadRootSubDictFromString(str))
+		dataLoaded(dict);
+	delete dict;
+}
+
+// 1.93
+void GManager::loadFromCompressedString(std::string str){
+	loadFromString(ZipUtils::decompressString(str, false));
+}
+
 void GManager::load(){
 	loadDataFromFile(m_saveFile);
 }
 
 bool GManager::tryLoadData(DS_Dictionary* dict, std::string file){
-	return dict->loadRootSubDictFromFile(file.c_str());
+	return dict->loadRootSubDictFromCompressedFile(file.c_str());
 }
 
 void GManager::loadDataFromFile(std::string file){
-	DS_Dictionary* dict = new DS_Dictionary(); // the binary never deletes it
+	DS_Dictionary* dict = new DS_Dictionary();
 	if (tryLoadData(dict, file)) {
 		dataLoaded(dict);
+		delete dict; // 1.93 frees it
 		return;
 	}
 
@@ -58,8 +87,9 @@ void GManager::loadDataFromFile(std::string file){
 		dataLoaded(dict);
 	else
 		firstLoad();
+	delete dict; // 1.93 frees it
 }
 
 void GManager::saveData(DS_Dictionary* dict, std::string file) {
-	dict->saveRootSubDictToFile(file.c_str());
+	dict->saveRootSubDictToCompressedFile(file.c_str());
 }

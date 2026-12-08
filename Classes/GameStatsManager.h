@@ -27,6 +27,11 @@ public:
 	bool hasUniqueItem(char const* itemKey);
 	void storeUniqueItem(char const* itemKey);
 	void tempClear();
+	// 1.93
+	bool isUniqueItem(std::string key);
+	bool isUniqueValid(std::string key);
+	void resetPreSync();
+	void restorePostSync();
 
 	char const* getLevelKey(int levelID, bool notMainLevel);
 	char const* getLevelKey(GJGameLevel* level);
@@ -49,9 +54,13 @@ public:
 	bool isLiteUnlockable(std::string achID);
 	cocos2d::CCArray* getLiteAchievements();
 protected:
-	cocos2d::CCDictionary* m_valueDict; // 0xe8
-	cocos2d::CCDictionary* m_completedLevels; // 0xec
-	cocos2d::CCDictionary* m_liteAchievementsDict; // 0xf0
+	// 1.93: stats "6", "5", "4" from a loaded save, re-applied by restorePostSync
+	int unk_0xe8; // 0xe8
+	int unk_0xec; // 0xec
+	int unk_0xf0; // 0xf0
+	CC_SYNTHESIZE_RETAIN(cocos2d::CCDictionary*, m_valueDict, ValueDict); // 0xf4
+	CC_SYNTHESIZE_RETAIN(cocos2d::CCDictionary*, m_completedLevels, CompletedLevels); // 0xf8
+	cocos2d::CCDictionary* m_liteAchievementsDict; // 0xfc
 };
 
 #endif /* defined(__GeometryDash__GameStatsManager__) */

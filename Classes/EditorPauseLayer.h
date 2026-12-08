@@ -8,7 +8,7 @@
 class LevelEditorLayer;
 class CCMenuItemSpriteExtra;
 
-// size 0x1a8 (operator new in EditorPauseLayer::create @0x217a90); FLAlertLayerProtocol vptr at 0x18c
+// 1.93: size 0x1bc (operator new in EditorPauseLayer::create @0x28cc10); FLAlertLayerProtocol vptr at 0x198
 class EditorPauseLayer : public CCBlockLayer, public FLAlertLayerProtocol {
 public:
 	EditorPauseLayer();
@@ -17,6 +17,7 @@ public:
 	bool init(LevelEditorLayer* editorLayer);
 	virtual void customSetup();
 	virtual void keyBackClicked();
+	virtual void keyDown(cocos2d::enumKeyCodes key);
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool btn2);
 
 	void onHelp(cocos2d::CCObject* sender);
@@ -29,15 +30,19 @@ public:
 	void onSaveAndTest(cocos2d::CCObject* sender);
 	void saveLevel();
 	void updateSongButton();
-	void goSaveAndPlay();
+	void playStep2();
+	void playStep3();
+	void onKeybindings(cocos2d::CCObject* sender);
+	void uncheckAllPortals(cocos2d::CCObject* sender);
 	void toggleFollowPlayer(cocos2d::CCObject* sender);
 	void togglePlaytestMusic(cocos2d::CCObject* sender);
 	void toggleIgnoreDamage(cocos2d::CCObject* sender);
 
-	bool m_saved; // 0x190 (set once a save button was pressed; blocks further saves)
-	CCMenuItemSpriteExtra* m_songOnBtn; // 0x194
-	CCMenuItemSpriteExtra* m_songOffBtn; // 0x198
-	LevelEditorLayer* m_editorLayer; // 0x1a4
+	bool m_saved; // 0x19c (set once a save button was pressed; blocks further saves)
+	CCMenuItemSpriteExtra* m_songOnBtn; // 0x1a0
+	CCMenuItemSpriteExtra* m_songOffBtn; // 0x1a4
+	LevelEditorLayer* m_editorLayer; // 0x1a8
+	// TODO: 0x1ac-0x1bb (size 0x1bc) not referenced by any EditorPauseLayer function
 };
 
 #endif /* defined(__GeometryDash__EditorPauseLayer__) */

@@ -11,14 +11,21 @@ public:
 	virtual ~LocalLevelManager();
 	static LocalLevelManager* sharedState();
 	virtual bool init();
-	void setup();
 	virtual void firstLoad();
 	virtual void dataLoaded(DS_Dictionary* dict);
 	virtual void encodeDataTo(DS_Dictionary* dict);
 	std::string getMainLevelString(int level);
+	// 1.93
+	cocos2d::CCDictionary* getAllLevelsInDict();
+	cocos2d::CCArray* getAllLevelsWithName(std::string name);
+	cocos2d::CCDictionary* getLevelsInNameGroups();
+	void markLevelsAsUnmodified();
+	void reorderLevels();
+	int updateLevelOrder();
+	void updateLevelRevision();
 
 	cocos2d::CCDictionary* m_mainLevels; // 0xf0
-	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_localLevels, LocalLevels); // 0xf4
+	CC_SYNTHESIZE_RETAIN(cocos2d::CCArray*, m_localLevels, LocalLevels); // 0xf4
 };
 
 #endif /* defined(__GeometryDash__LocalLevelManager__) */

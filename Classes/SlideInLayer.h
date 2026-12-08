@@ -15,6 +15,7 @@ public:
 class SlideInLayer : public cocos2d::CCLayerColor {
 public:
 	SlideInLayer();
+	virtual ~SlideInLayer();
 
 	static SlideInLayer* create();
 	virtual bool init();
@@ -46,6 +47,7 @@ public:
 	cocos2d::CCPoint m_startPosition; // 0x1a0
 	CC_SYNTHESIZE(SlideInLayerDelegate*, m_delegate, Delegate); // 0x1a8
 	CC_SYNTHESIZE(bool, m_removeOnExit, RemoveOnExit); // 0x1ac
+	bool m_forcePrioRegistered; // 0x1b9 (1.93): set before init calls incrementForcePrio, so the dtor undoes it
 };
 
 #endif

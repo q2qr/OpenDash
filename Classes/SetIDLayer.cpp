@@ -12,12 +12,12 @@ SetIDLayer::SetIDLayer()
 	m_object = nullptr;
 }
 
-// 0x24b460: nothing beyond the base destructor
+// 0x2e5090: nothing beyond the base destructor
 SetIDLayer::~SetIDLayer()
 {
 }
 
-// 0x24bbd0
+// 0x2e5820
 SetIDLayer* SetIDLayer::create(GameObject* object)
 {
 	SetIDLayer* pRet = new SetIDLayer();
@@ -34,7 +34,7 @@ SetIDLayer* SetIDLayer::create(GameObject* object)
 	}
 }
 
-// 0x24b690
+// 0x2e52e0
 bool SetIDLayer::init(GameObject* object)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
@@ -88,33 +88,33 @@ bool SetIDLayer::init(GameObject* object)
 	return true;
 }
 
-// 0x24b3d0
+// 0x2e5000
 void SetIDLayer::onClose(CCObject* sender)
 {
 	setKeypadEnabled(false);
 	removeFromParentAndCleanup(true);
 }
 
-// 0x24b420
+// 0x2e5050
 void SetIDLayer::keyBackClicked()
 {
 	onClose(nullptr);
 }
 
-// 0x24b520
+// 0x2e5170
 void SetIDLayer::updateID()
 {
 	m_idLabel->setString(CCString::createWithFormat("%i", m_object->getUniqueID())->getCString());
 }
 
-// 0x24b5a0
+// 0x2e51f0
 void SetIDLayer::onDown(CCObject* sender)
 {
 	m_object->setUniqueID(m_object->getUniqueID() > 1 ? m_object->getUniqueID() - 1 : 0);
 	updateID();
 }
 
-// 0x24b620
+// 0x2e5270
 void SetIDLayer::onUp(CCObject* sender)
 {
 	m_object->setUniqueID(m_object->getUniqueID() + 1);

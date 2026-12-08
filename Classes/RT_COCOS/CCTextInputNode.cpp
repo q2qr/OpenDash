@@ -8,6 +8,9 @@ USING_NS_CC;
 void TextInputDelegate::textChanged(CCTextInputNode* input) {}
 void TextInputDelegate::textInputOpened(CCTextInputNode* input) {}
 void TextInputDelegate::textInputClosed(CCTextInputNode* input) {}
+void TextInputDelegate::textInputShouldOffset(CCTextInputNode* input, float offset) {}
+void TextInputDelegate::textInputReturn(CCTextInputNode* input) {}
+bool TextInputDelegate::allowTextInput(CCTextInputNode* input) { return true; }
 
 // The following four helpers are unnamed file-local (static) functions in the 1.71 binary (no symbols);
 // the names here are descriptive only.
@@ -109,7 +112,10 @@ CCTextInputNode::CCTextInputNode()
 	m_delegate = NULL;
 	m_charLimit = 0;
 	m_label = NULL;
+	m_blinkLabel = NULL;
 	m_profanityFilter = false;
+	m_isPassword = false;
+	m_forceOffset = false;
 }
 
 CCTextInputNode::~CCTextInputNode()
@@ -217,16 +223,42 @@ void CCTextInputNode::setMaxLabelScale(float scale)
 	refreshLabel();
 }
 
-void CCTextInputNode::updateLabel(const char* str)
+void CCTextInputNode::updateLabel(std::string str)
 {
 	if (!m_label)
 		return;
 
-	if (std::string(str) == std::string(""))
+	if (std::string("") == str)
+	{
 		str = m_caption.c_str();
+	}
+	else if (m_isPassword)
+	{
+		std::string hidden = "";
+		for (unsigned int i = 0; i < str.size(); i++)
+			hidden.append("\xE2\x80\xA2", 3); // U+2022 bullet
+		str = hidden;
+	}
 
-	m_label->setString(str);
+	m_label->setString(str.c_str());
 	refreshLabel();
+	updateBlinkLabel();
+}
+
+void CCTextInputNode::updateBlinkLabel()
+{
+	if (!m_blinkLabel)
+		return;
+
+	float width = m_label->getContentSize().width;
+	width = (1.0f - m_label->getAnchorPoint().x) * width;
+	m_blinkLabel->setPosition(m_label->getPosition() + CCPoint(m_label->getScale() * width + 2.0f, -1.0f));
+	m_blinkLabel->setScale(m_label->getScale() * 0.8f);
+}
+
+void CCTextInputNode::forceOffset()
+{
+	m_forceOffset = true;
 }
 
 void CCTextInputNode::textChanged()
@@ -236,9 +268,9 @@ void CCTextInputNode::textChanged()
 		m_delegate->textChanged(this);
 }
 
-void CCTextInputNode::setString(const char* str)
+void CCTextInputNode::setString(std::string str)
 {
-	m_textField->setString(str);
+	m_textField->setString(str.c_str());
 	updateLabel(str);
 	if (m_delegate)
 		m_delegate->textChanged(this);
@@ -254,7 +286,10 @@ void CCTextInputNode::visit()
 
 void CCTextInputNode::registerWithTouchDispatcher()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, 0, true);
+	int prio = -500;
+	if (CCDirector::sharedDirector()->getTouchDispatcher()->getForcePrio())
+		prio = CCDirector::sharedDirector()->getTouchDispatcher()->getTargetPrio() - 1;
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, prio, false);
 }
 
 bool CCTextInputNode::ccTouchBegan(CCTouch* touch, CCEvent* event)
@@ -265,10 +300,15 @@ bool CCTextInputNode::ccTouchBegan(CCTouch* touch, CCEvent* event)
 	location = convertToNodeSpace(location);
 
 	CCRect rect = getNodeRect(this, m_textField->getAnchorPoint());
+	CCPoint parentPos = getParent() ? getParent()->getPosition() : CCPoint(0.0f, 0.0f);
+	rect.origin = rect.origin + parentPos;
 	if (rect.containsPoint(location))
 	{
-		onClickTrackNode(true);
-		return true;
+		if (!m_delegate || m_delegate->allowTextInput(this))
+		{
+			onClickTrackNode(true);
+			return true;
+		}
 	}
 	return false;
 }
@@ -287,45 +327,37 @@ void CCTextInputNode::onClickTrackNode(bool selected)
 
 void CCTextInputNode::keyboardWillShow(CCIMEKeyboardNotificationInfo& info)
 {
-	if (!m_textField || !m_selected)
+	if (m_forceOffset || !m_textField || !m_selected)
 		return;
 
 	CCRect rect = getNodeRect(this, m_textField->getAnchorPoint());
+	rect.origin.y -= 4.0f;
 	if (!rect.intersectsRect(info.end))
 		return;
 
 	m_keyboardPresent = true;
-	m_keyboardOffset = info.end.getMaxY() - rect.getMinY();
-
-	CCArray* children = getChildren();
-	int count = children->count();
-	CCPoint pos;
-	for (int i = 0; i < count; i++)
-	{
-		CCNode* child = (CCNode*)children->objectAtIndex(i);
-		pos = child->getPosition();
-		pos.y += m_keyboardOffset;
-		child->setPosition(pos);
-	}
+	if (m_delegate)
+		m_delegate->textInputShouldOffset(this, info.end.getMaxY() - rect.getMinY());
 }
 
 void CCTextInputNode::keyboardWillHide(CCIMEKeyboardNotificationInfo& info)
 {
+	if (m_forceOffset)
+	{
+		if (!m_selected || !m_textField)
+			return;
+		if (m_delegate)
+			m_delegate->textInputReturn(this);
+		m_selected = false;
+		return;
+	}
+
 	if (!m_textField || !m_keyboardPresent)
 		return;
 
 	m_keyboardPresent = false;
-
-	CCArray* children = getChildren();
-	int count = children->count();
-	CCPoint pos;
-	for (int i = 0; i < count; i++)
-	{
-		CCNode* child = (CCNode*)children->objectAtIndex(i);
-		pos = child->getPosition();
-		pos.y -= m_keyboardOffset;
-		child->setPosition(pos);
-	}
+	if (m_delegate)
+		m_delegate->textInputReturn(this);
 }
 
 bool CCTextInputNode::onTextFieldInsertText(CCTextFieldTTF* sender, const char* text, int nLen)
@@ -365,15 +397,38 @@ bool CCTextInputNode::onTextFieldInsertText(CCTextFieldTTF* sender, const char* 
 
 bool CCTextInputNode::onTextFieldAttachWithIME(CCTextFieldTTF* sender)
 {
+	if (m_blinkLabel)
+		m_blinkLabel->setVisible(true);
 	m_selected = true;
 	PlatformToolbox::setKeyboardState(true);
+
+	if (m_label)
+	{
+		if (std::string("") == std::string(m_textField->getString()))
+			m_label->setString(" ");
+		updateBlinkLabel();
+	}
+
 	if (m_delegate)
 		m_delegate->textInputOpened(this);
+
+	if (m_forceOffset)
+	{
+		CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+		CCRect rect = getNodeRect(this, m_textField->getAnchorPoint());
+		rect.origin.y -= 4.0f;
+		float minY = rect.getMinY();
+		if (m_delegate)
+			m_delegate->textInputShouldOffset(this, winSize.height * 0.5f - minY);
+	}
 	return false;
 }
 
 bool CCTextInputNode::onTextFieldDetachWithIME(CCTextFieldTTF* sender)
 {
+	if (m_blinkLabel)
+		m_blinkLabel->setVisible(false);
+
 	if (m_profanityFilter)
 	{
 		std::string text = sender->getString();
@@ -408,6 +463,7 @@ bool CCTextInputNode::onTextFieldDetachWithIME(CCTextFieldTTF* sender)
 			setString(result.c_str());
 	}
 
+	updateLabel(m_textField->getString());
 	m_selected = false;
 	PlatformToolbox::setKeyboardState(false);
 	if (m_delegate)

@@ -10,10 +10,12 @@ class TextArea : public cocos2d::CCSprite {
 public:
 	TextArea();
 
-	static TextArea* create(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile, float lineSpace);
-	static TextArea* create(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile);
+	// 1.93: the old 5-arg overload is gone; the 20.0f it forwarded is now a default argument.
+	// `order` is ignored (1.93 forwards to the new create with scale 1.0).
+	static TextArea* create(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile, float lineSpace = 20.0f);
+	static TextArea* create(char const* text, char const* fontFile, float scale, float width, cocos2d::CCPoint align, float lineSpace);
 
-	bool init(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile, float lineSpace);
+	bool init(char const* text, char const* fontFile, float scale, float width, cocos2d::CCPoint align, float lineSpace);
 
 	virtual void draw();
 	virtual void setOpacity(GLubyte opacity);
@@ -32,12 +34,12 @@ public:
 	float m_width; // 0x1bc
 	int m_unk1c0; // 0x1c0, only zeroed in ctor
 	std::string m_fontFile; // 0x1c4
-	// accessors declared in vtable order (0x24c..0x280)
-	CC_SYNTHESIZE(int, m_order, Order); // 0x1c8
-	CC_SYNTHESIZE(float, m_lineSpace, LineSpace); // 0x1cc
-	CC_SYNTHESIZE(bool, m_onTimer, OnTimer); // 0x1d0
-	CC_SYNTHESIZE(cocos2d::CCPoint, m_align, Align); // 0x1d4
-	CC_SYNTHESIZE(bool, m_fadeInFinished, FadeInFinished); // 0x1dc
+	// accessors declared in vtable order (1.93: m_order and get/setOrder removed, FontScale added)
+	CC_SYNTHESIZE(float, m_lineSpace, LineSpace); // 0x1c8
+	CC_SYNTHESIZE(bool, m_onTimer, OnTimer); // 0x1cc
+	CC_SYNTHESIZE(cocos2d::CCPoint, m_align, Align); // 0x1d0
+	CC_SYNTHESIZE(bool, m_fadeInFinished, FadeInFinished); // 0x1d8
+	CC_SYNTHESIZE(float, m_fontScale, FontScale); // 0x1dc
 	CC_SYNTHESIZE_READONLY(int, m_textHeight, TextHeight); // 0x1e0
 	CC_SYNTHESIZE_READONLY(int, m_textWidth, TextWidth); // 0x1e4
 	CC_SYNTHESIZE_READONLY(float, m_sizeWidth, SizeWidth); // 0x1e8

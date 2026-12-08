@@ -12,6 +12,7 @@ public:
 	bool init(const char* frame);
 
 	virtual void setScale(float scale);
+	virtual void setRScale(float scale); // 1.93
 	virtual void setPosition(cocos2d::CCPoint const &position);
 	virtual void setVisible(bool visible);
 	virtual void resetObject();

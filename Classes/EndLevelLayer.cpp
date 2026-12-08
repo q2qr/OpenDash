@@ -8,13 +8,13 @@
 #include "CCCircleWave.h"
 #include "AdToolbox.h"
 #include "PlatformToolbox.h"
-#include "SimpleAudioEngine.h"
+#include "EveryplayToolbox.h"
 USING_NS_CC;
-using namespace CocosDenshion;
 
 EndLevelLayer::EndLevelLayer()
 {
 	m_exiting = false;
+	m_coinCollected = false;
 	m_buttonMenu = nullptr;
 	m_coinsToAnimate = nullptr;
 }
@@ -27,6 +27,7 @@ EndLevelLayer::~EndLevelLayer()
 EndLevelLayer* EndLevelLayer::create()
 {
 	EndLevelLayer* pRet = new EndLevelLayer();
+	pRet->setHideBackButton(true);
 	if (pRet->init(" ", 230.0f)) {
 		pRet->autorelease();
 		return pRet;
@@ -79,7 +80,7 @@ void EndLevelLayer::customSetup()
 	timeLabel->setScale(0.8f);
 
 	if (PLAY_LAYER->getLevel()->getLevelType() == GJLevelType::LocalLevel) {
-		TextArea* text = TextArea::create(" ", 620.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+		TextArea* text = TextArea::create(" ", 620.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt", 20.0f);
 		m_internalLayer->addChild(text);
 		text->setScale(0.55f);
 		text->setLineSpace(34.0f);
@@ -92,7 +93,7 @@ void EndLevelLayer::customSetup()
 			text->setString("Complete the level in normal mode to verify it!");
 	}
 	else if (PLAY_LAYER->getPracticeMode()) {
-		TextArea* text = TextArea::create(" ", 620.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+		TextArea* text = TextArea::create(" ", 620.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt", 20.0f);
 		m_internalLayer->addChild(text);
 		text->setScale(0.55f);
 		text->setLineSpace(34.0f);
@@ -123,6 +124,20 @@ void EndLevelLayer::customSetup()
 	CCMenuItemSpriteExtra* menuBtn = CCMenuItemSpriteExtra::create(menuSpr, nullptr, this, menu_selector(EndLevelLayer::onMenu));
 	m_buttonMenu->addChild(menuBtn);
 	menuBtn->setPosition(buttonPos + ccp(100.0f, 0.0f));
+
+	if (GameManager::sharedState()->getRecordGameplay() && !PLAY_LAYER->getPracticeMode()
+		&& !PLAY_LAYER->getTestMode() && EveryplayToolbox::isRecordingSupported()) {
+		CCSprite* replaySpr = CCSprite::createWithSpriteFrameName("GJ_watchReplay_001.png");
+		replaySpr->setRotation(-10.0f);
+		CCMenuItemSpriteExtra* everyplayBtn = CCMenuItemSpriteExtra::create(replaySpr, nullptr, this, menu_selector(EndLevelLayer::onEveryplay));
+		m_buttonMenu->addChild(everyplayBtn);
+		CCPoint everyplayPos = ccp(winSize.width * 0.5f - 150.0f, winSize.height * 0.5f - 12.0f);
+		everyplayPos = m_buttonMenu->convertToNodeSpace(m_internalLayer->convertToWorldSpace(everyplayPos));
+		everyplayBtn->setPosition(everyplayPos);
+		CCActionInterval* grow = CCEaseInOut::create(CCScaleTo::create(0.7f, 1.025f), 2.0f);
+		CCActionInterval* shrink = CCEaseInOut::create(CCScaleTo::create(0.7f, 0.975f), 2.0f);
+		replaySpr->runAction(CCRepeatForever::create(CCSequence::create(grow, shrink, nullptr)));
+	}
 
 	if (PLAY_LAYER->getLevel()->getLevelType() == GJLevelType::LocalLevel) {
 		CCSprite* editSpr = CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png");
@@ -171,11 +186,25 @@ void EndLevelLayer::customSetup()
 				CCSprite* coin = CCSprite::createWithSpriteFrameName("secretCoinUI_001.png");
 				coin->setPosition(slot->getPosition());
 				m_coinsToAnimate->addObject(coin);
+				m_coinCollected = true;
 			}
 		}
 	}
 
 	PlatformToolbox::tryShowRateDialog("Geometry Dash");
+
+	if (PlatformToolbox::isControllerConnected()) {
+		CCSprite* startIcon = CCSprite::createWithSpriteFrameName("controllerBtn_Start_001.png");
+		m_internalLayer->addChild(startIcon, 10);
+		CCPoint iconPos = m_internalLayer->convertToNodeSpace(replayBtn->getParent()->convertToWorldSpace(replayBtn->getPosition()));
+		startIcon->setPosition(iconPos + ccp(0.0f, -25.0f));
+
+		CCSprite* bIcon = CCSprite::createWithSpriteFrameName("controllerBtn_B_001.png");
+		m_internalLayer->addChild(bIcon, 10);
+		iconPos = m_internalLayer->convertToNodeSpace(menuBtn->getParent()->convertToWorldSpace(menuBtn->getPosition()));
+		bIcon->setPosition(iconPos + ccp(0.0f, -25.0f));
+		bIcon->setScale(0.8f);
+	}
 }
 
 char const* EndLevelLayer::getEndText()
@@ -216,15 +245,15 @@ void EndLevelLayer::showLayer(bool instant)
 
 void EndLevelLayer::enterAnimFinished()
 {
-	if (GameManager::sharedState()->getRecordGameplay() && !PLAY_LAYER->getPracticeMode()) {
-		if (!PLAY_LAYER->getTestMode()) {
-			// TODO: only the getTestMode() call survives in the 1.71 Android binary (recording code stripped)
-		}
-	}
+	if (GameManager::sharedState()->getRecordGameplay() && !PLAY_LAYER->getPracticeMode()
+		&& !PLAY_LAYER->getTestMode())
+		EveryplayToolbox::stopRecording();
 }
 
 void EndLevelLayer::tryShowBanner(float dt)
 {
+	if (EveryplayToolbox::isRecording())
+		return;
 	AdToolbox::enableBanner();
 	this->unschedule(schedule_selector(EndLevelLayer::tryShowBanner));
 }
@@ -335,7 +364,7 @@ void EndLevelLayer::onMenu(CCObject* sender)
 		return;
 	m_exiting = true;
 
-	if (PLAY_LAYER->getDidAwardStars())
+	if (PLAY_LAYER->getDidAwardStars() || m_coinCollected)
 		GameManager::sharedState()->doQuickSave();
 
 	PLAY_LAYER->onQuit();
@@ -345,7 +374,9 @@ void EndLevelLayer::onMenu(CCObject* sender)
 
 void EndLevelLayer::onReplay(CCObject* sender)
 {
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	if (!GameManager::sharedState()->getGameVariable("0024"))
+		PlatformToolbox::hideCursor();
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	GameSoundManager::sharedManager()->playEffect("playSound_01.ogg", 1.0f, 0.0f, 0.3f);
 	this->exitLayer(nullptr);
 
@@ -360,10 +391,9 @@ void EndLevelLayer::onEdit(CCObject* sender)
 		return;
 	m_exiting = true;
 
-	PLAY_LAYER->resume();
 	PLAY_LAYER->stopAllActions();
 	PLAY_LAYER->unscheduleAllSelectors();
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	PLAY_LAYER->removeAllObjects();
 
 	// 1.8: the scene change waits a frame, in goEdit
@@ -380,9 +410,35 @@ void EndLevelLayer::goEdit()
 
 void EndLevelLayer::onEveryplay(CCObject* sender)
 {
+	EveryplayToolbox::stopRecording();
+	EveryplayToolbox::playLastRecording();
 }
 
 void EndLevelLayer::keyBackClicked()
 {
 	this->onMenu(nullptr);
+}
+
+// 0x2a87e0
+void EndLevelLayer::keyDown(enumKeyCodes key)
+{
+	switch (key) {
+	case 0x20: // space
+	case 0x3e9: // controller button (unnamed in the engine enum)
+	case 0x3ed: // controller button (unnamed in the engine enum)
+		onReplay(nullptr);
+		break;
+	case KEY_Escape:
+	case KEY_Controller_B:
+		onMenu(nullptr);
+		break;
+	default:
+		CCLayer::keyDown(key);
+		break;
+	}
+}
+
+// 0x2a7fa0: empty
+void EndLevelLayer::keyUp(enumKeyCodes key)
+{
 }

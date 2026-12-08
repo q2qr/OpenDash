@@ -19,6 +19,7 @@ RateStarsLayer::RateStarsLayer()
 // 0x24db70
 RateStarsLayer::~RateStarsLayer()
 {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 	CC_SAFE_RELEASE(m_starButtons);
 }
 
@@ -45,7 +46,9 @@ bool RateStarsLayer::init(int levelID)
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
+	m_starsRate = -1;
 	m_levelID = levelID;
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
 
@@ -134,7 +137,7 @@ void RateStarsLayer::keyBackClicked()
 // 0x24dcf0
 void RateStarsLayer::onRate(CCObject* sender)
 {
-	if (!m_starsRate)
+	if (m_starsRate == -1)
 		return;
 	GameLevelManager::sharedState()->rateStars(m_levelID, m_starsRate);
 	onClose(nullptr);
@@ -146,19 +149,19 @@ void RateStarsLayer::selectRating(CCObject* sender)
 	if (sender)
 		m_starsRate = static_cast<CCNode*>(sender)->getTag();
 	else
-		m_starsRate = 0;
+		m_starsRate = -1;
 
 	for (unsigned int i = 0; i < m_starButtons->count(); i++)
 	{
 		ButtonSprite* spr = static_cast<ButtonSprite*>(static_cast<CCMenuItemSpriteExtra*>(m_starButtons->objectAtIndex(i))->getNormalImage());
-		if (m_starsRate == (int)(i + 1))
+		if (m_starsRate == static_cast<CCNode*>(m_starButtons->objectAtIndex(i))->getTag())
 			spr->updateBGImage("GJ_button_01.png");
 		else
 			spr->updateBGImage("GJ_button_04.png");
 	}
 
 	ButtonSprite* submitSpr = static_cast<ButtonSprite*>(m_submitBtn->getNormalImage());
-	if (m_starsRate)
+	if (m_starsRate != -1)
 		submitSpr->setColor(ccc3(255, 255, 255));
 	else
 		submitSpr->setColor(ccc3(166, 166, 166));

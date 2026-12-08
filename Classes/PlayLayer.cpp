@@ -1,5 +1,8 @@
 #include "PlayLayer.h"
-#include "SimpleAudioEngine.h"
+#include "FMODAudioEngine.h"
+#include "PlatformToolbox.h"
+#include "EveryplayToolbox.h"
+#include "support/zip_support/ZipUtils.h"
 #include "GameManager.h"
 #include "AppDelegate.h"
 #include "LevelTools.h"
@@ -13,17 +16,17 @@
 #include "SpeedObject.h"
 #include "CCLightFlash.h"
 #include "GameToolbox.h"
+#include "MusicDownloadManager.h"
 #include "GUI/CCControlExtension/CCControlUtils.h"
-using namespace CocosDenshion;
 USING_NS_CC;
 USING_NS_CC_EXT;
 
-// file-static floats written by PlayLayer::init (GOT+0xbb9c .. GOT+0xbbac)
-static float s_screenRight; // 0xbb9c
-static float s_screenLeft; // 0xbba0
-static float s_screenTop; // 0xbba4
-static float s_screenBottom; // 0xbba8
-static float s_screenRightHalf; // 0xbbac
+// file-static floats written by PlayLayer::init (GOT+0xbbb0 .. GOT+0xbbc0)
+static float s_screenRight; // 0xbbb0
+static float s_screenLeft; // 0xbbb4
+static float s_screenTop; // 0xbbb8
+static float s_screenBottom; // 0xbbbc
+static float s_screenRightHalf; // 0xbbc0
 
 // 0x19b7a0 (static helper without a symbol; splits on ';')
 static CCArray* splitToCCArray(std::string str)
@@ -50,24 +53,26 @@ int xComp(void const* a, void const* b)
 	return (int)(*(GameObject**)a)->getSpawnXPos() - (int)(*(GameObject**)b)->getSpawnXPos();
 }
 
-// inlined into PlayLayer::create (0x1dbaa0)
+// 0x1d6960
 PlayLayer::PlayLayer()
 {
-	unk_0x120 = 0;
-	unk_0x124 = 0;
-	unk_0x128 = 0;
+	unk_0x120 = false;
 	unk_0x12c = 0;
-	unk_0x130 = false;
-	unk_0x131 = false;
+	unk_0x130 = 0;
+	unk_0x134 = 0;
+	unk_0x138 = 0;
+	unk_0x13c = false;
+	unk_0x13d = false;
+	unk_0x140 = 0;
 	m_startPosObject = nullptr;
 	m_levelSettings = nullptr;
 	m_endObject = nullptr;
 	m_checkpoints = nullptr;
-	// m_speedObjects / m_startSpeedObjects (0x144 / 0x148) are not initialized by the binary
+	// m_speedObjects / m_startSpeedObjects (0x158 / 0x15c) are not initialized by the binary
 	m_activeEnterEffect = EnterEffect::unk1;
 	m_background = nullptr;
-	unk_0x154 = 0;
-	unk_0x158 = false;
+	unk_0x168 = 0;
+	unk_0x16c = false;
 	m_sections = nullptr;
 	m_hazards = nullptr;
 	m_activeObjects = nullptr;
@@ -79,55 +84,65 @@ PlayLayer::PlayLayer()
 	m_pickedUpItems = nullptr;
 	m_circleWaves = nullptr;
 	m_audioEffectsLayer = nullptr;
-	unk_0x188 = 0;
-	unk_0x18c = 0;
+	unk_0x19c = 0;
+	unk_0x1a0 = 0;
 	m_groundBottom = nullptr;
 	m_groundTop = nullptr;
 	m_playerDead = false;
-	unk_0x1a1 = false;
+	unk_0x1b5 = false;
 	m_cameraMovingX = false;
 	m_cameraMovingY = false;
-	unk_0x1a4 = false;
-	unk_0x1a8 = 0;
-	unk_0x1ac = 0;
-	unk_0x1b0 = 0;
-	unk_0x1b4 = 0;
 	unk_0x1b8 = false;
-	m_levelLength = 0;
+	unk_0x1bc = 0;
 	unk_0x1c0 = 0;
+	unk_0x1c4 = 0;
+	unk_0x1c8 = 0;
+	unk_0x1cc = false;
+	m_levelLength = 0;
+	unk_0x1d4 = 0;
 	m_attemptLabel = nullptr;
 	m_shaking = false;
 	m_shakeStrength = 0;
 	m_showingHint = false;
-	unk_0x1d4 = 0;
-	unk_0x1d8 = 0;
-	unk_0x1dc = 0;
+	unk_0x1e8 = 0;
+	unk_0x1ec = 0;
+	unk_0x1f0 = 0;
 	m_particles = nullptr;
 	m_claimedParticles = nullptr;
-	unk_0x1ec = nullptr;
+	unk_0x200 = nullptr;
 	m_lineColorRef = nullptr;
 	m_objColorRef = nullptr;
 	m_gColorRef = nullptr;
-	m_tintObjColorRef = nullptr;
+	// m_3DLineColorRef (0x210) is not initialized by the binary
+	m_custom01ColorRef = nullptr;
+	m_custom02ColorRef = nullptr;
+	m_custom03ColorRef = nullptr;
+	m_custom04ColorRef = nullptr;
 	m_progressBar = nullptr;
 	m_progressFill = nullptr;
-	unk_0x208 = 0;
-	unk_0x20c = 0;
-	unk_0x210 = 0;
-	unk_0x214 = 0;
-	unk_0x218 = 0;
-	unk_0x21c = 0;
-	unk_0x220 = nullptr;
-	m_recordActions = false;
-	unk_0x225 = false;
-	unk_0x226 = false;
-	unk_0x227 = false;
-	unk_0x228 = false;
-	m_replayActions = nullptr;
+	unk_0x22c = 0;
+	unk_0x230 = 0;
+	unk_0x234 = 0;
+	unk_0x238 = 0;
+	unk_0x23c = 0;
 	unk_0x240 = 0;
+	unk_0x244 = nullptr;
+	m_recordActions = false;
+	unk_0x249 = false;
+	unk_0x24a = false;
+	unk_0x24b = false;
+	unk_0x24c = false;
+	m_replayActions = nullptr;
+	m_custom01BlendDirty = false;
 	m_replayTime = 0.0;
-	unk_0x244 = 0;
-	unk_0x248 = false;
+	m_custom02BlendDirty = false;
+	m_custom03BlendDirty = false;
+	m_3DLineBlendDirty = false;
+	m_custom04BlendDirty = false;
+	unk_0x268 = 0;
+	unk_0x26c = 0;
+	unk_0x270 = false;
+	m_meteringEnabled = false;
 	m_playbackMode = false;
 	m_cameraPortal = nullptr;
 	m_dualModeCamera = nullptr;
@@ -143,6 +158,8 @@ PlayLayer::PlayLayer()
 	m_batchNode = nullptr;
 	m_batchNodeBottom = nullptr;
 	m_batchNodeAdd = nullptr;
+	m_batchNodeAddBottom = nullptr;
+	// m_batchNodePlayer / m_batchNodeAddPlayer (0x2b4 / 0x2b8) are not initialized by the binary
 	m_gameLayer = nullptr;
 	m_bigActionContainer = nullptr;
 	m_cleanReset = false;
@@ -159,14 +176,23 @@ PlayLayer::PlayLayer()
 	m_activeGColorAction = nullptr;
 	m_activeLineColorAction = nullptr;
 	m_activeObjColorAction = nullptr;
-	m_activeTintObjColorAction = nullptr;
+	m_active3DLineColorAction = nullptr;
+	m_activeColor01Action = nullptr;
+	m_activeColor02Action = nullptr;
+	m_activeColor03Action = nullptr;
+	m_activeColor04Action = nullptr;
 	m_shouldRestartAfterStopped = false;
-	m_tintObjectsUseBlend = false;
+	m_customColor01Blend = false;
+	m_customColor02Blend = false;
+	m_customColor03Blend = false;
+	m_customColor04Blend = false;
+	m_customColor3DBlend = false;
 }
 
-// 0x1cd2f0
+// 0x1d6210
 PlayLayer::~PlayLayer()
 {
+	PlatformToolbox::showCursor();
 	CC_SAFE_RELEASE(m_bigActionContainer);
 	CC_SAFE_RELEASE(m_sections);
 	CC_SAFE_RELEASE(m_level);
@@ -178,7 +204,7 @@ PlayLayer::~PlayLayer()
 	CC_SAFE_RELEASE(m_checkpoints);
 	CC_SAFE_RELEASE(m_stateObjects);
 	CC_SAFE_RELEASE(m_levelSettings);
-	CC_SAFE_RELEASE(unk_0x220);
+	CC_SAFE_RELEASE(unk_0x244);
 	CC_SAFE_RELEASE(m_player2);
 	if (m_particles) {
 		CCDictElement* element;
@@ -196,15 +222,20 @@ PlayLayer::~PlayLayer()
 	CC_SAFE_RELEASE(m_activeLineColorAction);
 	CC_SAFE_RELEASE(m_activeObjColorAction);
 	CC_SAFE_RELEASE(m_activeGColorAction);
-	CC_SAFE_RELEASE(m_activeTintObjColorAction);
+	CC_SAFE_RELEASE(m_active3DLineColorAction);
+	CC_SAFE_RELEASE(m_activeColor01Action);
+	CC_SAFE_RELEASE(m_activeColor02Action);
+	CC_SAFE_RELEASE(m_activeColor03Action);
+	CC_SAFE_RELEASE(m_activeColor04Action);
 	CC_SAFE_RELEASE(m_circleWaves);
 	CC_SAFE_RELEASE(m_speedObjects);
 	CC_SAFE_RELEASE(m_startSpeedObjects);
-	CC_SAFE_RELEASE(unk_0x1e8);
+	CC_SAFE_RELEASE(unk_0x1fc);
 	GameManager::sharedState()->setPlayLayer(nullptr);
+	GameSoundManager::sharedManager()->disableMetering();
 }
 
-// 0x1dbaa0
+// 0x1ea2f0
 PlayLayer* PlayLayer::create(GJGameLevel* level)
 {
 	PlayLayer* ret = new PlayLayer();
@@ -216,7 +247,7 @@ PlayLayer* PlayLayer::create(GJGameLevel* level)
 	return nullptr;
 }
 
-// 0x1dbfa0
+// 0x1ea390
 CCScene* PlayLayer::scene(GJGameLevel* level)
 {
 	CCScene* scene = CCScene::create();
@@ -227,13 +258,19 @@ CCScene* PlayLayer::scene(GJGameLevel* level)
 	return scene;
 }
 
-// 0x1da610
+// 0x1e8750
 bool PlayLayer::init(GJGameLevel* level)
 {
 	if (!CCLayer::init())
 		return false;
 
-	GameManager::sharedState()->getRecordGameplay();
+	if (!GameManager::sharedState()->getGameVariable("0024"))
+		PlatformToolbox::hideCursor();
+	CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio(-500);
+	unk_0x120 = false;
+	GameManager::sharedState()->setDidPlayGame(true);
+	if (GameManager::sharedState()->getRecordGameplay())
+		stopRecording();
 	m_testMode = false;
 
 	s_screenRight = CCDirector::sharedDirector()->getScreenRight();
@@ -246,7 +283,7 @@ bool PlayLayer::init(GJGameLevel* level)
 	m_recordActions = level->getLevelType() == (GJLevelType)2;
 	m_activeEnterEffect = EnterEffect::unk1;
 	m_startPos = ccp(0, 105);
-	unk_0x1c0 = 0;
+	unk_0x1d4 = 0;
 	m_replayTime = 0.0;
 	m_clkTimer = 0;
 	m_attempts = 0;
@@ -255,17 +292,17 @@ bool PlayLayer::init(GJGameLevel* level)
 	m_isResetting = true;
 	m_dualMode = false;
 
-	unk_0x214 = 4;
+	unk_0x238 = 4;
 	if (AppDelegate::get()->getIsLowMemoryDevice() || AppDelegate::get()->getEnableFPSTricks())
-		unk_0x214 = 2;
-	unk_0x1dc = 20;
+		unk_0x238 = 2;
+	unk_0x1f0 = 20;
 	if (AppDelegate::get()->getIsLowMemoryDevice() || AppDelegate::get()->getEnableFPSTricks())
-		unk_0x1dc = 10;
+		unk_0x1f0 = 10;
 
-	unk_0x220 = CCArray::create();
-	unk_0x220->retain();
-	for (int i = 0; i < unk_0x214; i++)
-		unk_0x220->addObject(GravityEffectSprite::create());
+	unk_0x244 = CCArray::create();
+	unk_0x244->retain();
+	for (int i = 0; i < unk_0x238; i++)
+		unk_0x244->addObject(GravityEffectSprite::create());
 
 	GameManager::sharedState()->setEditMode(false);
 	GameManager::sharedState()->setPlayLayer(this);
@@ -280,11 +317,13 @@ bool PlayLayer::init(GJGameLevel* level)
 	m_particles->retain();
 	m_claimedParticles = CCDictionary::create();
 	m_claimedParticles->retain();
-	unk_0x1e8 = CCArray::create();
-	unk_0x1e8->retain();
+	unk_0x1fc = CCArray::create();
+	unk_0x1fc->retain();
 
 	m_gameLayer = CCLayer::create();
 	addChild(m_gameLayer, 1);
+	unk_0x124 = CCDrawNode::create();
+	addChild(unk_0x124, 10);
 
 	m_pickedUpItems = CCDictionary::create();
 	m_pickedUpItems->retain();
@@ -310,33 +349,60 @@ bool PlayLayer::init(GJGameLevel* level)
 	m_bigActionContainer = CCArray::create();
 	m_bigActionContainer->retain();
 
-	unk_0x1ec = CCNode::create();
-	addChild(unk_0x1ec);
-	unk_0x1ec->setVisible(false);
-	m_objColorRef = CCSprite::create();
-	addChild(m_objColorRef);
-	m_objColorRef->setVisible(false);
-	m_tintObjColorRef = CCSprite::create();
-	addChild(m_tintObjColorRef);
-	m_tintObjColorRef->setVisible(false);
-	m_lineColorRef = CCSprite::create();
-	addChild(m_lineColorRef);
-	m_lineColorRef->setVisible(false);
+	unk_0x200 = CCNode::create();
+	addChild(unk_0x200);
+	unk_0x200->setVisible(false);
 	m_gColorRef = CCSprite::create();
 	addChild(m_gColorRef);
 	m_gColorRef->setVisible(false);
+	m_lineColorRef = CCSprite::create();
+	addChild(m_lineColorRef);
+	m_lineColorRef->setVisible(false);
+	m_objColorRef = CCSprite::create();
+	addChild(m_objColorRef);
+	m_objColorRef->setVisible(false);
+	m_custom01ColorRef = CCSprite::create();
+	addChild(m_custom01ColorRef);
+	m_custom01ColorRef->setVisible(false);
+	m_custom02ColorRef = CCSprite::create();
+	addChild(m_custom02ColorRef);
+	m_custom02ColorRef->setVisible(false);
+	m_custom03ColorRef = CCSprite::create();
+	addChild(m_custom03ColorRef);
+	m_custom03ColorRef->setVisible(false);
+	m_custom04ColorRef = CCSprite::create();
+	addChild(m_custom04ColorRef);
+	m_custom04ColorRef->setVisible(false);
+	m_3DLineColorRef = CCSprite::create();
+	addChild(m_3DLineColorRef);
+	m_3DLineColorRef->setVisible(false);
 
 	CCTexture2D* texture = CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet.png", false);
-	m_batchNode = CCSpriteBatchNode::createWithTexture(texture, 29);
-	m_gameLayer->addChild(m_batchNode, 1);
-	m_batchNodeAdd = CCSpriteBatchNode::createWithTexture(texture, 29);
+	CCTexture2D* texture2 = CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet02.png", false);
 	ccBlendFunc additive = { GL_SRC_ALPHA, GL_ONE };
+	m_batchNode = CCSpriteBatchNode::createWithTexture(texture, MAX(m_level->getCapacity001(), 100));
+	m_gameLayer->addChild(m_batchNode, 2);
+	m_batchNode->setTag(1001);
+	m_batchNodePlayer = CCSpriteBatchNode::createWithTexture(texture2, 29);
+	m_gameLayer->addChild(m_batchNodePlayer, 1);
+	m_batchNodePlayer->setTag(1002);
+	m_batchNodeAddPlayer = CCSpriteBatchNode::createWithTexture(texture2, 29);
+	m_batchNodeAddPlayer->setBlendFunc(additive);
+	m_gameLayer->addChild(m_batchNodeAddPlayer, 0);
+	m_batchNodeAddPlayer->setTag(1007);
+	m_batchNodeAdd = CCSpriteBatchNode::createWithTexture(texture, MAX(m_level->getCapacity002(), 100));
 	m_batchNodeAdd->setBlendFunc(additive);
 	m_gameLayer->addChild(m_batchNodeAdd, 0);
-	m_batchNodeBottom = CCSpriteBatchNode::createWithTexture(texture, 29);
+	m_batchNodeAdd->setTag(1003);
+	m_batchNodeBottom = CCSpriteBatchNode::createWithTexture(texture, MAX(m_level->getCapacity003(), 100));
 	m_gameLayer->addChild(m_batchNodeBottom, -1);
+	m_batchNodeBottom->setTag(1004);
+	m_batchNodeAddBottom = CCSpriteBatchNode::createWithTexture(texture, MAX(m_level->getCapacity004(), 29));
+	m_batchNodeAddBottom->setBlendFunc(additive);
+	m_gameLayer->addChild(m_batchNodeAddBottom, -2);
+	m_batchNodeAddBottom->setTag(1005);
 
-	unk_0x1b0 = (int)(roundf(CCRANDOM_0_1() * 2) + 1);
+	unk_0x1c4 = (int)(roundf(CCRANDOM_0_1() * 2) + 1);
 
 	m_glitter = CCParticleSystemQuad::create("glitterEffect.plist");
 	m_glitter->setPositionType(kCCPositionTypeFree);
@@ -348,7 +414,7 @@ bool PlayLayer::init(GJGameLevel* level)
 	m_player->setColor(GameManager::sharedState()->colorForIdx(GameManager::sharedState()->getPlayerColor()));
 	m_player->setSecondColor(GameManager::sharedState()->colorForIdx(GameManager::sharedState()->getPlayerColor2()));
 	m_player->updateGlowColor();
-	m_batchNode->addChild(m_player, 10);
+	m_batchNodePlayer->addChild(m_player, 10);
 	m_player->addAllParticles();
 	m_player->setM_ID(1);
 
@@ -363,10 +429,11 @@ bool PlayLayer::init(GJGameLevel* level)
 	m_sections = CCArray::create();
 	m_sections->retain();
 
-	createObjectsFromSetup(m_level->getLevelString());
+	createObjectsFromSetup(ZipUtils::decompressString(m_level->getLevelString(), false));
 
 	if (!m_levelSettings) {
 		m_levelSettings = LevelSettingsObject::create();
+		m_levelSettings->setLevel(m_level);
 		m_levelSettings->retain();
 	}
 
@@ -380,7 +447,7 @@ bool PlayLayer::init(GJGameLevel* level)
 	m_background->setBlendFunc(bgBlend);
 	m_background->setColor(ccc3(40, 125, 255));
 	CCRect bgRect = m_background->getTextureRect();
-	unk_0x154 = bgRect.size.width * m_background->getScale();
+	unk_0x168 = bgRect.size.width * m_background->getScale();
 	bgRect.size.width *= 2;
 	m_background->setTextureRect(bgRect);
 
@@ -400,8 +467,15 @@ bool PlayLayer::init(GJGameLevel* level)
 	if (m_dualMode)
 		m_player2->setPosition(m_startPos);
 
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
-	SimpleAudioEngine::sharedEngine()->preloadBackgroundMusic(LevelTools::getAudioFileName(m_level->getAudioTrack()));
+	GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
+	int songID = m_levelSettings->getLevel()->getSongID();
+	if (songID) {
+		GameSoundManager::sharedManager()->enableMetering();
+		m_meteringEnabled = true;
+		MusicDownloadManager::sharedState()->incrementPriorityForSong(songID);
+	} else {
+		GameSoundManager::sharedManager()->disableMetering();
+	}
 
 	m_audioEffectsLayer = AudioEffectsLayer::create(LevelTools::getAudioString(m_level->getAudioTrack()));
 	m_background->addChild((CCNode*)m_audioEffectsLayer, 1);
@@ -422,15 +496,15 @@ bool PlayLayer::init(GJGameLevel* level)
 	runAction(CCSequence::create(CCDelayTime::create(startDelay), CCCallFunc::create(this, callfunc_selector(PlayLayer::startGame)), nullptr));
 
 	m_cleanReset = true;
-	unk_0x1a1 = true;
+	unk_0x1b5 = true;
 	m_isResetting = true;
 	updateCamera(0);
 
 	m_progressBar = CCSprite::create("slidergroove2.png");
 	addChild(m_progressBar, 10);
 	m_progressFill = CCSprite::create("sliderBar2.png");
-	unk_0x20c = 8;
-	unk_0x208 = m_progressBar->getTextureRect().size.width - 4;
+	unk_0x230 = 8;
+	unk_0x22c = m_progressBar->getTextureRect().size.width - 4;
 	ccTexParams fillParams = { GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT };
 	m_progressFill->getTexture()->setTexParameters(&fillParams);
 	m_progressFill->setColor(m_player->getGlowColor1());
@@ -449,38 +523,59 @@ bool PlayLayer::init(GJGameLevel* level)
 		m_player2->setVisible(false);
 	}
 
-	tintBackground(m_levelSettings->getStartBGColor(), 0);
-	tintGround(m_levelSettings->getStartGColor(), 0);
-	tintLine(m_levelSettings->getStartLineColor(), 0);
-	tintObjects(m_levelSettings->getStartObjColor(), 0);
-	tintColorObjects(m_levelSettings->getStartTintObjColor(), 0);
+	updateColor(m_levelSettings->getBackgroundColor()->getColor(), 0, 0);
+	updateColor(m_levelSettings->getGroundColor()->getColor(), 0, 1);
+	updateColor(m_levelSettings->getLineColor()->getColor(), 0, 2);
+	updateColor(m_levelSettings->getObjectColor()->getColor(), 0, 3);
+	updateColor(m_levelSettings->getDLineColor()->getColor(), 0, 8);
+	updateColor(m_levelSettings->getCustomColor01()->getColor(), 0, 4);
+	updateColor(m_levelSettings->getCustomColor02()->getColor(), 0, 5);
+	updateColor(m_levelSettings->getCustomColor03()->getColor(), 0, 6);
+	updateColor(m_levelSettings->getCustomColor04()->getColor(), 0, 7);
 	updateLevelColors();
 
 	animateOutGround(true);
 	setupLevelStart(m_startPosObject ? m_startPosObject->getSettings() : m_levelSettings);
 
-	unk_0x130 = true;
+	unk_0x13c = true;
 	updateVisibility();
 	updateCamera(0);
 	toggleGlitter(false);
-	GameManager::sharedState()->resetMusic();
 	m_attemptLabel->setPosition(ccp(winSize.width * 0.5f + m_cameraPos.x, winSize.height * 0.5f + m_cameraPos.y + 85));
 	return true;
 }
 
-// 0x1d8d20
+// 0x1e6870
 void PlayLayer::createObjectsFromSetup(std::string setup)
 {
 	GJLevelType levelType = m_level->getLevelType();
 	if (setup != " " && setup != "") {
-		CCArray* objectStrings = splitToCCArray(std::string(setup.c_str()));
-		m_levelSettings = LevelSettingsObject::objectFromString(std::string(((CCString*)objectStrings->objectAtIndex(0))->getCString()));
-		m_levelSettings->retain();
-		m_levelSettings->updateColors(m_player->getGlowColor1(), m_player->getGlowColor2());
-		m_tintObjectsUseBlend = m_levelSettings->getTintObjectsUseBlend();
+		// inlined split on ';' (a trailing empty part is dropped)
+		std::vector<std::string> objectStrings;
+		size_t start = 0;
+		size_t end = setup.find(";");
+		while (true) {
+			std::string part = setup.substr(start, end - start);
+			if (!part.empty() || start != setup.length())
+				objectStrings.push_back(part);
+			if (end == std::string::npos)
+				break;
+			start = end + 1;
+			end = setup.find(";", start);
+		}
 
-		for (unsigned int i = 1; i < objectStrings->count(); i++) {
-			GameObject* obj = GameObject::objectFromString(std::string(((CCString*)objectStrings->objectAtIndex(i))->getCString()));
+		m_levelSettings = LevelSettingsObject::objectFromString(objectStrings[0]);
+		m_levelSettings->retain();
+		m_levelSettings->setLevel(m_level);
+		m_levelSettings->updateColors(m_player->getGlowColor1(), m_player->getGlowColor2());
+		m_customColor01Blend = m_levelSettings->getCustomColor01()->getBlend();
+		m_customColor02Blend = m_levelSettings->getCustomColor02()->getBlend();
+		m_customColor03Blend = m_levelSettings->getCustomColor03()->getBlend();
+		m_customColor04Blend = m_levelSettings->getCustomColor04()->getBlend();
+		m_customColor3DBlend = m_levelSettings->getDLineColor()->getBlend();
+
+		for (unsigned int i = 1; i < objectStrings.size(); i++) {
+			GameObject* obj = GameObject::objectFromString(objectStrings[i]);
 			if (!obj)
 				continue;
 			if (obj->getType() == unk26) {
@@ -494,17 +589,26 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 				continue;
 
 			obj->setVisible(false);
-			if (obj->getStartPos().x > unk_0x1c0)
-				unk_0x1c0 = obj->getStartPos().x;
+			if (obj->getStartPos().x > unk_0x1d4)
+				unk_0x1d4 = obj->getStartPos().x;
 
-			if (obj->getBlendAdditive()) {
-				if (obj->getUsePlayerColor())
-					obj->setColor(m_player->getGlowColor1());
-				else if (obj->getUsePlayerColor2())
-					obj->setColor(m_player->getGlowColor2());
-				obj->setObjectParent(m_batchNodeAdd);
+			if (obj->getColorMode() == kColorModePlayerCol1) {
+				obj->setChildColor(m_player->getGlowColor1());
+				if (!obj->getHasColor())
+					obj->setObjectColor(m_player->getGlowColor1());
 			}
-			else if (obj->getObjectZ() < 0) {
+			else if (obj->getColorMode() == kColorModePlayerCol2) {
+				obj->setChildColor(m_player->getGlowColor2());
+				if (!obj->getHasColor())
+					obj->setObjectColor(m_player->getGlowColor2());
+			}
+			if (obj->shouldBlend()) {
+				if (obj->getObjectZ() < 0)
+					obj->setObjectParent(m_batchNodeAddBottom);
+				else
+					obj->setObjectParent(m_batchNodeAdd);
+			}
+			else if (obj->getObjectZ() < 0 || obj->getForceBottomLayer()) {
 				obj->setObjectParent(m_batchNodeBottom);
 			}
 			else {
@@ -523,15 +627,44 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 			else if (obj->getCopyPlayerColor2())
 				obj->setTintColor(m_player->getGlowColor2());
 
+			int objKey = obj->getObjectKey();
+			if (objKey >= 409 && objKey <= 413) {
+				GameObject* link = GameObject::create("d_link_b_01_color_001.png");
+				link->setObjectKey(725);
+				link->customSetup();
+				link->setDefaultColorMode(kColorModeCol1);
+				if (obj->getCustomColorMode())
+					link->updateCustomColorMode(obj->getCustomColorMode(), true);
+				if (link->getColorMode() == kColorModePlayerCol1)
+					link->setObjectColor(m_player->getGlowColor1());
+				else if (link->getColorMode() == kColorModePlayerCol2)
+					link->setObjectColor(m_player->getGlowColor2());
+				if (link->shouldBlend())
+					link->setObjectParent(m_batchNodeAdd);
+				else
+					link->setObjectParent(m_batchNode);
+				link->setStartPos(obj->getStartPos());
+				addToSection(link);
+				link->setVisible(false);
+			}
+
 			if (obj->getFrame().find("rod_0") != std::string::npos) {
 				// binary calls GameObject::getBallFrame(int) without an object (static in the binary)
-				GameObject* ball = GameObject::create(obj->getBallFrame(unk_0x1b0));
-				ball->setColor(m_player->getGlowColor1());
-				ball->setObjectParent(m_batchNodeAdd);
+				GameObject* ball = GameObject::create(obj->getBallFrame(unk_0x1c4));
+				ball->setDefaultColorMode(kColorModePlayerCol1);
 				ball->setObjectKey(37);
 				ball->customSetup();
-				int notFlipped = !obj->isFlipY();
-				CCPoint world = obj->convertToWorldSpace(ccp(0.5f * obj->getTextureRect().size.width, (float)notFlipped * obj->getTextureRect().size.height + (float)(notFlipped * 10)));
+				if (obj->getCustomColorMode())
+					ball->updateCustomColorMode(obj->getCustomColorMode(), true);
+				if (ball->getColorMode() == kColorModePlayerCol1)
+					ball->setObjectColor(m_player->getGlowColor1());
+				else if (ball->getColorMode() == kColorModePlayerCol2)
+					ball->setObjectColor(m_player->getGlowColor2());
+				if (ball->shouldBlend())
+					ball->setObjectParent(m_batchNodeAdd);
+				else
+					ball->setObjectParent(m_batchNode);
+				CCPoint world = obj->convertToWorldSpace(ccp(0.5f * obj->getTextureRect().size.width, obj->getTextureRect().size.height + 10));
 				ball->setStartPos(m_batchNodeAdd->convertToNodeSpace(world));
 				ball->setScale(0.1f);
 				addToSection(ball);
@@ -561,15 +694,17 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 					backFrame = "portal_10_back_001.png";
 				else if (obj->getFrame() == "portal_11_front_001.png")
 					backFrame = "portal_11_back_001.png";
-				else
+				else if (obj->getFrame() == "portal_12_front_001.png")
 					backFrame = "portal_12_back_001.png";
+				else
+					backFrame = "portal_13_back_001.png";
 
 				GameObject* back = GameObject::create(backFrame);
 				back->setObjectKey(38);
 				back->customSetup();
 				back->setStartPos(obj->getPosition());
-				back->setObjectParent(m_batchNode);
-				back->setObjectZ(-1);
+				back->setObjectParent(m_batchNodeBottom);
+				back->setObjectZ(12);
 				back->setFlipX(obj->isFlipX());
 				back->setFlipY(obj->isFlipY());
 				back->setRotation(obj->getRotation());
@@ -602,7 +737,7 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 		}
 	}
 
-	m_levelLength = unk_0x1c0 + 340;
+	m_levelLength = unk_0x1d4 + 340;
 	if (!(m_levelLength > CCDirector::sharedDirector()->getScreenRight() + 300))
 		m_levelLength = CCDirector::sharedDirector()->getScreenRight() + 300;
 
@@ -618,7 +753,7 @@ void PlayLayer::createObjectsFromSetup(std::string setup)
 	m_endObject->calculateSpawnXPos();
 }
 
-// 0x1ddaa0
+// 0x1e57d0
 void PlayLayer::update(float dt)
 {
 	float step = dt * 60;
@@ -656,13 +791,13 @@ void PlayLayer::update(float dt)
 		m_player2->setAllowRollJump(allowRollJump);
 
 		m_replayTime += dt / steps;
-		if (unk_0x225)
+		if (unk_0x249)
 			saveRecordAction(true, m_player);
-		else if (unk_0x226)
+		else if (unk_0x24a)
 			saveRecordAction(false, m_player);
-		if (unk_0x227)
+		if (unk_0x24b)
 			saveRecordAction(true, m_player2);
-		else if (unk_0x228)
+		else if (unk_0x24c)
 			saveRecordAction(false, m_player2);
 		updateReplay((float)m_replayTime);
 
@@ -673,6 +808,9 @@ void PlayLayer::update(float dt)
 			m_player2->update(step / steps);
 			checkCollisions(m_player2, step / steps);
 		}
+		if (m_playerDead)
+			break;
+		m_player->updateCheckpointTest();
 	}
 
 	m_player->updateRotation(step);
@@ -718,7 +856,7 @@ void PlayLayer::update(float dt)
 			m_player2->setRealPlayerPos(m_player2->getPosition());
 		float flip = m_flipValue;
 		if (flip != 0 && flip != 1) {
-			if (unk_0x1d8 == -1)
+			if (unk_0x1ec == -1)
 				flip = 1 - flip;
 			flipPos = m_player->getPosition() + ccp(flip * 150, 0);
 			flipping = true;
@@ -733,7 +871,8 @@ void PlayLayer::update(float dt)
 	m_clkTimer += dt;
 	m_player->setClkTimer(m_clkTimer);
 	m_player2->setClkTimer(m_clkTimer);
-	m_audioEffectsLayer->audioStep(dt);
+	if (!m_meteringEnabled)
+		m_audioEffectsLayer->audioStep(dt);
 	updateLevelColors();
 	if (flipping) {
 		m_player->setPosition(flipPos);
@@ -744,7 +883,7 @@ void PlayLayer::update(float dt)
 	updateEffectPositions();
 }
 
-// 0x1d0d70
+// 0x1da840
 void PlayLayer::updateCamera(float dt)
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -755,7 +894,7 @@ void PlayLayer::updateCamera(float dt)
 	float rate;
 
 	if (m_player->isFlying() || m_player->getRollMode() || m_dualMode) {
-		targetY = unk_0x120 - winSize.height * 0.5f;
+		targetY = unk_0x12c - winSize.height * 0.5f;
 		if (!(targetY > 0))
 			targetY = 0;
 		rate = 30;
@@ -794,7 +933,7 @@ void PlayLayer::updateCamera(float dt)
 	camPos.y = newY;
 	camPos = ccp(xOffset + m_player->getPosition().x, newY);
 
-	if (unk_0x1a1 && !m_testMode)
+	if (unk_0x1b5 && !m_testMode)
 		camPos.x = camPos.x > 15 ? camPos.x : 15;
 
 	if (!m_cameraMovingX || !m_cameraMovingY) {
@@ -817,7 +956,7 @@ void PlayLayer::updateCamera(float dt)
 	if (m_shaking) {
 		float shakeX;
 		float shakeY;
-		if (unk_0x131) {
+		if (unk_0x13d) {
 			shakeX = CCRANDOM_0_1() > 0.5f ? 1 : -1;
 			shakeY = CCRANDOM_0_1() > 0.5f ? 1 : -1;
 		}
@@ -830,20 +969,20 @@ void PlayLayer::updateCamera(float dt)
 	}
 
 	if (m_flipValue == 1) {
-		if (unk_0x1d8 != -1)
-			unk_0x248 = true;
-		unk_0x1d8 = -1;
+		if (unk_0x1ec != -1)
+			unk_0x270 = true;
+		unk_0x1ec = -1;
 		m_attemptLabel->setScaleX(-1);
 	}
 	else if (m_flipValue == 0) {
-		if (unk_0x1d8 != 1)
-			unk_0x248 = true;
-		unk_0x1d8 = 1;
+		if (unk_0x1ec != 1)
+			unk_0x270 = true;
+		unk_0x1ec = 1;
 		m_attemptLabel->setScaleX(1);
 	}
 
 	m_gameLayer->getCamera()->setCenterXYZ(pos.x, pos.y, 0);
-	float eyeZ = m_gameLayer->getCamera()->getZEye() * unk_0x1d8;
+	float eyeZ = m_gameLayer->getCamera()->getZEye() * unk_0x1ec;
 	m_gameLayer->getCamera()->setEyeXYZ(pos.x, pos.y, eyeZ);
 
 	float flipMod;
@@ -853,13 +992,13 @@ void PlayLayer::updateCamera(float dt)
 		flipMod = 1 - (m_flipValue + m_flipValue);
 
 	float offset;
-	if (unk_0x1d4 == 0)
+	if (unk_0x1e8 == 0)
 		offset = 0;
 	else
-		offset = xOffset - pos.x - unk_0x1d4;
+		offset = xOffset - pos.x - unk_0x1e8;
 
 	CCPoint bgPos = ccp(m_background->getPosition().x + 0.1f * offset * flipMod, -pos.y * 0.1f);
-	float bgWidth = unk_0x154;
+	float bgWidth = unk_0x168;
 	if (-bgWidth > bgPos.x) {
 		do bgPos.x += bgWidth; while (-bgWidth > bgPos.x);
 	}
@@ -870,7 +1009,7 @@ void PlayLayer::updateCamera(float dt)
 
 	CCPoint groundPos = ccp(m_groundBottom->getGroundSprite()->getPosition().x + offset * flipMod, 90);
 	// the binary wraps bgPos.x a second time here (no effect, bgPos is not used again)
-	bgWidth = unk_0x154;
+	bgWidth = unk_0x168;
 	if (-bgWidth > bgPos.x) {
 		do bgPos.x += bgWidth; while (-bgWidth > bgPos.x);
 	}
@@ -887,26 +1026,37 @@ void PlayLayer::updateCamera(float dt)
 	m_groundBottom->getGroundSprite()->setPosition(groundPos);
 	m_groundTop->getGroundSprite()->setPosition(groundPos);
 
-	unk_0x1b4 = 1 - pos.y;
-	if (!unk_0x158 && !unk_0x1b8) {
-		m_groundBottom->setPosition(ccp(0, unk_0x1b4));
+	unk_0x1c8 = 1 - pos.y;
+	if (!unk_0x16c && !unk_0x1cc) {
+		m_groundBottom->setPosition(ccp(0, unk_0x1c8));
 	}
-	else if ((unk_0x1b4 > m_groundBottom->getPosition().y || !unk_0x1b8) && !(90 < unk_0x128)) {
-		if (unk_0x1b8) {
-			unk_0x1b8 = false;
+	else if ((unk_0x1c8 > m_groundBottom->getPosition().y || !unk_0x1cc) && !(90 < unk_0x134)) {
+		if (unk_0x1cc) {
+			unk_0x1cc = false;
 			m_groundBottom->stopActionByTag(17);
 		}
-		m_groundBottom->setPosition(ccp(0, unk_0x1b4));
+		m_groundBottom->setPosition(ccp(0, unk_0x1c8));
 	}
 
 	m_glitter->setPosition(ccp(winSize.width * 0.5f + pos.x, winSize.height * 0.5f + pos.y));
-	unk_0x1d4 = xOffset - pos.x;
+	unk_0x1e8 = xOffset - pos.x;
 }
 
-// 0x1d4940
+// 0x1de580
 void PlayLayer::updateVisibility()
 {
-	float audioScale = m_audioEffectsLayer->getAudioScale();
+	float audioScale;
+	if (m_meteringEnabled)
+		audioScale = GameSoundManager::sharedManager()->getMeteringValue();
+	else
+		audioScale = m_audioEffectsLayer->getAudioScale();
+	float playerAudioScale = audioScale;
+	if (m_practiceMode) {
+		audioScale = 0.1f;
+		playerAudioScale = 0.5f;
+	}
+	m_player->setAudioScale(playerAudioScale);
+	m_player2->setAudioScale(playerAudioScale);
 	bool flipping = isFlipping();
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 	float camX = m_cameraPos.x;
@@ -929,8 +1079,12 @@ void PlayLayer::updateVisibility()
 	float rightRange = CCDirector::sharedDirector()->getScreenRight() - rightStart - 90;
 	float leftRange = halfOffset - 30;
 	bool playerDead = m_player->getIsDead();
-	ccColor3B objColor = m_objColorRef->getColor();
-	ccColor3B tintObjColor = m_tintObjColorRef->getColor();
+	ccColor3B objColor = getObjColor();
+	ccColor3B custom01Color = getCustom01Color();
+	ccColor3B custom02Color = getCustom02Color();
+	ccColor3B custom03Color = getCustom03Color();
+	ccColor3B custom04Color = getCustom04Color();
+	ccColor3B dLineColor = get3DLineColor();
 
 	for (int s = startSection; s <= endSection; s++) {
 		if (s < 0 || s >= (int)m_sections->count())
@@ -941,38 +1095,59 @@ void PlayLayer::updateVisibility()
 			if (!viewRect.intersectsRect(obj->getObjectTextureRect()) && !obj->getIgnoreScreenCheck())
 				continue;
 
-			if (unk_0x23c)
-				obj->reorderColorSprite();
+			if (obj->getHasColor() || obj->getIsColorObject()) {
+				GJCustomColorMode colorMode = obj->getColorMode();
+				if ((m_custom01BlendDirty && colorMode == kColorModeCol1)
+					|| (m_custom02BlendDirty && colorMode == kColorModeCol2)
+					|| (m_custom03BlendDirty && colorMode == kColorModeCol3)
+					|| (m_custom04BlendDirty && colorMode == kColorModeCol4)
+					|| (m_3DLineBlendDirty && colorMode == kColorModeDL))
+					obj->reorderColorSprite();
+			}
 			obj->activateObject();
 
 			if (obj->getUseAudioScale()) {
 				if (obj->getCustomAudioScale()) {
 					float range = obj->getMaxAudioScale() - obj->getMinAudioScale();
-					obj->setScale(obj->getMinAudioScale() + (audioScale - 0.1f) * range);
+					obj->setRScale(obj->getMinAudioScale() + (audioScale - 0.1f) * range);
 				}
 				else {
-					obj->setScale(audioScale);
+					obj->setRScale(audioScale);
 				}
 			}
 
 			CCPoint realPos = obj->getRealPosition();
-			float extra = 0;
-			if (obj->getType() == Decoration)
-				extra = 0.4f * obj->getTextureRect().size.width;
-			float mod = getRelativeMod(realPos, 70, 70, extra);
+			if (realPos.x > m_cameraPos.x + s_screenRightHalf)
+				realPos.x -= obj->getFadeInPosOffset();
+			else
+				realPos.x += obj->getFadeInPosOffset();
+			float mod = getRelativeMod(realPos, 70, 70, 0);
 
 			if (obj->getIsTintObject())
 				obj->setObjectColor(objColor);
-			obj->setChildColor(tintObjColor);
-			if (obj->getUseBGColor())
-				obj->setObjectColor(specialLight);
+			ccColor3B modeColor;
+			bool hasModeColor = true;
+			switch (obj->getColorMode()) {
+			case kColorModeCol1: modeColor = custom01Color; break;
+			case kColorModeCol2: modeColor = custom02Color; break;
+			case kColorModeLightBG: modeColor = specialLight; break;
+			case kColorModeCol3: modeColor = custom03Color; break;
+			case kColorModeCol4: modeColor = custom04Color; break;
+			case kColorModeDL: modeColor = dLineColor; break;
+			default: hasModeColor = false; break;
+			}
+			if (hasModeColor) {
+				obj->setChildColor(modeColor);
+				if (!obj->getHasColor())
+					obj->setObjectColor(modeColor);
+			}
 			if (obj->getObjectKey() == 143)
 				obj->setGlowColor(lightBG);
 			if (obj->getDontTransform())
 				continue;
 
 			bool fade = true;
-			if (obj->getDontFade() && !(obj->getDontFadeTinted() && m_tintObjectsUseBlend)) {
+			if (obj->getDontFade() && !(obj->getDontFadeTinted() && obj->shouldBlendColor())) {
 				if ((obj->getEnterEffect() == 0 || obj->getEnterEffect() == 1) && m_activeEnterEffect == EnterEffect::unk1) {
 					obj->setOpacity(255);
 					fade = false;
@@ -989,7 +1164,7 @@ void PlayLayer::updateVisibility()
 			}
 
 			if (obj->getInvisibleMode()) {
-				float mod2 = getRelativeMod(realPos, 50, 70, extra);
+				float mod2 = getRelativeMod(realPos, 50, 70, 0);
 				if (playerDead) {
 					obj->setGlowColor(lightBG);
 				}
@@ -998,11 +1173,11 @@ void PlayLayer::updateVisibility()
 					float dist;
 					float range;
 					if (realPos.x > rightStart + camX2) {
-						dist = realPos.x - extra - camX2 - rightStart;
+						dist = realPos.x - camX2 - rightStart;
 						range = rightRange;
 					}
 					else {
-						dist = halfOffset + camX2 - realPos.x - extra;
+						dist = halfOffset + camX2 - realPos.x;
 						range = leftRange;
 					}
 					dist = dist / (range < 1 ? 1 : range);
@@ -1044,7 +1219,7 @@ void PlayLayer::updateVisibility()
 
 			if (flipping) {
 				float flip = m_flipValue;
-				if (unk_0x1d8 == -1)
+				if (unk_0x1ec == -1)
 					flip = 1 - flip;
 				CCPoint objPos = obj->getPosition();
 				obj->setPosition(ccp(((s_screenRight + s_screenLeft) - (objPos.x - m_cameraPos.x) * 2) * flip + objPos.x, objPos.y));
@@ -1053,7 +1228,7 @@ void PlayLayer::updateVisibility()
 				bool sideways = rotation == 90 || rotation == 270;
 				if (obj->getUseAudioScale())
 					continue;
-				if (unk_0x1d8 == 1) {
+				if (unk_0x1ec == 1) {
 					if (m_flipValue < 0.5f)
 						continue;
 				}
@@ -1068,7 +1243,7 @@ void PlayLayer::updateVisibility()
 				if ((int)rotation % 90 != 0)
 					obj->setRotation(-obj->getStartRotation());
 			}
-			else if (unk_0x248) {
+			else if (unk_0x270) {
 				obj->setFlipX(obj->getStartFlipX());
 				obj->setFlipY(obj->getStartFlipY());
 				obj->setRotation(obj->getStartRotation());
@@ -1076,8 +1251,8 @@ void PlayLayer::updateVisibility()
 		}
 	}
 
-	if (!unk_0x130 && unk_0x1a8 <= unk_0x1ac) {
-		for (int s = unk_0x1a8; s <= unk_0x1ac; s++) {
+	if (!unk_0x13c && unk_0x1bc <= unk_0x1c0) {
+		for (int s = unk_0x1bc; s <= unk_0x1c0; s++) {
 			if (s < 0 || s >= (int)m_sections->count())
 				continue;
 			CCArray* section = (CCArray*)m_sections->objectAtIndex(s);
@@ -1088,23 +1263,30 @@ void PlayLayer::updateVisibility()
 	// as in the binary (0x1a2fe9..0x1a30a7) there is no in-new-range test: activateObject clears m_shouldHide, so the
 	// first deactivateObject on a still-visible object only re-arms it
 
-	unk_0x1a8 = startSection;
-	unk_0x130 = false;
-	unk_0x1ac = endSection;
-	unk_0x23c = false;
-	unk_0x248 = false;
+	unk_0x1bc = startSection;
+	unk_0x13c = false;
+	unk_0x1c0 = endSection;
+	m_custom01BlendDirty = false;
+	m_custom02BlendDirty = false;
+	m_custom03BlendDirty = false;
+	m_custom04BlendDirty = false;
+	m_3DLineBlendDirty = false;
+	unk_0x270 = false;
 }
 
-// 0x1dc370
+// 0x1e4020
 void PlayLayer::checkCollisions(PlayerObject* player, float dt)
 {
 	player->preCollision();
 
+	float scale = player->getPlayerScale();
+	float groundHeight = player->getGroundHeight();
 	float scaleOffset;
-	if (player->getPlayerScale() == 1)
+	if (scale == 1)
 		scaleOffset = 0;
 	else
-		scaleOffset = (1 - player->getPlayerScale()) * 30 * 0.5f;
+		scaleOffset = groundHeight * (1 - scale) * 0.5f;
+	float halfHeight = groundHeight * 0.5f;
 
 	float groundY = 105 - scaleOffset;
 	bool checkTop = true;
@@ -1140,20 +1322,20 @@ void PlayLayer::checkCollisions(PlayerObject* player, float dt)
 		dualBounds = m_dualMode;
 
 	if (player->isFlying() || player->getRollMode() || m_dualMode) {
-		float top = unk_0x12c;
-		float bottom = unk_0x128;
+		float top = unk_0x138;
+		float bottom = unk_0x134;
 		if (m_dualMode) {
 			top = getMaxPortalY();
 			bottom = getMinPortalY();
 		}
 
-		float ceiling = top - 15 + scaleOffset;
+		float ceiling = top - halfHeight + scaleOffset;
 		if (player->getPosition().y > ceiling) {
-			if (player->getWasOnSlope() && player->getPosition().y > ceiling + 15) {
+			if (player->getWasOnSlope() && player->getPosition().y > ceiling + halfHeight) {
 				destroyPlayer(player);
 				return;
 			}
-			float diff = top - unk_0x12c;
+			float diff = top - unk_0x138;
 			bool hit;
 			if (dualBounds && !player->getGravityFlipped()) {
 				if (!player->isSafeFlip(0.2f) && !player->isSafeMode(0.2f)) {
@@ -1179,13 +1361,13 @@ void PlayLayer::checkCollisions(PlayerObject* player, float dt)
 			player->setWasOnSlope(false);
 		}
 		else {
-			float floor = 15 + bottom - scaleOffset;
+			float floor = bottom + halfHeight - scaleOffset;
 			if (floor > player->getPosition().y) {
-				if (player->getWasOnSlope() && floor - 15 > player->getPosition().y) {
+				if (player->getWasOnSlope() && floor - halfHeight > player->getPosition().y) {
 					destroyPlayer(player);
 					return;
 				}
-				float diff = bottom - unk_0x128;
+				float diff = bottom - unk_0x134;
 				bool hit;
 				if (dualBounds && player->getGravityFlipped()) {
 					if (!player->isSafeFlip(0.2f) && !player->isSafeMode(0.2f)) {
@@ -1279,7 +1461,7 @@ void PlayLayer::checkCollisions(PlayerObject* player, float dt)
 				break;
 			case ShipPortal:
 				playerWillSwitchMode(player, obj);
-				switchToFlyMode(player, obj, false, false);
+				switchToFlyMode(player, obj, false, 5);
 				obj->playShineEffect();
 				obj->activatedByPlayer(player);
 				break;
@@ -1290,6 +1472,7 @@ void PlayLayer::checkCollisions(PlayerObject* player, float dt)
 				exitFlyMode(player);
 				exitBirdMode(player);
 				exitRollMode(player);
+				exitDartMode(player);
 				obj->playShineEffect();
 				obj->activatedByPlayer(player);
 				break;
@@ -1368,7 +1551,13 @@ void PlayLayer::checkCollisions(PlayerObject* player, float dt)
 				break;
 			case unk20:
 				playerWillSwitchMode(player, obj);
-				switchToFlyMode(player, obj, false, true);
+				switchToFlyMode(player, obj, false, 20);
+				obj->playShineEffect();
+				obj->activatedByPlayer(player);
+				break;
+			case unk27:
+				playerWillSwitchMode(player, obj);
+				switchToFlyMode(player, obj, false, 27);
 				obj->playShineEffect();
 				obj->activatedByPlayer(player);
 				break;
@@ -1447,7 +1636,7 @@ void PlayLayer::checkCollisions(PlayerObject* player, float dt)
 	player->postCollision();
 }
 
-// 0x1d40e0
+// 0x1ddbf0
 void PlayLayer::destroyPlayer(PlayerObject* player)
 {
 	if (!player)
@@ -1455,9 +1644,11 @@ void PlayLayer::destroyPlayer(PlayerObject* player)
 	if (m_player->getIsLocked() || m_playerDead)
 		return;
 
-	shakeCamera(0.15f);
-	m_shakeStrength = 1;
-	unk_0x131 = true;
+	if (!m_practiceMode && !GameManager::sharedState()->getGameVariable("0014")) {
+		shakeCamera(0.15f);
+		m_shakeStrength = 1;
+	}
+	unk_0x13d = true;
 
 	if (!m_showingHint && m_level->getLevelID() == 1 && !m_player->getHasJumped() && m_attempts > 1)
 		showHint();
@@ -1482,12 +1673,12 @@ void PlayLayer::destroyPlayer(PlayerObject* player)
 	}
 	if (!m_practiceMode) {
 		m_lastRunPercent = (int)(m_player->getPosition().x / m_levelLength * 100);
-		SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+		GameSoundManager::sharedManager()->stopBackgroundMusic();
 	}
 
 	GameSoundManager::sharedManager()->playEffect("explode_11.ogg", 1, 0, 0.65f);
 
-	if (!GameManager::sharedState()->getAutoRetryLevel() && !m_practiceMode) {
+	if (!GameManager::sharedState()->getGameVariable("0026") && !m_practiceMode) {
 		GameManager::sharedState()->getPlayLayer()->getUILayer()->disableMenu();
 		runAction(CCSequence::create(CCDelayTime::create(0.5f), CCCallFunc::create(this, callfunc_selector(PlayLayer::showRetryLayer)), nullptr));
 	}
@@ -1505,7 +1696,7 @@ void PlayLayer::destroyPlayer(PlayerObject* player)
 	}
 }
 
-// 0x1d7fe0
+// 0x1e2a70
 void PlayLayer::resetLevel()
 {
 	m_replayTime = 0.0;
@@ -1516,7 +1707,7 @@ void PlayLayer::resetLevel()
 	m_didAwardStars = false;
 	m_didJump = false;
 	m_recordString = "";
-	unk_0x218 = 0;
+	unk_0x23c = 0;
 	m_uiLayer->enableMenu();
 	stopCameraShake();
 	m_activeEnterEffect = EnterEffect::unk1;
@@ -1524,10 +1715,10 @@ void PlayLayer::resetLevel()
 	stopActionByTag(11);
 	m_cameraMovingX = false;
 	m_cameraMovingY = false;
-	unk_0x11c = 0;
+	unk_0x128 = 0;
 	toggleGlitter(false);
 	m_playerDead = false;
-	unk_0x1a1 = m_cleanReset;
+	unk_0x1b5 = m_cleanReset;
 	clearPickedUpItems();
 	m_speedObjects->removeAllObjects();
 	m_claimedParticles->removeAllObjects();
@@ -1539,10 +1730,10 @@ void PlayLayer::resetLevel()
 	}
 
 	m_isFlipped = false;
-	unk_0x248 = false;
+	unk_0x270 = false;
 	m_flipValue = 0;
-	unk_0x1d4 = 0;
-	unk_0x1d8 = 1;
+	unk_0x1e8 = 0;
+	unk_0x1ec = 1;
 	stopActionByTag(14);
 	m_cameraPortal = nullptr;
 	m_dualModeCamera = nullptr;
@@ -1559,17 +1750,23 @@ void PlayLayer::resetLevel()
 		m_sortedSpawnObjects->addObject(m_spawnObjects->objectAtIndex(i));
 	qsort(m_sortedSpawnObjects->data->arr, m_sortedSpawnObjects->data->num, sizeof(CCObject*), xComp);
 
-	unk_0x23c = false;
-	m_tintObjectsUseBlend = m_levelSettings->getTintObjectsUseBlend();
-	unk_0x1ec->stopAllActions();
-	unk_0x1ec->setVisible(false);
+	m_custom01BlendDirty = !m_cleanReset;
+	m_custom02BlendDirty = !m_cleanReset;
+	m_custom03BlendDirty = !m_cleanReset;
+	m_custom04BlendDirty = !m_cleanReset;
+	m_customColor01Blend = m_levelSettings->getCustomColor01()->getBlend();
+	m_customColor02Blend = m_levelSettings->getCustomColor02()->getBlend();
+	m_customColor03Blend = m_levelSettings->getCustomColor03()->getBlend();
+	m_customColor04Blend = m_levelSettings->getCustomColor04()->getBlend();
+	unk_0x200->stopAllActions();
+	unk_0x200->setVisible(false);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 	m_cameraPos.y = m_player->getPosition().y - winSize.height + 90;
 	updateCamera(0);
 
-	if (unk_0x130) {
-		for (int s = unk_0x1a8; s <= unk_0x1ac; s++) {
+	if (unk_0x13c) {
+		for (int s = unk_0x1bc; s <= unk_0x1c0; s++) {
 			if (s < 0 || s >= (int)m_sections->count())
 				continue;
 			CCArray* section = (CCArray*)m_sections->objectAtIndex(s);
@@ -1583,11 +1780,15 @@ void PlayLayer::resetLevel()
 	updateVisibility();
 	toggleDualMode(nullptr, false, nullptr, false);
 
-	tintBackground(m_levelSettings->getStartBGColor(), 0);
-	tintGround(m_levelSettings->getStartGColor(), 0);
-	tintLine(m_levelSettings->getStartLineColor(), 0);
-	tintObjects(m_levelSettings->getStartObjColor(), 0);
-	tintColorObjects(m_levelSettings->getStartTintObjColor(), 0);
+	updateColor(m_levelSettings->getBackgroundColor()->getColor(), 0, 0);
+	updateColor(m_levelSettings->getGroundColor()->getColor(), 0, 1);
+	updateColor(m_levelSettings->getLineColor()->getColor(), 0, 2);
+	updateColor(m_levelSettings->getObjectColor()->getColor(), 0, 3);
+	updateColor(m_levelSettings->getDLineColor()->getColor(), 0, 8);
+	updateColor(m_levelSettings->getCustomColor01()->getColor(), 0, 4);
+	updateColor(m_levelSettings->getCustomColor02()->getColor(), 0, 5);
+	updateColor(m_levelSettings->getCustomColor03()->getColor(), 0, 6);
+	updateColor(m_levelSettings->getCustomColor04()->getColor(), 0, 7);
 
 	loadLastCheckpoint();
 
@@ -1606,21 +1807,33 @@ void PlayLayer::resetLevel()
 	updateProgressbar();
 
 	if (m_practiceMode) {
-		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
+		FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	}
 	else if (m_player->getPosition().x > 0) {
-		if (!SimpleAudioEngine::sharedEngine()->isBackgroundMusicPlaying())
-			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_level->getAudioTrack()), false);
-		SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(timeForXPos(m_player->getPosition().x, true)); // 0x1a60c9
-		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
+		if (!FMODAudioEngine::sharedEngine()->isBackgroundMusicPlaying())
+			GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
+		float time = timeForXPos(m_player->getPosition().x, true) + m_levelSettings->getSongOffset();
+		FMODAudioEngine::sharedEngine()->setBackgroundMusicTime(time);
+		FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	}
 	else {
-		if (SimpleAudioEngine::sharedEngine()->isBackgroundMusicPlaying()) {
-			SimpleAudioEngine::sharedEngine()->rewindBackgroundMusic();
-			SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
+		bool fadeIn = m_levelSettings->getFadeIn();
+		FMODAudioEngine::sharedEngine()->pauseBackgroundMusic();
+		if (FMODAudioEngine::sharedEngine()->isBackgroundMusicPlaying()) {
+			FMODAudioEngine::sharedEngine()->rewindBackgroundMusic();
+			m_levelSettings->offsetMusic();
+			if (fadeIn)
+				FMODAudioEngine::sharedEngine()->fadeBackgroundMusic(true, 2.0f);
+			FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
 		}
-		else
-			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_level->getAudioTrack()), false);
+		else {
+			GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, fadeIn);
+			m_levelSettings->offsetMusic();
+			if (fadeIn) {
+				FMODAudioEngine::sharedEngine()->fadeBackgroundMusic(true, 2.0f);
+				FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
+			}
+		}
 	}
 
 	if (GameManager::sharedState()->getRecordGameplay() && !m_practiceMode && !m_testMode)
@@ -1632,37 +1845,51 @@ void PlayLayer::resetLevel()
 // 0x5fb104 (index objectKey - 200)
 static const int s_speedObjectSpeeds[4] = { 1, 0, 2, 3 };
 
-// 0x1caf60
 ColorAction* PlayLayer::getActiveBGColorAction() const
 {
 	return m_activeBGColorAction;
 }
 
-// 0x1caf70
 ColorAction* PlayLayer::getActiveGColorAction() const
 {
 	return m_activeGColorAction;
 }
 
-// 0x1caf80
 ColorAction* PlayLayer::getActiveLineColorAction() const
 {
 	return m_activeLineColorAction;
 }
 
-// 0x1caf90
 ColorAction* PlayLayer::getActiveObjColorAction() const
 {
 	return m_activeObjColorAction;
 }
 
-// 0x1cafa0
-ColorAction* PlayLayer::getActiveTintObjColorAction() const
+ColorAction* PlayLayer::getActive3DLineColorAction() const
 {
-	return m_activeTintObjColorAction;
+	return m_active3DLineColorAction;
 }
 
-// 0x1cbbc0
+ColorAction* PlayLayer::getActiveColor01Action() const
+{
+	return m_activeColor01Action;
+}
+
+ColorAction* PlayLayer::getActiveColor02Action() const
+{
+	return m_activeColor02Action;
+}
+
+ColorAction* PlayLayer::getActiveColor03Action() const
+{
+	return m_activeColor03Action;
+}
+
+ColorAction* PlayLayer::getActiveColor04Action() const
+{
+	return m_activeColor04Action;
+}
+
 void PlayLayer::setActiveBGColorAction(ColorAction* action)
 {
 	if (m_activeBGColorAction != action) {
@@ -1672,7 +1899,6 @@ void PlayLayer::setActiveBGColorAction(ColorAction* action)
 	}
 }
 
-// 0x1cbb50
 void PlayLayer::setActiveGColorAction(ColorAction* action)
 {
 	if (m_activeGColorAction != action) {
@@ -1682,7 +1908,6 @@ void PlayLayer::setActiveGColorAction(ColorAction* action)
 	}
 }
 
-// 0x1cbae0
 void PlayLayer::setActiveLineColorAction(ColorAction* action)
 {
 	if (m_activeLineColorAction != action) {
@@ -1692,7 +1917,6 @@ void PlayLayer::setActiveLineColorAction(ColorAction* action)
 	}
 }
 
-// 0x1cba70
 void PlayLayer::setActiveObjColorAction(ColorAction* action)
 {
 	if (m_activeObjColorAction != action) {
@@ -1702,68 +1926,108 @@ void PlayLayer::setActiveObjColorAction(ColorAction* action)
 	}
 }
 
-// 0x1cba00
-void PlayLayer::setActiveTintObjColorAction(ColorAction* action)
+void PlayLayer::setActive3DLineColorAction(ColorAction* action)
 {
-	if (m_activeTintObjColorAction != action) {
+	if (m_active3DLineColorAction != action) {
 		CC_SAFE_RETAIN(action);
-		CC_SAFE_RELEASE(m_activeTintObjColorAction);
-		m_activeTintObjColorAction = action;
+		CC_SAFE_RELEASE(m_active3DLineColorAction);
+		m_active3DLineColorAction = action;
 	}
 }
 
-// 0x1cb3b0
+void PlayLayer::setActiveColor01Action(ColorAction* action)
+{
+	if (m_activeColor01Action != action) {
+		CC_SAFE_RETAIN(action);
+		CC_SAFE_RELEASE(m_activeColor01Action);
+		m_activeColor01Action = action;
+	}
+}
+
+void PlayLayer::setActiveColor02Action(ColorAction* action)
+{
+	if (m_activeColor02Action != action) {
+		CC_SAFE_RETAIN(action);
+		CC_SAFE_RELEASE(m_activeColor02Action);
+		m_activeColor02Action = action;
+	}
+}
+
+void PlayLayer::setActiveColor03Action(ColorAction* action)
+{
+	if (m_activeColor03Action != action) {
+		CC_SAFE_RETAIN(action);
+		CC_SAFE_RELEASE(m_activeColor03Action);
+		m_activeColor03Action = action;
+	}
+}
+
+void PlayLayer::setActiveColor04Action(ColorAction* action)
+{
+	if (m_activeColor04Action != action) {
+		CC_SAFE_RETAIN(action);
+		CC_SAFE_RELEASE(m_activeColor04Action);
+		m_activeColor04Action = action;
+	}
+}
+
+
+// 0x1d3d10
 void PlayLayer::stopCameraShake()
 {
 	m_shaking = false;
 }
 
-// 0x1cb3c0
+// 0x1d3d20
 void PlayLayer::gravityEffectFinished()
 {
-	unk_0x218--;
-	if (unk_0x218 < 0)
-		unk_0x218 = 0;
+	unk_0x23c--;
+	if (unk_0x23c < 0)
+		unk_0x23c = 0;
 }
 
-// 0x1cbc30
+// 0x1d4930
 void PlayLayer::onEnterTransitionDidFinish()
 {
 	AppDelegate::get()->setPaused(false);
 	CCLayer::onEnterTransitionDidFinish();
 }
 
-// 0x1cbe40
+// 0x1d4b90
 void PlayLayer::flipFinished()
 {
 	m_player->levelFlipFinished();
+	if (m_dualMode)
+		m_player2->levelFlipFinished();
 }
 
-// 0x1cbe80
+// 0x1d4bf0
 void PlayLayer::circleWaveWillBeRemoved(CCCircleWave* wave)
 {
 	m_circleWaves->removeObject(wave, true);
 }
 
-// 0x1cc450
+// 0x1d51c0
 void PlayLayer::showRetryLayer()
 {
+	PlatformToolbox::showCursor();
 	m_showingEndLayer = true;
 	RetryLevelLayer* layer = RetryLevelLayer::create();
 	addChild(layer, 100);
 	layer->showLayer(false);
 }
 
-// 0x1cc4c0
+// 0x1d5230
 void PlayLayer::showEndLayer()
 {
+	PlatformToolbox::showCursor();
 	m_showingEndLayer = true;
 	EndLevelLayer* layer = EndLevelLayer::create();
 	addChild(layer, 100);
 	layer->showLayer(false);
 }
 
-// 0x1cbec0
+// 0x1d4c30
 void PlayLayer::spawnCircle()
 {
 	CCCircleWave* wave = CCCircleWave::create(10, CCDirector::sharedDirector()->getScreenRight(), 0.5f, true);
@@ -1774,16 +2038,17 @@ void PlayLayer::spawnCircle()
 	wave->setCircleMode(CircleMode::Outline);
 }
 
-// 0x1cc7e0
+// 0x1d5550
 void PlayLayer::onExit()
 {
 	if (!AppDelegate::get()->getPaused()) {
+		CCDirector::sharedDirector()->setSmoothFixCheck(false);
 		AppDelegate::get()->setPaused(true);
-		CCLayer::onExit();
 	}
+	CCLayer::onExit();
 }
 
-// 0x1ce820
+// 0x1d7bf0
 ccColor3B PlayLayer::transformColor(ccColor3B color, float vAdd, float sSub, float sMin)
 {
 	RGBA rgba;
@@ -1798,13 +2063,13 @@ ccColor3B PlayLayer::transformColor(ccColor3B color, float vAdd, float sSub, flo
 	return ccc3((GLubyte)(result.r * 255.0), (GLubyte)(result.g * 255.0), (GLubyte)(result.b * 255.0));
 }
 
-// 0x1ce9c0
+// 0x1d7d90
 ccColor3B PlayLayer::getLightBGColor()
 {
 	return transformColor(m_background->getColor(), 0.2f, 0.2f, 0.01f);
 }
 
-// 0x1cea40
+// 0x1d7e10
 ccColor3B PlayLayer::getMixedColor(ccColor3B color1, ccColor3B color2, float ratio)
 {
 	float r = color1.r * ratio + color2.r * (1 - ratio);
@@ -1833,30 +2098,32 @@ ccColor3B PlayLayer::getMixedColor(ccColor3B color1, ccColor3B color2, float rat
 }
 
 // 0x1ceb30
+// 1.93 builds the key with fmt::MemoryWriter (objType << file << zOrder << positionType); same text as "%i%s%i%i"
 std::string PlayLayer::getParticleKey(int objType, const char* file, int zOrder, tCCPositionType positionType)
 {
 	return std::string(CCString::createWithFormat("%i%s%i%i", objType, file, zOrder, positionType)->getCString());
 }
 
-// 0x1ced90
+// 0x1d7f00
 std::string PlayLayer::getParticleKey2(std::string key)
 {
 	return std::string(CCString::createWithFormat("%s%s", key.c_str(), "2")->getCString());
 }
 
-// 0x1cf8b0
+// 0x1d8670
 bool PlayLayer::hasUniqueCoin(GameObject* obj)
 {
 	return GameStatsManager::sharedState()->hasUniqueItem(m_level->getCoinKey(obj->getUniqueID()));
 }
 
-// 0x1cf910
+// 0x1d86d0
 int PlayLayer::sectionForPos(CCPoint pos)
 {
-	return (int)floorf(pos.x / 100);
+	float section = floorf(pos.x / 100);
+	return section > 0 ? (int)section : 0;
 }
 
-// 0x1cf950
+// 0x1d9280
 void PlayLayer::addToSection(GameObject* obj)
 {
 	int section = sectionForPos(obj->getPosition());
@@ -1866,13 +2133,13 @@ void PlayLayer::addToSection(GameObject* obj)
 	obj->setSectionIdx(section);
 }
 
-// 0x1cfa20
+// 0x1d9350
 void PlayLayer::removeObjectFromSection(GameObject* obj)
 {
 	((CCArray*)m_sections->objectAtIndex(obj->getSectionIdx()))->removeObject(obj, true);
 }
 
-// 0x1cfa80
+// 0x1d93b0
 void PlayLayer::reorderObjectSection(GameObject* obj)
 {
 	if (sectionForPos(obj->getRealPosition()) != obj->getSectionIdx()) {
@@ -1881,33 +2148,33 @@ void PlayLayer::reorderObjectSection(GameObject* obj)
 	}
 }
 
-// 0x1cfb10
+// 0x1d9440
 void PlayLayer::registerActiveObject(GameObject* obj)
 {
 	if (!m_activeObjects->containsObject(obj))
 		m_activeObjects->addObject(obj);
 }
 
-// 0x1cfb70
+// 0x1d94a0
 void PlayLayer::unregisterActiveObject(GameObject* obj)
 {
 	m_activeObjects->removeObject(obj, true);
 }
 
-// 0x1cfbb0
+// 0x1d94e0
 void PlayLayer::registerStateObject(GameObject* obj)
 {
 	if (!m_stateObjects->containsObject(obj))
 		m_stateObjects->addObject(obj);
 }
 
-// 0x1cfc10
+// 0x1d9540
 void PlayLayer::unregisterStateObject(GameObject* obj)
 {
 	m_stateObjects->removeObject(obj, true);
 }
 
-// 0x1cfd10
+// 0x1d9640
 void PlayLayer::updateLevelColors()
 {
 	ccColor3B gColor = m_gColorRef->getColor();
@@ -1919,7 +2186,7 @@ void PlayLayer::updateLevelColors()
 	m_groundTop->getLine()->setColor(lineColor);
 }
 
-// 0x1cfdf0
+// 0x1d9720
 bool PlayLayer::objectIntersectsCircle(GameObject* obj1, GameObject* obj2)
 {
 	CCRect rect = obj1->getObjectRect();
@@ -1938,13 +2205,13 @@ bool PlayLayer::objectIntersectsCircle(GameObject* obj1, GameObject* obj2)
 	return false;
 }
 
-// 0x1d0040
+// 0x1d9970
 void PlayLayer::setActiveEnterEffect(EnterEffect effect)
 {
 	m_activeEnterEffect = effect;
 }
 
-// 0x1d0060
+// 0x1d9990
 float PlayLayer::getRelativeMod(CCPoint pos, float rightMod, float leftMod, float offset)
 {
 	float camX = m_cameraPos.x;
@@ -1965,34 +2232,25 @@ float PlayLayer::getRelativeMod(CCPoint pos, float rightMod, float leftMod, floa
 	return 1;
 }
 
-// 0x1d08c0
-void PlayLayer::updateTintObjectsUseBlend(bool use)
-{
-	if (m_tintObjectsUseBlend != use) {
-		m_tintObjectsUseBlend = use;
-		unk_0x23c = true;
-	}
-}
-
-// 0x1d08e0
+// 0x1da2b0
 ccColor3B PlayLayer::getBGColor()
 {
 	return m_background->getColor();
 }
 
-// 0x1d0920
+// 0x1da2f0
 ccColor3B PlayLayer::getGColor()
 {
 	return m_groundBottom->getGroundSprite()->getColor();
 }
 
-// 0x1d5860
+// 0x1df8d0
 void PlayLayer::visit()
 {
 	// mid-flip, objects are mirrored for this draw only once the flip is past half way
 	bool flipped = false;
 	if (m_player && isFlipping()) {
-		if (unk_0x1d8 == 1) {
+		if (unk_0x1ec == 1) {
 			if (m_flipValue >= 0.5f) {
 				flipObjects();
 				flipped = true;
@@ -2003,7 +2261,7 @@ void PlayLayer::visit()
 			flipped = true;
 		}
 	}
-	if (unk_0x1ec->isVisible())
+	if (unk_0x200->isVisible())
 		visitWithColorFlash();
 	else
 		CCNode::visit();
@@ -2011,25 +2269,49 @@ void PlayLayer::visit()
 		flipObjects();
 }
 
-// 0x1d0af0
+// 0x1da4c0
 ccColor3B PlayLayer::getLineColor()
 {
 	return m_groundBottom->getLine()->getColor();
 }
 
-// 0x1d0b30
+// 0x1da500
 ccColor3B PlayLayer::getObjColor()
 {
 	return m_objColorRef->getColor();
 }
 
-// 0x1d0b70
-ccColor3B PlayLayer::getTintObjColor()
+// 0x1da540
+ccColor3B PlayLayer::getCustom01Color()
 {
-	return m_tintObjColorRef->getColor();
+	return m_custom01ColorRef->getColor();
 }
 
-// 0x1d0bb0
+// 0x1da580
+ccColor3B PlayLayer::getCustom02Color()
+{
+	return m_custom02ColorRef->getColor();
+}
+
+// 0x1da5c0
+ccColor3B PlayLayer::getCustom03Color()
+{
+	return m_custom03ColorRef->getColor();
+}
+
+// 0x1da600
+ccColor3B PlayLayer::getCustom04Color()
+{
+	return m_custom04ColorRef->getColor();
+}
+
+// 0x1da640
+ccColor3B PlayLayer::get3DLineColor()
+{
+	return m_3DLineColorRef->getColor();
+}
+
+// 0x1da680
 void PlayLayer::cameraMoveX(float value, float duration, float rate)
 {
 	stopActionByTag(10);
@@ -2039,12 +2321,12 @@ void PlayLayer::cameraMoveX(float value, float duration, float rate)
 	runAction(action);
 }
 
-// 0x1d0c30
+// 0x1da700
 void PlayLayer::cameraMoveY(float value, float duration, float rate)
 {
-	if (m_cameraMovingY && value == unk_0x11c)
+	if (m_cameraMovingY && value == unk_0x128)
 		return;
-	unk_0x11c = value;
+	unk_0x128 = value;
 	stopActionByTag(11);
 	m_cameraMovingY = true;
 	CCAction* action = CCEaseInOut::create(CCActionTween::create(duration, "cTY", m_cameraPos.y, value), rate);
@@ -2052,43 +2334,43 @@ void PlayLayer::cameraMoveY(float value, float duration, float rate)
 	runAction(action);
 }
 
-// 0x1d0cf0
+// 0x1da7c0
 void PlayLayer::moveCameraToPos(CCPoint pos)
 {
 	cameraMoveX(pos.x, 1.2f, 1.8f);
 	cameraMoveY(pos.y, 1.2f, 1.8f);
 }
 
-// 0x1d1b30
+// 0x1db470
 void PlayLayer::updateProgressbar()
 {
 	float percent = 0.0001f;
 	if (m_player->getPosition().x / m_levelLength * 100 > 0.01f)
 		percent = m_player->getPosition().x / m_levelLength * 100 / 100;
-	float width = percent * unk_0x208;
-	width = width < unk_0x208 ? width : unk_0x208;
-	m_progressFill->setTextureRect(CCRect(0, 0, width, unk_0x20c));
+	float width = percent * unk_0x22c;
+	width = width < unk_0x22c ? width : unk_0x22c;
+	m_progressFill->setTextureRect(CCRect(0, 0, width, unk_0x230));
 }
 
-// 0x1d1c30
+// 0x1db570
 void PlayLayer::toggleProgressbar()
 {
 	m_progressBar->setVisible(GameManager::sharedState()->getShowProgressBar());
 }
 
-// 0x1d1c90
+// 0x1db5d0
 void PlayLayer::pickupItem(GameObject* obj)
 {
 	m_pickedUpItems->setObject(obj, std::string(CCString::createWithFormat("%i", obj->getUniqueID())->getCString()));
 }
 
-// 0x1d1d60
+// 0x1db6a0
 bool PlayLayer::hasItem(int uniqueID)
 {
 	return m_pickedUpItems->objectForKey(std::string(CCString::createWithFormat("%i", uniqueID)->getCString())) != nullptr;
 }
 
-// 0x1d1e20
+// 0x1db760
 void PlayLayer::processItems()
 {
 	CCArray* keys = m_pickedUpItems->allKeys();
@@ -2106,19 +2388,19 @@ void PlayLayer::processItems()
 	}
 }
 
-// 0x1d2360
+// 0x1dbd90
 void PlayLayer::clearPickedUpItems()
 {
 	m_pickedUpItems->removeAllObjects();
 }
 
-// 0x1d2390
+// 0x1dbdc0
 float PlayLayer::timeForXPos(float xPos, bool useStartSpeedObjects)
 {
 	return LevelTools::timeForXPos(xPos, useStartSpeedObjects ? m_startSpeedObjects : m_speedObjects, m_levelSettings->getStartSpeed());
 }
 
-// 0x1d3c20
+// 0x1dd6e0
 void PlayLayer::toggleGlitter(bool visible)
 {
 	if (!GameManager::sharedState()->getPerformanceMode()) {
@@ -2129,27 +2411,27 @@ void PlayLayer::toggleGlitter(bool visible)
 	}
 }
 
-// 0x1d8950
+// 0x1e3820
 void PlayLayer::delayedResetLevel()
 {
 	if (m_resetQueued)
 		resetLevel();
 }
 
-// 0x1d4520
+// 0x1de0e0
 void PlayLayer::addCircle(CCCircleWave* wave)
 {
 	m_circleWaves->addObject(wave);
 }
 
-// 0x1d4550
+// 0x1de110
 void PlayLayer::updateEffectPositions()
 {
 	for (unsigned int i = 0; i < m_circleWaves->count(); i++)
 		((CCCircleWave*)m_circleWaves->objectAtIndex(i))->updatePosition(0);
 }
 
-// 0x1d4750
+// 0x1de360
 void PlayLayer::toggleFlipped(bool flipped, bool instant)
 {
 	if (m_isFlipped == flipped)
@@ -2162,7 +2444,11 @@ void PlayLayer::toggleFlipped(bool flipped, bool instant)
 	}
 	m_player->spawnPortalCircle(flipped ? ccc3(255, 150, 0) : ccc3(0, 255, 255), 50);
 	float target = flipped ? 1 : 0;
+	if (!isFlipping())
+		m_flipValue = target == 1 ? 0.00001f : 0.99999f;
 	m_player->levelWillFlip();
+	if (m_dualMode)
+		m_player2->levelWillFlip();
 	CCSequence* seq = CCSequence::create(
 		CCEaseInOut::create(CCActionTween::create(0.5f, "fTX", m_flipValue, target), 1.2f),
 		CCDelayTime::create(0.1f),
@@ -2172,38 +2458,45 @@ void PlayLayer::toggleFlipped(bool flipped, bool instant)
 	runAction(seq);
 }
 
-// 0x1d48f0
+// 0x1de310
 bool PlayLayer::isFlipping()
 {
 	return m_flipValue != 0 && m_flipValue != 1;
 }
 
-// 0x1d5b30
+// 0x1dfba0
 void PlayLayer::setupReplay(std::string replay)
 {
 	if (m_playbackMode) {
 		CC_SAFE_RELEASE(m_replayActions);
-		m_replayActions = splitToCCArray(std::string(replay.c_str()));
+		m_replayActions = splitToCCArray(std::string(replay.c_str())); // inlined in 1.93
 		m_replayActions->retain();
 	}
 }
 
-// 0x1d5c00
+// 0x1dfe50
 void PlayLayer::updateReplay(float time)
 {
 	while (m_playbackMode && m_replayActions && m_replayActions->count()) {
 		if (!(time > ((CCString*)m_replayActions->objectAtIndex(0))->floatValue() + 0.0041666667f))
 			return;
-		if (((CCString*)m_replayActions->objectAtIndex(1))->boolValue())
+		bool push = ((CCString*)m_replayActions->objectAtIndex(1))->boolValue();
+		if (push)
 			m_player->pushButton(PlayerButton::Jump);
 		else
 			m_player->releaseButton(PlayerButton::Jump);
+		if (m_dualMode) {
+			if (push)
+				m_player2->pushButton(PlayerButton::Jump);
+			else
+				m_player2->releaseButton(PlayerButton::Jump);
+		}
 		m_replayActions->removeObjectAtIndex(0, true);
 		m_replayActions->removeObjectAtIndex(0, true);
 	}
 }
 
-// 0x1d5d10
+// 0x1dff90
 CheckpointObject* PlayLayer::getLastCheckpoint()
 {
 	if (m_checkpoints->count())
@@ -2211,7 +2504,7 @@ CheckpointObject* PlayLayer::getLastCheckpoint()
 	return nullptr;
 }
 
-// 0x1d5d60
+// 0x1dffe0
 void PlayLayer::checkSpawnObjects()
 {
 	while (m_sortedSpawnObjects->count()) {
@@ -2224,19 +2517,45 @@ void PlayLayer::checkSpawnObjects()
 	}
 }
 
-// 0x1d6290
+// 0x1d4970
 void PlayLayer::startRecording()
 {
 	m_shouldRestartAfterStopped = false;
+	EveryplayToolbox::startRecording();
+	EveryplayToolbox::setMetadataFromLevel(m_level);
 }
 
-// 0x1d62a0
+// 0x1e0560
+void PlayLayer::startRecordingDelayed()
+{
+	stopActionByTag(18);
+	CCSequence* seq = CCSequence::create(CCDelayTime::create(2), CCCallFunc::create(this, callfunc_selector(PlayLayer::startRecording)), nullptr);
+	seq->setTag(18);
+	runAction(seq);
+}
+
+// 0x1e05f0
+void PlayLayer::stopRecording()
+{
+	stopActionByTag(18);
+	EveryplayToolbox::stopRecording();
+}
+
+// 0x1e0620
 void PlayLayer::tryStartRecord()
 {
-	startRecording();
+	stopActionByTag(18);
+	if (EveryplayToolbox::isRecording() || EveryplayToolbox::isPaused()) {
+		m_shouldRestartAfterStopped = true;
+		stopRecording();
+	}
+	else {
+		startRecording();
+	}
 }
 
-// 0x1d62d0
+
+// 0x1e0690
 void PlayLayer::updateAttempts()
 {
 	if (m_attempts > 0)
@@ -2250,7 +2569,7 @@ void PlayLayer::updateAttempts()
 	}
 }
 
-// 0x1d6430
+// 0x1e07f0
 void PlayLayer::incrementJumps()
 {
 	m_didJump = true;
@@ -2259,18 +2578,22 @@ void PlayLayer::incrementJumps()
 	m_level->setJumps(m_level->getJumps() + 1);
 }
 
-// 0x1d6760
+// 0x1e0c30
 void PlayLayer::onQuit()
 {
+	CCDirector::sharedDirector()->setSmoothFixCheck(false);
+	GameManager::sharedState()->didExitPlayscene();
+	PlatformToolbox::showCursor();
 	m_uiLayer->disableMenu();
+	stopRecording();
 	stopAllActions();
 	unscheduleAllSelectors();
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	GameManager::sharedState()->returnToLastScene(GameManager::sharedState()->getPlayLayer()->getLevel());
 	GameManager::sharedState()->fadeInMusic("menuLoop.mp3");
 }
 
-// 0x1d6c70
+// 0x1e1180
 void PlayLayer::removeLastCheckpoint()
 {
 	if (m_checkpoints->count()) {
@@ -2282,14 +2605,14 @@ void PlayLayer::removeLastCheckpoint()
 	}
 }
 
-// 0x1d6d00
+// 0x1e1210
 void PlayLayer::storeCheckpoint(CheckpointObject* checkpoint)
 {
 	m_checkpoints->addObject(checkpoint);
 	addToSection(checkpoint->getObject());
 }
 
-// 0x1d7000
+// 0x1e1580
 CheckpointObject* PlayLayer::createCheckpoint()
 {
 	CheckpointObject* checkpoint = CheckpointObject::create();
@@ -2312,13 +2635,16 @@ CheckpointObject* PlayLayer::createCheckpoint()
 	checkpoint->setGColorAction(checkpoint->getColorAction(m_activeGColorAction, getGColor()));
 	checkpoint->setLineColorAction(checkpoint->getColorAction(m_activeLineColorAction, getLineColor()));
 	checkpoint->setObjColorAction(checkpoint->getColorAction(m_activeObjColorAction, getObjColor()));
-	checkpoint->setTintObjColorAction(checkpoint->getColorAction(m_activeTintObjColorAction, getTintObjColor()));
+	checkpoint->setDLineColorAction(checkpoint->getColorAction(m_active3DLineColorAction, get3DLineColor()));
+	checkpoint->setCustomColor01Action(checkpoint->getColorAction(m_activeColor01Action, getCustom01Color()));
+	checkpoint->setCustomColor02Action(checkpoint->getColorAction(m_activeColor02Action, getCustom02Color()));
+	checkpoint->setCustomColor03Action(checkpoint->getColorAction(m_activeColor03Action, getCustom03Color()));
+	checkpoint->setCustomColor04Action(checkpoint->getColorAction(m_activeColor04Action, getCustom04Color()));
 	checkpoint->setActiveEnterEffect(m_activeEnterEffect);
-	checkpoint->setTintObjectsUseBlend(m_tintObjectsUseBlend);
 
 	CCPoint cameraPos = GameManager::sharedState()->getPlayLayer()->getCameraPos();
 	if (m_player->isFlying() || m_player->getRollMode())
-		cameraPos.y = unk_0x124;
+		cameraPos.y = unk_0x130;
 	checkpoint->setCameraPos(cameraPos);
 	checkpoint->setIsFlipped(m_isFlipped);
 	checkpoint->setDualMode(m_dualMode);
@@ -2335,7 +2661,7 @@ CheckpointObject* PlayLayer::createCheckpoint()
 	return checkpoint;
 }
 
-// 0x1d7450
+// 0x1e1ae0
 void PlayLayer::markCheckpoint()
 {
 	if (!m_player->getIsDead()) {
@@ -2345,62 +2671,95 @@ void PlayLayer::markCheckpoint()
 	}
 }
 
-// 0x1d74c0
-void PlayLayer::tintColorObjects(ccColor3B color, float duration)
+// 0x1e1b50
+void PlayLayer::updateColor(ccColor3B color, float duration, int colorID)
 {
-	m_tintObjColorRef->stopAllActions();
-	setActiveTintObjColorAction(ColorAction::create(getTintObjColor(), color, duration, (double)m_clkTimer));
+	CCSprite* colorRef;
+	switch (colorID) {
+	case 0:
+		setActiveBGColorAction(ColorAction::create(getBGColor(), color, duration, (double)m_clkTimer, false));
+		colorRef = m_background;
+		break;
+	case 1:
+		setActiveGColorAction(ColorAction::create(getGColor(), color, duration, (double)m_clkTimer, false));
+		colorRef = m_gColorRef;
+		break;
+	case 2:
+		setActiveLineColorAction(ColorAction::create(getLineColor(), color, duration, (double)m_clkTimer, false));
+		colorRef = m_lineColorRef;
+		break;
+	case 3:
+		setActiveObjColorAction(ColorAction::create(getObjColor(), color, duration, (double)m_clkTimer, false));
+		colorRef = m_objColorRef;
+		break;
+	case 4:
+		setActiveColor01Action(ColorAction::create(getCustom01Color(), color, duration, (double)m_clkTimer, m_customColor01Blend));
+		colorRef = m_custom01ColorRef;
+		break;
+	case 5:
+		setActiveColor02Action(ColorAction::create(getCustom02Color(), color, duration, (double)m_clkTimer, m_customColor02Blend));
+		colorRef = m_custom02ColorRef;
+		break;
+	case 6:
+		setActiveColor03Action(ColorAction::create(getCustom03Color(), color, duration, (double)m_clkTimer, m_customColor03Blend));
+		colorRef = m_custom03ColorRef;
+		break;
+	case 7:
+		setActiveColor04Action(ColorAction::create(getCustom04Color(), color, duration, (double)m_clkTimer, m_customColor04Blend));
+		colorRef = m_custom04ColorRef;
+		break;
+	case 8:
+		setActive3DLineColorAction(ColorAction::create(get3DLineColor(), color, duration, (double)m_clkTimer, m_customColor3DBlend));
+		colorRef = m_3DLineColorRef;
+		break;
+	default:
+		return;
+	}
+	colorRef->stopAllActions();
 	if (duration > 0)
-		m_tintObjColorRef->runAction(CCTintTo::create(duration, color.r, color.g, color.b));
+		colorRef->runAction(CCTintTo::create(duration, color.r, color.g, color.b));
 	else
-		m_tintObjColorRef->setColor(color);
+		colorRef->setColor(color);
 }
 
-// 0x1d75e0
-void PlayLayer::tintObjects(ccColor3B color, float duration)
+// 0x1da200 (colorID: 3 = Col01, 4 = Col02, 6 = Col03, 7 = Col04, 8 = 3DL; 5 does nothing)
+void PlayLayer::updateCustomColorBlend(int colorID, bool blend)
 {
-	m_objColorRef->stopAllActions();
-	setActiveObjColorAction(ColorAction::create(getObjColor(), color, duration, (double)m_clkTimer));
-	if (duration > 0)
-		m_objColorRef->runAction(CCTintTo::create(duration, color.r, color.g, color.b));
-	else
-		m_objColorRef->setColor(color);
+	switch (colorID) {
+	case 3:
+		if (m_customColor01Blend != blend) {
+			m_customColor01Blend = blend;
+			m_custom01BlendDirty = true;
+		}
+		break;
+	case 4:
+		if (m_customColor02Blend != blend) {
+			m_customColor02Blend = blend;
+			m_custom02BlendDirty = true;
+		}
+		break;
+	case 6:
+		if (m_customColor03Blend != blend) {
+			m_customColor03Blend = blend;
+			m_custom03BlendDirty = true;
+		}
+		break;
+	case 7:
+		if (m_customColor04Blend != blend) {
+			m_customColor04Blend = blend;
+			m_custom04BlendDirty = true;
+		}
+		break;
+	case 8:
+		if (m_customColor3DBlend != blend) {
+			m_customColor3DBlend = blend;
+			m_3DLineBlendDirty = true;
+		}
+		break;
+	}
 }
 
-// 0x1d7700
-void PlayLayer::tintLine(ccColor3B color, float duration)
-{
-	m_lineColorRef->stopAllActions();
-	setActiveLineColorAction(ColorAction::create(getLineColor(), color, duration, (double)m_clkTimer));
-	if (duration > 0)
-		m_lineColorRef->runAction(CCTintTo::create(duration, color.r, color.g, color.b));
-	else
-		m_lineColorRef->setColor(color);
-}
-
-// 0x1d7820
-void PlayLayer::tintGround(ccColor3B color, float duration)
-{
-	m_gColorRef->stopAllActions();
-	setActiveGColorAction(ColorAction::create(getGColor(), color, duration, (double)m_clkTimer));
-	if (duration > 0)
-		m_gColorRef->runAction(CCTintTo::create(duration, color.r, color.g, color.b));
-	else
-		m_gColorRef->setColor(color);
-}
-
-// 0x1d7940
-void PlayLayer::tintBackground(ccColor3B color, float duration)
-{
-	m_background->stopAllActions();
-	setActiveBGColorAction(ColorAction::create(getBGColor(), color, duration, (double)m_clkTimer));
-	if (duration > 0)
-		m_background->runAction(CCTintTo::create(duration, color.r, color.g, color.b));
-	else
-		m_background->setColor(color);
-}
-
-// 0x1d7a60
+// 0x1e2100
 void PlayLayer::loadLastCheckpoint()
 {
 	if (m_checkpoints->count() == 0)
@@ -2423,20 +2782,32 @@ void PlayLayer::loadLastCheckpoint()
 			enterDualMode(m_cameraPortal, true);
 	}
 
-	tintBackground(checkpoint->getBgColorAction()->getFromColor(), 0);
-	tintGround(checkpoint->getGColorAction()->getFromColor(), 0);
-	tintLine(checkpoint->getLineColorAction()->getFromColor(), 0);
-	tintObjects(checkpoint->getObjColorAction()->getFromColor(), 0);
-	tintColorObjects(checkpoint->getTintObjColorAction()->getFromColor(), 0);
+	updateColor(checkpoint->getBgColorAction()->getFromColor(), 0, 0);
+	updateColor(checkpoint->getGColorAction()->getFromColor(), 0, 1);
+	updateColor(checkpoint->getLineColorAction()->getFromColor(), 0, 2);
+	updateColor(checkpoint->getObjColorAction()->getFromColor(), 0, 3);
+	updateColor(checkpoint->getDLineColorAction()->getFromColor(), 0, 8);
+	updateColor(checkpoint->getCustomColor01Action()->getFromColor(), 0, 4);
+	updateColor(checkpoint->getCustomColor02Action()->getFromColor(), 0, 5);
+	updateColor(checkpoint->getCustomColor03Action()->getFromColor(), 0, 6);
+	updateColor(checkpoint->getCustomColor04Action()->getFromColor(), 0, 7);
 
-	tintBackground(checkpoint->getBgColorAction()->getToColor(), checkpoint->getBgColorAction()->getDuration());
-	tintGround(checkpoint->getGColorAction()->getToColor(), checkpoint->getGColorAction()->getDuration());
-	tintLine(checkpoint->getLineColorAction()->getToColor(), checkpoint->getLineColorAction()->getDuration());
-	tintObjects(checkpoint->getObjColorAction()->getToColor(), checkpoint->getObjColorAction()->getDuration());
-	tintColorObjects(checkpoint->getTintObjColorAction()->getToColor(), checkpoint->getTintObjColorAction()->getDuration());
+	updateColor(checkpoint->getBgColorAction()->getToColor(), checkpoint->getBgColorAction()->getDuration(), 0);
+	updateColor(checkpoint->getGColorAction()->getToColor(), checkpoint->getGColorAction()->getDuration(), 1);
+	updateColor(checkpoint->getLineColorAction()->getToColor(), checkpoint->getLineColorAction()->getDuration(), 2);
+	updateColor(checkpoint->getObjColorAction()->getToColor(), checkpoint->getObjColorAction()->getDuration(), 3);
+	updateColor(checkpoint->getDLineColorAction()->getToColor(), checkpoint->getDLineColorAction()->getDuration(), 8);
+	updateColor(checkpoint->getCustomColor01Action()->getToColor(), checkpoint->getCustomColor01Action()->getDuration(), 4);
+	updateColor(checkpoint->getCustomColor02Action()->getToColor(), checkpoint->getCustomColor02Action()->getDuration(), 5);
+	updateColor(checkpoint->getCustomColor03Action()->getToColor(), checkpoint->getCustomColor03Action()->getDuration(), 6);
+	updateColor(checkpoint->getCustomColor04Action()->getToColor(), checkpoint->getCustomColor04Action()->getDuration(), 7);
 
 	setActiveEnterEffect(checkpoint->getActiveEnterEffect());
-	m_tintObjectsUseBlend = checkpoint->getTintObjectsUseBlend();
+	updateCustomColorBlend(3, checkpoint->getCustomColor01Action()->getBlend());
+	updateCustomColorBlend(4, checkpoint->getCustomColor02Action()->getBlend());
+	updateCustomColorBlend(6, checkpoint->getCustomColor03Action()->getBlend());
+	updateCustomColorBlend(7, checkpoint->getCustomColor04Action()->getBlend());
+	updateCustomColorBlend(8, checkpoint->getDLineColorAction()->getBlend());
 
 	int mode;
 	if (m_player->isFlying())
@@ -2446,7 +2817,7 @@ void PlayLayer::loadLastCheckpoint()
 	updateDualGround(m_player, mode, true);
 }
 
-// 0x1d8810
+// 0x1e3600
 void PlayLayer::resumeAndRestart()
 {
 	if (AppDelegate::get()->getPaused()) {
@@ -2456,7 +2827,7 @@ void PlayLayer::resumeAndRestart()
 	}
 }
 
-// 0x1d8880
+// 0x1e3670
 void PlayLayer::togglePracticeMode(bool practice)
 {
 	if (m_practiceMode == practice)
@@ -2464,18 +2835,21 @@ void PlayLayer::togglePracticeMode(bool practice)
 	m_practiceMode = practice;
 	m_uiLayer->toggleCheckpointsMenu(practice);
 	if (practice) {
-		SimpleAudioEngine::sharedEngine()->pauseBackgroundMusic();
-		SimpleAudioEngine::sharedEngine()->playBackgroundMusic("StayInsideMe.mp3", true);
-		return;
+		FMODAudioEngine::sharedEngine()->pauseBackgroundMusic();
+		GameSoundManager::sharedManager()->playBackgroundMusic(std::string("StayInsideMe.mp3"), true, false);
 	}
-	while (m_checkpoints->count())
-		removeLastCheckpoint();
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
-	m_cleanReset = true;
-	resetLevel();
+	else {
+		while (m_checkpoints->count())
+			removeLastCheckpoint();
+		GameSoundManager::sharedManager()->stopBackgroundMusic();
+		m_cleanReset = true;
+		resetLevel();
+	}
+	if (m_practiceMode)
+		stopRecording();
 }
 
-// 0x1d8980
+// 0x1e3850
 void PlayLayer::fullReset()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -2485,7 +2859,7 @@ void PlayLayer::fullReset()
 	m_replayTime = 0;
 	m_attempts = 0;
 	m_jumps = 0;
-	unk_0x130 = true;
+	unk_0x13c = true;
 	m_cleanReset = true;
 	if (m_practiceMode)
 		togglePracticeMode(false);
@@ -2494,9 +2868,10 @@ void PlayLayer::fullReset()
 	m_attemptLabel->setPosition(ccp(winSize.width * 0.5f + m_cameraPos.x, winSize.height * 0.5f + m_cameraPos.y + 85));
 }
 
-// 0x1d8ad0
+// 0x1e39b0
 void PlayLayer::startGame()
 {
+	CCDirector::sharedDirector()->setSmoothFixCheck(true);
 	scheduleUpdate();
 	m_cleanReset = true;
 	m_player->setVisible(true);
@@ -2504,7 +2879,7 @@ void PlayLayer::startGame()
 	resetLevel();
 }
 
-// 0x1d8c50
+// 0x1e3b30
 void PlayLayer::addToSpeedObjects(GameObject* obj)
 {
 	int speed = 0;
@@ -2515,7 +2890,7 @@ void PlayLayer::addToSpeedObjects(GameObject* obj)
 	m_speedObjects->addObject(SpeedObject::create(speed, x - obj->getObjectRect().size.width * 0.5f));
 }
 
-// 0x1cd8a0
+// 0x1d6670
 void PlayLayer::updateTweenAction(float value, const char* key)
 {
 	if (std::string(key) == std::string("cTX")) {
@@ -2529,7 +2904,7 @@ void PlayLayer::updateTweenAction(float value, const char* key)
 	}
 }
 
-// 0x1ce3f0
+// 0x1d77c0
 void PlayLayer::lightningFlash(CCPoint pos, ccColor3B color)
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -2548,15 +2923,15 @@ void PlayLayer::lightningFlash(CCPoint pos, ccColor3B color)
 		m_gameLayer->addChild(lightning, 0);
 	}
 
-	unk_0x1ec->setVisible(true);
-	unk_0x1ec->runAction(CCSequence::create(CCDelayTime::create(0.08f), CCBlink::create(0.12f, 1), CCHide::create(), NULL));
+	unk_0x200->setVisible(true);
+	unk_0x200->runAction(CCSequence::create(CCDelayTime::create(0.08f), CCBlink::create(0.12f, 1), CCHide::create(), NULL));
 }
 
-// 0x1ce5d0
+// 0x1d79a0
 void PlayLayer::playFlashEffect(float duration, int blinks, float unk)
 {
-	unk_0x210 = unk;
-	unk_0x1ec->setVisible(true);
+	unk_0x234 = unk;
+	unk_0x200->setVisible(true);
 
 	CCHide* hide = CCHide::create();
 	CCSequence* seq;
@@ -2567,10 +2942,10 @@ void PlayLayer::playFlashEffect(float duration, int blinks, float unk)
 		seq = CCSequence::create(CCDelayTime::create(duration), hide, NULL);
 	}
 	seq->setTag(15);
-	unk_0x1ec->runAction(seq);
+	unk_0x200->runAction(seq);
 }
 
-// 0x1ceba0
+// 0x1eb2d0
 CCParticleSystemQuad* PlayLayer::spawnParticle(const char* file, int zOrder, tCCPositionType positionType, CCPoint pos)
 {
 	if (GameManager::sharedState()->getPerformanceMode())
@@ -2597,7 +2972,7 @@ CCParticleSystemQuad* PlayLayer::spawnParticle(const char* file, int zOrder, tCC
 	return particle;
 }
 
-// 0x1cee00
+// 0x1eaf20
 CCParticleSystemQuad* PlayLayer::createParticle(int objType, const char* file, int zOrder, tCCPositionType positionType)
 {
 	if (GameManager::sharedState()->getPerformanceMode())
@@ -2613,7 +2988,7 @@ CCParticleSystemQuad* PlayLayer::createParticle(int objType, const char* file, i
 
 	CCArray* particles = (CCArray*)m_particles->objectForKey(key.c_str());
 	CCParticleSystemQuad* particle = NULL;
-	if (particles->count() < (unsigned int)unk_0x1dc) {
+	if (particles->count() < (unsigned int)unk_0x1f0) {
 		particle = CCParticleSystemQuad::create(file);
 		particle->setTag(zOrder);
 		particle->setPositionType(positionType);
@@ -2624,7 +2999,7 @@ CCParticleSystemQuad* PlayLayer::createParticle(int objType, const char* file, i
 	return particle;
 }
 
-// 0x1cf1b0
+// 0x1d7f70
 CCParticleSystemQuad* PlayLayer::claimParticle(std::string key)
 {
 	CCArray* particles = (CCArray*)m_particles->objectForKey(key.c_str());
@@ -2640,13 +3015,13 @@ CCParticleSystemQuad* PlayLayer::claimParticle(std::string key)
 		if (!particle->getParent()) {
 			m_gameLayer->addChild(particle, particle->getTag());
 		}
-		unk_0x1e8->addObject(particle);
+		unk_0x1fc->addObject(particle);
 		particle->setVisible(true);
 	}
 	return particle;
 }
 
-// 0x1cf420
+// 0x1d81e0
 void PlayLayer::unclaimParticle(const char* key, CCParticleSystemQuad* particle)
 {
 	if (!particle)
@@ -2659,12 +3034,12 @@ void PlayLayer::unclaimParticle(const char* key, CCParticleSystemQuad* particle)
 	CCArray* claimed = (CCArray*)m_particles->objectForKey(getParticleKey2(key));
 	particles->addObject(particle);
 	claimed->removeObject(particle, true);
-	unk_0x1e8->removeObject(particle, true);
+	unk_0x1fc->removeObject(particle, true);
 	particle->setVisible(false);
 	particle->removeFromParentAndCleanup(false);
 }
 
-// 0x1cf630
+// 0x1d83f0
 void PlayLayer::playSpeedParticle(float timeMod)
 {
 	if (GameManager::sharedState()->getPerformanceMode() || m_isResetting)
@@ -2690,7 +3065,7 @@ void PlayLayer::playSpeedParticle(float timeMod)
 	particle->resetSystem();
 }
 
-// 0x1d0120
+// 0x1d9a50
 void PlayLayer::applyEnterEffect(GameObject* obj)
 {
 	CCPoint realPos = obj->getRealPosition();
@@ -2741,16 +3116,16 @@ void PlayLayer::applyEnterEffect(GameObject* obj)
 	int effect = obj->getEnterEffect();
 	if (effect == 2) {
 		if (!obj->getUseAudioScale()) {
-			obj->setScaleX(obj->getStartScaleX() * mod);
-			obj->setScaleY(obj->getStartScaleY() * mod);
+			obj->setRScaleX(obj->getStartScaleX() * mod);
+			obj->setRScaleY(obj->getStartScaleY() * mod);
 		}
 		obj->setPosition(realPos);
 	}
 	else if (effect == 3) {
 		if (!obj->getUseAudioScale()) {
 			float scale = (1.0f - mod) * 0.75f + 1.0f;
-			obj->setScaleX(obj->getStartScaleX() * scale);
-			obj->setScaleY(obj->getStartScaleY() * scale);
+			obj->setRScaleX(obj->getStartScaleX() * scale);
+			obj->setRScaleY(obj->getStartScaleY() * scale);
 		}
 		obj->setPosition(realPos);
 	}
@@ -2783,8 +3158,8 @@ void PlayLayer::applyEnterEffect(GameObject* obj)
 			break;
 		}
 		if (!obj->getUseAudioScale()) {
-			obj->setScaleX(obj->getStartScaleX());
-			obj->setScaleY(obj->getStartScaleY());
+			obj->setRScaleX(obj->getStartScaleX());
+			obj->setRScaleY(obj->getStartScaleY());
 		}
 	}
 
@@ -2793,7 +3168,7 @@ void PlayLayer::applyEnterEffect(GameObject* obj)
 	}
 }
 
-// 0x1d07b0
+// 0x1da0f0
 float PlayLayer::getRelativeModSpecial(CCPoint pos, float rightMod, float leftMod, float offset)
 {
 	// rightMod / leftMod are not read by the binary
@@ -2819,7 +3194,7 @@ float PlayLayer::getRelativeModSpecial(CCPoint pos, float rightMod, float leftMo
 	return 1;
 }
 
-// 0x1d0960
+// 0x1da330
 void PlayLayer::visitWithColorFlash()
 {
 	ccColor3B bgColor = getBGColor();
@@ -2838,10 +3213,17 @@ void PlayLayer::visitWithColorFlash()
 	m_groundTop->getGroundSprite()->setColor(gColor);
 }
 
-// 0x1d1f90
+// 0x1db8d0
 void PlayLayer::levelComplete()
 {
 	m_endTriggered = true;
+
+	if (!m_testMode && m_level->getLevelType() == GJLevelType::LocalLevel) {
+		m_level->setCapacity001(m_batchNode->getAtlasCapacity());
+		m_level->setCapacity002(m_batchNodeAdd->getAtlasCapacity());
+		m_level->setCapacity003(m_batchNodeBottom->getAtlasCapacity());
+		m_level->setCapacity004(m_batchNodeAddBottom->getAtlasCapacity());
+	}
 
 	if (!m_testMode && !m_practiceMode) {
 		m_level->setIsVerified(true);
@@ -2887,7 +3269,7 @@ void PlayLayer::levelComplete()
 	}
 }
 
-// 0x1cde70
+// 0x1d71a0
 void PlayLayer::showCompleteEffect()
 {
 	GameSoundManager::sharedManager()->playEffect("endStart_02.ogg", 1.0f, 0.0f, 1.0f);
@@ -2909,9 +3291,11 @@ void PlayLayer::showCompleteEffect()
 	// binary constant is 0x3ff99999 (1.9499999f), one ulp below 1.95f
 	shakeCamera(1.9499999f);
 	runAction(CCSequence::create(CCDelayTime::create(1.9499999f), CCCallFunc::create(this, callfunc_selector(PlayLayer::showCompleteText)), nullptr));
+	if (m_levelSettings->getFadeOut())
+		FMODAudioEngine::sharedEngine()->fadeBackgroundMusic(false, 2);
 }
 
-// 0x1ccc40
+// 0x1d5b60
 void PlayLayer::showCompleteText()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -2979,7 +3363,7 @@ void PlayLayer::showCompleteText()
 	runAction(CCSequence::create(CCDelayTime::create(1.5f), CCCallFunc::create(this, callfunc_selector(PlayLayer::showEndLayer)), nullptr));
 }
 
-// 0x1cc990
+// 0x1d58b0
 void PlayLayer::spawnFirework()
 {
 	ccColor3B color = GameManager::sharedState()->colorForIdx(GameManager::sharedState()->getPlayerColor2());
@@ -3006,7 +3390,7 @@ void PlayLayer::spawnFirework()
 	particle->setEndColor(particleColor);
 }
 
-// 0x1cdb90
+// 0x1d6ec0
 void PlayLayer::showNewBest()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -3033,31 +3417,31 @@ void PlayLayer::showNewBest()
 	node->runAction(CCSequence::create(scaleIn, delay, scaleOut, hide, remove, nullptr));
 }
 
-// 0x1cdde0
+// 0x1d7110
 void PlayLayer::shakeCamera(float duration)
 {
-	unk_0x131 = false;
+	unk_0x13d = false;
 	m_shaking = true;
 	m_shakeStrength = 3.0f;
 	runAction(CCSequence::create(CCDelayTime::create(duration), CCCallFunc::create(this, callfunc_selector(PlayLayer::stopCameraShake)), nullptr));
 }
 
-// 0x1dc080
+// 0x1e3d30
 void PlayLayer::playGravityEffect(bool flipped)
 {
-	if (GameManager::sharedState()->getPerformanceMode() || unk_0x218 >= unk_0x214) {
+	if (GameManager::sharedState()->getPerformanceMode() || unk_0x23c >= unk_0x238) {
 		return;
 	}
-	unk_0x218++;
+	unk_0x23c++;
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	GravityEffectSprite* sprite = (GravityEffectSprite*)unk_0x220->objectAtIndex(unk_0x21c);
+	GravityEffectSprite* sprite = (GravityEffectSprite*)unk_0x244->objectAtIndex(unk_0x240);
 	sprite->removeFromParentAndCleanup(true);
-	if (unk_0x21c < unk_0x214 - 1)
-		unk_0x21c++;
+	if (unk_0x240 < unk_0x238 - 1)
+		unk_0x240++;
 	else
-		unk_0x21c = 0;
+		unk_0x240 = 0;
 
 	CCPoint topPos = CCPoint(winSize.width * 0.5f, winSize.height + 95);
 	CCPoint bottomPos = CCPoint(winSize.width * 0.5f, -95);
@@ -3087,7 +3471,7 @@ void PlayLayer::playGravityEffect(bool flipped)
 	runAction(CCSequence::create(CCDelayTime::create(0.4f), CCCallFunc::create(this, callfunc_selector(PlayLayer::gravityEffectFinished)), nullptr));
 }
 
-// 0x1d3f30
+// 0x1dda40
 void PlayLayer::showHint()
 {
 	m_showingHint = true;
@@ -3120,52 +3504,136 @@ void PlayLayer::showHint()
 	label->runAction(CCSequence::create(fadeIn, delay, fadeOut, remove, nullptr));
 }
 
-// 0x1d65b0
+// 0x1e09b0
 void PlayLayer::resume()
 {
 	if (!AppDelegate::get()->getPaused()) {
 		return;
 	}
 
+	CCDirector::sharedDirector()->setSmoothFixCheck(true);
+	if (!GameManager::sharedState()->getGameVariable("0024"))
+		PlatformToolbox::hideCursor();
 	AppDelegate::get()->setPaused(false);
 	onEnter();
-	SimpleAudioEngine::sharedEngine()->resumeAllEffects();
+	FMODAudioEngine::sharedEngine()->resumeAllEffects();
 
 	if (GameManager::sharedState()->getRecordGameplay() && !m_practiceMode && !m_testMode) {
-		tryStartRecord();
+		if (EveryplayToolbox::isPaused())
+			EveryplayToolbox::resumeRecording();
+		else
+			tryStartRecord();
 	}
 
-	if (m_practiceMode) {
-		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
+	if (m_practiceMode || m_playerDead) {
+		FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
 		return;
 	}
 
 	if (m_player->getPosition().x > 0.0f) {
-		if (!SimpleAudioEngine::sharedEngine()->isBackgroundMusicPlaying()) {
-			SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_level->getAudioTrack()), false);
+		if (!FMODAudioEngine::sharedEngine()->isBackgroundMusicPlaying()) {
+			GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
 		}
-		// the binary calls m_player->getPosition() here once more and discards the result (0x1a4606)
-		m_player->getPosition();
-		float time = timeForXPos(m_player->getPosition().x, m_testMode);
-		SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(time); // 0x1a4644
-		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
+		float time = timeForXPos(m_player->getPosition().x, m_testMode) + m_levelSettings->getSongOffset();
+		FMODAudioEngine::sharedEngine()->setBackgroundMusicTime(time);
+		FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	}
 }
 
-// 0x1cb3f0
+// 0x1d3d50
 void PlayLayer::animateOutGroundFinished()
 {
-	unk_0x1b8 = false;
+	unk_0x1cc = false;
 	m_groundTop->setVisible(false);
 }
 
-// 0x1cb430
+// 0x1d8720
 void PlayLayer::draw()
 {
 	CCNode::draw();
+	// unk_0x120 is only ever set to false, so this debug hitbox drawing is unreachable in the shipped game.
+	if (!unk_0x120)
+		return;
+
+	int start = sectionForPos(m_player->getPosition()) - 2;
+	int end = sectionForPos(m_player->getPosition() + ccp(CCDirector::sharedDirector()->getScreenRight(), 0)) + 2;
+
+	for (int i = start; i <= end; i++)
+	{
+		if (i < 0 || (unsigned int)i >= m_sections->count())
+			continue;
+		CCArray* section = static_cast<CCArray*>(m_sections->objectAtIndex(i));
+		for (unsigned int j = 0; j < section->count(); j++)
+		{
+			GameObject* obj = static_cast<GameObject*>(section->objectAtIndex(j));
+			if (obj->getRadius() > 0)
+			{
+				CCPoint pos = obj->getPosition();
+				pos = pos + -m_cameraPos;
+				ccDrawColor4B(255, 255, 255, 255);
+				ccDrawCircle(pos, obj->getRadius(), 0, 20, false, 1.0f, 1.0f);
+				continue;
+			}
+			if (obj->getType() == 7 || obj->getType() == 8)
+				continue;
+
+			ccDrawColor4B(255, 255, 255, 255);
+			CCRect rect = obj->getObjectRect();
+			CCPoint origin = rect.origin;
+			CCPoint dest(rect.origin.x + rect.size.width, rect.origin.y + rect.size.height);
+			origin = origin + -m_cameraPos;
+			dest = dest + -m_cameraPos;
+			ccDrawRect(origin, dest);
+
+			if (obj->getIsOriented())
+			{
+				ccDrawColor4B(255, 255, 0, 255);
+				CCPoint p1 = obj->getOrientedBox()->m_corners[0];
+				CCPoint p2 = obj->getOrientedBox()->m_corners[1];
+				CCPoint p3 = obj->getOrientedBox()->m_corners[2];
+				CCPoint p4 = obj->getOrientedBox()->m_corners[3];
+				p1 = p1 + -m_cameraPos;
+				p2 = p2 + -m_cameraPos;
+				p3 = p3 + -m_cameraPos;
+				p4 = p4 + -m_cameraPos;
+				// the binary never deletes this array (operator delete[] only on the unwind path)
+				CCPoint* verts = new CCPoint[4];
+				verts[0] = p1;
+				verts[1] = p2;
+				verts[2] = p3;
+				verts[3] = p4;
+				ccDrawPoly(verts, 4, true);
+			}
+		}
+	}
+
+	// player 1 only, in the last colour set above
+	m_player->updateOrientedBox();
+	CCPoint p1 = m_player->getOrientedBox()->m_corners[0];
+	CCPoint p2 = m_player->getOrientedBox()->m_corners[1];
+	CCPoint p3 = m_player->getOrientedBox()->m_corners[2];
+	CCPoint p4 = m_player->getOrientedBox()->m_corners[3];
+	p1 = p1 + -m_cameraPos;
+	p2 = p2 + -m_cameraPos;
+	p3 = p3 + -m_cameraPos;
+	p4 = p4 + -m_cameraPos;
+	CCPoint* verts = new CCPoint[4];
+	verts[0] = p1;
+	verts[1] = p2;
+	verts[2] = p3;
+	verts[3] = p4;
+	ccDrawPoly(verts, 4, true);
+
+	ccDrawColor4B(255, 255, 255, 255);
+	CCRect rect = m_player->getObjectRect();
+	CCPoint origin = rect.origin;
+	CCPoint dest(rect.origin.x + rect.size.width, rect.origin.y + rect.size.height);
+	origin = origin + -m_cameraPos;
+	dest = dest + -m_cameraPos;
+	ccDrawRect(origin, dest);
 }
 
-// 0x1cbfe0
+// 0x1d4d50
 void PlayLayer::showTwoPlayerGuide()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -3214,7 +3682,7 @@ void PlayLayer::showTwoPlayerGuide()
 	}
 }
 
-// 0x1ce190
+// 0x1d7560
 void PlayLayer::playEndAnimationToPos(CCPoint pos)
 {
 	int count = m_dualMode ? 2 : 1;
@@ -3238,20 +3706,20 @@ void PlayLayer::playEndAnimationToPos(CCPoint pos)
 	}
 }
 
-// 0x1ce6b0
+// 0x1d7a80
 void PlayLayer::flipObjects()
 {
 	m_player->setScaleX(-m_player->getScaleX());
 	m_player->setRotation(-m_player->getRotation());
 	m_player2->setScaleX(-m_player2->getScaleX());
 	m_player2->setRotation(-m_player2->getRotation());
-	for (unsigned int i = 0; i < unk_0x1e8->count(); i++) {
-		CCNode* node = (CCNode*)unk_0x1e8->objectAtIndex(i);
+	for (unsigned int i = 0; i < unk_0x1fc->count(); i++) {
+		CCNode* node = (CCNode*)unk_0x1fc->objectAtIndex(i);
 		node->setScaleX(-node->getScaleX());
 	}
 }
 
-// 0x1cf840
+// 0x1d8600
 void PlayLayer::setStartPosObject(StartPosObject* obj)
 {
 	if (obj != m_startPosObject) {
@@ -3261,7 +3729,7 @@ void PlayLayer::setStartPosObject(StartPosObject* obj)
 	}
 }
 
-// 0x1cfc50
+// 0x1d9580
 void PlayLayer::colorObject(int id, ccColor3B color)
 {
 	for (unsigned int s = 0; s < m_sections->count(); s++) {
@@ -3277,7 +3745,7 @@ void PlayLayer::colorObject(int id, ccColor3B color)
 	}
 }
 
-// 0x1d19a0
+// 0x1d55c0
 void PlayLayer::flipGravity(PlayerObject* player, bool flip, bool instant)
 {
 	if (player->getGravityFlipped() == flip)
@@ -3293,26 +3761,27 @@ void PlayLayer::flipGravity(PlayerObject* player, bool flip, bool instant)
 	}
 }
 
-// 0x1d2400
+// 0x1dbe30
 void PlayLayer::spawnPlayer2()
 {
 	if (!m_player2->getParent()) {
-		m_batchNode->addChild(m_player2, 9);
+		m_batchNodePlayer->addChild(m_player2, 9);
 		m_player2->addAllParticles();
 	}
 	m_player2->spawnFromPlayer(m_player);
 }
 
-// 0x1d2490
+// 0x1dbec0
 void PlayLayer::removePlayer2()
 {
 	m_player2->removeFromParentAndCleanup(true);
 	m_player2->setOpacity(0);
 	m_player2->releaseButton(PlayerButton::Jump);
 	m_player2->removeAllParticles();
+	m_player2->deactivateStreak();
 }
 
-// 0x1d2510
+// 0x1dbf40
 void PlayLayer::enterDualMode(GameObject* portal, bool instant)
 {
 	if (portal) {
@@ -3322,20 +3791,20 @@ void PlayLayer::enterDualMode(GameObject* portal, bool instant)
 	}
 }
 
-// 0x1d25b0
+// 0x1dbfe0
 float PlayLayer::getMinPortalY()
 {
 	return m_groundBottom->getGroundSprite()->getPosition().y + m_groundBottom->getPosition().y + m_cameraPos.y - 1;
 }
 
-// 0x1d2630
+// 0x1dc060
 float PlayLayer::getMaxPortalY()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 	return m_cameraPos.y + winSize.height - (m_groundBottom->getGroundSprite()->getPosition().y - m_groundTop->getPosition().y) + 1;
 }
 
-// 0x1d26d0
+// 0x1dc100
 void PlayLayer::playExitDualEffect(PlayerObject* player)
 {
 	SimplePlayer* icon = SimplePlayer::create(GameManager::sharedState()->getPlayerFrame());
@@ -3345,6 +3814,8 @@ void PlayLayer::playExitDualEffect(PlayerObject* player)
 		icon->updatePlayerFrame(GameManager::sharedState()->getPlayerShip(), IconType::Ship);
 	else if (player->getBirdMode())
 		icon->updatePlayerFrame(GameManager::sharedState()->getPlayerBird(), IconType::UFO);
+	else if (player->getDartMode())
+		icon->updatePlayerFrame(1, IconType::Dart);
 	icon->setScaleX(player->getScaleX());
 	icon->setScaleY(player->getScaleY());
 
@@ -3386,7 +3857,7 @@ void PlayLayer::playExitDualEffect(PlayerObject* player)
 	wave->followObject(icon, false);
 }
 
-// 0x1d2c50
+// 0x1dc6b0
 float PlayLayer::getGroundHeightForMode(int mode)
 {
 	switch (mode) {
@@ -3396,44 +3867,46 @@ float PlayLayer::getGroundHeightForMode(int mode)
 		return 260;
 	case 20:
 		return 320;
+	case 27:
+		return 320;
 	default:
 		return 290;
 	}
 }
 
-// 0x1d2c80
+// 0x1dc6e0
 PlayerObject* PlayLayer::getOtherPlayer(PlayerObject* player)
 {
 	return player->getM_ID() == m_player->getM_ID() ? m_player2 : m_player;
 }
 
-// 0x1d2cf0
+// 0x1dc750
 void PlayLayer::exitRollMode(PlayerObject* player)
 {
 	player->toggleRollMode(false);
 }
 
-// 0x1d2d20
+// 0x1dc780
 void PlayLayer::animateInGround(bool instant)
 {
-	bool wasIn = unk_0x158;
-	if (wasIn && unk_0x1b8 && unk_0x188 == unk_0x240)
+	bool wasIn = unk_0x16c;
+	if (wasIn && unk_0x1cc && unk_0x19c == unk_0x268)
 		return;
-	unk_0x158 = true;
-	unk_0x240 = unk_0x188;
+	unk_0x16c = true;
+	unk_0x268 = unk_0x19c;
 	m_groundBottom->setVisible(true);
 	m_groundTop->setVisible(true);
 	m_groundBottom->deactivateGround();
 	m_groundTop->deactivateGround();
 
 	if (instant) {
-		if (unk_0x128 > 90) {
-			m_groundBottom->setPosition(ccp(0, unk_0x188));
-			unk_0x1b8 = true;
+		if (unk_0x134 > 90) {
+			m_groundBottom->setPosition(ccp(0, unk_0x19c));
+			unk_0x1cc = true;
 		}
 		else
-			unk_0x1b8 = false;
-		m_groundTop->setPosition(ccp(0, unk_0x18c));
+			unk_0x1cc = false;
+		m_groundTop->setPosition(ccp(0, unk_0x1a0));
 		m_groundBottom->showGround();
 		m_groundTop->showGround();
 		return;
@@ -3446,88 +3919,88 @@ void PlayLayer::animateInGround(bool instant)
 	if (hiddenY > m_groundBottom->getPosition().y)
 		m_groundBottom->setPosition(ccp(m_groundBottom->getPosition().x, hiddenY));
 
-	if (unk_0x128 > 90 || wasIn) {
-		CCActionInterval* bottomMove = CCEaseInOut::create(CCMoveTo::create(duration, ccp(0, unk_0x188)), 2);
+	if (unk_0x134 > 90 || wasIn) {
+		CCActionInterval* bottomMove = CCEaseInOut::create(CCMoveTo::create(duration, ccp(0, unk_0x19c)), 2);
 		bottomMove->setTag(17);
-		unk_0x1b8 = true;
+		unk_0x1cc = true;
 		m_groundBottom->runAction(bottomMove);
-		m_groundTop->runAction(CCEaseInOut::create(CCMoveTo::create(duration, ccp(0, unk_0x18c)), 2));
+		m_groundTop->runAction(CCEaseInOut::create(CCMoveTo::create(duration, ccp(0, unk_0x1a0)), 2));
 		if (wasIn)
 			return;
 	}
 	else {
 		stopActionByTag(17);
-		unk_0x1b8 = false;
-		m_groundTop->runAction(CCEaseInOut::create(CCMoveTo::create(duration, ccp(0, unk_0x18c)), 2));
+		unk_0x1cc = false;
+		m_groundTop->runAction(CCEaseInOut::create(CCMoveTo::create(duration, ccp(0, unk_0x1a0)), 2));
 	}
 	m_groundBottom->fadeInGround(duration);
 	m_groundTop->fadeInGround(duration);
 }
 
-// 0x1d3160
+// 0x1dcbc0
 void PlayLayer::animateInDualGround(GameObject* portal, float height, bool instant)
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-	float y;
+	float y = 0;
 	if (m_dualMode && m_dualModeCamera)
 		y = m_dualModeCamera->getStartPos().y;
 	else if (m_dualMode && m_startPosObject)
 		y = m_startPosObject->getStartPos().y;
 	else if (portal)
 		y = portal->getStartPos().y;
-	else
-		y = m_player->getPosition().y;
+	else if (m_startPosObject)
+		y = m_startPosObject->getStartPos().y;
 
 	float halfHeight = height * 0.5f;
 	float floorY = floorf((y - halfHeight + 10) / 30) * 30;
 	floorY = floorY > 90 ? floorY : 90;
-	unk_0x128 = floorY;
-	unk_0x12c = height + floorY - 20;
-	unk_0x120 = floorY + halfHeight - 10;
+	unk_0x134 = floorY;
+	unk_0x138 = height + floorY - 20;
+	unk_0x12c = floorY + halfHeight - 10;
 	float groundY = m_groundBottom->getGroundSprite()->getPosition().y;
-	unk_0x188 = winSize.height * 0.5f - halfHeight + 10 - groundY + 1;
-	unk_0x18c = halfHeight + winSize.height * 0.5f - 10 - (winSize.height - groundY) - 1;
-	bool wasIn = unk_0x158;
+	unk_0x19c = winSize.height * 0.5f - halfHeight + 10 - groundY + 1;
+	unk_0x1a0 = halfHeight + winSize.height * 0.5f - 10 - (winSize.height - groundY) - 1;
+	bool wasIn = unk_0x16c;
 	animateInGround(instant);
 
-	unk_0x124 = unk_0x120 - winSize.height * 0.5f;
+	unk_0x130 = unk_0x12c - winSize.height * 0.5f;
 	float duration = 0.4f;
 	if (!m_dualMode && !wasIn)
 		duration = 0.5f;
 	if (instant) {
 		m_cameraMovingY = true;
-		m_cameraPos.y = unk_0x124;
+		m_cameraPos.y = unk_0x130;
 	}
 	else {
-		cameraMoveY(unk_0x124, duration, 1.4f);
+		cameraMoveY(unk_0x130, duration, 1.4f);
 	}
 }
 
-// 0x1d3420
+// 0x1dceb0
 void PlayLayer::animateOutGround(bool instant)
 {
-	unk_0x158 = false;
+	unk_0x16c = false;
 	float groundY = m_groundBottom->getGroundSprite()->getPosition().y;
 	CCPoint bottomPos = ccp(0, -groundY - 1);
 	CCPoint topPos = ccp(0, 1 + groundY);
 	m_groundBottom->deactivateGround();
 	m_groundTop->deactivateGround();
-	unk_0x128 = 90;
+	unk_0x134 = 90;
 
 	if (instant) {
 		animateOutGroundFinished();
 		m_groundBottom->setPosition(bottomPos);
 		m_groundTop->setPosition(topPos);
-		unk_0x1b8 = false;
+		unk_0x1cc = false;
 		return;
 	}
 
 	float duration = m_dualMode ? 0.32f : 0.4f;
 	if (bottomPos.equals(m_groundBottom->getPosition())) {
-		unk_0x1b8 = false;
+		unk_0x1cc = false;
 	}
 	else {
-		unk_0x1b8 = true;
+		unk_0x1cc = true;
 		CCActionInterval* bottomMove = CCEaseInOut::create(CCMoveTo::create(duration, bottomPos), 1.5f);
 		bottomMove->setTag(17);
 		m_groundBottom->runAction(bottomMove);
@@ -3540,7 +4013,7 @@ void PlayLayer::animateOutGround(bool instant)
 	m_groundTop->fadeOutGround(duration);
 }
 
-// 0x1d36b0
+// 0x1dd140
 void PlayLayer::updateDualGround(PlayerObject* player, int mode, bool instant)
 {
 	GameObject* portal = (m_dualMode && m_dualModeCamera) ? m_dualModeCamera : m_cameraPortal;
@@ -3568,7 +4041,7 @@ void PlayLayer::updateDualGround(PlayerObject* player, int mode, bool instant)
 	}
 }
 
-// 0x1d3880
+// 0x1dd310
 void PlayLayer::playerWillSwitchMode(PlayerObject* player, GameObject* portal)
 {
 	if (!portal)
@@ -3603,7 +4076,7 @@ void PlayLayer::playerWillSwitchMode(PlayerObject* player, GameObject* portal)
 		player->flipGravity(!other->getGravityFlipped(), true);
 }
 
-// 0x1d39e0
+// 0x1dd460
 void PlayLayer::toggleDualMode(GameObject* portal, bool dual, PlayerObject* player, bool instant)
 {
 	if (m_dualMode == dual)
@@ -3615,6 +4088,8 @@ void PlayLayer::toggleDualMode(GameObject* portal, bool dual, PlayerObject* play
 	if (m_dualMode) {
 		m_player2->resetObject();
 		spawnPlayer2();
+		if (m_levelSettings->getTwoPlayerMode())
+			m_player2->releaseButton(PlayerButton::Jump);
 		if (!instant) {
 			m_player->spawnDualCircle();
 			m_player2->spawnDualCircle();
@@ -3641,8 +4116,8 @@ void PlayLayer::toggleDualMode(GameObject* portal, bool dual, PlayerObject* play
 	updateDualGround(m_player, mode, false);
 }
 
-// 0x1d3c90
-void PlayLayer::switchToFlyMode(PlayerObject* player, GameObject* portal, bool instant, bool birdMode)
+// 0x1dd750
+void PlayLayer::switchToFlyMode(PlayerObject* player, GameObject* portal, bool instant, int mode)
 {
 	exitRollMode(player);
 	GameObject* camera = (m_dualMode && m_dualModeCamera) ? m_dualModeCamera : portal;
@@ -3651,34 +4126,44 @@ void PlayLayer::switchToFlyMode(PlayerObject* player, GameObject* portal, bool i
 		player->setPortalObject(camera);
 		m_cameraPortal = camera;
 	}
-	if (birdMode)
+	// mode is the portal's object ID: 5 ship, 20 bird, anything else dart
+	if (mode == 5)
+		player->toggleFlyMode(true);
+	else if (mode == 20)
 		player->toggleBirdMode(true);
 	else
-		player->toggleFlyMode(true);
+		player->toggleDartMode(true);
 	toggleGlitter(true);
 }
 
-// 0x1d3da0
+// 0x1dd870
 void PlayLayer::exitAirMode()
 {
 	toggleGlitter(false);
 }
 
-// 0x1d3dd0
+// 0x1dd8e0
 void PlayLayer::exitBirdMode(PlayerObject* player)
 {
 	player->toggleBirdMode(false);
 	exitAirMode();
 }
 
-// 0x1d3e10
+// 0x1dd8a0
+void PlayLayer::exitDartMode(PlayerObject* player)
+{
+	player->toggleDartMode(false);
+	exitAirMode();
+}
+
+// 0x1dd920
 void PlayLayer::exitFlyMode(PlayerObject* player)
 {
 	player->toggleFlyMode(false);
 	exitAirMode();
 }
 
-// 0x1d3e50
+// 0x1dd960
 void PlayLayer::switchToRollMode(PlayerObject* player, GameObject* portal, bool instant)
 {
 	exitFlyMode(player);
@@ -3692,7 +4177,7 @@ void PlayLayer::switchToRollMode(PlayerObject* player, GameObject* portal, bool 
 	player->toggleRollMode(true);
 }
 
-// 0x1d45b0
+// 0x1de170
 void PlayLayer::pushButton(int button, bool player1)
 {
 	if (GameManager::sharedState()->getGameVariable("0010"))
@@ -3703,7 +4188,7 @@ void PlayLayer::pushButton(int button, bool player1)
 		m_player2->pushButton((PlayerButton)button);
 }
 
-// 0x1d4680
+// 0x1de240
 void PlayLayer::releaseButton(int button, bool player1)
 {
 	if (GameManager::sharedState()->getGameVariable("0010"))
@@ -3714,26 +4199,26 @@ void PlayLayer::releaseButton(int button, bool player1)
 		m_player2->releaseButton((PlayerButton)button);
 }
 
-// 0x1d5950
+// 0x1df9c0
 void PlayLayer::recordAction(bool pressed, PlayerObject* player)
 {
 	if (!m_recordActions)
 		return;
 	if (player->getM_ID() == 1) {
 		if (pressed)
-			unk_0x225 = true;
+			unk_0x249 = true;
 		else
-			unk_0x226 = true;
+			unk_0x24a = true;
 	}
 	else {
 		if (pressed)
-			unk_0x227 = true;
+			unk_0x24b = true;
 		else
-			unk_0x228 = true;
+			unk_0x24c = true;
 	}
 }
 
-// 0x1d59e0
+// 0x1dfa50
 void PlayLayer::saveRecordAction(bool pressed, PlayerObject* player)
 {
 	if (!m_recordActions)
@@ -3745,19 +4230,19 @@ void PlayLayer::saveRecordAction(bool pressed, PlayerObject* player)
 		m_recordString += CCString::createWithFormat("%0.2f;%i;", m_replayTime, (int)pressed)->getCString();
 	if (player1) {
 		if (pressed)
-			unk_0x225 = false;
+			unk_0x249 = false;
 		else
-			unk_0x226 = false;
+			unk_0x24a = false;
 	}
 	else {
 		if (pressed)
-			unk_0x227 = false;
+			unk_0x24b = false;
 		else
-			unk_0x228 = false;
+			unk_0x24c = false;
 	}
 }
 
-// 0x1d5e80
+// 0x1e0100
 void PlayLayer::updateTimeMod(float timeMod)
 {
 	m_player->updateTimeMod(timeMod);
@@ -3765,7 +4250,7 @@ void PlayLayer::updateTimeMod(float timeMod)
 		m_player2->updateTimeMod(timeMod);
 }
 
-// 0x1d5ef0
+// 0x1e0170
 void PlayLayer::setupLevelStart(LevelSettingsObject* settings)
 {
 	if (settings->getGravityFlipped())
@@ -3781,10 +4266,10 @@ void PlayLayer::setupLevelStart(LevelSettingsObject* settings)
 	int mode;
 	switch (settings->getStartMode()) {
 	case 1:
-		switchToFlyMode(m_player, nullptr, true, false);
+		switchToFlyMode(m_player, nullptr, true, 5);
 		mode = 5;
 		if (m_dualMode)
-			switchToFlyMode(m_player2, nullptr, true, false);
+			switchToFlyMode(m_player2, nullptr, true, 5);
 		break;
 	case 2:
 		switchToRollMode(m_player, nullptr, true);
@@ -3793,10 +4278,16 @@ void PlayLayer::setupLevelStart(LevelSettingsObject* settings)
 			switchToRollMode(m_player2, nullptr, true);
 		break;
 	case 3:
-		switchToFlyMode(m_player, nullptr, true, true);
+		switchToFlyMode(m_player, nullptr, true, 20);
 		mode = 20;
 		if (m_dualMode)
-			switchToFlyMode(m_player2, nullptr, true, true);
+			switchToFlyMode(m_player2, nullptr, true, 20);
+		break;
+	case 4:
+		switchToFlyMode(m_player, nullptr, true, 27);
+		mode = 27;
+		if (m_dualMode)
+			switchToFlyMode(m_player2, nullptr, true, 27);
 		break;
 	default:
 		mode = 6;
@@ -3821,7 +4312,7 @@ void PlayLayer::setupLevelStart(LevelSettingsObject* settings)
 	m_player2->stopRotation(false);
 }
 
-// 0x1d6220
+// 0x1e04f0
 void PlayLayer::toggleGhostEffect(int state)
 {
 	m_player->toggleGhostEffect((GhostType)state);
@@ -3829,26 +4320,30 @@ void PlayLayer::toggleGhostEffect(int state)
 		m_player2->toggleGhostEffect((GhostType)state);
 }
 
-// 0x1d64b0
+// 0x1e0870
 void PlayLayer::pauseGame(bool unk)
 {
-	if (m_endTriggered || AppDelegate::get()->getPaused())
+	if (m_endTriggered || m_showingEndLayer || AppDelegate::get()->getPaused())
 		return;
+	CCDirector::sharedDirector()->setSmoothFixCheck(false);
+	PlatformToolbox::showCursor();
 	m_player->releaseButton(PlayerButton::Jump);
-	SimpleAudioEngine::sharedEngine()->pauseAllEffects();
+	FMODAudioEngine::sharedEngine()->pauseAllEffects();
 	if (m_practiceMode)
-		SimpleAudioEngine::sharedEngine()->pauseBackgroundMusic();
+		FMODAudioEngine::sharedEngine()->pauseBackgroundMusic();
 	else
-		SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
-	GameManager::sharedState()->getRecordGameplay();
+		GameSoundManager::sharedManager()->stopBackgroundMusic();
+	if (GameManager::sharedState()->getRecordGameplay() && !m_practiceMode && !m_testMode)
+		EveryplayToolbox::pauseRecording();
 	PauseLayer* pauseLayer = PauseLayer::create(unk);
 	getParent()->addChild(pauseLayer, 10);
 	onExit();
 }
 
-// 0x1d6800
+// 0x1e0cf0
 void PlayLayer::removeAllObjects()
 {
+	unk_0x120 = false;
 	m_uiLayer->disableMenu();
 	m_player->deactivateObject();
 	m_player->deactivateParticle();

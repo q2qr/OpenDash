@@ -6,7 +6,7 @@
 
 class GameObject;
 
-// size 0x1ac
+// 1.93: size 0x1c4
 class SetIDLayer : public FLAlertLayer {
 public:
 	SetIDLayer();
@@ -21,8 +21,8 @@ public:
 	void onUp(cocos2d::CCObject* sender);
 	void updateID();
 
-	cocos2d::CCLabelBMFont* m_idLabel; // 0x1a4
-	GameObject* m_object; // 0x1a8 (not retained)
+	cocos2d::CCLabelBMFont* m_idLabel; // 0x1bc
+	GameObject* m_object; // 0x1c0 (not retained)
 };
 
 #endif

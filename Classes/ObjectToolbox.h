@@ -2,6 +2,7 @@
 #define __GeometryDash__ObjectToolbox__
 
 #include "cocos2d.h"
+#include <map>
 
 class ObjectToolbox : public cocos2d::CCNode {
 public:
@@ -9,12 +10,14 @@ public:
 	virtual ~ObjectToolbox();
 	static ObjectToolbox* sharedState();
 	virtual bool init();
-    static cocos2d::CCDictionary* stringSetupToDict(std::string str);
+	static cocos2d::CCDictionary* stringSetupToDict(std::string str, char const* sep);
+	static std::map<std::string, std::string> stringSetupToMap(std::string str, char const* sep);
+	static char const* perspectiveBlockFrame(int key);
+	cocos2d::CCArray* allKeys();
 
 	char const* keyToFrame(char const* key);
 	char const* intKeyToFrame(int key);
 	char const* frameToKey(char const* frame);
-	// TODO: static vs member is not visible in the binary (no callers, args unused)
 	float gridNodeSizeForKey(int key);
 
 	cocos2d::CCDictionary* m_objects;

@@ -1,4 +1,5 @@
 #include "LevelSearchLayer.h"
+#include "PlatformToolbox.h"
 #include "AppDelegate.h"
 #include "GameManager.h"
 #include "GameLevelManager.h"
@@ -49,6 +50,7 @@ bool LevelSearchLayer::init()
 
 	GameManager::sharedState()->setLastScene(LastGameScene::unk4);
 	setKeypadEnabled(true);
+	setKeyboardEnabled(true);
 
 	m_filterDict = CCDictionary::create();
 	m_filterDict->retain();
@@ -265,6 +267,9 @@ bool LevelSearchLayer::init()
 	addChild(backMenu, 1);
 	backMenu->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenLeft() + 24.0f, CCDirector::sharedDirector()->getScreenTop() - 23.0f));
 
+	if (PlatformToolbox::isControllerConnected())
+		GameToolbox::addBackButton(this, backBtn);
+
 	for (int i = 0; i < 8; i++)
 		toggleDifficultyNum(i, GameLevelManager::sharedState()->getDiffVal(i));
 
@@ -313,6 +318,10 @@ void LevelSearchLayer::clearFilters()
 	GameLevelManager::sharedState()->setBoolForKey(false, "featured_filter");
 	GameLevelManager::sharedState()->setIntForKey(0, "song_filter");
 	GameLevelManager::sharedState()->setBoolForKey(false, "original_filter");
+	GameLevelManager::sharedState()->setBoolForKey(false, "twoP_filter");
+	GameLevelManager::sharedState()->setBoolForKey(false, "enable_songFilter");
+	GameLevelManager::sharedState()->setBoolForKey(false, "customsong_filter");
+	GameLevelManager::sharedState()->setBoolForKey(false, "nostar_filter");
 }
 
 void LevelSearchLayer::onMoreOptions(CCObject* sender)
@@ -458,7 +467,8 @@ GJSearchObject* LevelSearchLayer::getSearchObject(SearchType type, std::string s
 	GameLevelManager* glm = GameLevelManager::sharedState();
 	return GJSearchObject::create(type, string, getSearchDiffKey(), getLevelLenKey(), 0,
 		glm->getBoolForKey("star_filter"), glm->getBoolForKey("uncompleted_filter"), glm->getBoolForKey("featured_filter"), glm->getIntForKey("song_filter"),
-		glm->getIntForKey("original_filter"), glm->getBoolForKey("twoP_filter")); // 1.8 reads original_filter as an int
+		glm->getIntForKey("original_filter"), glm->getBoolForKey("twoP_filter"), glm->getBoolForKey("customsong_filter"),
+		glm->getBoolForKey("enable_songFilter"), glm->getBoolForKey("nostar_filter")); // original_filter is read as an int
 }
 
 void LevelSearchLayer::onSearch(CCObject* sender)

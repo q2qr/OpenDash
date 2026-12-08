@@ -31,7 +31,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/LevelSearchLayer.cpp \
                    ../../Classes/ListCell.cpp \
                    ../../Classes/LoadingCircle.cpp \
-                   ../../Classes/MoreGamesLayer.cpp \
                    ../../Classes/MoreSearchLayer.cpp \
                    ../../Classes/SearchButton.cpp \
                    ../../Classes/SlideInLayer.cpp \
@@ -68,7 +67,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/EditButtonBar.cpp \
                    ../../Classes/LevelCell.cpp \
                    ../../Classes/UndoObject.cpp \
-                   ../../Classes/ColorPickerPopup.cpp \
                    ../../Classes/ColorSelectPopup.cpp \
                    ../../Classes/LevelSettingsLayer.cpp \
                    ../../Classes/SelectArtLayer.cpp \
@@ -107,6 +105,7 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/BoomScrollLayer.cpp \
                    ../../Classes/ButtonSprite.cpp \
                    ../../Classes/RT_COCOS/CCBlockLayer.cpp \
+                   ../../Classes/RT_COCOS/CCExtenderNode.cpp \
                    ../../Classes/RT_COCOS/CCMenuItemSpriteExtra.cpp \
                    ../../Classes/RT_COCOS/CCMenuItemToggler.cpp \
                    ../../Classes/RT_COCOS/CCSpritePlus.cpp \
@@ -147,7 +146,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/LocalLevelManager.cpp \
                    ../../Classes/MenuGameLayer.cpp \
                    ../../Classes/MenuLayer.cpp \
-                   ../../Classes/MoreGamesManager.cpp \
                    ../../Classes/MultilineBitmapFont.cpp \
                    ../../Classes/MyLevelsLayer.cpp \
                    ../../Classes/ObjectToolbox.cpp \
@@ -166,6 +164,35 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/StatsLayer.cpp \
                    ../../Classes/TextArea.cpp \
                    ../../Classes/TutorialLayer.cpp \
+                   ../../Classes/AccountHelpLayer.cpp \
+                   ../../Classes/AccountLayer.cpp \
+                   ../../Classes/AccountLoginLayer.cpp \
+                   ../../Classes/AccountRegisterLayer.cpp \
+                   ../../Classes/CreateGuidelinesLayer.cpp \
+                   ../../Classes/CustomSongCell.cpp \
+                   ../../Classes/CustomSongLayer.cpp \
+                   ../../Classes/CustomSongWidget.cpp \
+                   ../../Classes/CustomizeObjectLayer.cpp \
+                   ../../Classes/EveryplayToolbox.cpp \
+                   ../../Classes/FMODAudioEngine.cpp \
+                   ../../Classes/FMODSound.cpp \
+                   ../../Classes/GJAccountManager.cpp \
+                   ../../Classes/GJSongBrowser.cpp \
+                   ../../Classes/HardStreak.cpp \
+                   ../../Classes/KeybindingsLayer.cpp \
+                   ../../Classes/KeybindingsManager.cpp \
+                   ../../Classes/ListButtonBar.cpp \
+                   ../../Classes/ListButtonPage.cpp \
+                   ../../Classes/MoreVideoOptionsLayer.cpp \
+                   ../../Classes/MusicDelegateHandler.cpp \
+                   ../../Classes/MusicDownloadManager.cpp \
+                   ../../Classes/PointNode.cpp \
+                   ../../Classes/ScrollingLayer.cpp \
+                   ../../Classes/SetGroupIDLayer.cpp \
+                   ../../Classes/SettingsColorObject.cpp \
+                   ../../Classes/SongInfoObject.cpp \
+                   ../../Classes/SongOptionsLayer.cpp \
+                   ../../Classes/VideoOptionsLayer.cpp \
                    ../../Classes/UILayer.cpp
 
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/../../Classes

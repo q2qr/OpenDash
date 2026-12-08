@@ -1,6 +1,8 @@
 #include "AchievementsLayer.h"
 #include "AchievementManager.h"
 #include "CustomListView.h"
+#include "PlatformToolbox.h"
+#include "GameToolbox.h"
 USING_NS_CC;
 
 AchievementsLayer::AchievementsLayer()
@@ -25,15 +27,21 @@ AchievementsLayer* AchievementsLayer::create()
 void AchievementsLayer::customSetup()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+	bool controller = PlatformToolbox::isControllerConnected();
 	CCMenu* menu = CCMenu::create();
 	float centerY = winSize.height * 0.5f;
 
-	m_prevPageButton = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"), NULL, this, menu_selector(AchievementsLayer::onPrevPage));
+	m_prevPageButton = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName(controller ? "controllerBtn_DPad_Left_001.png" : "GJ_arrow_01_001.png"), NULL, this, menu_selector(AchievementsLayer::onPrevPage));
 	menu->addChild(m_prevPageButton);
 	m_prevPageButton->setPosition(menu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + 24.0f, centerY)));
 
-	CCSprite* nextSprite = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-	nextSprite->setFlipX(true);
+	CCSprite* nextSprite;
+	if (controller) {
+		nextSprite = CCSprite::createWithSpriteFrameName("controllerBtn_DPad_Right_001.png");
+	} else {
+		nextSprite = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+		nextSprite->setFlipX(true);
+	}
 	m_nextPageButton = CCMenuItemSpriteExtra::create(nextSprite, NULL, this, menu_selector(AchievementsLayer::onNextPage));
 	menu->addChild(m_nextPageButton);
 	m_nextPageButton->setPosition(menu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenRight() - 24.0f, centerY)));
@@ -49,6 +57,28 @@ void AchievementsLayer::customSetup()
 	m_pageLabel->setScale(0.6f);
 
 	loadPage(0);
+
+	if (controller)
+		GameToolbox::addRThumbScrollButton(m_internalLayer);
+}
+
+void AchievementsLayer::keyDown(enumKeyCodes key)
+{
+	switch (key) {
+	case KEY_Right:
+	case 0x3f6: // controller DPad right
+		if (m_nextPageButton->isVisible())
+			onNextPage(nullptr);
+		break;
+	case KEY_Left:
+	case 0x3f5: // controller DPad left
+		if (m_prevPageButton->isVisible())
+			onPrevPage(nullptr);
+		break;
+	default:
+		CCLayer::keyDown(key);
+		break;
+	}
 }
 
 void AchievementsLayer::loadPage(int page)
@@ -57,6 +87,21 @@ void AchievementsLayer::loadPage(int page)
 	m_prevPageButton->setVisible(page > 0);
 
 	CCArray* achievements = AchievementManager::sharedState()->getAllAchievements();
+
+	// hidden unless earned
+	const char* hidden[] = { "geometry.ach.steam01", "geometry.ach.steam02" };
+	for (int h = 0; h < 2; h++) {
+		if (AchievementManager::sharedState()->isAchievementEarned(hidden[h]))
+			continue;
+		for (unsigned int i = 0; i < achievements->count(); i++) {
+			CCDictionary* dict = static_cast<CCDictionary*>(achievements->objectAtIndex(i));
+			if (std::string(dict->valueForKey("identifier")->getCString()) == hidden[h]) {
+				achievements->removeObjectAtIndex(i, true);
+				break;
+			}
+		}
+	}
+
 	CCArray* pageArray = CCArray::create();
 	int start = page * 10;
 	int total = achievements->count();

@@ -27,9 +27,9 @@ SimplePlayer* SimplePlayer::create(int iconID)
 bool SimplePlayer::init(int iconID)
 {
 #if (CC_TARGET_PLATFORM != CC_PLATFORM_WIN32)
-    int id = std::min(iconID, 42) <= 0 ? 1 : std::min(iconID, 42);
+    int id = std::min(iconID, 48) <= 0 ? 1 : std::min(iconID, 48);
 #else
-	int id = (std::min)(iconID, 42) <= 0 ? 1 : (std::min)(iconID, 42);
+	int id = (std::min)(iconID, 48) <= 0 ? 1 : (std::min)(iconID, 48);
 #endif
     std::string layer1 = CCString::createWithFormat("player_%02d_001.png", id)->getCString();
     std::string layer2 = CCString::createWithFormat("player_%02d_2_001.png", id)->getCString();
@@ -67,19 +67,23 @@ void SimplePlayer::updatePlayerFrame(int iconID, IconType type)
 	switch (type) {
 	case IconType::Ball:
 		prefix = "player_ball";
-		maxID = 8;
+		maxID = 10;
 		break;
 	case IconType::UFO:
 		prefix = "bird";
-		maxID = 8;
+		maxID = 10;
 		break;
 	case IconType::Ship:
 		prefix = "ship";
-		maxID = 16;
+		maxID = 18;
+		break;
+	case IconType::Dart:
+		prefix = "dart";
+		maxID = 1;
 		break;
 	default:
 		prefix = "player";
-		maxID = 42;
+		maxID = 48;
 		break;
 	}
 
@@ -100,6 +104,7 @@ void SimplePlayer::updatePlayerFrame(int iconID, IconType type)
 	switch (type) {
 	case IconType::Cube:
 	case IconType::Ship:
+	case IconType::Dart:
 		m_firstLayer->setScale(1.0f);
 		m_firstLayer->setPosition(ccp(0.0f, 0.0f));
 		break;

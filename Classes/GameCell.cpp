@@ -32,6 +32,9 @@ void GameCell::loadFromString(std::string game)
 	if (!sprite)
 		return;
 
+	if (CCDirector::sharedDirector()->getContentScaleFactor() == 4.0f)
+		sprite->setScale(2.0f);
+
 	CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(sprite, NULL, this, menu_selector(GameCell::onTouch));
 	item->setDarkenClick(true);
 	item->setShouldAnimate(false);

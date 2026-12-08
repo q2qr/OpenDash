@@ -5,7 +5,8 @@
 
 class CCBlockLayer : public cocos2d::CCLayerColor {
 public:
-	CCBlockLayer() : m_removeOnExit(false) {}
+	CCBlockLayer() : m_removeOnExit(false), m_forcePrioRegistered(false) {}
+	virtual ~CCBlockLayer();
 
 	static CCBlockLayer* create();
 	virtual bool init();
@@ -28,9 +29,8 @@ public:
 	virtual void enterAnimFinished();
 	virtual void disableUI();
 	virtual void enableUI();
-	virtual void keyDown(int key);
-	virtual void keyUp(int key);
 
-	CC_SYNTHESIZE(bool, m_removeOnExit, RemoveOnExit); // 0x188
+	CC_SYNTHESIZE(bool, m_removeOnExit, RemoveOnExit); // 0x194 (1.93)
+	bool m_forcePrioRegistered; // 0x195: set once init has called incrementForcePrio, so the dtor undoes it
 };
 #endif

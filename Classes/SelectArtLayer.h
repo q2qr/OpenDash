@@ -18,7 +18,7 @@ public:
 	virtual void selectArtClosed(SelectArtLayer* layer) {}
 };
 
-// size 0x1b4 (operator new in SelectArtLayer::create @0x1d9370)
+// 1.93: size 0x1cc (operator new in SelectArtLayer::create @0x1d9370)
 class SelectArtLayer : public FLAlertLayer {
 public:
 	SelectArtLayer();
@@ -30,11 +30,11 @@ public:
 	void onClose(cocos2d::CCObject* sender);
 	void selectArt(cocos2d::CCObject* sender);
 
-	cocos2d::CCArray* m_artSprites; // 0x1a4 (retained)
+	cocos2d::CCArray* m_artSprites; // 0x1bc (retained)
 	// declaration order = vtable order (0x27c..0x288)
-	CC_SYNTHESIZE_READONLY(int, m_selected, Selected); // 0x1a8
-	CC_SYNTHESIZE_READONLY(SelectArtType, m_type, Type); // 0x1ac
-	CC_SYNTHESIZE(SelectArtDelegate*, m_delegate, Delegate); // 0x1b0
+	CC_SYNTHESIZE_READONLY(int, m_selected, Selected); // 0x1c0
+	CC_SYNTHESIZE_READONLY(SelectArtType, m_type, Type); // 0x1c4
+	CC_SYNTHESIZE(SelectArtDelegate*, m_delegate, Delegate); // 0x1c8
 };
 
 #endif /* defined(__GeometryDash__SelectArtLayer__) */

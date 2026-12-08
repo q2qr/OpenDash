@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include "GJGameLevel.h"
 
+class SongInfoObject;
+
 class LevelTools
 {
 public:
@@ -12,19 +14,20 @@ public:
     @brief Fetches the audio title of a song
     @param audio The number of the song you want to get the name of
      */
-    static const char* getAudioTitle(int audio);
-    static const char* getAudioFileName(int audio);
-    static GJGameLevel* getLevel(int level);
+    static std::string getAudioTitle(int audio);
+    static std::string getAudioFileName(int audio);
+    static GJGameLevel* getLevel(int level, bool dontLoadString);
     static std::string getAudioString(int audio);
-    static const char* nameForArtist(int artist);
-    static const char* ytURLForArtist(int artist);
-    static const char* ngURLForArtist(int artist);
-    static const char* urlForAudio(int audio);
+    static std::string nameForArtist(int artist);
+    static std::string ytURLForArtist(int artist);
+    static std::string ngURLForArtist(int artist);
+    static std::string urlForAudio(int audio);
     static int artistForAudio(int audio);
-    static const char* fbURLForArtist(int artist);
+    static std::string fbURLForArtist(int artist);
     static int getAudioBPM(int audio);
     static float offsetBPMForTrack(int audio);
     static float timeForXPos(float xPos, cocos2d::CCArray* speedObjects, int startSpeed);
+    static SongInfoObject* getSongObject(int audio); // 1.93
 };
 
 #endif

@@ -15,6 +15,7 @@ LikeItemLayer::LikeItemLayer()
 // 0x234a80
 LikeItemLayer::~LikeItemLayer()
 {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 }
 
 // 0x2350c0
@@ -39,6 +40,8 @@ bool LikeItemLayer::init(LikeItemType type, int itemID)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
+
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 
 	m_itemType = type;
 	m_itemID = itemID;

@@ -8,12 +8,14 @@
 #include "LevelEditorLayer.h"
 #include "TutorialLayer.h"
 #include "AdToolbox.h"
+#include "EveryplayToolbox.h"
+#include "PlatformToolbox.h"
+#include "FMODAudioEngine.h"
+#include "Slider.h"
 
 #include "cocos-ext.h"
-#include "SimpleAudioEngine.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
-using namespace CocosDenshion;
 
 void PauseLayer::customSetup()
 {
@@ -97,16 +99,64 @@ void PauseLayer::customSetup()
 
 	CCMenu* toggleMenu = CCMenu::create();
 
-	float screenBottom = CCDirector::sharedDirector()->getScreenBottom();
 	float centerX = winSize.width * 0.5f;
+	float toggleX = centerX - 210.0f;
+	float toggleY = CCDirector::sharedDirector()->getScreenBottom() + 25.0f;
+	bool recordSupported = EveryplayToolbox::isRecordingSupported();
+	// without the Record toggle the row shifts right by 50
+	float rowOffset = recordSupported ? 0.0f : 50.0f;
 
-	createToggleButton("Music", menu_selector(PauseLayer::onMusic), !GM->getMusicEnabled(), toggleMenu, ccp(centerX - 185.0f, screenBottom + 65.0f));
-	createToggleButton("SFX", menu_selector(PauseLayer::onFX), !GM->getFxEnabled(), toggleMenu, ccp(centerX - 22.0f, screenBottom + 65.0f));
-	createToggleButton("Auto-Retry", menu_selector(PauseLayer::onAutoRetry), !GM->getAutoRetryLevel(), toggleMenu, ccp(centerX + 84.0f, screenBottom + 65.0f));
-	createToggleButton("Auto-Checkpoints", menu_selector(PauseLayer::onAutoCheckpoints), !GM->getAutoCheckpoints(), toggleMenu, ccp(centerX - 185.0f, screenBottom + 30.0f));
-	createToggleButton("Progress Bar", menu_selector(PauseLayer::onProgressBar), !GM->getShowProgressBar(), toggleMenu, ccp(centerX - 22.0f, screenBottom + 30.0f));
-	
+	createToggleButton("Auto-Retry", menu_selector(PauseLayer::onAutoRetry), !GM->getGameVariable("0026"), toggleMenu, ccp(toggleX + rowOffset, toggleY));
+	createToggleButton("Auto-Checkpoints", menu_selector(PauseLayer::onAutoCheckpoints), !GM->getGameVariable("0027"), toggleMenu, ccp(centerX - 80.0f + rowOffset, toggleY));
+	createToggleButton("Progress Bar", menu_selector(PauseLayer::onProgressBar), !GM->getShowProgressBar(), toggleMenu, ccp(centerX + 40.0f + rowOffset, toggleY));
+	if (recordSupported)
+		createToggleButton("Record", menu_selector(PauseLayer::onRecordReplays), !GM->getRecordGameplay(), toggleMenu, ccp(centerX + 156.0f, toggleY));
+
 	this->addChild(toggleMenu);
+
+	// 1.93: music / sfx volume sliders replace the Music and SFX toggles
+	CCPoint sliderPos = ccp(winSize.width * 0.5f, winSize.height * 0.5f - 105.0f);
+
+	Slider* musicSlider = Slider::create(this, menu_selector(PauseLayer::musicSliderChanged), 0.8f);
+	musicSlider->setBarVisibility(true);
+	this->addChild(musicSlider);
+	musicSlider->setPosition(sliderPos + ccp(-100.0f, 0.0f));
+	musicSlider->setValue(FMODAudioEngine::sharedEngine()->getBackgroundMusicVolume());
+
+	Slider* sfxSlider = Slider::create(this, menu_selector(PauseLayer::sfxSliderChanged), 0.8f);
+	sfxSlider->setBarVisibility(true);
+	this->addChild(sfxSlider);
+	sfxSlider->setPosition(sliderPos + ccp(100.0f, 0.0f));
+	sfxSlider->setValue(FMODAudioEngine::sharedEngine()->getEffectsVolume());
+
+	CCLabelBMFont* musicLabel = CCLabelBMFont::create("Music", "bigFont.fnt");
+	this->addChild(musicLabel, 1);
+	musicLabel->setPosition(musicSlider->getPosition() + ccp(0.0f, 20.0f));
+	musicLabel->setScale(0.5f);
+
+	CCLabelBMFont* sfxLabel = CCLabelBMFont::create("SFX", "bigFont.fnt");
+	this->addChild(sfxLabel, 1);
+	sfxLabel->setPosition(sfxSlider->getPosition() + ccp(0.0f, 20.0f));
+	sfxLabel->setScale(0.5f);
+
+	if (PlatformToolbox::isControllerConnected()) {
+		CCSprite* startIcon = CCSprite::createWithSpriteFrameName("controllerBtn_Start_001.png");
+		this->addChild(startIcon);
+		CCPoint pos = this->convertToNodeSpace(resumeExtra->getParent()->convertToWorldSpace(resumeExtra->getPosition()));
+		startIcon->setPosition(pos + ccp(0.0f, -40.0f));
+
+		CCSprite* bIcon = CCSprite::createWithSpriteFrameName("controllerBtn_B_001.png");
+		this->addChild(bIcon);
+		pos = this->convertToNodeSpace(menuExtra->getParent()->convertToWorldSpace(menuExtra->getPosition()));
+		bIcon->setPosition(pos + ccp(0.0f, -30.0f));
+		bIcon->setScale(0.8f);
+
+		CCSprite* xIcon = CCSprite::createWithSpriteFrameName("controllerBtn_X_001.png");
+		this->addChild(xIcon);
+		pos = this->convertToNodeSpace(practiceExtra->getParent()->convertToWorldSpace(practiceExtra->getPosition()));
+		xIcon->setPosition(pos + ccp(0.0f, -30.0f));
+		xIcon->setScale(0.8f);
+	}
 }
 
 void PauseLayer::createToggleButton(std::string text, SEL_MenuHandler callback, bool toggled, CCMenu* menu, CCPoint position)
@@ -114,8 +164,8 @@ void PauseLayer::createToggleButton(std::string text, SEL_MenuHandler callback, 
 	CCSprite* onSprite = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
 	CCSprite* offSprite = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
 
-	onSprite->setScale(0.8f);
-	offSprite->setScale(0.8f);
+	onSprite->setScale(0.6f);
+	offSprite->setScale(0.6f);
 
 	CCMenuItemToggler* toggler = CCMenuItemToggler::create(onSprite, offSprite, this, callback);
 	toggler->toggle(toggled);
@@ -130,12 +180,9 @@ void PauseLayer::createToggleButton(std::string text, SEL_MenuHandler callback, 
 	label->setAnchorPoint(ccp(0.0f, 0.5f));
 
 	float checkHalfW = onSprite->getContentSize().width * 0.5f;
-	label->setPosition(ccpAdd(position, ccp(checkHalfW * 0.8f + 6.0f, 0.0f)));
+	label->setPosition(position + ccp(checkHalfW * 0.6f + 6.0f, 0.0f));
 
-	if (label->getContentSize().width > 110.0f)
-		label->setScale(110.0f / label->getContentSize().width);
-
-	label->setScale(MIN(label->getScale(), 0.5f));
+	label->limitLabelWidth(80.0f, 0.4f, 0.0f);
 }
 
 void PauseLayer::setupProgressBars()
@@ -226,11 +273,33 @@ bool PauseLayer::init(bool unknown)
 	return CCBlockLayer::init();
 }
 
-// 0x22e950
-void PauseLayer::keyDown(int key)
+// 0x24fe80
+void PauseLayer::keyDown(enumKeyCodes key)
 {
-	if (key == 0x35) // the 1.8 key code for Escape
+	switch (key) {
+	case 0x20: // space
+	case 0x3e9: // controller button (unnamed in the engine enum)
+	case 0x3ed: // controller button (unnamed in the engine enum)
 		onResume(nullptr);
+		break;
+	case KEY_Escape:
+	case KEY_Controller_B:
+		onQuit(nullptr);
+		break;
+	case 0x3ec: // controller button (unnamed in the engine enum): toggles practice mode
+		if (PLAY_LAYER->getPracticeMode())
+			onNormalMode(nullptr);
+		else
+			onPracticeMode(nullptr);
+		break;
+	default:
+		break;
+	}
+}
+
+// 0x24f740: empty
+void PauseLayer::keyUp(enumKeyCodes key)
+{
 }
 
 void PauseLayer::onResume(CCObject* sender)
@@ -242,18 +311,17 @@ void PauseLayer::onResume(CCObject* sender)
 void PauseLayer::onQuit(CCObject* sender)
 {
 	this->unscheduleAllSelectors();
-	PLAY_LAYER->resume();
 	PLAY_LAYER->onQuit();
 	GameSoundManager::sharedManager()->playEffect("quitSound_01.ogg", 1.0f, 0.0f, 0.7f);
 }
 
 void PauseLayer::onEdit(CCObject* sender)
 {
-	PLAY_LAYER->resume();
+	PLAY_LAYER->stopRecording();
 	PLAY_LAYER->stopAllActions();
 	PLAY_LAYER->unscheduleAllSelectors();
 
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	PLAY_LAYER->removeAllObjects();
 
 	// 1.8: the scene change waits a frame, in goEdit
@@ -268,14 +336,22 @@ void PauseLayer::goEdit()
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
 }
 
-void PauseLayer::onFX(CCObject* sender)
+// 0x24fbb0
+void PauseLayer::musicSliderChanged(CCObject* sender)
 {
-	GameManager::sharedState()->toggleFX();
+	float value = static_cast<SliderThumb*>(sender)->getValue();
+	if (value < 0.03f)
+		value = 0.0f;
+	FMODAudioEngine::sharedEngine()->setBackgroundMusicVolume(value);
 }
 
-void PauseLayer::onMusic(CCObject* sender)
+// 0x24fb50
+void PauseLayer::sfxSliderChanged(CCObject* sender)
 {
-	GameManager::sharedState()->toggleMusic();
+	float value = static_cast<SliderThumb*>(sender)->getValue();
+	if (value < 0.03f)
+		value = 0.0f;
+	FMODAudioEngine::sharedEngine()->setEffectsVolume(value);
 }
 
 void PauseLayer::onNormalMode(CCObject* sender)
@@ -310,23 +386,26 @@ void PauseLayer::onProgressBar(CCObject* sender)
 
 void PauseLayer::onAutoCheckpoints(CCObject* sender)
 {
-	GM->setAutoCheckpoints(!GM->getAutoCheckpoints());
+	GM->toggleGameVariable("0027");
 }
 
 void PauseLayer::onAutoRetry(CCObject* sender)
 {
-	GM->setAutoRetryLevel(!GM->getAutoRetryLevel());
+	GM->toggleGameVariable("0026");
 }
 
 void PauseLayer::onRecordReplays(CCObject* sender)
 {
 	GM->setRecordGameplay(!GM->getRecordGameplay());
-	GM->getRecordGameplay();
+	if (!GM->getRecordGameplay())
+		EveryplayToolbox::stopRecording();
 }
 
-// @0x1e4590
+// 0x24fd00
 void PauseLayer::tryShowBanner(float dt)
 {
+	if (EveryplayToolbox::isRecording())
+		return;
 	AdToolbox::enableBanner();
 	this->unschedule(schedule_selector(PauseLayer::tryShowBanner));
 }

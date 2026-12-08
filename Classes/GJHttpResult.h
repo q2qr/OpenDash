@@ -24,7 +24,13 @@ enum class GJHttpType {
 	LikeItem = 16,
 	RestoreItems = 17,
 	SubmitUserInfo = 18,
-	ReportLevel = 19
+	ReportLevel = 19,
+	// 1.93 (names ours, after the request tags / scripts)
+	GetSongInfo = 20,
+	BackupAccount = 21,
+	SyncAccount = 22,
+	RegisterAccount = 23,
+	LoginAccount = 24
 };
 
 class GJHttpResult : public cocos2d::CCNode {

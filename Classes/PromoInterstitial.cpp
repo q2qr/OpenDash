@@ -1,4 +1,6 @@
 #include "PromoInterstitial.h"
+#include "GameManager.h"
+#include <climits>
 #include "PlatformToolbox.h"
 #include "AdToolbox.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
@@ -73,9 +75,21 @@ void PromoInterstitial::setup()
 	closeBtn->setPosition(m_closeMenu->convertToNodeSpace(m_internalLayer->convertToWorldSpace(center + closeOffset)));
 }
 
+void PromoInterstitial::registerWithTouchDispatcher()
+{
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, INT_MIN, true);
+}
+
+void PromoInterstitial::show()
+{
+	GameManager::sharedState()->setShowingPromo(true);
+	FLAlertLayer::show();
+}
+
 void PromoInterstitial::onClose(CCObject* sender)
 {
-	if (m_enableBannerOnClose)
+	GameManager::sharedState()->setShowingPromo(false);
+	if (m_enableBannerOnClose && GameManager::sharedState()->getPlayLayer())
 		AdToolbox::enableBanner();
 	removeFromParentAndCleanup(true);
 }

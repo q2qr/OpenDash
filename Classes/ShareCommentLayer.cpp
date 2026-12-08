@@ -19,6 +19,7 @@ ShareCommentLayer::ShareCommentLayer()
 // 0x233520
 ShareCommentLayer::~ShareCommentLayer()
 {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 	CC_SAFE_RELEASE(m_level);
 }
 
@@ -44,6 +45,8 @@ bool ShareCommentLayer::init(GJGameLevel* level)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
+
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 
 	m_level = level;
 	m_level->retain();

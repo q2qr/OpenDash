@@ -7,7 +7,7 @@
 
 class MenuLayer: public cocos2d::CCLayer, public FLAlertLayerProtocol, public GooglePlayDelegate {
 public:
-    static cocos2d::CCScene* scene();
+    static cocos2d::CCScene* scene(bool openOptions);
 	NODE_FUNC(MenuLayer);
 	virtual ~MenuLayer();
     bool init();
@@ -16,6 +16,10 @@ public:
     void onGarage(cocos2d::CCObject* sender);
     void onCreator(cocos2d::CCObject* sender);
     void onOptions(cocos2d::CCObject* sender);
+    void onOptionsInstant();
+    void openOptions(bool videoOptions);
+    void onQuit(cocos2d::CCObject* sender);
+    void onYouTube(cocos2d::CCObject* sender);
     void onAchievements(cocos2d::CCObject* sender);
     void onStats(cocos2d::CCObject* sender);
     void onRobTop(cocos2d::CCObject* sender);
@@ -37,13 +41,13 @@ public:
 	void syncPlatformAchievements(float dt);
 	void tryShowAd(float dt);
 	virtual void keyBackClicked();
-	virtual void keyDown(int key);
+	virtual void keyDown(cocos2d::enumKeyCodes key);
 	void showPirateMessage();
 	virtual void googlePlaySignedIn();
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
-	// FLAlertLayerProtocol vtable at 0x10c, GooglePlayDelegate vtable at 0x110
-	cocos2d::CCSprite* m_platformSpr = NULL; // 0x114 (zeroed by the inlined ctor in scene(), 0x197466)
+	// FLAlertLayerProtocol vtable at 0x118, GooglePlayDelegate vtable at 0x11c (1.93)
+	cocos2d::CCSprite* m_platformSpr = NULL; // 0x120 in 1.93 (zeroed by the inlined ctor in scene(bool))
 };
 
 #endif

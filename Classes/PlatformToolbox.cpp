@@ -325,7 +325,7 @@ CCSprite* PlatformToolbox::spriteFromSavedFile(std::string fileName)
 			str.replace(pos, from.length(), to);
 			pos += to.length();
 		}
-		fileName = CCString::create(str.c_str())->getCString();
+		fileName = str;
 	}
 
 	CCSprite* sprite = CCSprite::create(fileName.c_str());
@@ -337,12 +337,8 @@ CCSprite* PlatformToolbox::spriteFromSavedFile(std::string fileName)
 	return CCSprite::create(savedPath.c_str());
 }
 
-// 1.8 adds these; in the Android binary they are all empty stubs
+// in the Android binary these are empty stubs (the PC build implements the window/cursor ones)
 void PlatformToolbox::gameDidSave()
-{
-}
-
-void PlatformToolbox::toggleFullScreen()
 {
 }
 
@@ -351,11 +347,40 @@ bool PlatformToolbox::isLowMemoryDevice()
 	return false;
 }
 
-void PlatformToolbox::downloadAndSaveFile(std::string url, std::string fileName)
+void PlatformToolbox::toggleFullScreen(bool fullscreen) {}
+void PlatformToolbox::resizeWindow(float width, float height) {}
+void PlatformToolbox::refreshWindow() {}
+
+CCSize PlatformToolbox::getDisplaySize()
 {
+	return CCSize(CCPoint(0.0f, 0.0f));
 }
 
-std::string PlatformToolbox::pathForFile(std::string fileName)
+void PlatformToolbox::platformShutdown() {}
+void PlatformToolbox::updateMouseControl() {}
+void PlatformToolbox::toggleMouseControl(bool enable) {}
+
+bool PlatformToolbox::isControllerConnected()
+{
+	return false;
+}
+
+void PlatformToolbox::updateWindowedSize(float width, float height) {}
+
+std::string PlatformToolbox::getRawPath(char const* path)
 {
 	return "";
 }
+
+void PlatformToolbox::toggleCPUSleepMode(bool enable) {}
+void PlatformToolbox::toggleVerticalSync(bool enable) {}
+void PlatformToolbox::toggleCallGLFinish(bool enable) {}
+void PlatformToolbox::toggleForceTimer(bool enable) {}
+
+void PlatformToolbox::toggleSmoothFix(bool enable)
+{
+	CCDirector::sharedDirector()->setSmoothFix(enable);
+}
+
+void PlatformToolbox::hideCursor() {}
+void PlatformToolbox::showCursor() {}

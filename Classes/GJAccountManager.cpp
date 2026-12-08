@@ -1,0 +1,360 @@
+#include "GJAccountManager.h"
+#include "GameManager.h"
+#include "GameLevelManager.h"
+#include "LocalLevelManager.h"
+#include "GameStatsManager.h"
+#include "GameToolbox.h"
+#include "ServerConfig.h"
+USING_NS_CC;
+USING_NS_CC_EXT;
+
+static GJAccountManager* s_sharedAccountManager = nullptr;
+
+// inlined into sharedState in the binary
+GJAccountManager::GJAccountManager()
+{
+	m_activeDownloads = nullptr;
+	m_accountID = 0;
+	m_registerDelegate = nullptr;
+	m_loginDelegate = nullptr;
+	m_accountDelegate = nullptr;
+	m_backupDelegate = nullptr;
+	m_syncDelegate = nullptr;
+}
+
+GJAccountManager::~GJAccountManager()
+{
+	s_sharedAccountManager = nullptr;
+	if (m_activeDownloads)
+		m_activeDownloads->release();
+}
+
+GJAccountManager* GJAccountManager::sharedState()
+{
+	if (!s_sharedAccountManager) {
+		s_sharedAccountManager = new GJAccountManager();
+		s_sharedAccountManager->init();
+	}
+	return s_sharedAccountManager;
+}
+
+bool GJAccountManager::init()
+{
+	if (!CCNode::init())
+		return false;
+	m_activeDownloads = CCDictionary::create();
+	m_activeDownloads->retain();
+	return true;
+}
+
+void GJAccountManager::firstSetup()
+{
+}
+
+void GJAccountManager::encodeDataTo(DS_Dictionary* dict)
+{
+	dict->setStringForKey("GJA_002", m_password);
+	dict->setStringForKey("GJA_001", m_userName);
+	dict->setIntegerForKey("GJA_003", m_accountID);
+}
+
+void GJAccountManager::dataLoaded(DS_Dictionary* dict)
+{
+	m_password = dict->getStringForKey("GJA_002");
+	m_userName = dict->getStringForKey("GJA_001");
+	m_accountID = dict->getIntegerForKey("GJA_003");
+}
+
+// ---- active requests ----
+
+void GJAccountManager::addDLToActive(char const* key, CCObject* obj)
+{
+	m_activeDownloads->setObject(obj, key);
+}
+
+void GJAccountManager::addDLToActive(char const* key)
+{
+	addDLToActive(key, CCNode::create());
+}
+
+CCObject* GJAccountManager::getDLObject(char const* key)
+{
+	return m_activeDownloads->objectForKey(key);
+}
+
+bool GJAccountManager::isDLActive(char const* key)
+{
+	return getDLObject(key) != nullptr;
+}
+
+void GJAccountManager::removeDLFromActive(char const* key)
+{
+	m_activeDownloads->removeObjectForKey(key);
+}
+
+// ---- http ----
+
+void GJAccountManager::ProcessHttpRequest(std::string url, std::string postData, std::string tag, GJHttpType type)
+{
+	CCHttpRequest* request = new CCHttpRequest();
+	request->setUrl(url.c_str());
+	request->setRequestType(CCHttpRequest::kHttpPost);
+	request->setResponseCallback(this, httpresponse_selector(GJAccountManager::onProcessHttpRequestCompleted));
+	if (type == GJHttpType::BackupAccount || type == GJHttpType::SyncAccount)
+		request->setTimeout(600);
+	request->setRequestData(postData.c_str(), strlen(postData.c_str()));
+	request->setTag(tag.c_str());
+	request->setType((int)type);
+	CCHttpClient::getInstance()->send(request);
+	request->release();
+}
+
+void GJAccountManager::onProcessHttpRequestCompleted(CCHttpClient* client, CCHttpResponse* response)
+{
+	CCHttpRequest* request = response->getHttpRequest();
+	char const* tag = request->getTag();
+	GJHttpType type = (GJHttpType)request->getType();
+	handleIt(true, GameToolbox::getResponse(response), tag, type);
+}
+
+void GJAccountManager::handleIt(bool success, std::string response, std::string tag, GJHttpType type)
+{
+	if (!success)
+		response = "-1";
+
+	switch (type) {
+	case GJHttpType::BackupAccount:
+		onBackupAccountCompleted(response, tag);
+		break;
+	case GJHttpType::SyncAccount:
+		onSyncAccountCompleted(response, tag);
+		break;
+	case GJHttpType::RegisterAccount:
+		onRegisterAccountCompleted(response, tag);
+		break;
+	case GJHttpType::LoginAccount:
+		onLoginAccountCompleted(response, tag);
+		break;
+	default:
+		break;
+	}
+}
+
+void GJAccountManager::handleItDelayed(bool success, std::string response, std::string tag, GJHttpType type)
+{
+	// the binary passes true here, not `success`
+	GJHttpResult* result = GJHttpResult::create(true, response, tag, type);
+	result->retain();
+	m_pActionManager->addAction(CCSequence::create(CCDelayTime::create(0.1f),
+		CCCallFuncND::create(this, callfuncND_selector(GJAccountManager::handleItND), result), nullptr), this, false);
+}
+
+void GJAccountManager::handleItND(CCNode* sender, void* data)
+{
+	GJHttpResult* result = static_cast<GJHttpResult*>(data);
+	handleIt(result->getSuccess(), result->getResult(), result->getRequestTag(), result->getType());
+	result->release();
+}
+
+// ---- requests ----
+
+bool GJAccountManager::registerAccount(std::string userName, std::string password, std::string email)
+{
+	if (isDLActive("reg_account"))
+		return false;
+	addDLToActive("reg_account");
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfv", "3899", 'g', 'c', "9")->getCString();
+	char const* postData = CCString::createWithFormat("userName=%s&password=%s&email=%s&secret=%s",
+		userName.c_str(), password.c_str(), email.c_str(), secret)->getCString();
+	ProcessHttpRequest(GD_SERVER_URL "/accounts/registerGJAccount.php", postData, "RegisterAccount", GJHttpType::RegisterAccount);
+	return true;
+}
+
+bool GJAccountManager::loginAccount(std::string userName, std::string password)
+{
+	if (isDLActive("login_account"))
+		return false;
+	addDLToActive("login_account");
+
+	std::string postData = CCString::createWithFormat("udid=%s&userName=%s&password=%s",
+		GameManager::sharedState()->getPlayerUDID().c_str(), userName.c_str(), password.c_str())->getCString();
+	postData += "&secret=";
+	postData += CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfv", "3899", 'g', 'c', "9")->getCString();
+	ProcessHttpRequest(GD_SERVER_URL "/accounts/loginGJAccount.php", postData, "LoginAccount", GJHttpType::LoginAccount);
+	return true;
+}
+
+bool GJAccountManager::backupAccount()
+{
+	if (isDLActive("bak_account"))
+		return false;
+	addDLToActive("bak_account");
+
+	GameManager::sharedState()->setQuickSave(true);
+	std::string gameData = GameManager::sharedState()->getCompressedSaveString();
+	GameManager::sharedState()->setQuickSave(false);
+	LocalLevelManager::sharedState()->updateLevelOrder();
+	std::string levelData = LocalLevelManager::sharedState()->getCompressedSaveString();
+
+	std::string postData = CCString::createWithFormat("userName=%s&password=%s", m_userName.c_str(), m_password.c_str())->getCString();
+	postData += "&saveData=";
+	postData += gameData.c_str();
+	postData += ";";
+	postData += levelData.c_str();
+	postData += "&secret=";
+	postData += CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfv", "3899", 'g', 'c', "9")->getCString();
+	ProcessHttpRequest(GD_SERVER_URL "/accounts/backupGJAccount.php", postData, "BackupAccount", GJHttpType::BackupAccount);
+	return true;
+}
+
+bool GJAccountManager::syncAccount()
+{
+	if (isDLActive("sync_account"))
+		return false;
+	addDLToActive("sync_account");
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfv", "3899", 'g', 'c', "9")->getCString();
+	char const* postData = CCString::createWithFormat("userName=%s&password=%s&secret=%s",
+		m_userName.c_str(), m_password.c_str(), secret)->getCString();
+	ProcessHttpRequest(GD_SERVER_URL "/accounts/syncGJAccount.php", postData, "SyncAccount", GJHttpType::SyncAccount);
+	return true;
+}
+
+void GJAccountManager::linkToAccount(std::string userName, std::string password, int accountID, int userID)
+{
+	m_password = password;
+	m_userName = userName;
+	m_accountID = accountID;
+	GameManager::sharedState()->setPlayerName(m_userName);
+	GameManager::sharedState()->setPlayerUserID(userID);
+	if (m_accountDelegate)
+		m_accountDelegate->accountStatusChanged();
+}
+
+void GJAccountManager::unlinkFromAccount()
+{
+	m_password.assign("", 0);
+	m_userName.assign("", 0);
+	m_accountID = 0;
+	GameManager::sharedState()->setIsResetting(true);
+	GameManager::sharedState()->firstLoad();
+	GameManager::sharedState()->setIsResetting(false);
+	LocalLevelManager::sharedState()->firstLoad();
+	if (m_accountDelegate)
+		m_accountDelegate->accountStatusChanged();
+}
+
+// ---- responses ----
+
+void GJAccountManager::onRegisterAccountCompleted(std::string response, std::string tag)
+{
+	removeDLFromActive("reg_account");
+
+	if (std::string("1") == response) {
+		if (m_registerDelegate)
+			m_registerDelegate->registerAccountFinished();
+	}
+	else if (m_registerDelegate) {
+		m_registerDelegate->registerAccountFailed((AccountError)atoi(response.c_str()));
+	}
+}
+
+void GJAccountManager::onLoginAccountCompleted(std::string response, std::string tag)
+{
+	removeDLFromActive("login_account");
+
+	if (std::string(CCString::createWithFormat("%i", -12)->getCString()) == response) {
+		if (m_loginDelegate)
+			m_loginDelegate->loginAccountFailed(AccountError::AccountDisabled);
+		return;
+	}
+	if (std::string(CCString::createWithFormat("%i", -13)->getCString()) == response) {
+		if (m_loginDelegate)
+			m_loginDelegate->loginAccountFailed(AccountError::AlreadyLinkedToDifferentSteamAccount);
+		return;
+	}
+	if (std::string("-1") == response) {
+		if (m_loginDelegate)
+			m_loginDelegate->loginAccountFailed((AccountError)-1);
+		return;
+	}
+
+	CCArray* parts = splitToCCArray(response, ",");
+	if (parts->count() < 2) {
+		if (m_loginDelegate)
+			m_loginDelegate->loginAccountFailed((AccountError)-1);
+		return;
+	}
+	int accountID = parts->stringAtIndex(0)->intValue();
+	int userID = parts->stringAtIndex(1)->intValue();
+	if (accountID <= 0) {
+		if (m_loginDelegate)
+			m_loginDelegate->loginAccountFailed((AccountError)-1);
+		return;
+	}
+	if (m_accountID != 0 && accountID != m_accountID) {
+		if (m_loginDelegate)
+			m_loginDelegate->loginAccountFailed(AccountError::AlreadyLinkedToDifferentAccount);
+		return;
+	}
+	if (m_loginDelegate)
+		m_loginDelegate->loginAccountFinished(accountID, userID);
+}
+
+void GJAccountManager::onBackupAccountCompleted(std::string response, std::string tag)
+{
+	removeDLFromActive("bak_account");
+
+	if (std::string("-1") == response) {
+		if (m_backupDelegate)
+			m_backupDelegate->backupAccountFailed(BackupAccountError::BackupOrSyncFailed);
+		return;
+	}
+	if (std::string(CCString::createWithFormat("%i", -2)->getCString()) == response) {
+		m_password.assign("", 0);
+		if (m_accountDelegate)
+			m_accountDelegate->accountStatusChanged();
+		if (m_backupDelegate)
+			m_backupDelegate->backupAccountFailed(BackupAccountError::LoginFailed);
+		return;
+	}
+
+	GameLevelManager::sharedState()->makeTimeStamp("bak_account");
+	LocalLevelManager::sharedState()->markLevelsAsUnmodified();
+	if (m_backupDelegate)
+		m_backupDelegate->backupAccountFinished();
+}
+
+void GJAccountManager::onSyncAccountCompleted(std::string response, std::string tag)
+{
+	removeDLFromActive("sync_account");
+
+	if (std::string("-1") == response) {
+		if (m_syncDelegate)
+			m_syncDelegate->syncAccountFailed(BackupAccountError::BackupOrSyncFailed);
+		return;
+	}
+	if (std::string(CCString::createWithFormat("%i", -2)->getCString()) == response) {
+		m_password.assign("", 0);
+		if (m_accountDelegate)
+			m_accountDelegate->accountStatusChanged();
+		if (m_syncDelegate)
+			m_syncDelegate->syncAccountFailed(BackupAccountError::LoginFailed);
+		return;
+	}
+
+	CCArray* parts = splitToCCArray(response, ";");
+	if (parts->count() < 2) {
+		if (m_syncDelegate)
+			m_syncDelegate->syncAccountFailed(BackupAccountError::BackupOrSyncFailed);
+		return;
+	}
+	GameLevelManager::sharedState()->makeTimeStamp("sync_account");
+	GameStatsManager::sharedState()->resetPreSync();
+	GameManager::sharedState()->loadFromCompressedString(parts->stringAtIndex(0)->getCString());
+	LocalLevelManager::sharedState()->loadFromCompressedString(parts->stringAtIndex(1)->getCString());
+	GameLevelManager::sharedState()->verifyMapPackUnlocks();
+	if (m_syncDelegate)
+		m_syncDelegate->syncAccountFinished();
+}

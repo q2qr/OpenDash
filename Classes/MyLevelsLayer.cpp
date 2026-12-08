@@ -74,7 +74,7 @@ void MyLevelsLayer::setupLevelBrowser()
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	CCArray* levels = LocalLevelManager::sharedState()->getLocalLevels();
-	CustomListView* listView = CustomListView::create(levels, 220.0f, 356.0f, 0, kBoomListTypeLevel);
+	CustomListView* listView = CustomListView::create(levels, 220.0f, 356.0f, 0, kBoomListTypeLocalLevel);
 	GJListLayer* list = GJListLayer::create(listView, "My Levels", ccc4(191, 114, 62, 255), 356.0f, 220.0f);
 	addChild(list);
 	list->setPosition(ccp((winSize.width - 356.0f) * 0.5f, (winSize.height - 220.0f) * 0.5f - 10.0f + 5.0f));

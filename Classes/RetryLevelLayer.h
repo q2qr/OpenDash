@@ -6,7 +6,7 @@
 
 class RetryLevelLayer : public GJDropDownLayer {
 public:
-	RetryLevelLayer() : m_buttonMenu(nullptr) {}
+	RetryLevelLayer() : m_buttonMenu(nullptr), m_exiting(false) {}
 
 	static RetryLevelLayer* create();
 	void customSetup();
@@ -14,13 +14,16 @@ public:
 	void enterAnimFinished();
 	void showLayer(bool instantShow);
 	void keyBackClicked();
+	void keyDown(cocos2d::enumKeyCodes key);
+	void keyUp(cocos2d::enumKeyCodes key);
 	char const* getEndText();
 
 	void onMenu(cocos2d::CCObject* sender);
 	void onReplay(cocos2d::CCObject* sender);
 	void onEveryplay(cocos2d::CCObject* sender);
 
-	cocos2d::CCMenu* m_buttonMenu; // 0x1a8
+	cocos2d::CCMenu* m_buttonMenu; // 0x1bc
+	bool m_exiting; // 0x1c0: keyBackClicked only leaves once
 };
 
 #endif

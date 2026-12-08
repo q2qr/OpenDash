@@ -42,10 +42,26 @@ public:
 	static void downloadAndSavePromoImage(std::string fileName, std::string gameName);
 	static cocos2d::CCSprite* spriteFromSavedFile(std::string fileName);
 	static void gameDidSave();
-	static void toggleFullScreen();
 	static bool isLowMemoryDevice();
-	static void downloadAndSaveFile(std::string url, std::string fileName);
-	static std::string pathForFile(std::string fileName);
+
+	// 1.93 desktop hooks (empty on Android)
+	static void toggleFullScreen(bool fullscreen);
+	static void resizeWindow(float width, float height);
+	static void refreshWindow();
+	static cocos2d::CCSize getDisplaySize();
+	static void platformShutdown();
+	static void updateMouseControl();
+	static void toggleMouseControl(bool enable);
+	static bool isControllerConnected();
+	static void updateWindowedSize(float width, float height);
+	static std::string getRawPath(char const* path);
+	static void toggleCPUSleepMode(bool enable);
+	static void toggleVerticalSync(bool enable);
+	static void toggleCallGLFinish(bool enable);
+	static void toggleForceTimer(bool enable);
+	static void toggleSmoothFix(bool enable);
+	static void hideCursor();
+	static void showCursor();
 };
 
 #endif /* defined(__GeometryDash__PlatformToolbox__) */

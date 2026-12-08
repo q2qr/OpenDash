@@ -9,7 +9,7 @@ USING_NS_CC_EXT;
 // The level's password value: 0 = no copy, 1 = free copy, -1 = password wanted but not entered yet,
 // otherwise 10000 + the entered 4-digit password.
 
-// 0x1f9900 (members 0x1a8-0x1b8 are not initialised by create; init sets them)
+// 0x269700 (members 0x1a8-0x1b8 are not initialised by create; init sets them)
 ShareLevelSettingsLayer* ShareLevelSettingsLayer::create(GJGameLevel* level)
 {
 	ShareLevelSettingsLayer* pRet = new ShareLevelSettingsLayer();
@@ -26,7 +26,7 @@ ShareLevelSettingsLayer* ShareLevelSettingsLayer::create(GJGameLevel* level)
 	}
 }
 
-// 0x1f8df0
+// 0x268bf0
 bool ShareLevelSettingsLayer::init(GJGameLevel* level)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
@@ -112,7 +112,7 @@ bool ShareLevelSettingsLayer::init(GJGameLevel* level)
 	return true;
 }
 
-// 0x1f8910
+// 0x268710
 void ShareLevelSettingsLayer::updateSettingsState()
 {
 	bool hasCopy = m_level->getPassword() != 0;
@@ -146,14 +146,14 @@ void ShareLevelSettingsLayer::updateSettingsState()
 	m_passwordLabel->setString(text);
 }
 
-// 0x1f8c20
+// 0x268a20
 void ShareLevelSettingsLayer::numberInputClosed(NumberInputLayer* layer)
 {
 	m_level->setPassword(atoi(layer->getNumberString().c_str()) + 10000);
 	updateSettingsState();
 }
 
-// 0x1f8cf0
+// 0x268af0
 void ShareLevelSettingsLayer::onPassword(CCObject* sender)
 {
 	if (m_level->getPassword() == 1)
@@ -163,7 +163,7 @@ void ShareLevelSettingsLayer::onPassword(CCObject* sender)
 	updateSettingsState();
 }
 
-// 0x1f8d70
+// 0x268b70
 void ShareLevelSettingsLayer::onCopyable(CCObject* sender)
 {
 	if (m_level->getPassword() == 0)
@@ -173,7 +173,7 @@ void ShareLevelSettingsLayer::onCopyable(CCObject* sender)
 	updateSettingsState();
 }
 
-// 0x1f6ce0
+// 0x266af0
 void ShareLevelSettingsLayer::onEditPassword(CCObject* sender)
 {
 	NumberInputLayer* layer = NumberInputLayer::create();
@@ -182,7 +182,7 @@ void ShareLevelSettingsLayer::onEditPassword(CCObject* sender)
 	layer->show();
 }
 
-// 0x1f6c30
+// 0x266a40
 void ShareLevelSettingsLayer::onClose(CCObject* sender)
 {
 	if (m_level->getPassword() == -1)
@@ -191,7 +191,7 @@ void ShareLevelSettingsLayer::onClose(CCObject* sender)
 	removeFromParentAndCleanup(true);
 }
 
-// 0x1f6cb0
+// 0x266ac0
 void ShareLevelSettingsLayer::keyBackClicked()
 {
 	onClose(nullptr);

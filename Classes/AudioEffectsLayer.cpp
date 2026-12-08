@@ -37,11 +37,11 @@ bool AudioEffectsLayer::init(std::string audioString)
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 0)))
 		return false;
 
-	// split on ';' (inlined in the binary; empty tokens are kept unless at the very end)
+	// split on '~' (1.93; ';' in 1.8) (inlined in the binary; empty tokens are kept unless at the very end)
 	std::string str = audioString.c_str();
 	CCArray* values = CCArray::create();
 	size_t start = 0;
-	size_t pos = str.find(";", 0, 1);
+	size_t pos = str.find("~", 0, 1);
 	while (true) {
 		std::string token = str.substr(start, pos - start);
 		if (!token.empty() || start != str.length())
@@ -49,7 +49,7 @@ bool AudioEffectsLayer::init(std::string audioString)
 		if (pos == std::string::npos)
 			break;
 		start = pos + 1;
-		pos = str.find(";", start, 1);
+		pos = str.find("~", start, 1);
 	}
 
 	m_audioArray = values;

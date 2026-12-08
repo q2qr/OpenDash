@@ -34,13 +34,16 @@ public:
     */
     virtual void applicationWillEnterForeground();
     
+	virtual void applicationWillBecomeActive();
 	virtual void applicationWillResignActive();
+	virtual void trySaveGame();
 	virtual void willSwitchToScene(cocos2d::CCScene* scene);
 
+    void setupGLView();
+    void platformShutdown();
     void resumeSound();
     void pauseGame();
     void checkSound();
-    void trySaveGame();
     void loadingIsFinished();
     bool musicTest();
 
@@ -49,7 +52,8 @@ public:
 	void setIdleTimerDisabled(bool);
 	float bgScale();
 
-	CC_SYNTHESIZE(bool, m_paused, Paused); // 0x8
+	bool m_glViewSetUp; // 0x8, set once by setupGLView
+	CC_SYNTHESIZE(bool, m_paused, Paused); // 0x9
 	CC_SYNTHESIZE(cocos2d::CCNode*, m_scenePointer, ScenePointer); // 0xc
 	CC_SYNTHESIZE_READONLY(bool, m_loadingFinished, LoadingFinished); // 0x10
 	CC_SYNTHESIZE(bool, m_managersLoaded, ManagersLoaded); // 0x11

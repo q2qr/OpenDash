@@ -19,8 +19,8 @@ public:
 	virtual void ccTouchEnded(cocos2d::CCTouch *pTouch, cocos2d::CCEvent *pEvent);
 	virtual void ccTouchCancelled(cocos2d::CCTouch *pTouch, cocos2d::CCEvent *pEvent);
 	virtual void keyBackClicked();
-	virtual void keyDown(int key);
-	virtual void keyUp(int key);
+	virtual void keyDown(cocos2d::enumKeyCodes key);
+	virtual void keyUp(cocos2d::enumKeyCodes key);
 
 	void enableMenu();
 	void disableMenu();
@@ -37,10 +37,13 @@ protected:
 	CCMenuItemSpriteExtra* m_pauseBtn; // 0x1a0
 	bool m_unk194; // 0x1a4, only zeroed in the ctor
 	bool m_unk1a5; // 0x1a5, only zeroed in the ctor
-	bool m_keyDown; // 0x1a6 set by keyDown, cleared by keyUp
-	int m_touchIDPlayer1; // 0x1a8 -1 = none
-	int m_touchIDPlayer2; // 0x1ac -1 = none
-	CC_SYNTHESIZE_READONLY(float, m_clkTimer, ClkTimer); // 0x1b0
+	bool m_p1KeyDown; // 0x1a6 space / 0x3e9 / 0x3ef held (PlayLayer::pushButton(1, true))
+	bool m_p2KeyDown; // 0x1a7 up / 0x3f0 held (PlayLayer::pushButton(1, false))
+	bool m_checkKeyDown; // 0x1a8 Z / 0x3ec held (checkpoint key)
+	int m_touchIDPlayer1; // 0x1ac -1 = none
+	int m_touchIDPlayer2; // 0x1b0 -1 = none
+	CC_SYNTHESIZE_READONLY(float, m_clkTimer, ClkTimer); // 0x1b4
+	// sizeof(UILayer) = 0x1b8 (1.93)
 };
 
 #endif

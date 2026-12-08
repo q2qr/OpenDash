@@ -1,5 +1,4 @@
 #include "SongInfoLayer.h"
-#include "SongObject.h"
 #include "LevelTools.h"
 #include "GameToolbox.h"
 #include "ButtonSprite.h"
@@ -7,20 +6,23 @@
 USING_NS_CC;
 USING_NS_CC_EXT;
 
-SongInfoLayer::SongInfoLayer()
-{
-	m_songObject = nullptr;
-}
-
 SongInfoLayer::~SongInfoLayer()
 {
-	CC_SAFE_RELEASE(m_songObject);
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 }
 
-SongInfoLayer* SongInfoLayer::create(SongObject* songObject)
+// 1.93: built-in soundtrack
+SongInfoLayer* SongInfoLayer::create(int audio)
+{
+	int artist = LevelTools::artistForAudio(audio);
+	return create(LevelTools::getAudioTitle(audio), LevelTools::nameForArtist(artist), LevelTools::urlForAudio(audio),
+		LevelTools::ngURLForArtist(artist), LevelTools::ytURLForArtist(artist), LevelTools::fbURLForArtist(artist));
+}
+
+SongInfoLayer* SongInfoLayer::create(std::string songName, std::string artistName, std::string downloadURL, std::string ngURL, std::string ytURL, std::string fbURL)
 {
 	SongInfoLayer* pRet = new SongInfoLayer();
-	if (pRet && pRet->init(songObject))
+	if (pRet && pRet->init(songName, artistName, downloadURL, ngURL, ytURL, fbURL))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -33,14 +35,17 @@ SongInfoLayer* SongInfoLayer::create(SongObject* songObject)
 	}
 }
 
-bool SongInfoLayer::init(SongObject* songObject)
+bool SongInfoLayer::init(std::string songName, std::string artistName, std::string downloadURL, std::string ngURL, std::string ytURL, std::string fbURL)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
 
-	m_songObject = songObject;
-	songObject->retain();
-	int artist = LevelTools::artistForAudio(m_songObject->getAudioTrack());
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+
+	m_downloadURL = downloadURL;
+	m_ngURL = ngURL;
+	m_ytURL = ytURL;
+	m_fbURL = fbURL;
 
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
@@ -56,13 +61,13 @@ bool SongInfoLayer::init(SongObject* songObject)
 	m_internalLayer->addChild(bg, -1);
 	bg->setPosition(CCPoint(winSize.width * 0.5f, winSize.height * 0.5f));
 
-	CCLabelBMFont* title = CCLabelBMFont::create(LevelTools::getAudioTitle(songObject->getAudioTrack()), "bigFont.fnt");
+	CCLabelBMFont* title = CCLabelBMFont::create(songName.c_str(), "bigFont.fnt");
 	m_internalLayer->addChild(title, 20);
 	title->setPosition(CCPoint(winSize.width * 0.5f, winSize.height * 0.5f + 130.0f - 40.0f));
 	if (title->getContentSize().width > 300.0f)
 		title->setScale(300.0f / title->getContentSize().width);
 
-	CCLabelBMFont* artistLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", LevelTools::nameForArtist(artist))->getCString(), "goldFont.fnt");
+	CCLabelBMFont* artistLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", artistName.c_str())->getCString(), "goldFont.fnt");
 	m_internalLayer->addChild(artistLabel, 20);
 	artistLabel->setPosition(CCPoint(winSize.width * 0.5f, title->getPosition().y - 30.0f));
 	if (artistLabel->getContentSize().width > 300.0f)
@@ -81,28 +86,28 @@ bool SongInfoLayer::init(SongObject* songObject)
 	m_buttonMenu->addChild(downloadBtn);
 	downloadBtn->setPosition(m_buttonMenu->convertToNodeSpace(artistLabel->getPosition() + CCPoint(0.0f, -50.0f)));
 
-	CCLabelBMFont* moreLabel = CCLabelBMFont::create(CCString::createWithFormat("More By %s", LevelTools::nameForArtist(artist))->getCString(), "bigFont.fnt");
+	CCLabelBMFont* moreLabel = CCLabelBMFont::create(CCString::createWithFormat("More By %s", artistName.c_str())->getCString(), "bigFont.fnt");
 	m_internalLayer->addChild(moreLabel, 20);
 	moreLabel->setPosition(artistLabel->getPosition() + CCPoint(0.0f, -110.0f));
 	moreLabel->setScale(0.5f);
 
 	CCArray* buttons = CCArray::create();
 
-	if (LevelTools::ngURLForArtist(artist))
+	if (ngURL.length() != 0)
 	{
 		CCMenuItemSpriteExtra* ngBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("Newgrounds", 80, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 30.0f), nullptr, this, menu_selector(SongInfoLayer::onNG));
 		m_buttonMenu->addChild(ngBtn);
 		buttons->addObject(ngBtn);
 	}
 
-	if (LevelTools::ytURLForArtist(artist))
+	if (m_ytURL.length() != 0)
 	{
 		CCMenuItemSpriteExtra* ytBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("YouTube", 80, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 30.0f), nullptr, this, menu_selector(SongInfoLayer::onYT));
 		m_buttonMenu->addChild(ytBtn);
 		buttons->addObject(ytBtn);
 	}
 
-	if (LevelTools::fbURLForArtist(artist))
+	if (m_fbURL.length() != 0)
 	{
 		CCMenuItemSpriteExtra* fbBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("Facebook", 80, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 30.0f), nullptr, this, menu_selector(SongInfoLayer::onFB));
 		m_buttonMenu->addChild(fbBtn);
@@ -128,20 +133,20 @@ void SongInfoLayer::keyBackClicked()
 
 void SongInfoLayer::onFB(CCObject* sender)
 {
-	CCApplication::sharedApplication()->openURL(LevelTools::fbURLForArtist(LevelTools::artistForAudio(m_songObject->getAudioTrack())));
+	CCApplication::sharedApplication()->openURL(m_fbURL.c_str());
 }
 
 void SongInfoLayer::onYT(CCObject* sender)
 {
-	CCApplication::sharedApplication()->openURL(LevelTools::ytURLForArtist(LevelTools::artistForAudio(m_songObject->getAudioTrack())));
+	CCApplication::sharedApplication()->openURL(m_ytURL.c_str());
 }
 
 void SongInfoLayer::onNG(CCObject* sender)
 {
-	CCApplication::sharedApplication()->openURL(LevelTools::ngURLForArtist(LevelTools::artistForAudio(m_songObject->getAudioTrack())));
+	CCApplication::sharedApplication()->openURL(m_ngURL.c_str());
 }
 
 void SongInfoLayer::onDownload(CCObject* sender)
 {
-	CCApplication::sharedApplication()->openURL(LevelTools::urlForAudio(m_songObject->getAudioTrack()));
+	CCApplication::sharedApplication()->openURL(m_downloadURL.c_str());
 }

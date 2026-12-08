@@ -35,11 +35,8 @@ bool GameStatsManager::init()
 
 void GameStatsManager::firstSetup()
 {
-	m_valueDict = CCDictionary::create();
-	m_valueDict->retain();
-
-	m_completedLevels = CCDictionary::create();
-	m_completedLevels->retain();
+	setValueDict(CCDictionary::create());
+	setCompletedLevels(CCDictionary::create());
 }
 
 int GameStatsManager::getStat(const char *stat)
@@ -112,6 +109,7 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom05", pct(value, 200.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom06", pct(value, 300.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom07", pct(value, 500.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.custom08", pct(value, 1000.f), false);
 		break;
 	}
 	case 5: { // demons
@@ -127,6 +125,7 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon07", pct(value, 15.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon08", pct(value, 20.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon09", pct(value, 30.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.demon10", pct(value, 40.f), false);
 		break;
 	}
 	case 6: { // stars
@@ -141,6 +140,8 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars08", pct(value, 800.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars09", pct(value, 900.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars10", pct(value, 1000.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars11", pct(value, 1500.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.stars12", pct(value, 2000.f), false);
 		break;
 	}
 	case 7: { // map packs
@@ -153,6 +154,7 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks04", pct(value, 15.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks05", pct(value, 20.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks06", pct(value, 25.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.mappacks07", pct(value, 30.f), false);
 		break;
 	}
 	case 8: { // secret coins
@@ -175,6 +177,8 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins16", pct(value, 80.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins17", pct(value, 85.f), false);
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins18", pct(value, 90.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins19", pct(value, 95.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.coins20", pct(value, 100.f), false);
 		break;
 	}
 	case 9: { // 1.8: secret achievements
@@ -186,6 +190,18 @@ void GameStatsManager::checkAchievement(char const* stat)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.secret03", pct(value, 200.f), false);
 		break;
 	}
+	case 10: { // 1.93: likes
+		float value = (float)getStat(stat);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.like02", pct(value, 100.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.like03", pct(value, 1000.f), false);
+		break;
+	}
+	case 11: { // 1.93: rated difficulties
+		float value = (float)getStat(stat);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.rateDiff02", pct(value, 100.f), false);
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.rateDiff03", pct(value, 1000.f), false);
+		break;
+	}
 	default:
 		break;
 	}
@@ -193,11 +209,94 @@ void GameStatsManager::checkAchievement(char const* stat)
 
 void GameStatsManager::dataLoaded(DS_Dictionary* dict)
 {
-	m_valueDict = dict->getDictForKey("GS_value");
-	m_valueDict->retain();
+	// 1.93: a load on top of existing stats merges instead of replacing
+	CCDictionary* values = dict->getDictForKey("GS_value");
+	if (m_valueDict) {
+		CCArray* keys = values->allKeys();
+		for (unsigned int i = 0; i < keys->count(); i++) {
+			const char* key = keys->stringAtIndex(i)->getCString();
+			int stat = atoi(key);
+			if (stat == 3 || stat == 7 || stat == 8)
+				continue;
+			int loaded = values->valueForKey(key)->intValue();
+			int current = m_valueDict->valueForKey(key)->intValue();
+			if (stat == 5)
+				unk_0xec = loaded;
+			else if (stat == 6)
+				unk_0xe8 = loaded;
+			else if (stat == 4)
+				unk_0xf0 = loaded;
+			else if (isUniqueItem(key)) {
+				bool add = false;
+				if (isUniqueValid(key))
+					add = m_valueDict->objectForKey(key) == NULL;
+				if (add) {
+					m_valueDict->setObject(CCString::createWithFormat("%i", 1), key);
+					incrementStat("8");
+				}
+			}
+			else
+				m_valueDict->setObject(CCString::createWithFormat("%i", current < loaded ? loaded : current), key);
+		}
+	}
+	else
+		setValueDict(values);
 
-	m_completedLevels = dict->getDictForKey("GS_completed");
-	m_completedLevels->retain();
+	CCDictionary* completed = dict->getDictForKey("GS_completed");
+	if (!m_completedLevels)
+		setCompletedLevels(completed);
+}
+
+// 1.93
+bool GameStatsManager::isUniqueItem(std::string key)
+{
+	return key.compare(0, 7, "unique_") == 0;
+}
+
+// 1.93: "unique_secret04", or "unique_<level 1-18>_<coin 1-3>"
+bool GameStatsManager::isUniqueValid(std::string key)
+{
+	// inlined split on '_' (a trailing empty part is dropped)
+	std::vector<std::string> parts;
+	size_t start = 0;
+	size_t end = key.find("_");
+	while (true) {
+		std::string part = key.substr(start, end - start);
+		if (!part.empty() || start != key.length())
+			parts.push_back(part);
+		if (end == std::string::npos)
+			break;
+		start = end + 1;
+		end = key.find("_", start);
+	}
+
+	if (parts.size() == 2)
+		return std::string("secret04") == parts[1];
+	if (parts.size() == 3) {
+		int level = atoi(parts[1].c_str());
+		int coin = atoi(parts[2].c_str());
+		return (unsigned int)(level - 1) <= 17 && coin > 0 && coin <= 3;
+	}
+	return false;
+}
+
+// 1.93
+void GameStatsManager::resetPreSync()
+{
+	unk_0xe8 = 0;
+	unk_0xec = 0;
+	unk_0xf0 = 0;
+}
+
+// 1.93
+void GameStatsManager::restorePostSync()
+{
+	AchievementManager::sharedState()->setDontNotifyAch(true);
+	setStatIfHigher("6", unk_0xe8);
+	setStatIfHigher("5", unk_0xec);
+	setStatIfHigher("4", unk_0xf0);
+	AchievementManager::sharedState()->setDontNotifyAch(false);
+	resetPreSync();
 }
 
 

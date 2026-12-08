@@ -5,6 +5,8 @@
 #include "GameManager.h"
 #include "LocalLevelManager.h"
 #include "PlatformToolbox.h"
+#include "GameToolbox.h"
+#include "GJAccountManager.h"
 #include "TextArea.h"
 #include "LoadingCircle.h"
 #include "CustomListView.h"
@@ -69,6 +71,7 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 
 	GameLevelManager::sharedState()->setLastSearchType(searchObject->getType());
 	setKeypadEnabled(true);
+	setKeyboardEnabled(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
@@ -97,16 +100,23 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 	addChild(backMenu, 1);
 	backMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 24.0f, CCDirector::sharedDirector()->getScreenTop() - 23.0f));
 
+	bool controller = PlatformToolbox::isControllerConnected();
 	CCMenu* pageMenu = CCMenu::create();
 	addChild(pageMenu, 10);
 	float pageY = winSize.height * 0.5f;
 
-	m_prevBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png"), nullptr, this, menu_selector(LevelBrowserLayer::onPrevPage));
+	m_prevBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName(controller ? "controllerBtn_DPad_Left_001.png" : "GJ_arrow_03_001.png"), nullptr, this, menu_selector(LevelBrowserLayer::onPrevPage));
 	pageMenu->addChild(m_prevBtn);
 	m_prevBtn->setPosition(pageMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + 24.0f, pageY)));
 
-	CCSprite* nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
-	nextSpr->setFlipX(true);
+	CCSprite* nextSpr;
+	if (controller) {
+		nextSpr = CCSprite::createWithSpriteFrameName("controllerBtn_DPad_Right_001.png");
+	}
+	else {
+		nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_03_001.png");
+		nextSpr->setFlipX(true);
+	}
 	m_nextBtn = CCMenuItemSpriteExtra::create(nextSpr, nullptr, this, menu_selector(LevelBrowserLayer::onNextPage));
 	pageMenu->addChild(m_nextBtn);
 	m_nextBtn->setPosition(pageMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenRight() - 24.0f, pageY)));
@@ -135,8 +145,10 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 
 	loadPage(searchObject);
 
+	bool addInfo = true;
 	if (m_searchObject && m_searchObject->getType() == SearchType::MyLevels)
 	{
+		addInfo = false;
 		CCMenu* newMenu = CCMenu::create();
 		addChild(newMenu, 2);
 
@@ -147,12 +159,40 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 		float offset = newSpr->getTextureRect().size.width * 0.5f + 4.0f;
 		newMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - offset, CCDirector::sharedDirector()->getScreenBottom() + offset));
 
-		if (GameManager::sharedState()->getPlayerUserID())
+		if (GameManager::sharedState()->getPlayerUserID() || GJAccountManager::sharedState()->getAccountID())
 		{
 			CCMenuItemSpriteExtra* myServerBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_myServerBtn_001.png"), nullptr, this, menu_selector(LevelBrowserLayer::onMyOnlineLevels));
 			newMenu->addChild(myServerBtn);
 			myServerBtn->setPosition(newMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + offset, CCDirector::sharedDirector()->getScreenBottom() + offset)));
 		}
+	}
+	else if (m_searchObject && m_searchObject->getType() == SearchType::SavedLevels)
+	{
+		CCMenu* deleteMenu = CCMenu::create();
+		addChild(deleteMenu, 2);
+
+		CCSprite* deleteSpr = CCSprite::createWithSpriteFrameName("GJ_deleteBtn_001.png");
+		deleteMenu->addChild(CCMenuItemSpriteExtra::create(deleteSpr, nullptr, this, menu_selector(LevelBrowserLayer::onDeleteAll)));
+		// positioned twice like the new button above
+		deleteMenu->setPosition(ccp(winSize.width * 0.5f, (winSize.height - 220.0f) * 0.5f - 4.0f));
+		float offset = deleteSpr->getTextureRect().size.width * 0.5f + 4.0f;
+		deleteMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - offset, CCDirector::sharedDirector()->getScreenBottom() + offset));
+	}
+
+	if (addInfo)
+	{
+		CCMenu* infoMenu = CCMenu::create();
+		addChild(infoMenu, 2);
+		CCMenuItemSpriteExtra* infoBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png"), nullptr, this, menu_selector(LevelBrowserLayer::onInfo));
+		infoBtn->setSizeMult(2.0f);
+		infoMenu->addChild(infoBtn);
+		infoMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, CCDirector::sharedDirector()->getScreenBottom() + 30.0f));
+	}
+
+	if (controller)
+	{
+		GameToolbox::addBackButton(this, backBtn);
+		GameToolbox::addRThumbScrollButton(this);
 	}
 
 	return true;
@@ -266,7 +306,8 @@ void LevelBrowserLayer::setupLevelBrowser(CCArray* levels)
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	BoomListType listType = m_searchObject->getType() == SearchType::MapPack ? kBoomListTypeMapPack : kBoomListTypeLevel;
+	BoomListType listType = m_searchObject->getType() == SearchType::MapPack ? kBoomListTypeMapPack
+		: (m_searchObject->getType() == SearchType::MyLevels ? kBoomListTypeLocalLevel : kBoomListTypeLevel);
 	CustomListView* listView = nullptr;
 	if (levels)
 		listView = CustomListView::create(levels, 220.0f, 356.0f, 0, listType);
@@ -292,9 +333,9 @@ void LevelBrowserLayer::setupLevelBrowser(CCArray* levels)
 			found = true;
 		}
 		if (!found && m_searchObject->getType() == (SearchType)5
-			&& std::string("-") != GameLevelManager::sharedState()->userNameForID(m_searchObject->getString().c_str()))
+			&& std::string("-") != GameLevelManager::sharedState()->userNameForID(atoi(m_searchObject->getString().c_str())))
 		{
-			title = CCString::createWithFormat("%ss Levels", GameLevelManager::sharedState()->userNameForID(m_searchObject->getString().c_str()).c_str())->getCString();
+			title = CCString::createWithFormat("%ss Levels", GameLevelManager::sharedState()->userNameForID(atoi(m_searchObject->getString().c_str())).c_str())->getCString();
 			found = true;
 		}
 		if (!found)
@@ -426,6 +467,54 @@ void LevelBrowserLayer::onBack(CCObject* sender)
 void LevelBrowserLayer::keyBackClicked()
 {
 	onBack(nullptr);
+}
+
+void LevelBrowserLayer::keyDown(enumKeyCodes key)
+{
+	switch (key) {
+	case KEY_Right:
+	case 0x3f6: // controller DPad right
+		if (m_nextBtn->isVisible())
+			onNextPage(nullptr);
+		break;
+	case KEY_Left:
+	case 0x3f5: // controller DPad left
+		if (m_prevBtn->isVisible())
+			onPrevPage(nullptr);
+		break;
+	default:
+		CCLayer::keyDown(key);
+		break;
+	}
+}
+
+void LevelBrowserLayer::onInfo(CCObject* sender)
+{
+	FLAlertLayer::create(nullptr, "Info",
+		"<cg>Green</c> users are unregistered.\n<cy>Gold</c> users are unique registered.\n<cl>Blue</c> songs are official.\n<cp>Purple</c> songs are custom.",
+		"OK", nullptr, 360.0f)->show();
+}
+
+void LevelBrowserLayer::onDeleteAll(CCObject* sender)
+{
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Delete All",
+		"Delete all saved online levels?\n<cy>Stats and progress will be saved</c>",
+		"Cancel", "Delete", 360.0f);
+	alert->setTag(1);
+	alert->show();
+}
+
+void LevelBrowserLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
+{
+	if (layer->getTag() != 1 || !button2Clicked)
+		return;
+
+	CCArray* levels = GameLevelManager::sharedState()->getSavedLevels();
+	for (unsigned int i = 0; i < levels->count(); i++)
+		GameLevelManager::sharedState()->deleteLevel((GJGameLevel*)levels->objectAtIndex(i));
+
+	setKeypadEnabled(false);
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(GJSearchObject::create(SearchType::SavedLevels))));
 }
 
 void LevelBrowserLayer::onNextPage(CCObject* sender)

@@ -10,6 +10,7 @@ public:
 	AchievementsLayer();
 	static AchievementsLayer* create();
 	virtual void customSetup();
+	virtual void keyDown(cocos2d::enumKeyCodes key);
 
 	void loadPage(int page);
 	void onNextPage(cocos2d::CCObject* sender);

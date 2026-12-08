@@ -4,13 +4,13 @@
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
-// 0x212810
+// 0x285550
 EditButtonBar::~EditButtonBar()
 {
 	CC_SAFE_RELEASE(m_pages);
 }
 
-// 0x2131e0
+// 0x285f50
 EditButtonBar* EditButtonBar::create(CCArray* buttons, CCPoint pos, int tab, bool createItems)
 {
 	EditButtonBar* ret = new EditButtonBar();
@@ -22,7 +22,7 @@ EditButtonBar* EditButtonBar::create(CCArray* buttons, CCPoint pos, int tab, boo
 	return NULL;
 }
 
-// 0x212d10
+// 0x285a70
 bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItems)
 {
 	// the binary does not call CCNode::init here
@@ -78,8 +78,7 @@ bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItem
 		const char* arrow = "GJ_arrow_02_001.png";
 		CCSprite* leftSpr = CCSprite::createWithSpriteFrameName(arrow);
 		leftSpr->setScale(0.8f);
-		// onLeft/onRight take no sender in the binary
-		CCMenuItemSpriteExtra* leftBtn = CCMenuItemSpriteExtra::create(leftSpr, NULL, this, (SEL_MenuHandler)(&EditButtonBar::onLeft));
+		CCMenuItemSpriteExtra* leftBtn = CCMenuItemSpriteExtra::create(leftSpr, NULL, this, menu_selector(EditButtonBar::onLeft));
 		menu->addChild(leftBtn);
 		float y = pos.y - 36.0f - 2.0f;
 		leftBtn->setPosition(menu->convertToNodeSpace(ccp(pos.x - 134.0f, y)));
@@ -87,7 +86,7 @@ bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItem
 		CCSprite* rightSpr = CCSprite::createWithSpriteFrameName(arrow);
 		rightSpr->setScale(0.8f);
 		rightSpr->setFlipX(true);
-		CCMenuItemSpriteExtra* rightBtn = CCMenuItemSpriteExtra::create(rightSpr, NULL, this, (SEL_MenuHandler)(&EditButtonBar::onRight));
+		CCMenuItemSpriteExtra* rightBtn = CCMenuItemSpriteExtra::create(rightSpr, NULL, this, menu_selector(EditButtonBar::onRight));
 		menu->addChild(rightBtn);
 		rightBtn->setPosition(menu->convertToNodeSpace(ccp(134.0f + pos.x, y)));
 	}
@@ -95,13 +94,13 @@ bool EditButtonBar::init(CCArray* buttons, CCPoint pos, int tab, bool createItem
 	return true;
 }
 
-// 0x212940
+// 0x285690
 int EditButtonBar::getPage()
 {
 	return m_scrollLayer->getRelativePageForNum(m_scrollLayer->getCurrentScreen());
 }
 
-// 0x212990
+// 0x2856e0
 void EditButtonBar::goToPage(int page)
 {
 	m_scrollLayer->getTotalPages(); // result unused in the binary
@@ -109,13 +108,13 @@ void EditButtonBar::goToPage(int page)
 	m_scrollLayer->instantMoveToPage(page);
 }
 
-// 0x212a00
+// 0x285750
 void EditButtonBar::onLeft(CCObject*)
 {
 	goToPage(m_scrollLayer->getCurrentScreen() - 1);
 }
 
-// 0x212a50
+// 0x2857a0
 void EditButtonBar::onRight(CCObject*)
 {
 	goToPage(m_scrollLayer->getCurrentScreen() + 1);

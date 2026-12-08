@@ -10,7 +10,7 @@ class TextArea;
 class LoadingCircle;
 class CCMenuItemSpriteExtra;
 
-// size 0x1b8
+// 1.93: size 0x1d0
 class UploadPopup : public FLAlertLayer, public LevelUploadDelegate {
 public:
 	UploadPopup();
@@ -27,10 +27,10 @@ public:
 	void onBack(cocos2d::CCObject* sender);
 	void onReturnToLevel(cocos2d::CCObject* sender);
 
-	GJGameLevel* m_level; // 0x1a8
-	TextArea* m_textArea; // 0x1ac
-	LoadingCircle* m_loadingCircle; // 0x1b0
-	CCMenuItemSpriteExtra* m_backBtn; // 0x1b4
+	GJGameLevel* m_level; // 0x1c0
+	TextArea* m_textArea; // 0x1c4
+	LoadingCircle* m_loadingCircle; // 0x1c8
+	CCMenuItemSpriteExtra* m_backBtn; // 0x1cc
 };
 
 #endif

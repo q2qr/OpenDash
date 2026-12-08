@@ -11,6 +11,9 @@ public:
 	virtual void textChanged(CCTextInputNode* input);
 	virtual void textInputOpened(CCTextInputNode* input);
 	virtual void textInputClosed(CCTextInputNode* input);
+	virtual void textInputShouldOffset(CCTextInputNode* input, float offset);
+	virtual void textInputReturn(CCTextInputNode* input);
+	virtual bool allowTextInput(CCTextInputNode* input);
 };
 
 class CCTextInputNode : public cocos2d::CCLayer, public cocos2d::CCIMEDelegate, public cocos2d::CCTextFieldDelegate {
@@ -23,9 +26,11 @@ public:
 
 	void setAllowedChars(std::string chars);
 	std::string getString();
-	void setString(const char* str);
-	void updateLabel(const char* str);
+	void setString(std::string str);
+	void updateLabel(std::string str);
 	void refreshLabel();
+	void updateBlinkLabel();
+	void forceOffset();
 
 	void setLabelNormalColor(cocos2d::ccColor3B color);
 	void setLabelPlaceholderColor(cocos2d::ccColor3B color);
@@ -60,12 +65,17 @@ protected:
 	float m_placeholderScale; // 0x12c
 	cocos2d::ccColor3B m_placeholderColor; // 0x130
 	cocos2d::ccColor3B m_textColor; // 0x133
+	// 1.93 (binary 0x144): repositioned by updateBlinkLabel, shown on attach / hidden on detach;
+	// nothing in CCTextInputNode creates it (zeroed by the ctor).
+	cocos2d::CCLabelBMFont* m_blinkLabel;
 
 	CC_SYNTHESIZE_READONLY(cocos2d::CCTextFieldTTF*, m_textField, TextField); // 0x138
 	CC_SYNTHESIZE(TextInputDelegate*, m_delegate, Delegate); // 0x13c
 	CC_SYNTHESIZE(int, m_charLimit, CharLimit); // 0x140
 	CC_SYNTHESIZE_READONLY(cocos2d::CCLabelBMFont*, m_label, Label); // 0x144
 	CC_SYNTHESIZE(bool, m_profanityFilter, ProfanityFilter); // 0x148
+	CC_SYNTHESIZE(bool, m_isPassword, IsPassword); // binary 0x159, label shows one bullet per char
+	bool m_forceOffset; // binary 0x15a, set by forceOffset(): offsets via the delegate on attach instead of on keyboard show
 };
 
 #endif /* defined(__GeometryDash__CCTextInputNode__) */

@@ -2,6 +2,7 @@
 #include "PlatformToolbox.h"
 #include "FLAlertLayer.h"
 #include "RT_COCOS/CCMenuItemToggler.h"
+#include "GameObject.h"
 USING_NS_CC;
 
 bool GameToolbox::isIOS(){
@@ -167,7 +168,7 @@ void GameToolbox::openAppPage()
 	PlatformToolbox::openAppPage();
 }
 
-CCMenuItemToggler* GameToolbox::createToggleButton(std::string text, SEL_MenuHandler selector, bool toggled, CCMenu* menu, CCPoint position, CCNode* target, CCNode* labelParent, float checkScale, float maxLabelScale, float maxLabelWidth, CCPoint labelOffset)
+CCMenuItemToggler* GameToolbox::createToggleButton(std::string text, SEL_MenuHandler selector, bool toggled, CCMenu* menu, CCPoint position, CCNode* target, CCNode* labelParent, float checkScale, float maxLabelScale, float maxLabelWidth, CCPoint labelOffset, const char* unused, bool labelAbove)
 {
 	if (!labelParent)
 		labelParent = target;
@@ -185,32 +186,33 @@ CCMenuItemToggler* GameToolbox::createToggleButton(std::string text, SEL_MenuHan
 
 	CCLabelBMFont* label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
 	labelParent->addChild(label);
-	label->setAnchorPoint(ccp(0.0f, 0.5f));
-	label->setPosition(position + ccp(onSprite->getContentSize().width * 0.5f * checkScale + labelOffset.x, labelOffset.y));
-
-	if (label->getContentSize().width > maxLabelWidth)
-		label->setScale(maxLabelWidth / label->getContentSize().width);
-	if (label->getScale() <= maxLabelScale)
-		maxLabelScale = label->getScale();
-	label->setScale(maxLabelScale);
+	if (labelAbove) {
+		label->setAnchorPoint(ccp(0.5f, 0.0f));
+		label->setPosition(position + ccp(labelOffset.x, onSprite->getContentSize().height * 0.5f * checkScale + labelOffset.y));
+	}
+	else {
+		label->setAnchorPoint(ccp(0.0f, 0.5f));
+		label->setPosition(position + ccp(onSprite->getContentSize().width * 0.5f * checkScale + labelOffset.x, labelOffset.y));
+	}
+	label->limitLabelWidth(maxLabelWidth, maxLabelScale, 0.0f);
 
 	return toggler;
 }
 
 CCMenuItemToggler* GameToolbox::createToggleButton(std::string text, SEL_MenuHandler selector, bool toggled, CCMenu* menu, CCPoint position, CCNode* target, CCNode* labelParent)
 {
-	return createToggleButton(text, selector, toggled, menu, position, target, labelParent, 0.7f, 0.5f, 80.0f, ccp(8.0f, 0.0f));
+	return createToggleButton(text, selector, toggled, menu, position, target, labelParent, 0.7f, 0.5f, 80.0f, ccp(8.0f, 0.0f), "bigFont.fnt", false);
 }
 
-CCPoint GameToolbox::getRelativeOffset(CCSprite* sprite, CCPoint offset)
+CCPoint GameToolbox::getRelativeOffset(GameObject* object, CCPoint offset)
 {
 	// the binary compares against a file-static CCPoint(0, 0)
 	if (offset.equals(CCPointZero))
 		return offset;
 
-	bool flipY = sprite->isFlipY();
-	bool flipX = sprite->isFlipX();
-	float rotation = sprite->getRotation();
+	bool flipY = object->isFlipY();
+	bool flipX = object->isFlipX();
+	float rotation = object->getRotation();
 
 	if (fabsf(rotation) == 90.0f || fabsf(rotation) == 270.0f) {
 		float x = offset.x;
@@ -241,4 +243,48 @@ CCPoint GameToolbox::getRelativeOffset(CCSprite* sprite, CCPoint offset)
 		}
 	}
 	return offset;
+}
+
+// 1.93
+void GameToolbox::addBackButton(CCLayer* layer, CCMenuItem* button)
+{
+	CCSprite* sprite = CCSprite::createWithSpriteFrameName("controllerBtn_B_001.png");
+	layer->addChild(sprite);
+	CCPoint pos = layer->convertToNodeSpace(button->getParent()->convertToWorldSpace(button->getPosition()));
+	sprite->setPosition(pos + ccp(28.0f, 10.0f));
+	sprite->setScale(0.7f);
+}
+
+// 1.93
+void GameToolbox::addRThumbScrollButton(CCLayer* layer)
+{
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+
+	CCSprite* thumb = CCSprite::createWithSpriteFrameName("controllerBtn_RThumb_001.png");
+	layer->addChild(thumb);
+	thumb->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - 24.0f, winSize.height * 0.5f + 80.0f));
+
+	CCSprite* up = CCSprite::createWithSpriteFrameName("edit_upBtn_001.png");
+	layer->addChild(up);
+	up->setPosition(thumb->getPosition() + ccp(0.0f, 22.0f));
+	up->setScale(0.7f);
+
+	CCSprite* down = CCSprite::createWithSpriteFrameName("edit_downBtn_001.png");
+	layer->addChild(down);
+	down->setPosition(thumb->getPosition() + ccp(0.0f, -22.0f));
+	down->setScale(0.7f);
+}
+
+// 1.93: every key of `from` ends up in `into` holding the larger of the two int values
+void GameToolbox::mergeDictsSaveLargestInt(CCDictionary* into, CCDictionary* from)
+{
+	CCArray* keys = from->allKeys();
+	for (unsigned int i = 0; i < keys->count(); i++) {
+		const char* key = keys->stringAtIndex(i)->getCString();
+		int fromValue = from->valueForKey(key)->intValue();
+		int intoValue = into->valueForKey(key)->intValue();
+		if (intoValue < fromValue)
+			intoValue = fromValue;
+		into->setObject(CCString::createWithFormat("%i", intoValue), key);
+	}
 }

@@ -8,12 +8,12 @@
 #include "LevelTools.h"
 #include "LevelBrowserLayer.h"
 #include "LevelEditorLayer.h"
+#include "LocalLevelManager.h"
+#include "PlatformToolbox.h"
 #include "PlayLayer.h"
 #include "TextArea.h"
 #include "ShareLevelLayer.h"
-#include "SimpleAudioEngine.h"
 #include "cocos-ext.h"
-using namespace CocosDenshion;
 USING_NS_CC;
 USING_NS_CC_EXT;
 
@@ -65,10 +65,14 @@ bool EditLevelLayer::init(GJGameLevel* level)
 
 	m_level = level;
 	m_level->retain();
+	if (!m_level->getLevelName().empty())
+		m_level->setTempName(m_level->getLevelName());
+	m_levelName = m_level->getLevelName();
 	m_levelType = (int)level->getLevelType();
 	GameManager::sharedState()->setLastLevelID(m_level->getM_ID());
 
 	setKeypadEnabled(true);
+	setKeyboardEnabled(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
@@ -121,7 +125,7 @@ bool EditLevelLayer::init(GJGameLevel* level)
 		nameInput->setCharLimit(20);
 		nameInput->setProfanityFilter(true);
 		if (m_level->getLevelName() != "")
-			nameInput->setString(level->getLevelName().c_str());
+			nameInput->setString(level->getLevelName());
 		nameInput->setLabelPlaceholderColor(ccc3(120, 170, 240));
 		nameInput->setLabelPlaceholderScale(0.7f);
 		m_textInputs->addObject(nameInput);
@@ -153,7 +157,7 @@ bool EditLevelLayer::init(GJGameLevel* level)
 	updateDescText("");
 
 	if (m_level->getLevelDesc() != "")
-		descInput->setString(level->getLevelDesc().c_str());
+		descInput->setString(level->getLevelDesc());
 
 	// edit / play / share
 	m_buttonMenu = CCMenu::create();
@@ -161,7 +165,8 @@ bool EditLevelLayer::init(GJGameLevel* level)
 
 	CCMenuItemSpriteExtra* editBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_editBtn_001.png"), nullptr, this, menu_selector(EditLevelLayer::onEdit));
 	m_buttonMenu->addChild(editBtn);
-	CCMenuItemSpriteExtra* playBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png"), nullptr, this, menu_selector(EditLevelLayer::onPlay));
+	CCSprite* playSpr = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
+	CCMenuItemSpriteExtra* playBtn = CCMenuItemSpriteExtra::create(playSpr, nullptr, this, menu_selector(EditLevelLayer::onPlay));
 	m_buttonMenu->addChild(playBtn);
 	CCMenuItemSpriteExtra* shareBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_shareBtn_001.png"), nullptr, this, menu_selector(EditLevelLayer::onShare));
 	m_buttonMenu->addChild(shareBtn);
@@ -196,6 +201,21 @@ bool EditLevelLayer::init(GJGameLevel* level)
 	addChild(backMenu, 1);
 	backMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 24.0f, CCDirector::sharedDirector()->getScreenTop() - 23.0f));
 
+	CCMenu* infoMenu = CCMenu::create();
+	addChild(infoMenu, 2);
+	CCMenuItemSpriteExtra* infoBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png"), nullptr, this, menu_selector(EditLevelLayer::onLevelInfo));
+	infoBtn->setSizeMult(2.0f);
+	infoMenu->addChild(infoBtn);
+	infoMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, CCDirector::sharedDirector()->getScreenBottom() + 30.0f));
+
+	if (PlatformToolbox::isControllerConnected())
+	{
+		GameToolbox::addBackButton(this, backBtn);
+		CCSprite* startSpr = CCSprite::createWithSpriteFrameName("controllerBtn_Start_001.png");
+		playSpr->addChild(startSpr);
+		startSpr->setPosition(ccp(playSpr->getContentSize().width * 0.5f, playSpr->getContentSize().height * 0.5f - 40.0f));
+	}
+
 	return true;
 }
 
@@ -222,7 +242,7 @@ void EditLevelLayer::setupLevelInfo()
 	timeNode->addChild(lengthLabel);
 	lengthLabel->setScale(100.0f / lengthLabel->getContentSize().width > 0.5f ? 0.5f : 100.0f / lengthLabel->getContentSize().width);
 
-	CCLabelBMFont* songLabel = CCLabelBMFont::create(LevelTools::getAudioTitle(m_level->getAudioTrack()), "bigFont.fnt");
+	CCLabelBMFont* songLabel = CCLabelBMFont::create(m_level->getSongName().c_str(), "bigFont.fnt");
 	songNode->addChild(songLabel);
 	songLabel->setScale(100.0f / songLabel->getContentSize().width > 0.5f ? 0.5f : 100.0f / songLabel->getContentSize().width);
 
@@ -357,6 +377,8 @@ void EditLevelLayer::onEdit(CCObject* sender)
 		setKeypadEnabled(false);
 		m_isBusy = true;
 		GameManager::sharedState()->setLastScene(LastGameScene::unk3);
+		verifyLevelName();
+		GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
 		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelEditorLayer::scene(m_level)));
 	}
 	else
@@ -376,10 +398,31 @@ void EditLevelLayer::onPlay(CCObject* sender)
 		return;
 	setKeypadEnabled(false);
 	m_isBusy = true;
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	GameSoundManager::sharedManager()->playEffect("playSound_01.ogg", 1.0f, 0.0f, 0.3f);
+	verifyLevelName();
+	runAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(EditLevelLayer::playStep2)), NULL));
+}
+
+void EditLevelLayer::playStep2()
+{
+	GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
+	runAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(EditLevelLayer::playStep3)), NULL));
+}
+
+void EditLevelLayer::playStep3()
+{
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
+}
+
+void EditLevelLayer::keyDown(enumKeyCodes key)
+{
+	// 0x20 = Space, 0x3ed = the controller Start button init() shows a hint for
+	if (key == 0x20 || key == 0x3ed)
+		onPlay(nullptr);
+	else
+		CCLayer::keyDown(key);
 }
 
 void EditLevelLayer::onTest(CCObject* sender)
@@ -424,6 +467,7 @@ void EditLevelLayer::onHelp(CCObject* sender)
 void EditLevelLayer::onBack(CCObject* sender)
 {
 	closeTextInputs();
+	verifyLevelName();
 	setKeypadEnabled(false);
 
 	std::string key = GameLevelManager::sharedState()->getLastSearchKey();
@@ -434,6 +478,42 @@ void EditLevelLayer::onBack(CCObject* sender)
 		scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
 	}
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+}
+
+void EditLevelLayer::verifyLevelName()
+{
+	if (m_level->getLevelName().empty())
+	{
+		if (m_level->getTempName().empty())
+			m_level->setLevelName("Unknown");
+		else
+			m_level->setLevelName(m_level->getTempName());
+	}
+
+	std::string oldName = m_levelName;
+	if (m_level->getLevelName() == oldName)
+		return;
+
+	m_level->setLevelRev(0);
+	CCArray* levels = LocalLevelManager::sharedState()->getAllLevelsWithName(m_level->getLevelName());
+	if (levels->count() <= 1)
+		return;
+
+	int maxRev = 0;
+	for (unsigned int i = 0; i < levels->count(); i++)
+	{
+		GJGameLevel* other = static_cast<GJGameLevel*>(levels->objectAtIndex(i));
+		if (maxRev < other->getLevelRev())
+			maxRev = other->getLevelRev();
+	}
+	m_level->setLevelRev(maxRev + 1);
+}
+
+void EditLevelLayer::onLevelInfo(CCObject* sender)
+{
+	std::string info = CCString::createWithFormat("<cy>%s</c>\n<cg>Total Attempts</c>: %i\n<cl>Total Jumps</c>: %i\n<cp>Objects</c>: %i",
+		m_level->getLevelName().c_str(), m_level->getAttempts(), m_level->getJumps(), m_level->getObjectCount())->getCString();
+	FLAlertLayer::create(nullptr, "Level Stats", info.c_str(), "OK", nullptr, 300.0f)->show();
 }
 
 void EditLevelLayer::keyBackClicked()
@@ -450,7 +530,7 @@ void EditLevelLayer::confirmClone(CCObject* sender)
 
 void EditLevelLayer::confirmDelete(CCObject* sender)
 {
-	FLAlertLayer* alert = FLAlertLayer::create(this, "Delete Level", "Are you sure you want to <cr>delete</c> this level?", "NO", "YES", 300.0f);
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Delete Level", "Are you sure you want to <cr>delete</c> this level?\n<cy>(Cannot be undone)</c>", "NO", "YES", 340.0f);
 	alert->setTag(4);
 	alert->show();
 }
@@ -466,6 +546,7 @@ void EditLevelLayer::onClone()
 
 	GJGameLevel* newLevel = GameLevelManager::sharedState()->createNewLevel();
 	newLevel->setLevelString(m_level->getLevelString());
+	verifyLevelName();
 
 	std::string levelName = m_level->getLevelName();
 	const char* name = levelName.c_str();
@@ -473,6 +554,8 @@ void EditLevelLayer::onClone()
 		name = CCString::createWithFormat("%s 2", m_level->getLevelName().c_str())->getCString();
 	newLevel->setLevelName(name);
 	newLevel->setAudioTrack(m_level->getAudioTrack());
+	newLevel->setTwoPlayerMode(m_level->getTwoPlayerMode());
+	newLevel->setOriginalLevel(m_level->getOriginalLevel() ? m_level->getOriginalLevel() : 0);
 
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, EditLevelLayer::scene(newLevel)));
 }

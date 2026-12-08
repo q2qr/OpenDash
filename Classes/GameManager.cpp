@@ -8,7 +8,13 @@
 #include "GameToolbox.h"
 #include "PlatformToolbox.h"
 #include "AdToolbox.h"
-#include "MoreGamesManager.h"
+#include "FMODAudioEngine.h"
+#include "KeybindingsManager.h"
+#include "GJAccountManager.h"
+#include "MusicDownloadManager.h"
+#include "ObjectDecoder.h"
+#include "GJObjectDecoder.h"
+#include "MultilineBitmapFont.h"
 #include <stdio.h>
 
 #include "CreatorLayer.h"
@@ -20,17 +26,17 @@
 #include "EditLevelLayer.h"
 #include "TutorialPopup.h"
 #include "AppDelegate.h"
-#include <sys/timeb.h>
+#include "LoadingLayer.h"
 
 USING_NS_CC;
 using namespace CocosDenshion;
 
-// seconds (wrapped), from ftime -- local helper at 0x1aa500
-static float getTime()
+// seconds, from gettimeofday -- local helper at 0x1ec720 (1.93: double, gettimeofday instead of ftime)
+static double getTime()
 {
-	timeb t;
-	ftime(&t);
-	return (float)((int)(t.time & 0xfffff) * 1000 + t.millitm) / 1000.0f;
+	timeval t;
+	gettimeofday(&t, NULL);
+	return (double)t.tv_sec + (double)((float)t.tv_usec * 1e-06f);
 }
 
 // splits an achievement "icon" value (e.g. "ship_5") on "_" -- local helper at 0x1aabb0
@@ -58,82 +64,90 @@ void GameRateDelegate::updateRate()
 
 GameManager::GameManager()
 {
-	// binary: inlined into GameManager::sharedState (0x1aaf88..0x1ab191)
-	m_scoreKeeper = NULL;
+	// binary: inlined into GameManager::sharedState (0x1ecd40); 0xef..0xf1 are not set there
+	unk_0xf2 = false;
+	unk_0xf3 = false;
 	m_valueKeeper = NULL;
-	unk_0xee = false;
-	unk_0xef = false;
 	unk_0xf8 = 0;
-	m_tutorialStep = 0;
-	m_musicFadeVolume = 0;
-	m_musicTargetVolume = 0;
+	m_lastAdCacheTime = 0;
+	unk_0x108 = 0;
+	unk_0x10c = 0;
+	m_loaded = false;
+	m_didSyncAchievements = false;
 	m_playLayer = NULL;
 	m_levelSelectLayer = NULL;
+	m_mainMenuActive = false;
 	m_premiumPopup = NULL;
-	m_gameCenterEnabled = false;
 	m_firstSetup = false;
-	m_showedFirstTutorial = false;
+	m_showedMenu = false;
 	m_playerUserID = 0;
-	m_lastScene2 = LastGameScene::unk0;
-	m_returnToSearch = false;
-	m_fullUnlocked = false;
-    m_didSyncAchievements = false;
-    m_mainMenuActive = false;
-    m_playerScoreValid = false;
-    m_musicEnabled = false;
-    m_fxEnabled = false;
-    m_didRateGame = false;
-	m_performanceMode = false;
+	m_playerScoreValid = false;
+	m_bgVolume = 1.0f;
+	m_sfxVolume = 1.0f;
+	m_didRateGame = false;
 	m_didLikeFacebook = false;
 	m_didFollowTwitter = false;
-    m_lastScene = LastGameScene::unk0;
-    m_playerFrame = 0;
-    m_playerShip = 0;
-    m_playerBall = 0;
-    m_playerBird = 0;
-    m_playerColor = 0;
-    m_playerColor2 = 0;
-    m_playerStreak = 0;
-    m_playerIconType = IconType::Cube;
-    m_autoCheckpoints = false;
-    m_showSongMarkers = false;
-    m_showBPMMarkers = false;
-    m_recordGameplay = false;
-    m_autoRetryLevel = false;
-    m_showProgressBar = false;
-    m_performanceMode = false;
-    m_commentSortRecent = false;
-    m_showedPirate = false;
-    m_clickedGarage = false;
-    m_clickedEditor = false;
-    m_clickedName = false;
-    m_clickedPractice = false;
-    m_showedEditorGuide = false;
-    m_showedRateDiffDialog = false;
-    m_showedRateStarDialog = false;
-    m_showedLowDetailDialog = false;
-    m_rateDelegate = NULL;
-    m_lastLevelID = 0;
-    m_loadedBGIdx = 0;
-    m_loadedGIdx = 0;
-    m_totalAttempts = 0;
+	m_didSubYouTube = false;
+	m_didPauseBGMusic = false;
+	m_wasHigh = false;
+	m_editMode = false;
+	m_lastScene = LastGameScene::unk0;
+	m_lastScene2 = LastGameScene::unk0;
+	m_returnToSearch = false;
+	m_playerFrame = 0;
+	m_playerShip = 0;
+	m_playerBall = 0;
+	m_playerBird = 0;
+	m_playerColor = 0;
+	m_playerColor2 = 0;
+	m_playerStreak = 0;
+	m_playerIconType = IconType::Cube;
+	m_didSetupEveryplay = false;
+	m_showSongMarkers = false;
+	m_showBPMMarkers = false;
+	m_recordGameplay = false;
+	m_showProgressBar = false;
+	m_performanceMode = false;
+	m_commentSortRecent = false;
+	m_showedPirate = false;
+	m_clickedGarage = false;
+	m_clickedEditor = false;
+	m_clickedName = false;
+	m_clickedPractice = false;
+	m_showedEditorGuide = false;
+	m_showedRateDiffDialog = false;
+	m_showedRateStarDialog = false;
+	m_showedLowDetailDialog = false;
+	m_rateDelegate = NULL;
+	m_lastLevelID = 0;
+	m_loadedBGIdx = 0;
+	m_loadedGIdx = 0;
+	m_totalAttempts = 0;
 	m_bootups = 0;
 	m_hasRatedGame = false;
-	m_quickSave = false;
-    m_enableTutorial = false;
-    m_editMode = false;
-    m_wasHigh = false;
+	m_didPlayGame = false;
+	m_isResetting = false;
+	m_showingPromo = false;
+	m_testSmoothFix = false;
+	m_resolution = 0;
+	m_texQuality = kTextureQualityAuto;
+}
+
+static GameManager* gGameManager = NULL;
+
+GameManager::~GameManager()
+{
+	gGameManager = NULL;
 }
 
 bool GameManager::init()
 {
 	m_saveFile = "CCGameManager.dat";
-	unk_0xee = false;
-    m_didSyncAchievements = false;
-	unk_0xf8 = 0.0f;
-	m_tutorialStep = 0;
-	m_currentMusic = "none";
-	unk_0xef = false;
+	unk_0xf2 = false;
+	m_didSyncAchievements = false;
+	unk_0xf8 = 0.0;
+	unk_0xf3 = false;
+	setup();
 	return true;
 }
 
@@ -152,26 +166,21 @@ void GameManager::applicationWillEnterForeground()
         GameManager* pGameManager = sharedState();
         pGameManager->reportAchievementWithID("geometry.ach.facebook", 100, false);
     }
+	if (m_didSubYouTube != false) {
+		GameManager* pGameManager = sharedState();
+		pGameManager->reportAchievementWithID("geometry.ach.youtube", 100, false);
+	}
     if (m_rateDelegate != NULL) {
         m_rateDelegate->updateRate();
     }
 }
 
-void GameManager::setup()
-{
-	GManager::setup();
-}
-
 void GameManager::encodeDataTo(DS_Dictionary* dict)
 {
-	dict->setDictForKey("scoreKeeper", m_scoreKeeper);
 	dict->setDictForKey("valueKeeper", m_valueKeeper);
-	dict->setDictForKey("reportedAchievements", AchievementManager::sharedState()->getReportedAchievements());
-	dict->setBoolForKey("gameCenterEnabled", m_gameCenterEnabled);
-	dict->setBoolForKey("firstSetup", m_firstSetup);
-	dict->setBoolForKey("showedFirstTutorial", m_showedFirstTutorial);
-	dict->setBoolForKey("musicEnabled", m_musicEnabled);
-	dict->setBoolForKey("fxEnabled", m_fxEnabled);
+	dict->setFloatForKey("bgVolume", FMODAudioEngine::sharedEngine()->getBackgroundMusicVolume());
+	dict->setFloatForKey("sfxVolume", FMODAudioEngine::sharedEngine()->getEffectsVolume());
+	dict->setIntegerForKey("timeOffset", FMODAudioEngine::sharedEngine()->getTimeOffset());
 	dict->setStringForKey("playerUDID", m_playerUDID);
 	dict->setStringForKey("playerName", m_playerName);
 	dict->setIntegerForKey("playerUserID", m_playerUserID);
@@ -184,15 +193,16 @@ void GameManager::encodeDataTo(DS_Dictionary* dict)
 	dict->setIntegerForKey("playerIconType", (int)m_playerIconType);
 	dict->setIntegerForKey("playerStreak", m_playerStreak);
 
-	MoreGamesManager::sharedState()->encodeDataTo(dict);
+	AchievementManager::sharedState()->encodeDataTo(dict);
 	GameLevelManager::sharedState()->encodeDataTo(dict);
 	GameStatsManager::sharedState()->encodeDataTo(dict);
+	MusicDownloadManager::sharedState()->encodeDataTo(dict);
+	GJAccountManager::sharedState()->encodeDataTo(dict);
+	KeybindingsManager::sharedState()->encodeDataTo(dict);
 
-	dict->setBoolForKey("autoCheckpoints", m_autoCheckpoints);
 	dict->setBoolForKey("showSongMarkers", m_showSongMarkers);
 	dict->setBoolForKey("showBPMMarkers", m_showBPMMarkers);
 	dict->setBoolForKey("recordGameplay", m_recordGameplay);
-	dict->setBoolForKey("autoRetryLevel", m_autoRetryLevel);
 	dict->setBoolForKey("showProgressBar", m_showProgressBar);
 	dict->setBoolForKey("commentSortRecent", m_commentSortRecent);
 	dict->setBoolForKey("performanceMode", m_performanceMode);
@@ -206,49 +216,17 @@ void GameManager::encodeDataTo(DS_Dictionary* dict)
 	dict->setBoolForKey("showedLowDetailDialog", m_showedLowDetailDialog);
 	dict->setIntegerForKey("bootups", m_bootups);
 	dict->setBoolForKey("hasRatedGame", m_hasRatedGame);
-	dict->setBoolForKey("kEnableTutorial", m_fullUnlocked);
-	dict->setIntegerForKey("binaryVersion", 12);
-
-	dict->setIntegerForKey("timeCounter", getValidationNumber());
-	dict->setBoolForKey("playerScoreValid", m_playerScoreValid);
+	dict->setIntegerForKey("binaryVersion", 25);
+	dict->setIntegerForKey("resolution", m_resolution);
+	dict->setIntegerForKey("texQuality", (int)m_texQuality);
 }
 
 void GameManager::dataLoaded(DS_Dictionary* dict)
 {
-	GameStatsManager::sharedState()->dataLoaded(dict);
+	ObjectDecoder::sharedDecoder()->setDelegate(GJObjectDecoder::sharedDecoder());
 
-	int binaryVersion = dict->getIntegerForKey("binaryVersion");
-	if (binaryVersion > 9) {
-		if (dict->getIntegerForKey("timeCounter") != getValidationNumber()) {
-			GameStatsManager::sharedState()->setStat("6", 0);
-			GameStatsManager::sharedState()->setStat("5", 0);
-		}
-	}
-
-	m_scoreKeeper = dict->getDictForKey("scoreKeeper");
-	m_scoreKeeper->retain();
-	m_valueKeeper = dict->getDictForKey("valueKeeper");
-	m_valueKeeper->retain();
-
-	CCDictionary* reported = dict->getDictForKey("reportedAchievements");
-	if (reported)
-		AchievementManager::sharedState()->setReportedAchievements(reported);
-
-	m_gameCenterEnabled = dict->getBoolForKey("gameCenterEnabled");
-	m_firstSetup = dict->getBoolForKey("firstSetup");
-	m_showedFirstTutorial = dict->getBoolForKey("showedFirstTutorial");
-	m_musicEnabled = dict->getBoolForKey("musicEnabled");
-	m_fxEnabled = dict->getBoolForKey("fxEnabled");
-
-	if (m_musicEnabled)
-		GameSoundManager::sharedManager()->setBGMusicVolume(1.0f);
-	else
-		GameSoundManager::sharedManager()->setBGMusicVolume(0.0f);
-
-	if (m_fxEnabled)
-		SimpleAudioEngine::sharedEngine()->setEffectsVolume(1.0f);
-	else
-		SimpleAudioEngine::sharedEngine()->setEffectsVolume(0.0f);
+	if (!m_valueKeeper)
+		setValueKeeper(dict->getDictForKey("valueKeeper"));
 
 	m_playerUDID = dict->getStringForKey("playerUDID");
 	m_playerName = dict->getStringForKey("playerName");
@@ -262,50 +240,61 @@ void GameManager::dataLoaded(DS_Dictionary* dict)
 	m_playerIconType = (IconType)dict->getIntegerForKey("playerIconType");
 	m_playerStreak = dict->getIntegerForKey("playerStreak") > 1 ? dict->getIntegerForKey("playerStreak") : 1;
 
-	MoreGamesManager::sharedState()->dataLoaded(dict);
+	AchievementManager::sharedState()->dataLoaded(dict);
+	GameStatsManager::sharedState()->dataLoaded(dict);
 	GameLevelManager::sharedState()->dataLoaded(dict);
+	MusicDownloadManager::sharedState()->dataLoaded(dict);
+	KeybindingsManager::sharedState()->dataLoaded(dict);
 
-	m_autoCheckpoints = dict->getBoolForKey("autoCheckpoints");
 	m_showSongMarkers = dict->getBoolForKey("showSongMarkers");
 	m_showBPMMarkers = dict->getBoolForKey("showBPMMarkers");
-	m_recordGameplay = dict->getBoolForKey("recordGameplay");
-	m_autoRetryLevel = dict->getBoolForKey("autoRetryLevel");
 	m_showProgressBar = dict->getBoolForKey("showProgressBar");
 	m_commentSortRecent = dict->getBoolForKey("commentSortRecent");
-	m_performanceMode = dict->getBoolForKey("performanceMode");
 	m_clickedEditor = dict->getBoolForKey("clickedEditor");
 	m_clickedGarage = dict->getBoolForKey("clickedGarage");
 	m_clickedName = dict->getBoolForKey("clickedName");
 	m_clickedPractice = dict->getBoolForKey("clickedPractice");
 	m_showedEditorGuide = dict->getBoolForKey("showedEditorGuide");
-	m_playerScoreValid = dict->getBoolForKey("playerScoreValid");
-	m_fullUnlocked = dict->getBoolForKey("kEnableTutorial"); // 0x194
 	m_showedRateDiffDialog = dict->getBoolForKey("showedRateDiffDialog");
 	m_showedRateStarDialog = dict->getBoolForKey("showedRateStarDialog");
 	m_showedLowDetailDialog = dict->getBoolForKey("showedLowDetailDialog");
 	m_hasRatedGame = dict->getBoolForKey("hasRatedGame");
-	m_bootups = dict->getIntegerForKey("bootups") + 1;
+
+	// only on the first load, not on a reload (m_loaded is set below)
+	if (!m_loaded) {
+		m_performanceMode = dict->getBoolForKey("performanceMode");
+		m_recordGameplay = dict->getBoolForKey("recordGameplay");
+		m_bootups = dict->getIntegerForKey("bootups") + 1;
+		m_bgVolume = dict->getFloatForKey("bgVolume");
+		m_sfxVolume = dict->getFloatForKey("sfxVolume");
+		m_timeOffset = (float)dict->getIntegerForKey("timeOffset");
+		m_resolution = dict->getIntegerForKey("resolution");
+		m_texQuality = (TextureQuality)dict->getIntegerForKey("texQuality");
+		GJAccountManager::sharedState()->dataLoaded(dict);
+	}
 
 	AchievementManager::sharedState()->setDontNotifyAch(true);
-	if (binaryVersion <= 0)
-		m_autoRetryLevel = true;
+
+	int binaryVersion = dict->getIntegerForKey("binaryVersion");
+	if (!m_loaded && binaryVersion <= 20)
+		verifyCoinUnlocks();
 	verifyAchievementUnlocks();
 
 	if (binaryVersion <= 11) {
 		if (binaryVersion <= 10) {
 			if (binaryVersion <= 3)
 				verifyStarUnlocks();
-			if (binaryVersion <= 9)
-				verifyCoinUnlocks();
 
-			GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(14);
+			GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(14, false);
 			if (GameStatsManager::sharedState()->hasCompletedLevel(level))
 				GameStatsManager::sharedState()->completedDemonLevel(level);
 		}
 
 		setGameVariable("0002", true);
 		setGameVariable("0001", true);
+	}
 
+	if (binaryVersion <= 24) {
 		GameStatsManager::sharedState()->incrementStat("3", 0);
 		GameStatsManager::sharedState()->incrementStat("6", 0);
 		GameStatsManager::sharedState()->incrementStat("5", 0);
@@ -314,16 +303,22 @@ void GameManager::dataLoaded(DS_Dictionary* dict)
 		GameStatsManager::sharedState()->incrementStat("2", 0);
 		GameStatsManager::sharedState()->incrementStat("1", 0);
 		GameStatsManager::sharedState()->incrementStat("7", 0);
+
+		if (binaryVersion <= 22) {
+			m_bgVolume = 1.0f;
+			m_sfxVolume = 1.0f;
+			setGameVariable("0026", true);
+			setGameVariable("0027", true);
+		}
+
+		setGameVariable("0034", dict->getBoolForKey("gameCenterEnabled"));
+		setGameVariable("0023", true);
+		m_testSmoothFix = true;
 	}
 
+	checkSteamAchievementUnlock();
 	AchievementManager::sharedState()->setDontNotifyAch(false);
-}
-
-int GameManager::getValidationNumber()
-{
-	int stars = GameStatsManager::sharedState()->getStat("6");
-	int demons = GameStatsManager::sharedState()->getStat("5");
-	return (int)floorf((float)(stars + demons) * 0.5346f);
+	m_loaded = true;
 }
 
 void GameManager::verifyAchievementUnlocks()
@@ -339,22 +334,22 @@ void GameManager::verifyAchievementUnlocks()
 
 void GameManager::verifyStarUnlocks()
 {
-	for (int i = 1; i != 17; i++) {
-		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
+	for (int i = 1; i != 19; i++) {
+		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i, false);
 		if (GameStatsManager::sharedState()->hasCompletedLevel(level))
 			GameStatsManager::sharedState()->completedStarLevel(level);
 	}
 }
 
-// 1.8 @0x1e1c50: if the saved coin stat ("8") is higher than the coins the player can actually have
-// (main level coins + map pack rewards), reset the coin achievements, the stat and the icon/color selection
+// 1.93 @0x1ef2a0: if the saved coin stat ("8") is higher than the coins the player can actually have
+// (main level coins + the secret04 coin + map pack rewards), reset the coin unlocks and the stat
 void GameManager::verifyCoinUnlocks()
 {
 	int coins = GameStatsManager::sharedState()->getStat("8");
 
 	int levelCoins = 0;
-	for (int i = 1; i != 17; i++) {
-		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
+	for (int i = 1; i != 19; i++) {
+		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i, false);
 		if (GameStatsManager::sharedState()->hasCompletedLevel(level)) {
 			if (GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(1)))
 				levelCoins++;
@@ -364,34 +359,65 @@ void GameManager::verifyCoinUnlocks()
 				levelCoins++;
 		}
 	}
+	if (GameStatsManager::sharedState()->hasUniqueItem("secret04"))
+		levelCoins++;
 
-	// map pack ID, coins it rewards
+	// map pack ID, coins it rewards (no pack 51)
 	CCArray* packs = CCArray::create(
-		CCString::create("1"), CCString::create("1"),
-		CCString::create("2"), CCString::create("1"),
-		CCString::create("3"), CCString::create("1"),
-		CCString::create("5"), CCString::create("1"),
-		CCString::create("6"), CCString::create("1"),
-		CCString::create("7"), CCString::create("1"),
-		CCString::create("8"), CCString::create("1"),
-		CCString::create("9"), CCString::create("1"),
-		CCString::create("10"), CCString::create("1"),
-		CCString::create("11"), CCString::create("1"),
-		CCString::create("19"), CCString::create("2"),
-		CCString::create("20"), CCString::create("2"),
-		CCString::create("21"), CCString::create("2"),
-		CCString::create("22"), CCString::create("2"),
-		CCString::create("26"), CCString::create("2"),
-		CCString::create("27"), CCString::create("2"),
-		CCString::create("28"), CCString::create("2"),
-		CCString::create("29"), CCString::create("2"),
-		CCString::create("30"), CCString::create("2"),
-		CCString::create("31"), CCString::create("2"),
-		CCString::create("32"), CCString::create("1"),
-		CCString::create("33"), CCString::create("1"),
-		CCString::create("34"), CCString::create("1"),
-		CCString::create("35"), CCString::create("1"),
-		CCString::create("36"), CCString::create("1"),
+		CCString::create(std::string("1")), CCString::create(std::string("1")),
+		CCString::create(std::string("2")), CCString::create(std::string("1")),
+		CCString::create(std::string("3")), CCString::create(std::string("1")),
+		CCString::create(std::string("5")), CCString::create(std::string("1")),
+		CCString::create(std::string("6")), CCString::create(std::string("1")),
+		CCString::create(std::string("7")), CCString::create(std::string("1")),
+		CCString::create(std::string("8")), CCString::create(std::string("1")),
+		CCString::create(std::string("9")), CCString::create(std::string("1")),
+		CCString::create(std::string("10")), CCString::create(std::string("1")),
+		CCString::create(std::string("11")), CCString::create(std::string("1")),
+		CCString::create(std::string("19")), CCString::create(std::string("2")),
+		CCString::create(std::string("20")), CCString::create(std::string("2")),
+		CCString::create(std::string("21")), CCString::create(std::string("2")),
+		CCString::create(std::string("22")), CCString::create(std::string("2")),
+		CCString::create(std::string("26")), CCString::create(std::string("2")),
+		CCString::create(std::string("27")), CCString::create(std::string("2")),
+		CCString::create(std::string("28")), CCString::create(std::string("2")),
+		CCString::create(std::string("29")), CCString::create(std::string("2")),
+		CCString::create(std::string("30")), CCString::create(std::string("2")),
+		CCString::create(std::string("31")), CCString::create(std::string("2")),
+		CCString::create(std::string("32")), CCString::create(std::string("1")),
+		CCString::create(std::string("33")), CCString::create(std::string("1")),
+		CCString::create(std::string("34")), CCString::create(std::string("1")),
+		CCString::create(std::string("35")), CCString::create(std::string("1")),
+		CCString::create(std::string("36")), CCString::create(std::string("1")),
+		CCString::create(std::string("37")), CCString::create(std::string("1")),
+		CCString::create(std::string("38")), CCString::create(std::string("1")),
+		CCString::create(std::string("39")), CCString::create(std::string("1")),
+		CCString::create(std::string("40")), CCString::create(std::string("1")),
+		CCString::create(std::string("41")), CCString::create(std::string("1")),
+		CCString::create(std::string("42")), CCString::create(std::string("1")),
+		CCString::create(std::string("43")), CCString::create(std::string("1")),
+		CCString::create(std::string("44")), CCString::create(std::string("1")),
+		CCString::create(std::string("45")), CCString::create(std::string("1")),
+		CCString::create(std::string("46")), CCString::create(std::string("2")),
+		CCString::create(std::string("47")), CCString::create(std::string("2")),
+		CCString::create(std::string("48")), CCString::create(std::string("2")),
+		CCString::create(std::string("49")), CCString::create(std::string("2")),
+		CCString::create(std::string("50")), CCString::create(std::string("2")),
+		CCString::create(std::string("52")), CCString::create(std::string("1")),
+		CCString::create(std::string("53")), CCString::create(std::string("1")),
+		CCString::create(std::string("54")), CCString::create(std::string("1")),
+		CCString::create(std::string("55")), CCString::create(std::string("1")),
+		CCString::create(std::string("56")), CCString::create(std::string("1")),
+		CCString::create(std::string("57")), CCString::create(std::string("1")),
+		CCString::create(std::string("58")), CCString::create(std::string("1")),
+		CCString::create(std::string("59")), CCString::create(std::string("1")),
+		CCString::create(std::string("60")), CCString::create(std::string("1")),
+		CCString::create(std::string("61")), CCString::create(std::string("1")),
+		CCString::create(std::string("62")), CCString::create(std::string("1")),
+		CCString::create(std::string("63")), CCString::create(std::string("1")),
+		CCString::create(std::string("64")), CCString::create(std::string("2")),
+		CCString::create(std::string("65")), CCString::create(std::string("2")),
+		CCString::create(std::string("66")), CCString::create(std::string("2")),
 		NULL);
 
 	int packCoins = 0;
@@ -404,40 +430,74 @@ void GameManager::verifyCoinUnlocks()
 
 	int total = packCoins + levelCoins;
 	if (coins > total) {
-		resetAchievement("geometry.ach.coins01");
-		resetAchievement("geometry.ach.coins02");
-		resetAchievement("geometry.ach.coins03");
-		resetAchievement("geometry.ach.coins04");
-		resetAchievement("geometry.ach.coins05");
-		resetAchievement("geometry.ach.coins06");
-		resetAchievement("geometry.ach.coins07");
-		resetAchievement("geometry.ach.coins08");
-		resetAchievement("geometry.ach.coins09");
-		resetAchievement("geometry.ach.coins10");
-		resetAchievement("geometry.ach.coins11");
-		resetAchievement("geometry.ach.coins12");
-		resetAchievement("geometry.ach.coins13");
-		resetAchievement("geometry.ach.coins14");
-		resetAchievement("geometry.ach.coins15");
-		resetAchievement("geometry.ach.coins16");
+		resetCoinUnlocks();
 		GameStatsManager::sharedState()->setStat("8", total);
-
-		m_playerColor = 0;
-		m_playerColor2 = 3;
-		m_playerFrame = 1;
-		m_playerShip = 1;
-		m_playerBall = 1;
-		m_playerBird = 1;
-		m_playerStreak = 1;
-		m_playerIconType = IconType::Cube;
 	}
+}
+
+void GameManager::resetCoinUnlocks()
+{
+	resetAchievement("geometry.ach.coins01");
+	resetAchievement("geometry.ach.coins02");
+	resetAchievement("geometry.ach.coins03");
+	resetAchievement("geometry.ach.coins04");
+	resetAchievement("geometry.ach.coins05");
+	resetAchievement("geometry.ach.coins06");
+	resetAchievement("geometry.ach.coins07");
+	resetAchievement("geometry.ach.coins08");
+	resetAchievement("geometry.ach.coins09");
+	resetAchievement("geometry.ach.coins10");
+	resetAchievement("geometry.ach.coins11");
+	resetAchievement("geometry.ach.coins12");
+	resetAchievement("geometry.ach.coins13");
+	resetAchievement("geometry.ach.coins14");
+	resetAchievement("geometry.ach.coins15");
+	resetAchievement("geometry.ach.coins16");
+	resetAchievement("geometry.ach.coins17");
+	resetAchievement("geometry.ach.coins18");
+	resetAchievement("geometry.ach.coins19");
+	resetAchievement("geometry.ach.coins20");
+
+	m_playerColor = 0;
+	m_playerColor2 = 3;
+	m_playerFrame = 1;
+	m_playerShip = 1;
+	m_playerBall = 1;
+	m_playerBird = 1;
+	m_playerStreak = 1;
+	m_playerIconType = IconType::Cube;
+}
+
+// counts the main level coins (+ secret04) and raises the coin stat to it
+void GameManager::verifySyncedCoins()
+{
+	int coins = 0;
+	for (int i = 1; i != 19; i++) {
+		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i, false);
+		if (GameStatsManager::sharedState()->hasCompletedLevel(level)) {
+			if (GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(1)))
+				coins++;
+			if (GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(2)))
+				coins++;
+			if (GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(3)))
+				coins++;
+		}
+	}
+	if (GameStatsManager::sharedState()->hasUniqueItem("secret04"))
+		coins++;
+	GameStatsManager::sharedState()->setStatIfHigher("8", coins);
+}
+
+// empty in the Android binary
+void GameManager::checkSteamAchievementUnlock()
+{
 }
 
 void GameManager::loadBackground(int backID)
 {
 	int bgID = 1;
 	if (backID > 0)
-		bgID = backID > 5 ? 5 : backID;
+		bgID = backID > 7 ? 7 : backID;
 	if (bgID == m_loadedBGIdx)
 		return;
 
@@ -454,7 +514,7 @@ void GameManager::unloadBackground()
 		return;
 	CCTextureCache::sharedTextureCache()->removeTextureForKey(CCString::createWithFormat("game_bg_%02d_001.png", m_loadedBGIdx)->getCString());
 	m_loadedBGIdx = 0;
-	for (int i = 1; i < 6; i++)
+	for (int i = 1; i < 8; i++)
 		CCFileUtils::sharedFileUtils()->removeFullPath(CCString::createWithFormat("game_bg_%02d_001.png", i)->getCString());
 }
 
@@ -462,7 +522,7 @@ void GameManager::loadGround(int gID)
 {
 	int groundID = 1;
 	if (gID > 0)
-		groundID = gID > 5 ? 5 : gID;
+		groundID = gID > 7 ? 7 : gID;
 	if (groundID == m_loadedGIdx)
 		return;
 
@@ -478,7 +538,7 @@ char const* GameManager::getBGTexture(int bgID)
 {
     int m_id = 1;
     if (bgID > 0)
-        m_id = bgID > 5 ? 5 : bgID;
+        m_id = bgID > 7 ? 7 : bgID;
 	this->loadBackground(m_id);
 	return CCString::createWithFormat("game_bg_%02d_001.png", m_id)->getCString();
 }
@@ -487,7 +547,7 @@ char const* GameManager::getGTexture(int gID)
 {
     int m_id = 1;
     if (gID > 0)
-        m_id = gID > 5 ? 5 : gID;
+        m_id = gID > 7 ? 7 : gID;
     this->loadGround(m_id);
     return CCString::createWithFormat("groundSquare_%02d_001.png", m_id)->getCString();
 }
@@ -549,50 +609,12 @@ void GameManager::lockColor(int col, bool first)
 
 void GameManager::fadeInMusic(char const* fileName)
 {
-	if (std::string(m_currentMusic) == std::string(fileName) || std::string(fileName) == std::string(""))
+	if (GameSoundManager::sharedManager()->getActiveBGMusic() == std::string(fileName) || std::string(fileName) == std::string(""))
 		return;
 
-	m_currentMusic = fileName;
-	m_musicFadeVolume = 0.0f;
-	m_musicTargetVolume = GameSoundManager::sharedManager()->getBGVol();
-	SimpleAudioEngine::sharedEngine()->setBackgroundMusicVolume(m_musicFadeVolume);
-	SimpleAudioEngine::sharedEngine()->playBackgroundMusic(fileName, true);
-	unschedule((SEL_SCHEDULE)(&GameManager::updateMusicVolume));
-	CCDirector::sharedDirector()->getScheduler()->scheduleSelector((SEL_SCHEDULE)(&GameManager::updateMusicVolume), this, 1.0f / 30.0f, kCCRepeatForever, 0.0f, false);
-}
-
-void GameManager::updateMusicVolume(float)
-{
-	m_musicFadeVolume += 0.04f;
-	GameSoundManager* GSM = GameSoundManager::sharedManager();
-	if (GSM->getBGVol() != m_musicTargetVolume || m_musicTargetVolume > GSM->getBGVol()) {
-		unschedule((SEL_SCHEDULE)(&GameManager::updateMusicVolume));
-		return;
-	}
-	if (m_musicFadeVolume < GSM->getBGVol()) {
-		SimpleAudioEngine::sharedEngine()->setBackgroundMusicVolume(m_musicFadeVolume);
-		return;
-	}
-	m_musicFadeVolume = GSM->getBGVol();
-	SimpleAudioEngine::sharedEngine()->setBackgroundMusicVolume(m_musicFadeVolume);
-	unschedule((SEL_SCHEDULE)(&GameManager::updateMusicVolume));
-}
-
-void GameManager::showTutorial(CCObject*)
-{
-	if (m_tutorialStep == 0) {
-		TutorialPopup* popup = TutorialPopup::create("tutorial_MU01.png");
-		popup->registerForCallback((SEL_MenuHandler)(&GameManager::showTutorial), this);
-		popup->setTargetScene(AppDelegate::get()->getScenePointer());
-		popup->show();
-		m_tutorialStep = 1;
-	}
-	else if (m_tutorialStep == 1) {
-		TutorialPopup* popup = TutorialPopup::create("tutorial_MU02.png");
-		popup->setTargetScene(AppDelegate::get()->getScenePointer());
-		popup->show();
-		m_tutorialStep = 0;
-	}
+	GameSoundManager::sharedManager()->playBackgroundMusic(std::string(fileName), true, true);
+	FMODAudioEngine::sharedEngine()->fadeBackgroundMusic(true, 1.0f);
+	FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
 }
 
 void GameManager::syncPlatformAchievements()
@@ -614,13 +636,12 @@ void GameManager::syncPlatformAchievements()
 
 GameManager* GameManager::sharedState()
 {
-    static GameManager* gGameManager = NULL;
     if (!gGameManager)
     {
         gGameManager = new GameManager();
         gGameManager->init();
     }
-    
+
     return gGameManager;
 }
 
@@ -661,6 +682,8 @@ void GameManager::completedAchievement(char const* ach_ID)
 		unlockIcon(num, IconType::Ball);
 	else if (std::string(kind) == std::string("bird"))
 		unlockIcon(num, IconType::UFO);
+	else if (std::string(kind) == std::string("dart"))
+		unlockIcon(num, IconType::Dart);
 	else if (std::string(kind) == std::string("special"))
 		unlockIcon(num, IconType::Special);
 	else if (std::string(kind) == std::string("color"))
@@ -685,24 +708,6 @@ void GameManager::followTwitter()
         pApplication->openURL("https://twitter.com/robtopgames");
 		m_didFollowTwitter = true;
     }
-}
-
-void GameManager::toggleFX()
-{   
-	m_fxEnabled ^= 1;
-	if (m_fxEnabled)
-		SimpleAudioEngine::sharedEngine()->setEffectsVolume(1.0f);
-    else
-		SimpleAudioEngine::sharedEngine()->setEffectsVolume(0.0f);
-}
-
-void GameManager::toggleMusic()
-{
-	m_musicEnabled ^= 1;
-    if (m_musicEnabled)
-		GameSoundManager::sharedManager()->setBGMusicVolume(1.0f);
-	else
-		GameSoundManager::sharedManager()->setBGMusicVolume(0.0f);
 }
 
 char const* GameManager::colorKey(int col, bool first)
@@ -753,6 +758,15 @@ ccColor3B GameManager::colorForIdx(int col)
 	case 17: return ccc3(175, 175, 175);
 	case 18: return ccc3(90, 90, 90);
 	case 19: return ccc3(255, 125, 125);
+	case 20: return ccc3(0, 175, 75);
+	case 21: return ccc3(0, 125, 125);
+	case 22: return ccc3(0, 75, 175);
+	case 23: return ccc3(75, 0, 175);
+	case 24: return ccc3(125, 0, 125);
+	case 25: return ccc3(175, 0, 75);
+	case 26: return ccc3(175, 75, 0);
+	case 27: return ccc3(125, 125, 0);
+	case 28: return ccc3(75, 175, 0);
 	default: return ccc3(255, 255, 255);
 	}
 }
@@ -768,56 +782,52 @@ void GameManager::rateGame()
 
 void GameManager::firstLoad()
 {
-	m_scoreKeeper = CCDictionary::create(); 
-	m_scoreKeeper->retain();
-	
-	m_valueKeeper = CCDictionary::create(); 
-	m_valueKeeper->retain();
+	setValueKeeper(CCDictionary::create());
 
-	m_playerUDID = PlatformToolbox::getUniqueUserID();
+	if (!m_isResetting)
+		m_playerUDID = PlatformToolbox::getUniqueUserID();
 	m_playerName = "Player";
 	m_playerUserID = 0;
-	m_playerColor2 = 3;
-	m_gameCenterEnabled = false;
-	m_firstSetup = true;
-	m_showedFirstTutorial = false;
+	if (!m_isResetting)
+		m_firstSetup = true;
 	m_playerColor = 0;
+	m_playerColor2 = 3;
 	m_playerFrame = 1;
 	m_playerShip = 1;
 	m_playerBall = 1;
 	m_playerBird = 1;
 	m_playerStreak = 1;
 	m_playerIconType = IconType::Cube;
-	m_musicEnabled = true;
-	m_fxEnabled = true;
 
-    GameSoundManager::sharedManager()->setBGMusicVolume(1.0f);
-    SimpleAudioEngine::sharedEngine()->setEffectsVolume(1.0f);
+	FMODAudioEngine::sharedEngine()->setBackgroundMusicVolume(1.0f);
+	FMODAudioEngine::sharedEngine()->setEffectsVolume(1.0f);
 
-    GameLevelManager::sharedState()->firstSetup();
+	AchievementManager::sharedState()->firstSetup();
+	GameLevelManager::sharedState()->firstSetup();
 	GameStatsManager::sharedState()->firstSetup();
+	MusicDownloadManager::sharedState()->firstSetup();
+	GJAccountManager::sharedState()->firstSetup();
+	KeybindingsManager::sharedState()->firstSetup();
 
-	m_autoCheckpoints = true;
-	m_showSongMarkers = true;
-	m_showBPMMarkers = false;
-	m_autoRetryLevel = true;
-	m_showProgressBar = false;
-	m_commentSortRecent = false;
-	m_performanceMode = false;
-	m_fullUnlocked = false;
-	unk_0xef = true;
-	m_showedRateDiffDialog = false;
-	m_showedRateStarDialog = false;
-	m_showedLowDetailDialog = false;
-	m_recordGameplay = false;
-	m_playerScoreValid = false;
-	setGameVariable("0002", true);
-	setGameVariable("0001", true);
-}
-
-void GameManager::resetMusic()
-{
-	m_currentMusic = "";
+	if (!m_isResetting) {
+		m_showSongMarkers = true;
+		m_showBPMMarkers = false;
+		m_showProgressBar = false;
+		m_commentSortRecent = false;
+		m_performanceMode = false;
+		unk_0xf3 = true;
+		m_showedRateDiffDialog = false;
+		m_showedRateStarDialog = false;
+		m_showedLowDetailDialog = false;
+		m_recordGameplay = false;
+		setGameVariable("0002", true);
+		setGameVariable("0001", true);
+		setGameVariable("0026", true);
+		setGameVariable("0027", true);
+		setGameVariable("0023", true);
+		m_testSmoothFix = true;
+	}
+	m_loaded = true;
 }
 
 void GameManager::returnToLastScene(GJGameLevel* level)
@@ -854,7 +864,7 @@ void GameManager::returnToLastScene(GJGameLevel* level)
 		std::string key = GameLevelManager::sharedState()->getLastSearchKey();
 		targetScene = GameLevelManager::sharedState()->getSearchScene(key.c_str());
 		if (!targetScene)
-			targetScene = MenuLayer::scene();
+			targetScene = MenuLayer::scene(false);
 		break;
 	}
 	case LastGameScene::LevelSelect: {
@@ -865,7 +875,7 @@ void GameManager::returnToLastScene(GJGameLevel* level)
 		break;
 	}
 	default:
-		targetScene = MenuLayer::scene();
+		targetScene = MenuLayer::scene(false);
 		break;
 	}
 
@@ -881,21 +891,13 @@ void GameManager::openEditorGuide()
 
 void GameManager::reportPercentageForLevel(int levelID, int percent, bool practiceMode)
 {
-	// two jump tables over levelID 1-16 in the binary; practice runs report the "a" achievements
-	static char const* const practiceAch[] = { nullptr,
-		"geometry.ach.level01a", "geometry.ach.level02a", "geometry.ach.level03a", "geometry.ach.level04a",
-		"geometry.ach.level05a", "geometry.ach.level06a", "geometry.ach.level07a", "geometry.ach.level08a",
-		"geometry.ach.level09a", "geometry.ach.level10a", "geometry.ach.level11a", "geometry.ach.level12a",
-		"geometry.ach.level13a", "geometry.ach.level14a", "geometry.ach.level15a", "geometry.ach.level16a" };
-	static char const* const normalAch[] = { nullptr,
-		"geometry.ach.level01b", "geometry.ach.level02b", "geometry.ach.level03b", "geometry.ach.level04b",
-		"geometry.ach.level05b", "geometry.ach.level06b", "geometry.ach.level07b", "geometry.ach.level08b",
-		"geometry.ach.level09b", "geometry.ach.level10b", "geometry.ach.level11b", "geometry.ach.level12b",
-		"geometry.ach.level13b", "geometry.ach.level14b", "geometry.ach.level15b", "geometry.ach.level16b" };
+	// two jump tables over levelID 1-18 in the binary; practice runs report the "a" achievements
+	static char const* const practiceAch[] = { nullptr, "geometry.ach.level01a", "geometry.ach.level02a", "geometry.ach.level03a", "geometry.ach.level04a", "geometry.ach.level05a", "geometry.ach.level06a", "geometry.ach.level07a", "geometry.ach.level08a", "geometry.ach.level09a", "geometry.ach.level10a", "geometry.ach.level11a", "geometry.ach.level12a", "geometry.ach.level13a", "geometry.ach.level14a", "geometry.ach.level15a", "geometry.ach.level16a", "geometry.ach.level17a", "geometry.ach.level18a" };
+	static char const* const normalAch[] = { nullptr, "geometry.ach.level01b", "geometry.ach.level02b", "geometry.ach.level03b", "geometry.ach.level04b", "geometry.ach.level05b", "geometry.ach.level06b", "geometry.ach.level07b", "geometry.ach.level08b", "geometry.ach.level09b", "geometry.ach.level10b", "geometry.ach.level11b", "geometry.ach.level12b", "geometry.ach.level13b", "geometry.ach.level14b", "geometry.ach.level15b", "geometry.ach.level16b", "geometry.ach.level17b", "geometry.ach.level18b" };
 
-	if (!practiceMode && percent == 99)
+	if (!practiceMode && percent <= 99 && percent > 94)
 		GameManager::sharedState()->reportAchievementWithID("geometry.ach.special01", 100, false);
-	if ((unsigned int)levelID > 16 || levelID == 0)
+	if ((unsigned int)levelID > 18 || levelID == 0)
 		return;
 	GameManager::sharedState()->reportAchievementWithID(practiceMode ? practiceAch[levelID] : normalAch[levelID], percent, false);
 }
@@ -918,6 +920,8 @@ void GameManager::resetAchievement(char const* ach_ID)
 					lockIcon(num, IconType::Ball);
 				else if (std::string(kind) == std::string("bird"))
 					lockIcon(num, IconType::UFO);
+				else if (std::string(kind) == std::string("dart"))
+					lockIcon(num, IconType::Dart);
 				else if (std::string(kind) == std::string("special"))
 					lockIcon(num, IconType::Special);
 				else if (std::string(kind) == std::string("color"))
@@ -928,52 +932,6 @@ void GameManager::resetAchievement(char const* ach_ID)
 		}
 	}
 	AchievementManager::sharedState()->resetAchievement(ach_ID);
-}
-
-char const* GameManager::getLevelKey(int levelID, int type)
-{
-	return CCString::createWithFormat("%i_%02d", levelID, type)->getCString();
-}
-
-int GameManager::getResultForLevel(int levelID, int type)
-{
-	CCString* result = (CCString*)m_scoreKeeper->objectForKey(getLevelKey(levelID, type));
-	if (!result)
-		return 0;
-	return result->intValue();
-}
-
-int GameManager::getNextLevel(int levelID, int type)
-{
-	return levelID + 1;
-}
-
-int GameManager::highestLevelForType(int type)
-{
-	const char* key = CCString::createWithFormat("highest_%02d", type)->getCString();
-	return MAX(1000, m_scoreKeeper->valueForKey(key)->intValue());
-}
-
-void GameManager::updateHighest(int levelID, int type)
-{
-	if (highestLevelForType(type) < levelID) {
-		const char* key = CCString::createWithFormat("highest_%02d", type)->getCString();
-		int next = getNextLevel(levelID, type);
-		m_scoreKeeper->setObject(CCString::createWithFormat("%i", next == -1 ? levelID : next - 1), key);
-	}
-}
-
-void GameManager::registerLevelResult(int levelID, int type, int result)
-{
-	updateHighest(levelID, type);
-	int old = getResultForLevel(levelID, type);
-	if (old > result || old == 0) {
-		m_scoreKeeper->setObject(CCString::createWithFormat("%i", result), getLevelKey(levelID, type));
-		m_wasHigh = true;
-	}
-	else {
-		m_wasHigh = false;
-	}
 }
 
 void GameManager::eventUnlockFeature(char const* feature)
@@ -1013,12 +971,12 @@ bool GameManager::showInterstitial()
 
 bool GameManager::hasShownAdRecently()
 {
-	return getTime() - unk_0xf8 < 240.0f;
+	return getTime() - unk_0xf8 < 240.0;
 }
 
 void GameManager::tryCacheAd()
 {
-	if (getTime() - m_lastAdCacheTime >= 60.0f) {
+	if (getTime() - m_lastAdCacheTime >= 60.0) {
 		m_lastAdCacheTime = getTime();
 		AdToolbox::cacheInterstitial();
 	}
@@ -1034,29 +992,16 @@ bool GameManager::showInterstitialForced()
 	return false;
 }
 
-bool GameManager::shouldShowTutorial(int tutorial)
-{
-	const char* key = CCString::createWithFormat("tut_%02d", tutorial)->getCString();
-	bool shown = m_valueKeeper->valueForKey(key)->boolValue();
-	if (!shown)
-		m_valueKeeper->setObject(CCString::createWithFormat("%i", 1), key);
-	return !shown;
-}
-
-void GameManager::reactivateTutorial()
-{
-	for (int i = 0; i < 10; i++)
-		m_valueKeeper->setObject(CCString::createWithFormat("%i", 0), CCString::createWithFormat("tut_%02d", i)->getCString());
-	m_showedFirstTutorial = false;
-}
 bool GameManager::getGameVariable(char const* key)
 {
-	return m_valueKeeper->valueForKey(CCString::createWithFormat("gv_%s", key)->getCString())->boolValue();
+	return m_valueKeeper->valueForKey(CCString::createWithFormat("%s%s", "gv_", key)->getCString())->boolValue();
 }
 
 void GameManager::setGameVariable(char const* key, bool value)
 {
-	m_valueKeeper->setObject(CCString::createWithFormat("%i", value), CCString::createWithFormat("gv_%s", key)->getCString());
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", value), CCString::createWithFormat("%s%s", "gv_", key)->getCString());
+	if (std::string("0023") == std::string(key))
+		m_testSmoothFix = false;
 }
 
 void GameManager::toggleGameVariable(char const* key)
@@ -1067,12 +1012,12 @@ void GameManager::toggleGameVariable(char const* key)
 
 int GameManager::getIntGameVariable(char const* key)
 {
-	return m_valueKeeper->valueForKey(CCString::createWithFormat("gv_%s", key)->getCString())->intValue();
+	return m_valueKeeper->valueForKey(CCString::createWithFormat("%s%s", "gv_", key)->getCString())->intValue();
 }
 
 void GameManager::setIntGameVariable(char const* key, int value)
 {
-	m_valueKeeper->setObject(CCString::createWithFormat("%i", value), CCString::createWithFormat("gv_%s", key)->getCString());
+	m_valueKeeper->setObject(CCString::createWithFormat("%i", value), CCString::createWithFormat("%s%s", "gv_", key)->getCString());
 }
 
 void GameManager::doQuickSave()
@@ -1080,4 +1025,161 @@ void GameManager::doQuickSave()
 	m_quickSave = true;
 	save();
 	m_quickSave = false;
+}
+
+bool GameManager::shouldShowPromoInterstitial()
+{
+	return false;
+}
+
+bool GameManager::showPromoInterstitial()
+{
+	return false;
+}
+
+void GameManager::videoAdShowed()
+{
+	if (!FMODAudioEngine::sharedEngine()->isBackgroundMusicPlaying()) {
+		m_didPauseBGMusic = false;
+		return;
+	}
+	FMODAudioEngine::sharedEngine()->pauseBackgroundMusic();
+	m_didPauseBGMusic = true;
+}
+
+void GameManager::videoAdHidden()
+{
+	if (!m_didPauseBGMusic)
+		return;
+	FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
+	m_didPauseBGMusic = false;
+}
+
+void GameManager::updateMusic()
+{
+	FMODAudioEngine::sharedEngine()->setBackgroundMusicVolume(m_bgVolume);
+	FMODAudioEngine::sharedEngine()->setEffectsVolume(m_sfxVolume);
+	FMODAudioEngine::sharedEngine()->setTimeOffset((int)m_timeOffset);
+}
+
+void GameManager::subYouTube()
+{
+	if (GameToolbox::doWeHaveInternet()) {
+		CCApplication::sharedApplication()->openURL("https://www.youtube.com/user/RobTopGames");
+		m_didSubYouTube = true;
+	}
+}
+
+void GameManager::loadVideoSettings()
+{
+	PlatformToolbox::toggleVerticalSync(GameManager::sharedState()->getGameVariable("0030"));
+	PlatformToolbox::toggleCallGLFinish(GameManager::sharedState()->getGameVariable("0031"));
+	PlatformToolbox::toggleForceTimer(GameManager::sharedState()->getGameVariable("0032"));
+	PlatformToolbox::toggleSmoothFix(GameManager::sharedState()->getGameVariable("0023"));
+}
+
+void GameManager::didExitPlayscene()
+{
+	if (!m_testSmoothFix)
+		return;
+	m_testSmoothFix = false;
+	if (CCDirector::sharedDirector()->getSmoothFixCounter() > 9)
+		GameManager::sharedState()->setGameVariable("0023", false);
+}
+
+void GameManager::startUpdate()
+{
+	CCDirector::sharedDirector()->getScheduler()->scheduleSelector(schedule_selector(GameManager::update), this, 0.0f, kCCRepeatForever, 0.0f, false);
+}
+
+void GameManager::update(float dt)
+{
+	FMODAudioEngine::sharedEngine()->update(dt);
+	if (!getGameVariable("0028"))
+		PlatformToolbox::updateMouseControl();
+}
+
+void GameManager::reloadAll(bool switchScreen, bool fullscreen, bool)
+{
+	m_reloadSwitchScreen = switchScreen;
+	m_reloadFullscreen = fullscreen;
+	m_reloading = true;
+	CCDirector::sharedDirector()->popToRootScene();
+	CCScene* scene = CCScene::create();
+	CCDirector::sharedDirector()->replaceScene(scene);
+	m_pActionManager->addAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(GameManager::reloadAllStep2)), NULL), this, false);
+}
+
+void GameManager::reloadAllStep2()
+{
+	if (m_reloading) {
+		CCDirector::sharedDirector()->removeStatsLabel();
+		CCContentManager::sharedManager()->clearCache();
+		CCTextureCache::purgeSharedTextureCache();
+		CCSpriteFrameCache::purgeSharedSpriteFrameCache();
+		CCLabelBMFont::purgeCachedData();
+		BitmapFontCache::purgeSharedFontCache();
+		CCFileUtils::purgeFileUtils();
+		CCFileUtils::sharedFileUtils()->addSearchPath("Resources");
+		m_loadedGIdx = 0;
+		m_loadedBGIdx = 0;
+	}
+	m_pActionManager->addAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(GameManager::reloadAllStep3)), NULL), this, false);
+}
+
+void GameManager::reloadAllStep3()
+{
+	if (m_reloadSwitchScreen)
+		PlatformToolbox::toggleFullScreen(m_reloadFullscreen);
+	m_pActionManager->addAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(GameManager::reloadAllStep4)), NULL), this, false);
+}
+
+void GameManager::reloadAllStep4()
+{
+	m_pActionManager->addAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(GameManager::reloadAllStep5)), NULL), this, false);
+}
+
+void GameManager::reloadAllStep5()
+{
+	CCScene* scene = m_reloading ? LoadingLayer::scene(true) : MenuLayer::scene(true);
+	CCDirector::sharedDirector()->replaceScene(scene);
+}
+
+void GameManager::switchScreenMode(bool fullscreen, bool unused)
+{
+	reloadAll(true, fullscreen, unused);
+}
+
+CCSize GameManager::resolutionForKey(int key)
+{
+	switch (key) {
+	case 1: return CCSize(640, 480);
+	case 2: return CCSize(720, 480);
+	case 3: return CCSize(720, 576);
+	case 4: return CCSize(800, 600);
+	case 5: return CCSize(1024, 768);
+	case 6: return CCSize(1152, 864);
+	case 7: return CCSize(1176, 664);
+	case 8: return CCSize(1280, 720);
+	case 9: return CCSize(1280, 768);
+	case 10: return CCSize(1280, 800);
+	case 11: return CCSize(1280, 960);
+	case 12: return CCSize(1280, 1024);
+	case 13: return CCSize(1360, 768);
+	case 14: return CCSize(1366, 768);
+	case 15: return CCSize(1440, 900);
+	case 16: return CCSize(1600, 900);
+	case 17: return CCSize(1600, 1024);
+	case 18: return CCSize(1600, 1200);
+	case 19: return CCSize(1680, 1050);
+	case 20: return CCSize(1768, 992);
+	case 21: return CCSize(1920, 1080);
+	case 22: return CCSize(1920, 1200);
+	case 23: return CCSize(1920, 1440);
+	case 24: return CCSize(2048, 1536);
+	case 25: return CCSize(2560, 1440);
+	case 26: return CCSize(2560, 1600);
+	case 27: return CCSize(3840, 2160);
+	default: return PlatformToolbox::getDisplaySize();
+	}
 }

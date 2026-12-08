@@ -1,4 +1,6 @@
 #include "CommentCell.h"
+#include "LevelBrowserLayer.h"
+#include "GJSearchObject.h"
 #include "GJComment.h"
 #include "GJGameLevel.h"
 #include "GameLevelManager.h"
@@ -56,19 +58,33 @@ void CommentCell::loadFromComment(GJComment* comment)
 	if (m_comment->getCommentID() == -1)
 		return;
 
-	std::string userName = GameLevelManager::sharedState()->userNameForID(CCString::createWithFormat("%i", m_comment->getUserID())->getCString());
-	CCLabelBMFont* nameLabel = CCLabelBMFont::create(userName.c_str(), "goldFont.fnt");
-	m_mainLayer->addChild(nameLabel);
+	std::string userName = GameLevelManager::sharedState()->userNameForID(m_comment->getUserID());
+	int accountID = GameLevelManager::sharedState()->accountIDForID(m_comment->getUserID());
+	m_comment->setUserName(userName);
+	m_comment->setAccountID(accountID);
 
 	bool isRobTop = false;
-	if (m_comment->getUserID() == 13 || m_comment->getUserID() == 16)
-		isRobTop = std::string(userName) == std::string("RobTop");
+	if ((m_comment->getUserID() == 13 || m_comment->getUserID() == 16) && std::string(userName) == std::string("RobTop"))
+		isRobTop = true;
+	else if (std::string(userName) == std::string("RobTop"))
+		isRobTop = m_comment->getAccountID() > 0;
 
-	if (nameLabel->getContentSize().width > 100.0f)
-		nameLabel->setScale(MIN(1.0f, 100.0f / nameLabel->getContentSize().width));
-	nameLabel->setScale(MIN(nameLabel->getScale(), 0.7f));
-	nameLabel->setAnchorPoint(ccp(0.0f, 0.5f));
-	nameLabel->setPosition(ccp(10.0f, m_height - 18.0f));
+	CCMenu* menu = CCMenu::create();
+	m_mainLayer->addChild(menu);
+
+	CCLabelBMFont* nameLabel = CCLabelBMFont::create(userName.c_str(), "goldFont.fnt");
+	nameLabel->limitLabelWidth(100.0f, 0.7f, 0.0f);
+	if (accountID && !isRobTop) {
+		CCMenuItemSpriteExtra* nameBtn = CCMenuItemSpriteExtra::create(nameLabel, nullptr, this, menu_selector(CommentCell::onConfirmMore));
+		menu->addChild(nameBtn);
+		nameBtn->setPosition(menu->convertToNodeSpace(ccp(nameLabel->getContentSize().width * 0.5f * nameLabel->getScale() + 10.0f, m_height - 18.0f)));
+	} else {
+		m_mainLayer->addChild(nameLabel);
+		nameLabel->setAnchorPoint(ccp(0.0f, 0.5f));
+		nameLabel->setPosition(ccp(10.0f, m_height - 18.0f));
+		if (!isRobTop)
+			nameLabel->setColor(ccc3(90, 255, 255));
+	}
 
 	CCPoint center = ccp(m_width * 0.5f, m_height * 0.5f);
 	CCScale9Sprite* bg = CCScale9Sprite::create("square02b_001.png", CCRect(0.0f, 0.0f, 80.0f, 80.0f));
@@ -110,9 +126,6 @@ void CommentCell::loadFromComment(GJComment* comment)
 	}
 
 	if (m_comment->getIsHidden()) {
-		CCMenu* menu = CCMenu::create();
-		m_mainLayer->addChild(menu);
-
 		ButtonSprite* showSpr = ButtonSprite::create("Show", 40, 0, 0.6f, true, "goldFont.fnt", "GJ_button_04.png", 30.0f);
 		CCMenuItemSpriteExtra* showBtn = CCMenuItemSpriteExtra::create(showSpr, nullptr, this, menu_selector(CommentCell::onUnhide));
 		showBtn->setSizeMult(2.0f);
@@ -138,9 +151,6 @@ void CommentCell::loadFromComment(GJComment* comment)
 	m_likeLabel->setScale(0.4f);
 	m_likeSprite->setPosition(m_likeSprite->getPosition() + ccp(0.0f, 2.0f));
 
-	CCMenu* menu = CCMenu::create();
-	m_mainLayer->addChild(menu);
-
 	CCPoint likePos = m_likeSprite->getPosition();
 	// the binary resets the sprite to a file-static CCPoint in .bss (0x75fa5c) with no initializer found, i.e. (0, 0)
 	m_likeSprite->setPosition(CCPointZero);
@@ -152,7 +162,7 @@ void CommentCell::loadFromComment(GJComment* comment)
 	// the owner of the (saved) level may also delete comments on it
 	GJGameLevel* level = GameLevelManager::sharedState()->getSavedLevel(m_comment->getLevelID());
 	if (GameManager::sharedState()->getPlayerUserID() == m_comment->getUserID()
-		|| (level && GameManager::sharedState()->getPlayerUserID() == level->getUserID())) {
+		|| (!isRobTop && level && GameManager::sharedState()->getPlayerUserID() == level->getUserID())) {
 		CCSprite* deleteSpr = CCSprite::createWithSpriteFrameName("GJ_deleteIcon_001.png");
 		deleteSpr->setScale(0.75f);
 		CCMenuItemSpriteExtra* deleteBtn = CCMenuItemSpriteExtra::create(deleteSpr, nullptr, this, menu_selector(CommentCell::onConfirmDelete));
@@ -240,8 +250,27 @@ void CommentCell::onDelete()
 	loadFromComment(m_comment);
 }
 
+void CommentCell::onConfirmMore(CCObject* sender)
+{
+	if (!m_comment)
+		return;
+	FLAlertLayer* alert = FLAlertLayer::create(this, "More", CCString::createWithFormat("View levels created by <cg>%s</c>?", m_comment->getUserName().c_str())->getCString(), "NO", "YES", 300.0f);
+	alert->setTag(1);
+	alert->show();
+}
+
+void CommentCell::onMore()
+{
+	if (!m_comment)
+		return;
+	GJSearchObject* search = GJSearchObject::create((SearchType)5, CCString::createWithFormat("%i", m_comment->getUserID())->getCString());
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(search)));
+}
+
 void CommentCell::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 {
 	if (layer->getTag() == 0 && button2Clicked)
 		onDelete();
+	else if (layer->getTag() == 1 && button2Clicked)
+		onMore();
 }

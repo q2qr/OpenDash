@@ -1,199 +1,209 @@
 #include "LevelSettingsObject.h"
 #include "ObjectToolbox.h"
+#include "FMODAudioEngine.h"
 USING_NS_CC;
 
-// inlined into LevelSettingsObject::create @0x1d34c0
+// inlined into LevelSettingsObject::create @0x22d760
 LevelSettingsObject::LevelSettingsObject()
 {
-	m_startBGCustom = 0;
-	m_startGCustom = 0;
-	m_startLineCustom = 0;
-	m_startObjCustom = 0;
-	m_startTintObjCustom = 0;
+	m_backgroundColor = nullptr;
+	m_groundColor = nullptr;
+	m_lineColor = nullptr;
+	m_objectColor = nullptr;
+	m_DLineColor = nullptr;
+	m_customColor01 = nullptr;
+	m_customColor02 = nullptr;
+	m_customColor03 = nullptr;
+	m_customColor04 = nullptr;
 	m_startMiniMode = false;
 	m_startDualMode = false;
 	m_twoPlayerMode = false;
-	m_audioTrack = 0;
-	m_tintObjectsUseBlend = true;
+	m_songOffset = 0.0f;
+	m_fadeIn = false;
+	m_fadeOut = false;
 	m_BGIdx = 0;
 	m_GIdx = 0;
 	m_isLimited = false;
 	m_gravityFlipped = false;
+	m_level = nullptr;
+	m_songChanged = false;
 }
 
-// 0x1cd9d0
+// @0x223aa0
+LevelSettingsObject::~LevelSettingsObject()
+{
+	CC_SAFE_RELEASE(m_backgroundColor);
+	CC_SAFE_RELEASE(m_groundColor);
+	CC_SAFE_RELEASE(m_lineColor);
+	CC_SAFE_RELEASE(m_objectColor);
+	CC_SAFE_RELEASE(m_DLineColor);
+	CC_SAFE_RELEASE(m_customColor01);
+	CC_SAFE_RELEASE(m_customColor02);
+	CC_SAFE_RELEASE(m_customColor03);
+	CC_SAFE_RELEASE(m_customColor04);
+}
+
+// @0x233a40
 bool LevelSettingsObject::init()
 {
-	m_startBGColor = ccc3(40, 125, 255);
-	m_startGColor = ccc3(0, 102, 255);
-	m_startLineColor = ccc3(255, 255, 255);
-	m_startObjColor = ccc3(255, 255, 255);
-	m_startTintObjColor = ccc3(255, 255, 255);
-	m_audioTrack = 0;
+	SettingsColorObject* bg = SettingsColorObject::create();
+	bg->setColor(ccc3(40, 125, 255));
+	setBackgroundColor(bg);
+	SettingsColorObject* ground = SettingsColorObject::create();
+	ground->setColor(ccc3(0, 102, 255));
+	setGroundColor(ground);
+	setLineColor(SettingsColorObject::create());
+	setObjectColor(SettingsColorObject::create());
+	setCustomColor01(SettingsColorObject::create());
+	setCustomColor02(SettingsColorObject::create());
+	setCustomColor03(SettingsColorObject::create());
+	setCustomColor04(SettingsColorObject::create());
+	setDLineColor(SettingsColorObject::create());
 	m_startMiniMode = false;
 	m_startMode = 0;
 	m_startSpeed = 0;
 	m_BGIdx = 0;
 	m_GIdx = 0;
-	m_tintObjectsUseBlend = true;
 	m_isLimited = false;
 	return true;
 }
 
-// 1.8: 0x217520
-LevelSettingsObject* LevelSettingsObject::objectFromString(std::string str) {
-	return objectFromDict(ObjectToolbox::stringSetupToDict(str));
+// @0x22d8b0
+void LevelSettingsObject::offsetMusic()
+{
+	if (m_songOffset > 0.0f)
+		FMODAudioEngine::sharedEngine()->setBackgroundMusicTime(m_songOffset);
 }
 
-// 1.8: 0x215e20
+// @0x2354c0
+LevelSettingsObject* LevelSettingsObject::objectFromString(std::string str) {
+	return objectFromDict(ObjectToolbox::stringSetupToDict(str, ","));
+}
+
+// @0x234130
 LevelSettingsObject* LevelSettingsObject::objectFromDict(CCDictionary* dict) {
 	LevelSettingsObject* obj = LevelSettingsObject::create();
-	bool isLimited = dict->valueForKey("kA9")->boolValue();
 
-	if (dict->objectForKey("kS1") || isLimited) {
-		obj->setStartBGColor(ccc3(
-			dict->valueForKey("kS1")->intValue(),
-			dict->valueForKey("kS2")->intValue(),
-			dict->valueForKey("kS3")->intValue()));
-		obj->setStartGColor(ccc3(
-			dict->valueForKey("kS4")->intValue(),
-			dict->valueForKey("kS5")->intValue(),
-			dict->valueForKey("kS6")->intValue()));
-		obj->setAudioTrack(dict->valueForKey("kA1")->intValue());
+	obj->setSongOffset(dict->valueForKey("kA13")->floatValue());
+	obj->setSongString(dict->valueForKey("kA14")->getCString());
+	obj->setFadeIn(dict->valueForKey("kA15")->boolValue());
+	obj->setFadeOut(dict->valueForKey("kA16")->boolValue());
+	obj->setStartMode(dict->valueForKey("kA2")->intValue());
+	obj->setStartMiniMode(dict->valueForKey("kA3")->boolValue());
+	obj->setStartDualMode(dict->valueForKey("kA8")->boolValue());
+	obj->setTwoPlayerMode(dict->valueForKey("kA10")->boolValue());
+	obj->setGravityFlipped(dict->valueForKey("kA11")->boolValue());
+	obj->setStartSpeed(dict->valueForKey("kA4")->intValue());
+	obj->setBGIdx(dict->valueForKey("kA6")->intValue());
+	obj->setGIdx(dict->valueForKey("kA7")->intValue());
+	obj->setIsLimited(dict->valueForKey("kA9")->boolValue());
 
-		if (dict->objectForKey("kS7") || isLimited) {
-			obj->setStartLineColor(ccc3(
-				dict->valueForKey("kS7")->intValue(),
-				dict->valueForKey("kS8")->intValue(),
-				dict->valueForKey("kS9")->intValue()));
-			obj->setStartObjColor(ccc3(
-				dict->valueForKey("kS10")->intValue(),
-				dict->valueForKey("kS11")->intValue(),
-				dict->valueForKey("kS12")->intValue()));
-			obj->setStartTintObjColor(ccc3(
-				dict->valueForKey("kS13")->intValue(),
-				dict->valueForKey("kS14")->intValue(),
-				dict->valueForKey("kS15")->intValue()));
-			obj->setStartMode(dict->valueForKey("kA2")->intValue());
-			obj->setStartMiniMode(dict->valueForKey("kA3")->boolValue());
-			obj->setStartDualMode(dict->valueForKey("kA8")->boolValue());
-			obj->setIsLimited(dict->valueForKey("kA9")->boolValue());
-			obj->setTwoPlayerMode(dict->valueForKey("kA10")->boolValue());
-			obj->setGravityFlipped(dict->valueForKey("kA11")->boolValue());
-			obj->setStartSpeed(dict->valueForKey("kA4")->intValue());
-			obj->setStartBGCustom(dict->valueForKey("kS16")->intValue());
-			obj->setStartGCustom(dict->valueForKey("kS17")->intValue());
-			obj->setStartLineCustom(dict->valueForKey("kS18")->intValue());
-			obj->setStartObjCustom(dict->valueForKey("kS19")->intValue());
-			obj->setStartTintObjCustom(dict->valueForKey("kS20")->intValue());
-			obj->setTintObjectsUseBlend(dict->valueForKey("kA5")->boolValue());
-			obj->setBGIdx(dict->valueForKey("kA6")->intValue());
-			obj->setGIdx(dict->valueForKey("kA7")->intValue());
-		}
+	if (obj->getIsLimited()) return obj;
+
+	if (dict->objectForKey("kS29")) {
+		obj->getBackgroundColor()->setupFromString(dict->valueForKey("kS29")->getCString());
+		obj->getGroundColor()->setupFromString(dict->valueForKey("kS30")->getCString());
+		obj->getLineColor()->setupFromString(dict->valueForKey("kS31")->getCString());
+		obj->getObjectColor()->setupFromString(dict->valueForKey("kS32")->getCString());
+		obj->getCustomColor01()->setupFromString(dict->valueForKey("kS33")->getCString());
+		obj->getCustomColor02()->setupFromString(dict->valueForKey("kS34")->getCString());
+		obj->getCustomColor03()->setupFromString(dict->valueForKey("kS35")->getCString());
+		obj->getCustomColor04()->setupFromString(dict->valueForKey("kS36")->getCString());
+		obj->getDLineColor()->setupFromString(dict->valueForKey("kS37")->getCString());
+	} else if (dict->objectForKey("kS1")) {
+		obj->setupColorsFromLegacyMode(dict);
 	}
-
 	return obj;
 }
 
-// 0x1d3750
-std::string LevelSettingsObject::getSaveString() {
-	CCArray* arr = CCArray::create();
-	arr->addObject(CCString::create("kS1"));
-	arr->addObject(CCString::createWithFormat("%i", m_startBGColor.r));
-	arr->addObject(CCString::create("kS2"));
-	arr->addObject(CCString::createWithFormat("%i", m_startBGColor.g));
-	arr->addObject(CCString::create("kS3"));
-	arr->addObject(CCString::createWithFormat("%i", m_startBGColor.b));
-	arr->addObject(CCString::create("kS4"));
-	arr->addObject(CCString::createWithFormat("%i", m_startGColor.r));
-	arr->addObject(CCString::create("kS5"));
-	arr->addObject(CCString::createWithFormat("%i", m_startGColor.g));
-	arr->addObject(CCString::create("kS6"));
-	arr->addObject(CCString::createWithFormat("%i", m_startGColor.b));
-	arr->addObject(CCString::create("kS7"));
-	arr->addObject(CCString::createWithFormat("%i", m_startLineColor.r));
-	arr->addObject(CCString::create("kS8"));
-	arr->addObject(CCString::createWithFormat("%i", m_startLineColor.g));
-	arr->addObject(CCString::create("kS9"));
-	arr->addObject(CCString::createWithFormat("%i", m_startLineColor.b));
-	arr->addObject(CCString::create("kS10"));
-	arr->addObject(CCString::createWithFormat("%i", m_startObjColor.r));
-	arr->addObject(CCString::create("kS11"));
-	arr->addObject(CCString::createWithFormat("%i", m_startObjColor.g));
-	arr->addObject(CCString::create("kS12"));
-	arr->addObject(CCString::createWithFormat("%i", m_startObjColor.b));
-	arr->addObject(CCString::create("kS13"));
-	arr->addObject(CCString::createWithFormat("%i", m_startTintObjColor.r));
-	arr->addObject(CCString::create("kS14"));
-	arr->addObject(CCString::createWithFormat("%i", m_startTintObjColor.g));
-	arr->addObject(CCString::create("kS15"));
-	arr->addObject(CCString::createWithFormat("%i", m_startTintObjColor.b));
-	arr->addObject(CCString::create("kA1"));
-	arr->addObject(CCString::createWithFormat("%i", m_audioTrack));
-	arr->addObject(CCString::create("kS16"));
-	arr->addObject(CCString::createWithFormat("%i", m_startBGCustom));
-	arr->addObject(CCString::create("kS17"));
-	arr->addObject(CCString::createWithFormat("%i", m_startGCustom));
-	arr->addObject(CCString::create("kS18"));
-	arr->addObject(CCString::createWithFormat("%i", m_startLineCustom));
-	arr->addObject(CCString::create("kS19"));
-	arr->addObject(CCString::createWithFormat("%i", m_startObjCustom));
-	arr->addObject(CCString::create("kS20"));
-	arr->addObject(CCString::createWithFormat("%i", m_startTintObjCustom));
-	arr->addObject(CCString::create("kA5"));
-	arr->addObject(CCString::createWithFormat("%i", m_tintObjectsUseBlend));
-	arr->addObject(CCString::create("kA6"));
-	arr->addObject(CCString::createWithFormat("%i", m_BGIdx));
-	arr->addObject(CCString::create("kA7"));
-	arr->addObject(CCString::createWithFormat("%i", m_GIdx));
-	arr->addObject(CCString::create("kA2"));
-	arr->addObject(CCString::createWithFormat("%i", m_startMode));
-	arr->addObject(CCString::create("kA3"));
-	arr->addObject(CCString::createWithFormat("%i", m_startMiniMode));
-	arr->addObject(CCString::create("kA8"));
-	arr->addObject(CCString::createWithFormat("%i", m_startDualMode));
-	arr->addObject(CCString::create("kA4"));
-	arr->addObject(CCString::createWithFormat("%i", m_startSpeed));
-	arr->addObject(CCString::create("kA9"));
-	arr->addObject(CCString::createWithFormat("%i", m_isLimited));
-	arr->addObject(CCString::create("kA10"));
-	arr->addObject(CCString::createWithFormat("%i", m_twoPlayerMode));
-	arr->addObject(CCString::create("kA11"));
-	arr->addObject(CCString::createWithFormat("%i", m_gravityFlipped));
+// @0x22d900 (reads the 1.8 "kS1".."kS28" color keys)
+void LevelSettingsObject::setupColorsFromLegacyMode(CCDictionary* dict) {
+	ccColor3B bg = ccc3(255, 255, 255);
+	ccColor3B ground = ccc3(255, 255, 255);
+	ccColor3B line = ccc3(255, 255, 255);
+	ccColor3B object = ccc3(255, 255, 255);
+	ccColor3B color01 = ccc3(255, 255, 255);
+	ccColor3B color02 = ccc3(255, 255, 255);
+	ccColor3B color03 = ccc3(255, 255, 255);
+	ccColor3B color04 = ccc3(255, 255, 255);
 
-	std::string ret = "";
-	for (unsigned int i = 0; i < arr->count(); i++) {
-		ret.append(static_cast<CCString*>(arr->objectAtIndex(i))->getCString());
-		if (i + 1 < arr->count())
-			ret.append(",");
+	bg = ccc3(dict->valueForKey("kS1")->intValue(), dict->valueForKey("kS2")->intValue(), dict->valueForKey("kS3")->intValue());
+	ground = ccc3(dict->valueForKey("kS4")->intValue(), dict->valueForKey("kS5")->intValue(), dict->valueForKey("kS6")->intValue());
+	if (dict->objectForKey("kS7")) {
+		line = ccc3(dict->valueForKey("kS7")->intValue(), dict->valueForKey("kS8")->intValue(), dict->valueForKey("kS9")->intValue());
+		object = ccc3(dict->valueForKey("kS10")->intValue(), dict->valueForKey("kS11")->intValue(), dict->valueForKey("kS12")->intValue());
+		color01 = ccc3(dict->valueForKey("kS13")->intValue(), dict->valueForKey("kS14")->intValue(), dict->valueForKey("kS15")->intValue());
+		color02 = ccc3(dict->valueForKey("kS21")->intValue(), dict->valueForKey("kS22")->intValue(), dict->valueForKey("kS23")->intValue());
+		color03 = ccc3(dict->valueForKey("kS24")->intValue(), dict->valueForKey("kS25")->intValue(), dict->valueForKey("kS26")->intValue());
 	}
-	return ret;
+	int bgCustom = dict->valueForKey("kS16")->intValue();
+	int groundCustom = dict->valueForKey("kS17")->intValue();
+	int lineCustom = dict->valueForKey("kS18")->intValue();
+	int objectCustom = dict->valueForKey("kS19")->intValue();
+	dict->valueForKey("kS27")->intValue(); // read but unused in 1.93
+	int color01Custom = dict->valueForKey("kS20")->intValue();
+	int color02Custom = dict->valueForKey("kS28")->intValue();
+	bool color01Blend = dict->valueForKey("kA5")->boolValue();
+	bool color03Blend = dict->valueForKey("kA12")->boolValue();
+
+	m_backgroundColor->setColor(bg);
+	m_backgroundColor->setCustom(bgCustom);
+	m_groundColor->setColor(ground);
+	m_groundColor->setCustom(groundCustom);
+	m_lineColor->setColor(line);
+	m_lineColor->setCustom(lineCustom);
+	m_objectColor->setColor(object);
+	m_objectColor->setCustom(objectCustom);
+	m_customColor01->setColor(color01);
+	m_customColor01->setCustom(color01Custom);
+	m_customColor01->setBlend(color01Blend);
+	m_customColor02->setColor(color02);
+	m_customColor02->setCustom(color02Custom);
+	m_customColor03->setColor(color03);
+	m_customColor03->setBlend(color03Blend);
+	m_customColor04->setColor(color04);
 }
 
-// 0x1d35a0
+// @0x237a20 (1.93 builds this with fmt::MemoryWriter; floats use the default "%g" spec)
+std::string LevelSettingsObject::getSaveString() {
+	std::string str;
+	if (!m_isLimited) {
+		str += "kS29,"; str += m_backgroundColor->getSaveString();
+		str += ",kS30,"; str += m_groundColor->getSaveString();
+		str += ",kS31,"; str += m_lineColor->getSaveString();
+		str += ",kS32,"; str += m_objectColor->getSaveString();
+		str += ",kS33,"; str += m_customColor01->getSaveString();
+		str += ",kS34,"; str += m_customColor02->getSaveString();
+		str += ",kS35,"; str += m_customColor03->getSaveString();
+		str += ",kS36,"; str += m_customColor04->getSaveString();
+		str += ",kS37,"; str += m_DLineColor->getSaveString();
+		str += ",kA13,"; str += CCString::createWithFormat("%g", (double)m_songOffset)->getCString();
+		str += ",kA15,"; str += CCString::createWithFormat("%i", m_fadeIn)->getCString();
+		str += ",kA16,"; str += CCString::createWithFormat("%i", m_fadeOut)->getCString();
+		str += ",kA14,"; str += m_songString;
+		str += ",kA6,"; str += CCString::createWithFormat("%i", m_BGIdx)->getCString();
+		str += ",kA7,"; str += CCString::createWithFormat("%i", m_GIdx)->getCString();
+		str += ",";
+	}
+	str += "kA2,"; str += CCString::createWithFormat("%i", m_startMode)->getCString();
+	str += ",kA3,"; str += CCString::createWithFormat("%i", m_startMiniMode)->getCString();
+	str += ",kA8,"; str += CCString::createWithFormat("%i", m_startDualMode)->getCString();
+	str += ",kA4,"; str += CCString::createWithFormat("%i", m_startSpeed)->getCString();
+	str += ",kA9,"; str += CCString::createWithFormat("%i", m_isLimited)->getCString();
+	str += ",kA10,"; str += CCString::createWithFormat("%i", m_twoPlayerMode)->getCString();
+	str += ",kA11,"; str += CCString::createWithFormat("%i", m_gravityFlipped)->getCString();
+	return str;
+}
+
+// @0x233c10
 void LevelSettingsObject::updateColors(ccColor3B color1, ccColor3B color2) {
-	if (m_startBGCustom == 1)
-		m_startBGColor = color1;
-	else if (m_startBGCustom == 2)
-		m_startBGColor = color2;
-
-	if (m_startGCustom == 1)
-		m_startGColor = color1;
-	else if (m_startGCustom == 2)
-		m_startGColor = color2;
-
-	if (m_startLineCustom == 1)
-		m_startLineColor = color1;
-	else if (m_startLineCustom == 2)
-		m_startLineColor = color2;
-
-	if (m_startObjCustom == 1)
-		m_startObjColor = color1;
-	else if (m_startObjCustom == 2)
-		m_startObjColor = color2;
-
-	if (m_startTintObjCustom == 1)
-		m_startTintObjColor = color1;
-	else if (m_startTintObjCustom == 2)
-		m_startTintObjColor = color2;
+	m_backgroundColor->updateCustomColor(color1, color2);
+	m_groundColor->updateCustomColor(color1, color2);
+	m_lineColor->updateCustomColor(color1, color2);
+	m_objectColor->updateCustomColor(color1, color2);
+	m_customColor01->updateCustomColor(color1, color2);
+	m_customColor02->updateCustomColor(color1, color2);
+	m_customColor03->updateCustomColor(color1, color2);
+	m_customColor04->updateCustomColor(color1, color2);
+	m_DLineColor->updateCustomColor(color1, color2);
 }

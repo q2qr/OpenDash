@@ -6,20 +6,20 @@ TextArea::TextArea()
 	: m_label(NULL)
 	, m_width(0.0f)
 	, m_unk1c0(0)
-	, m_order(0)
 	, m_lineSpace(0.0f)
 	, m_onTimer(false)
 	, m_fadeInFinished(false)
+	, m_fontScale(0.0f)
 	, m_textHeight(0)
 	, m_textWidth(0)
 	, m_sizeWidth(0.0f)
 {
 }
 
-TextArea* TextArea::create(char const* text, float width, int order, CCPoint align, char const* fontFile, float lineSpace)
+TextArea* TextArea::create(char const* text, char const* fontFile, float scale, float width, CCPoint align, float lineSpace)
 {
 	TextArea* pRet = new TextArea();
-	if (pRet->init(text, width, order, align, fontFile, lineSpace)) {
+	if (pRet->init(text, fontFile, scale, width, align, lineSpace)) {
 		pRet->autorelease();
 		return pRet;
 	}
@@ -27,19 +27,19 @@ TextArea* TextArea::create(char const* text, float width, int order, CCPoint ali
 	return NULL;
 }
 
-TextArea* TextArea::create(char const* text, float width, int order, CCPoint align, char const* fontFile)
+TextArea* TextArea::create(char const* text, float width, int order, CCPoint align, char const* fontFile, float lineSpace)
 {
-	return TextArea::create(text, width, order, align, fontFile, 20.0f);
+	return TextArea::create(text, fontFile, 1.0f, width, align, lineSpace);
 }
 
-bool TextArea::init(char const* text, float width, int order, CCPoint align, char const* fontFile, float lineSpace)
+bool TextArea::init(char const* text, char const* fontFile, float scale, float width, CCPoint align, float lineSpace)
 {
-	// binary ignores the result of CCSprite::init
-	CCSprite::init();
-	m_order = order;
+	if (!CCSprite::init())
+		return false;
 	m_width = width;
 	m_align = align;
 	m_fontFile = fontFile;
+	m_fontScale = scale;
 	m_lineSpace = lineSpace;
 	this->setString(text);
 	return true;
@@ -76,7 +76,7 @@ void TextArea::setString(char const* text)
 		pos += to.length();
 	}
 
-	m_label = MultilineBitmapFont::createWithFont(m_fontFile.c_str(), str, 1.0f, m_width, m_align, (int)m_lineSpace);
+	m_label = MultilineBitmapFont::createWithFont(m_fontFile.c_str(), str, m_fontScale, m_width, m_align, (int)m_lineSpace);
 	m_textWidth = m_label->getTextWidth();
 	m_textHeight = m_label->getTextHeight();
 	m_textPosition = m_label->getTextPos();

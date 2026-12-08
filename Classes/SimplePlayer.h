@@ -12,6 +12,7 @@ enum class IconType {
     Ship = 1,
     Ball = 2,
     UFO = 3,
+    Dart = 4, // 1.93 wave ("dart" frames, SimplePlayer::updatePlayerFrame)
     Special = 99
 };
 

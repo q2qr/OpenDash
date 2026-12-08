@@ -29,6 +29,8 @@ public:
 	void onUnhide(cocos2d::CCObject* sender);
 	void onConfirmDelete(cocos2d::CCObject* sender);
 	void onDelete();
+	void onConfirmMore(cocos2d::CCObject* sender);
+	void onMore();
 
 	cocos2d::CCSprite* m_likeSprite; // 0x158
 	cocos2d::CCLabelBMFont* m_likeLabel; // 0x15c

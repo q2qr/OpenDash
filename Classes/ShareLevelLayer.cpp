@@ -15,13 +15,13 @@ ShareLevelLayer::ShareLevelLayer()
 	m_level = nullptr;
 }
 
-// 0x1f73e0
+// 0x2672d0
 ShareLevelLayer::~ShareLevelLayer()
 {
 	CC_SAFE_RELEASE(m_level);
 }
 
-// 0x1f8030
+// 0x267da0
 ShareLevelLayer* ShareLevelLayer::create(GJGameLevel* level)
 {
 	ShareLevelLayer* pRet = new ShareLevelLayer();
@@ -38,7 +38,7 @@ ShareLevelLayer* ShareLevelLayer::create(GJGameLevel* level)
 	}
 }
 
-// 0x1f7740
+// 0x267490
 bool ShareLevelLayer::init(GJGameLevel* level)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
@@ -109,27 +109,27 @@ bool ShareLevelLayer::init(GJGameLevel* level)
 	return true;
 }
 
-// 0x1f6b90
+// 0x2669a0
 void ShareLevelLayer::onClose(CCObject* sender)
 {
 	setKeypadEnabled(false);
 	removeFromParentAndCleanup(true);
 }
 
-// 0x1f6be0
+// 0x2669f0
 void ShareLevelLayer::keyBackClicked()
 {
 	onClose(nullptr);
 }
 
-// 0x1f88b0
+// 0x2686b0
 void ShareLevelLayer::onShare(CCObject* sender)
 {
 	UploadPopup::create(m_level)->show();
 	onClose(nullptr);
 }
 
-// 0x1f9a20
+// 0x269850
 void ShareLevelLayer::onSettings(CCObject* sender)
 {
 	ShareLevelSettingsLayer::create(m_level)->show();

@@ -13,6 +13,8 @@
 #include "GJUserScore.h"
 #include "MapPackCell.h"
 #include "GJMapPack.h"
+#include "CustomSongCell.h"
+#include "SongInfoObject.h"
 USING_NS_CC;
 
 CustomListView::CustomListView()
@@ -48,7 +50,8 @@ void CustomListView::setupList()
 		m_tableView->setTopPadding(2.0f);
 		break;
 	case kBoomListTypeLevel:
-		m_itemSeparation = 70.0f;
+	case kBoomListTypeLocalLevel:
+		m_itemSeparation = m_type == kBoomListTypeLevel ? 90.0f : 70.0f;
 		m_tableView->reloadData();
 		m_tableView->setTopPadding(2.0f);
 		if (!GameManager::sharedState()->getLastLevelID())
@@ -66,6 +69,7 @@ void CustomListView::setupList()
 			}
 		}
 		break;
+	case kBoomListTypeCustomSong:
 	case kBoomListTypeMapPack:
 		m_itemSeparation = 100.0f;
 		m_tableView->reloadData();
@@ -74,10 +78,10 @@ void CustomListView::setupList()
 	case kBoomListTypeScore:
 		m_itemSeparation = 50.0f;
 		m_tableView->reloadData();
-		m_tableView->setTopPadding(20.0f);
+		m_tableView->setTopPadding(m_entries ? m_entries->count() * 0.5f : 20.0f);
 		while ((unsigned int)(prevIndex + 1) < m_entries->count()) {
 			GJUserScore* score = static_cast<GJUserScore*>(m_entries->objectAtIndex(prevIndex + 1));
-			if (score->getUserUDID() == GameManager::sharedState()->getPlayerUDID()) {
+			if (score->isCurrentUser()) {
 				scrollToRow = true;
 				row = prevIndex + 2;
 				break;
@@ -121,8 +125,8 @@ void CustomListView::setupList()
 	if (prevIndex * m_itemSeparation > m_height * 0.5f) {
 		float y = row * m_itemSeparation - m_height * 0.5f - m_itemSeparation * 0.5f
 			+ m_tableView->getContentLayer()->getPosition().y;
-		// only the level list clamps the offset
-		if (m_type == kBoomListTypeLevel && y > m_tableView->getMaxY())
+		// only the level lists clamp the offset
+		if ((m_type == kBoomListTypeLevel || m_type == kBoomListTypeLocalLevel) && y > m_tableView->getMaxY())
 			y = m_tableView->getMaxY();
 		m_tableView->setContentOffset(ccp(m_tableView->getContentLayer()->getPosition().x, y), false);
 	}
@@ -134,7 +138,11 @@ TableViewCell* CustomListView::getListCell(const char* identifier)
 	case kBoomListTypeAchievement:
 		return new AchievementCell(identifier, m_width, 80.0f);
 	case kBoomListTypeLevel:
+		return new LevelCell(identifier, m_width, 90.0f);
+	case kBoomListTypeLocalLevel:
 		return new LevelCell(identifier, m_width, 70.0f);
+	case kBoomListTypeCustomSong:
+		return new CustomSongCell(identifier, m_width, 100.0f);
 	case kBoomListTypeStats:
 		return new StatsCell(identifier, m_width, 40.0f);
 	case kBoomListTypeSong:
@@ -161,7 +169,12 @@ void CustomListView::loadCell(TableViewCell* cell, int index)
 		static_cast<AchievementCell*>(cell)->loadFromDict(static_cast<CCDictionary*>(m_entries->objectAtIndex(index)));
 		static_cast<AchievementCell*>(cell)->updateBGColor(index);
 		break;
+	case kBoomListTypeCustomSong:
+		static_cast<CustomSongCell*>(cell)->loadFromObject(static_cast<SongInfoObject*>(m_entries->objectAtIndex(index)));
+		static_cast<CustomSongCell*>(cell)->updateBGColor(index);
+		break;
 	case kBoomListTypeLevel:
+	case kBoomListTypeLocalLevel:
 		static_cast<LevelCell*>(cell)->loadFromLevel(static_cast<GJGameLevel*>(m_entries->objectAtIndex(index)));
 		static_cast<LevelCell*>(cell)->updateBGColor(index);
 		break;

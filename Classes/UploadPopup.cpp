@@ -20,7 +20,7 @@ UploadPopup::UploadPopup()
 	m_backBtn = nullptr;
 }
 
-// 0x1f7570
+// 0x267160
 UploadPopup::~UploadPopup()
 {
 	CC_SAFE_RELEASE(m_level);
@@ -28,7 +28,7 @@ UploadPopup::~UploadPopup()
 		GameLevelManager::sharedState()->setUpDelegate(nullptr);
 }
 
-// 0x1f8770
+// 0x268530
 UploadPopup* UploadPopup::create(GJGameLevel* level)
 {
 	UploadPopup* pRet = new UploadPopup();
@@ -45,7 +45,7 @@ UploadPopup* UploadPopup::create(GJGameLevel* level)
 	}
 }
 
-// 0x1f8140
+// 0x267ef0
 bool UploadPopup::init(GJGameLevel* level)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
@@ -109,7 +109,7 @@ bool UploadPopup::init(GJGameLevel* level)
 	return true;
 }
 
-// 0x1f6da0
+// 0x266bd0
 void UploadPopup::show()
 {
 	CCNode* parent = m_targetScene;
@@ -121,12 +121,12 @@ void UploadPopup::show()
 	setVisible(true);
 }
 
-// 0x1f6c20: empty in the binary
+// 0x266a30: empty in the binary
 void UploadPopup::keyBackClicked()
 {
 }
 
-// 0x1f6d30
+// 0x266b60
 void UploadPopup::onClose(CCObject* sender)
 {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
@@ -134,7 +134,7 @@ void UploadPopup::onClose(CCObject* sender)
 	removeFromParentAndCleanup(true);
 }
 
-// 0x1f6e20
+// 0x266d40
 void UploadPopup::onBack(CCObject* sender)
 {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
@@ -142,7 +142,7 @@ void UploadPopup::onBack(CCObject* sender)
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MyLevelsLayer::scene()));
 }
 
-// 0x1f7070
+// 0x266f90
 void UploadPopup::levelUploadFinished(GJGameLevel* level)
 {
 	CCSprite* icon = CCSprite::createWithSpriteFrameName("GJ_completesIcon_001.png");
@@ -161,7 +161,7 @@ void UploadPopup::levelUploadFinished(GJGameLevel* level)
 	m_backBtn->setEnabled(false);
 }
 
-// 0x1f6eb0
+// 0x266dd0
 void UploadPopup::levelUploadFailed(GJGameLevel* level)
 {
 	CCSprite* icon = CCSprite::createWithSpriteFrameName("exMark_001.png");
@@ -179,7 +179,7 @@ void UploadPopup::levelUploadFailed(GJGameLevel* level)
 	m_backBtn->setEnabled(false);
 }
 
-// 0x1f7230
+// 0x2673d0
 void UploadPopup::onReturnToLevel(CCObject* sender)
 {
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);

@@ -33,6 +33,12 @@ void RingObject::setScale(float scale)
 	GameObject::setScale(MIN(scale + 0.3f, 1.2f));
 }
 
+// @0x28ae70
+void RingObject::setRScale(float scale)
+{
+	GameObject::setRScale(MIN(scale + 0.3f, 1.2f));
+}
+
 // @0x216220
 void RingObject::setPosition(CCPoint const &position)
 {
@@ -82,6 +88,8 @@ void RingObject::powerOffObject()
 // @0x2160d0
 void RingObject::spawnCircle()
 {
+	if (!GameManager::sharedState()->getPlayLayer())
+		return;
 	CCCircleWave* wave = CCCircleWave::create(5.0f, 55.0f, 0.25f, false);
 	wave->setPosition(getPosition());
 	GameManager::sharedState()->getPlayLayer()->getGameLayer()->addChild(wave, 0);

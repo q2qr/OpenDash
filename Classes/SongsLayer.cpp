@@ -22,9 +22,10 @@ void SongsLayer::customSetup()
 	int i = 0;
 	do {
 		songs->addObject(SongObject::create(i++));
-	} while (i != 16);
+	} while (i != 18);
 	songs->addObject(SongObject::create(-1));
 
+	// 1.93 passes 10 for the song list (9 in 1.8)
 	CustomListView* listView = CustomListView::create(songs, 220.0f, 356.0f, 0, kBoomListTypeSong);
 	m_listLayer->addChild(listView, 6);
 }

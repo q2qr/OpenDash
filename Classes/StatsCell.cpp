@@ -44,6 +44,10 @@ const char* StatsCell::getTitleFromKey(const char* key)
 		return "Completed Map Packs:";
 	if (std::string(key) == "9")
 		return "Players destroyed:";
+	if (std::string(key) == "10")
+		return "Liked/Disliked Levels:";
+	if (std::string(key) == "11")
+		return "Rated Levels:";
 	return key;
 }
 

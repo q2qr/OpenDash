@@ -3,6 +3,8 @@
 #include "TextArea.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
+#include "PlatformToolbox.h"
+#include "ScrollingLayer.h"
 
 USING_NS_CC;
 
@@ -16,15 +18,27 @@ FLAlertLayer::FLAlertLayer() {
 	m_targetScene = nullptr;
 	m_reverseKeyBack = false;
 	m_internalLayer = nullptr;
+	m_scrollingLayer = nullptr;
+	m_unk1b4 = -1;
+	m_scrollable = false;
+	m_noButton2 = false;
+}
+
+FLAlertLayer::~FLAlertLayer() {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 }
 
 FLAlertLayer* FLAlertLayer::create(FLAlertLayerProtocol* protocol, char const* title, char const* caption, char const* button1, char const* button2) {
-	return FLAlertLayer::create(protocol, title, caption, button1, button2, 250.0f);
+	return FLAlertLayer::create(protocol, title, caption, button1, button2, 250.0f, false, 0.0f);
 }
 
 FLAlertLayer* FLAlertLayer::create(FLAlertLayerProtocol* protocol, char const* title, char const* caption, char const* button1, char const* button2, float width) {
+	return FLAlertLayer::create(protocol, title, caption, button1, button2, width, false, 0.0f);
+}
+
+FLAlertLayer* FLAlertLayer::create(FLAlertLayerProtocol* protocol, char const* title, char const* caption, char const* button1, char const* button2, float width, bool scrollable, float height) {
 	FLAlertLayer* pRet = new FLAlertLayer();
-	if (pRet && pRet->init(protocol, title, caption, button1, button2, width)) {
+	if (pRet && pRet->init(protocol, title, caption, button1, button2, width, scrollable, height)) {
 		pRet->autorelease();
 		return pRet;
 	}
@@ -32,9 +46,12 @@ FLAlertLayer* FLAlertLayer::create(FLAlertLayerProtocol* protocol, char const* t
 	return nullptr;
 }
 
-bool FLAlertLayer::init(FLAlertLayerProtocol* protocol, char const* title, char const* caption, char const* button1, char const* button2, float width) {
+bool FLAlertLayer::init(FLAlertLayerProtocol* protocol, char const* title, char const* caption, char const* button1, char const* button2, float width, bool scrollable, float height) {
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
+
+	m_scrollable = scrollable;
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 
 	this->setTouchEnabled(true);
 	this->setKeypadEnabled(true);
@@ -48,13 +65,16 @@ bool FLAlertLayer::init(FLAlertLayerProtocol* protocol, char const* title, char 
 	m_internalLayer = CCLayer::create();
 	this->addChild(m_internalLayer);
 
-	TextArea* textArea = TextArea::create(caption, width - 60.0f, 0, ccp(0.5f, 0.5f), "chatFont.fnt");
-	m_internalLayer->addChild(textArea, 3);
+	TextArea* textArea = nullptr;
+	if (!m_scrollable) {
+		textArea = TextArea::create(caption, width - 60.0f, 0, ccp(0.5f, 0.5f), "chatFont.fnt", 20.0f);
+		m_internalLayer->addChild(textArea, 3);
 
-	// binary reads CCSprite::m_obRect.size.height (0x13c) of the TextArea
-	float height = textArea->getTextureRect().size.height + 120.0f;
-	if (height < 140.0f)
-		height = 140.0f;
+		// binary reads CCSprite::m_obRect.size.height of the TextArea
+		height = textArea->getTextureRect().size.height + 120.0f;
+		if (height < 140.0f)
+			height = 140.0f;
+	}
 
 	CCLayerColor* bgLayer = CCLayerColor::create(ccc4(0, 0, 0, 255), width, height);
 	bgLayer->setPosition(ccp((winSize.width - width) * 0.5f, (winSize.height - height) * 0.5f));
@@ -75,8 +95,23 @@ bool FLAlertLayer::init(FLAlertLayerProtocol* protocol, char const* title, char 
 	m_internalLayer->addChild(titleLabel, 3);
 	titleLabel->setScale(0.9f);
 
-	textArea->setAnchorPoint(ccp(0.5f, 0.5f));
-	textArea->setPosition(ccp(winSize.width * 0.5f, height * 0.5f + bgLayer->getPosition().y + 5.0f));
+	if (!m_scrollable) {
+		textArea->setAnchorPoint(ccp(0.5f, 0.5f));
+		textArea->setPosition(ccp(winSize.width * 0.5f, height * 0.5f + bgLayer->getPosition().y + 5.0f));
+	}
+	else {
+		CCPoint center = ccp(winSize.width * 0.5f, winSize.height * 0.5f);
+		TextArea* scrollText = TextArea::create(caption, (width - 75.0f) / 0.8f, 0, ccp(0.5f, 1.0f), "chatFont.fnt", 20.0f);
+		scrollText->setAnchorPoint(ccp(0.5f, 0.5f));
+		scrollText->setScale(0.8f);
+		scrollText->setPosition(center);
+
+		m_scrollingLayer = ScrollingLayer::create(CCSize(370.0f, 180.0f), center, 145.0f);
+		m_internalLayer->addChild(m_scrollingLayer, 10);
+		m_scrollingLayer->setScaleParent(m_internalLayer);
+		m_scrollingLayer->getInternalLayer()->addChild(scrollText);
+		m_scrollingLayer->setStartOffset(ccp(0.0f, -60.0f));
+	}
 
 	m_buttonMenu = CCMenu::create();
 	m_internalLayer->addChild(m_buttonMenu, 2);
@@ -86,11 +121,15 @@ bool FLAlertLayer::init(FLAlertLayerProtocol* protocol, char const* title, char 
 	float totalWidth = 0.0f + btnSprite1->getContentSize().width;
 	m_buttonMenu->addChild(btn1);
 
+	CCMenuItemSpriteExtra* btn2 = nullptr;
 	if (button2) {
 		ButtonSprite* btnSprite2 = ButtonSprite::create(button2, 90, 0, 1.0f, false);
-		CCMenuItemSpriteExtra* btn2 = CCMenuItemSpriteExtra::create(btnSprite2, nullptr, this, menu_selector(FLAlertLayer::onBtn2));
+		btn2 = CCMenuItemSpriteExtra::create(btnSprite2, nullptr, this, menu_selector(FLAlertLayer::onBtn2));
 		totalWidth += btnSprite2->getContentSize().width;
 		m_buttonMenu->addChild(btn2);
+	}
+	else {
+		m_noButton2 = true;
 	}
 
 	if (m_buttonMenu->getChildren() && m_buttonMenu->getChildren()->count() > 1) {
@@ -101,6 +140,21 @@ bool FLAlertLayer::init(FLAlertLayerProtocol* protocol, char const* title, char 
 	}
 
 	m_buttonMenu->setPosition(ccp(winSize.width * 0.5f, bgLayer->getPosition().y + 30.0f));
+
+	if (PlatformToolbox::isControllerConnected()) {
+		CCPoint center = m_internalLayer->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
+
+		CCSprite* bBtn = CCSprite::createWithSpriteFrameName("controllerBtn_B_001.png");
+		m_internalLayer->addChild(bBtn, 10);
+		CCPoint btnPos = m_internalLayer->convertToNodeSpace(m_buttonMenu->convertToWorldSpace(btn1->getPosition()));
+		bBtn->setPosition(ccp(center.x - 116.0f, btnPos.y));
+
+		if (btn2) {
+			CCSprite* xBtn = CCSprite::createWithSpriteFrameName("controllerBtn_X_001.png");
+			m_internalLayer->addChild(xBtn, 10);
+			xBtn->setPosition(ccp(center.x + 116.0f, btnPos.y));
+		}
+	}
 
 	m_controlTouchID = -1;
 	return true;
@@ -113,11 +167,17 @@ void FLAlertLayer::show() {
 	m_internalLayer->runAction(CCEaseElasticOut::create(CCScaleTo::create(0.5f, 1.0f), 0.6f));
 
 	CCNode* parent = m_targetScene;
-	if (!parent)
-		parent = CCDirector::sharedDirector()->getRunningScene();
-
-	if (m_zOrderPriority == 0)
+	if (!parent) {
+		CCScene* running = CCDirector::sharedDirector()->getRunningScene();
+		if (running->getHighestChildZ() > 104)
+			m_zOrderPriority = running->getHighestChildZ() + 1;
+		else
+			m_zOrderPriority = 105;
+		parent = running;
+	}
+	else if (m_zOrderPriority == 0) {
 		m_zOrderPriority = 105;
+	}
 
 	parent->addChild(this, m_zOrderPriority);
 	this->setOpacity(0);
@@ -128,12 +188,16 @@ void FLAlertLayer::show() {
 void FLAlertLayer::onBtn1(CCObject* sender) {
 	if (m_pParent)
 		m_pParent->FLAlert_Clicked(this, false);
+	if (m_scrollable)
+		CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 	this->removeFromParentAndCleanup(true);
 }
 
 void FLAlertLayer::onBtn2(CCObject* sender) {
 	if (m_pParent)
 		m_pParent->FLAlert_Clicked(this, true);
+	if (m_scrollable)
+		CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 	this->removeFromParentAndCleanup(true);
 }
 
@@ -146,16 +210,23 @@ void FLAlertLayer::keyBackClicked() {
 		this->onBtn1(nullptr);
 }
 
-void FLAlertLayer::keyDown(int key) {
-	if (key == 0x35) // the 1.8 key code for Escape
-		this->keyBackClicked();
-}
-
-void FLAlertLayer::keyUp(int key) {
+void FLAlertLayer::keyDown(enumKeyCodes key) {
+	if (key == 0x20) { // Space: only acts when there is no second button
+		if (m_noButton2)
+			this->onBtn2(nullptr);
+	}
+	else if (key == 0x3ec) // controller X (the hint init shows next to button 2)
+		this->onBtn2(nullptr);
+	else
+		CCLayer::keyDown(key);
 }
 
 void FLAlertLayer::registerWithTouchDispatcher() {
-	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, (int)0x80000001, true);
+	CCTouchDispatcher* dispatcher = CCDirector::sharedDirector()->getTouchDispatcher();
+	int prio = -501;
+	if (dispatcher->getForcePrio())
+		prio = dispatcher->getTargetPrio() - 1;
+	dispatcher->addTargetedDelegate(this, prio, true);
 }
 
 bool FLAlertLayer::ccTouchBegan(CCTouch* touch, CCEvent* event) {

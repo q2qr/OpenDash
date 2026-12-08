@@ -16,6 +16,7 @@ BoomListView::BoomListView()
 
 BoomListView::~BoomListView()
 {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 	if (m_entries)
 		m_entries->release();
 }
@@ -36,6 +37,7 @@ bool BoomListView::init(CCArray* entries, float height, float width, int page, B
 	if (!CCLayer::init())
 		return false;
 
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 	m_entries = entries;
 	m_entries->retain();
 	m_height = height;

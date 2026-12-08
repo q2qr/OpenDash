@@ -6,7 +6,7 @@
 
 class GJGameLevel;
 
-// size 0x1a8
+// 1.93: size 0x1c0
 class ShareLevelLayer : public FLAlertLayer {
 public:
 	ShareLevelLayer();
@@ -20,7 +20,7 @@ public:
 	void onShare(cocos2d::CCObject* sender);
 	void onSettings(cocos2d::CCObject* sender);
 
-	GJGameLevel* m_level; // 0x1a4
+	GJGameLevel* m_level; // 0x1bc
 };
 
 #endif

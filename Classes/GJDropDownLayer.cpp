@@ -1,6 +1,8 @@
 // Decompiled by WylieMaster: https://github.com/Wyliemaster/GD-Decompiled/blob/main/GD/code/src/GJDropDownLayer.cpp
 #include "GJDropDownLayer.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
+#include "PlatformToolbox.h"
+#include "GameToolbox.h"
 USING_NS_CC;
 GJDropDownLayer::GJDropDownLayer() {
     m_endPosition = ccp(0, 0);
@@ -9,6 +11,13 @@ GJDropDownLayer::GJDropDownLayer() {
     m_listLayer = NULL;
     m_internalLayer = NULL;
     m_removeOnExit = false;
+    m_hideBackButton = false;
+    m_delegate = NULL;
+}
+
+// 1.93: gives back the touch priority init took
+GJDropDownLayer::~GJDropDownLayer() {
+    CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 }
 
 void GJDropDownLayer::customSetup() {}
@@ -41,6 +50,9 @@ void GJDropDownLayer::exitLayer(CCObject* sender) {
 }
 
 void GJDropDownLayer::hideLayer(bool instantHide) { 
+    if (m_removeOnExit && m_delegate)
+        m_delegate->dropDownLayerWillClose(this);
+
     m_internalLayer->stopAllActions();
     
     if (instantHide) {
@@ -57,19 +69,12 @@ void GJDropDownLayer::hideLayer(bool instantHide) {
 }
 
 void GJDropDownLayer::registerWithTouchDispatcher() {
-	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, (int)0x80000003, true);
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, -500, true);
 }
 
 void GJDropDownLayer::keyBackClicked() {
     this->exitLayer(NULL);
 }
-
-void GJDropDownLayer::keyDown(int key) {
-    if (key == 0x35) // the 1.8 key code for Escape
-        this->keyBackClicked();
-}
-
-void GJDropDownLayer::keyUp(int key) {}
 
 void GJDropDownLayer::layerHidden() {
     this->setVisible(false);
@@ -129,8 +134,7 @@ bool GJDropDownLayer::init(const char* title) {
 }
 
 bool GJDropDownLayer::init(const char* title, float height) {
-	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(true);
-	CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio((int)0x80000002);
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 125)))
         return false;
@@ -182,6 +186,9 @@ bool GJDropDownLayer::init(const char* title, float height) {
 	m_removeOnExit = true;
     
     this->customSetup();
+
+    if (PlatformToolbox::isControllerConnected() && !m_hideBackButton)
+        GameToolbox::addBackButton(m_internalLayer, backBtn);
     
     return true;
 }

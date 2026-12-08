@@ -574,7 +574,7 @@ index 76da77b..cfef825 100644
  robtop/xml/DS_Dictionary.cpp
  
 diff --git a/cocos2dx/CCDirector.cpp b/cocos2dx/CCDirector.cpp
-index b02e274..ba283fd 100644
+index b02e274..f4a809b 100644
 --- a/cocos2dx/CCDirector.cpp
 +++ b/cocos2dx/CCDirector.cpp
 @@ -52,6 +52,8 @@ THE SOFTWARE.
@@ -586,7 +586,7 @@ index b02e274..ba283fd 100644
  #include "CCAccelerometer.h"
  #include "sprite_nodes/CCAnimationCache.h"
  #include "touch_dispatcher/CCTouch.h"
-@@ -144,6 +146,10 @@ bool CCDirector::init(void)
+@@ -144,6 +146,18 @@ bool CCDirector::init(void)
  
      m_fContentScaleFactor = 1.0f;
  
@@ -594,10 +594,18 @@ index b02e274..ba283fd 100644
 +    // cleared here so willSwitchToScene can't read garbage before LoadingLayer sets it
 +    m_pSceneDelegate = NULL;
 +
++    // RobTop 1.93
++    m_bIsTransitioning = false;
++    m_bSmoothFix = false;
++    m_bSmoothFixCheck = false;
++    m_nSmoothFixCounter = 0;
++    m_eLoadedTextureQuality = kTextureQualityAuto;
++    m_obDesignSize = CCSize(480.0f, 320.0f);
++
      // scheduler
      m_pScheduler = new CCScheduler();
      // action manager
-@@ -156,6 +162,10 @@ bool CCDirector::init(void)
+@@ -156,6 +170,10 @@ bool CCDirector::init(void)
      // KeypadDispatcher
      m_pKeypadDispatcher = new CCKeypadDispatcher();
  
@@ -608,7 +616,7 @@ index b02e274..ba283fd 100644
      // Accelerometer
      m_pAccelerometer = new CCAccelerometer();
  
-@@ -180,6 +190,8 @@ CCDirector::~CCDirector(void)
+@@ -180,6 +198,8 @@ CCDirector::~CCDirector(void)
      CC_SAFE_RELEASE(m_pActionManager);
      CC_SAFE_RELEASE(m_pTouchDispatcher);
      CC_SAFE_RELEASE(m_pKeypadDispatcher);
@@ -617,7 +625,54 @@ index b02e274..ba283fd 100644
      CC_SAFE_DELETE(m_pAccelerometer);
  
      // pop the autorelease pool
-@@ -455,12 +467,7 @@ void CCDirector::setProjection(ccDirectorProjection kProjection)
+@@ -257,6 +277,12 @@ void CCDirector::drawScene(void)
+         m_pScheduler->update(m_fDeltaTime);
+     }
+ 
++    // RobTop 1.93
++    if (m_pobOpenGLView)
++    {
++        m_pobOpenGLView->pollInputEvents();
++    }
++
+     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+ 
+     /* to avoid flickr, nextScene MUST be here: after tick and before draw.
+@@ -324,6 +350,21 @@ void CCDirector::calculateDeltaTime(void)
+         m_fDeltaTime = MAX(0, m_fDeltaTime);
+     }
+ 
++    // RobTop 1.93: smooth fix -- while the delta time stays within 1ms of the animation interval, use the interval
++    if (m_bSmoothFix && m_bSmoothFixCheck)
++    {
++        int counter = m_nSmoothFixCounter;
++        if (fabsf((float)(m_fDeltaTime - m_dAnimationInterval)) > 0.001f)
++            counter++;
++        else
++            counter--;
++        counter = MIN(counter, 100);
++        counter = MAX(counter, -100);
++        m_nSmoothFixCounter = counter;
++        if (counter <= 0)
++            m_fDeltaTime = (float)m_dAnimationInterval;
++    }
++
+ #ifdef DEBUG
+     // If we are debugging our code, prevent big delta time
+     if(m_fDeltaTime > 0.2f)
+@@ -338,6 +379,11 @@ float CCDirector::getDeltaTime()
+ {
+ 	return m_fDeltaTime;
+ }
++
++void CCDirector::setDeltaTime(float dt)
++{
++	m_fDeltaTime = dt;
++}
+ void CCDirector::setOpenGLView(CCEGLView *pobOpenGLView)
+ {
+     CCAssert(pobOpenGLView, "opengl view should not be null");
+@@ -455,12 +501,7 @@ void CCDirector::setProjection(ccDirectorProjection kProjection)
  
  void CCDirector::purgeCachedData(void)
  {
@@ -631,16 +686,20 @@ index b02e274..ba283fd 100644
  }
  
  float CCDirector::getZEye(void)
-@@ -616,6 +623,20 @@ void CCDirector::replaceScene(CCScene *pScene)
+@@ -616,6 +657,24 @@ void CCDirector::replaceScene(CCScene *pScene)
      m_pobScenesStack->replaceObjectAtIndex(index - 1, pScene);
  
      m_pNextScene = pScene;
 +
 +    // RobTop: transitions notify the delegate themselves in CCTransitionScene::hideOutShowIn
-+    if (!dynamic_cast<CCTransitionScene*>(pScene))
++    // RobTop 1.93: and m_bIsTransitioning records which case this was
++    if (pScene && dynamic_cast<CCTransitionScene*>(pScene))
 +    {
-+        willSwitchToScene(pScene);
++        m_bIsTransitioning = true;
++        return;
 +    }
++    willSwitchToScene(pScene);
++    m_bIsTransitioning = false;
 +}
 +
 +void CCDirector::willSwitchToScene(CCScene *pScene)
@@ -652,18 +711,24 @@ index b02e274..ba283fd 100644
  }
  
  void CCDirector::pushScene(CCScene *pScene)
-@@ -873,95 +894,52 @@ void CCDirector::getFPSImageData(unsigned char** datapointer, unsigned int* leng
+@@ -873,107 +932,70 @@ void CCDirector::getFPSImageData(unsigned char** datapointer, unsigned int* leng
  
  void CCDirector::createStatsLabel()
  {
 -    CCTexture2D *texture = NULL;
 -    CCTextureCache *textureCache = CCTextureCache::sharedTextureCache();
--
++    // RobTop 1.8: empty (the stats labels are no longer created)
++}
+ 
 -    if( m_pFPSLabel && m_pSPFLabel )
--    {
--        CC_SAFE_RELEASE_NULL(m_pFPSLabel);
--        CC_SAFE_RELEASE_NULL(m_pSPFLabel);
--        CC_SAFE_RELEASE_NULL(m_pDrawsLabel);
++// RobTop 1.93 (0x34b5c0)
++void CCDirector::removeStatsLabel()
++{
++    if (m_pFPSLabel && m_pSPFLabel)
+     {
+         CC_SAFE_RELEASE_NULL(m_pFPSLabel);
+         CC_SAFE_RELEASE_NULL(m_pSPFLabel);
+         CC_SAFE_RELEASE_NULL(m_pDrawsLabel);
 -        textureCache->removeTextureForKey("cc_fps_images");
 -        CCFileUtils::sharedFileUtils()->purgeCachedEntries();
 -    }
@@ -679,7 +744,8 @@ index b02e274..ba283fd 100644
 -    if (!isOK) {
 -        CCLOGERROR("%s", "Fails: init fps_images");
 -        return;
--    }
++        CCTextureCache::sharedTextureCache()->removeTextureForKey("cc_fps_images");
+     }
 -
 -    texture = textureCache->addUIImage(image, "cc_fps_images");
 -    CC_SAFE_RELEASE(image);
@@ -719,19 +785,21 @@ index b02e274..ba283fd 100644
 -    m_pDrawsLabel->setPosition(ccpAdd(ccp(0, 34*factor), CC_DIRECTOR_STATS_POSITION));
 -    m_pSPFLabel->setPosition(ccpAdd(ccp(0, 17*factor), CC_DIRECTOR_STATS_POSITION));
 -    m_pFPSLabel->setPosition(CC_DIRECTOR_STATS_POSITION);
-+    // RobTop 1.8: empty (the stats labels are no longer created)
  }
  
- // not 100% accurate, but this is functionally accurate
+-// not 100% accurate, but this is functionally accurate
 -void CCDirector::setupScreenScale(CCSize contentSize)
-+void CCDirector::setupScreenScale(CCSize contentSize, bool skipContentScale)
++// RobTop 1.93 (0x34b8c0)
++void CCDirector::setupScreenScale(CCSize designSize, CCSize frameSize, TextureQuality quality)
  {
- 	CCEGLView* pEGLView = CCEGLView::sharedOpenGLView();
- 	CCSize screenSize = pEGLView->getFrameSize();
- 
+-	CCEGLView* pEGLView = CCEGLView::sharedOpenGLView();
+-	CCSize screenSize = pEGLView->getFrameSize();
+-
 -	ResolutionPolicy policy;
-+	ResolutionPolicy policy = (screenSize.height / contentSize.height > screenSize.width / contentSize.width)
-+		? kResolutionFixedWidth : kResolutionFixedHeight;
++	m_obDesignSize = designSize;
++	updateScreenScale(frameSize);
++	updateContentScale(quality);
++}
  
 -	// found the bug lol
 -	// - zyann
@@ -740,50 +808,64 @@ index b02e274..ba283fd 100644
 -			setContentScaleFactor(2);
 -		
 -		policy = kResolutionFixedHeight;
-+	if (!skipContentScale) {
-+		if (policy == kResolutionFixedHeight) {
-+			if (screenSize.height >= contentSize.height * 1.5f)
-+				setContentScaleFactor(2);
-+		}
-+		else {
-+			if (screenSize.width >= contentSize.width * 1.5f)
-+				setContentScaleFactor(2);
-+		}
- 	}
+-	}
 -	else {
 -		if (screenSize.width >= contentSize.width * 1.5f)
 -			setContentScaleFactor(2);
++// RobTop 1.93 (0x34a910)
++void CCDirector::updateScreenScale(CCSize frameSize)
++{
++	m_obScreenSize = frameSize;
  
 -		policy = kResolutionFixedWidth;
 -	}
-+	CCEGLView::sharedOpenGLView()->setDesignResolutionSize(contentSize.width, contentSize.height, policy);
-+
-+	CCSize winSize = sharedDirector()->getWinSize();
-+	auto scaledWidth = winSize.width / contentSize.width;
-+	auto scaledHeight = winSize.height / contentSize.height;
-+	m_fScreenBottom = 0;
-+	m_fScreenTop = winSize.height;
-+	m_fScreenLeft = 0;
-+	m_fScreenRight = winSize.width;
-+	m_fScreenScaleFactorW = scaledWidth;
-+	m_fScreenScaleFactorH = scaledHeight;
-+	m_fScreenScaleFactor = MIN(scaledWidth, scaledHeight);
-+	m_fScreenScaleFactorMax = MAX(scaledWidth, scaledHeight);
-+}
++	ResolutionPolicy policy = (m_obScreenSize.height / m_obDesignSize.height > m_obScreenSize.width / m_obDesignSize.width)
++		? kResolutionFixedWidth : kResolutionFixedHeight;
  
 -	pEGLView->setDesignResolutionSize(contentSize.width, contentSize.height, policy);
-+void CCDirector::updateScreenScale(CCSize contentSize, CCSize frameSize)
-+{
-+	CCEGLView::sharedOpenGLView()->setFrameSize(frameSize.width, frameSize.height);
-+
-+	ResolutionPolicy policy = (frameSize.height / contentSize.height > frameSize.width / contentSize.width)
-+		? kResolutionFixedWidth : kResolutionFixedHeight;
-+
-+	CCEGLView::sharedOpenGLView()->setDesignResolutionSize(contentSize.width, contentSize.height, policy);
++	CCEGLView::sharedOpenGLView()->setDesignResolutionSize(m_obDesignSize.width, m_obDesignSize.height, policy);
  
  	CCSize winSize = sharedDirector()->getWinSize();
- 	auto scaledWidth = winSize.width / contentSize.width;
-@@ -1110,6 +1088,30 @@ CCKeypadDispatcher* CCDirector::getKeypadDispatcher()
+-	auto scaledWidth = winSize.width / contentSize.width;
+-	auto scaledHeight = winSize.height / contentSize.height;
+ 	m_fScreenBottom = 0;
+-	m_fScreenTop = winSize.height;
+ 	m_fScreenLeft = 0;
++	m_fScreenTop = winSize.height;
+ 	m_fScreenRight = winSize.width;
+-	m_fScreenScaleFactorW = scaledWidth;
++	float scaledHeight = winSize.height / m_obDesignSize.height;
++	float scaledWidth = winSize.width / m_obDesignSize.width;
+ 	m_fScreenScaleFactorH = scaledHeight;
+-	m_fScreenScaleFactor = MIN(scaledWidth, scaledHeight);
+-	m_fScreenScaleFactorMax = MAX(scaledWidth, scaledHeight);
++	m_fScreenScaleFactorW = scaledWidth;
++	m_fScreenScaleFactor = MIN(scaledHeight, scaledWidth);
++	m_fScreenScaleFactorMax = MAX(scaledHeight, scaledWidth);
++}
++
++// RobTop 1.93 (0x34b7b0)
++void CCDirector::updateContentScale(TextureQuality quality)
++{
++	if (quality == kTextureQualityMedium || quality == kTextureQualityHigh)
++		setContentScaleFactor(2.0f);
++	else if (quality == kTextureQualityLow)
++		setContentScaleFactor(1.0f);
++	else if (m_obScreenSize.height >= m_obDesignSize.height * 1.5f || m_obScreenSize.width >= m_obDesignSize.width * 1.5f)
++		setContentScaleFactor(2.0f);
++	else
++		setContentScaleFactor(1.0f);
++
++	if (m_fContentScaleFactor == 4.0f)
++		m_eLoadedTextureQuality = kTextureQualityHigh;
++	else if (m_fContentScaleFactor == 2.0f)
++		m_eLoadedTextureQuality = kTextureQualityMedium;
++	else if (m_fContentScaleFactor == 1.0f)
++		m_eLoadedTextureQuality = kTextureQualityLow;
+ }
+ 
+ float CCDirector::getContentScaleFactor(void)
+@@ -1110,6 +1132,30 @@ CCKeypadDispatcher* CCDirector::getKeypadDispatcher()
      return m_pKeypadDispatcher;
  }
  
@@ -815,10 +897,25 @@ index b02e274..ba283fd 100644
  {
      if (m_pAccelerometer != pAccelerometer)
 diff --git a/cocos2dx/CCDirector.h b/cocos2dx/CCDirector.h
-index 61ca690..bd48366 100644
+index 61ca690..e8e5676 100644
 --- a/cocos2dx/CCDirector.h
 +++ b/cocos2dx/CCDirector.h
-@@ -72,8 +72,17 @@ class CCScheduler;
+@@ -62,6 +62,14 @@ typedef enum {
+     kCCDirectorProjectionDefault = kCCDirectorProjection3D,
+ } ccDirectorProjection;
+ 
++/** RobTop 1.93: texture quality (values from CCDirector::updateContentScale; the names are not in the binary) */
++enum TextureQuality {
++    kTextureQualityAuto = 0,
++    kTextureQualityLow = 1,
++    kTextureQualityMedium = 2,
++    kTextureQualityHigh = 3,
++};
++
+ /* Forward declarations. */
+ class CCLabelAtlas;
+ class CCScene;
+@@ -72,8 +80,17 @@ class CCScheduler;
  class CCActionManager;
  class CCTouchDispatcher;
  class CCKeypadDispatcher;
@@ -836,7 +933,7 @@ index 61ca690..bd48366 100644
  /**
  @brief Class that creates and handle the main Window and manages how
  and when to execute the Scenes.
-@@ -260,6 +269,9 @@ public:
+@@ -260,6 +277,9 @@ public:
       */
      void replaceScene(CCScene *pScene);
  
@@ -846,19 +943,24 @@ index 61ca690..bd48366 100644
      /** Ends the execution, releases the running scene.
       It doesn't remove the OpenGL view from its parent. You have to do it manually.
       */
-@@ -316,7 +328,10 @@ public:
+@@ -316,7 +336,15 @@ public:
      void setDepthTest(bool bOn);
  
      virtual void mainLoop(void) = 0;
 -	void setupScreenScale(CCSize contentSize);
-+	// RobTop 1.8: skipContentScale = don't switch to content scale 2 on big screens
-+	void setupScreenScale(CCSize contentSize, bool skipContentScale);
-+	// RobTop 1.8: sets the frame size, then redoes the design resolution and screen scale
-+	void updateScreenScale(CCSize contentSize, CCSize frameSize);
++	// RobTop 1.93: stores the design size, then updateScreenScale(frameSize) and updateContentScale(quality)
++	void setupScreenScale(CCSize designSize, CCSize frameSize, TextureQuality quality);
++	// RobTop 1.93: stores the screen size, then redoes the design resolution and screen scale
++	void updateScreenScale(CCSize frameSize);
++	// RobTop 1.93: picks content scale 1 or 2 and records the loaded texture quality
++	void updateContentScale(TextureQuality quality);
++	// RobTop 1.93
++	void removeStatsLabel();
++	void setDeltaTime(float dt);
  
      /** The size in pixels of the surface. It could be different than the screen size.
      High-res devices might have a higher surface size than the screen size.
-@@ -325,7 +340,7 @@ public:
+@@ -325,7 +353,7 @@ public:
      */
      void setContentScaleFactor(float scaleFactor);
      float getContentScaleFactor(void);
@@ -867,7 +969,7 @@ index 61ca690..bd48366 100644
  	/* screen scaling */
  	float getScreenScaleFactor();
  	float getScreenScaleFactorMax();
-@@ -366,6 +381,10 @@ public:
+@@ -366,6 +394,10 @@ public:
       */
      CC_PROPERTY(CCKeypadDispatcher*, m_pKeypadDispatcher, KeypadDispatcher);
  
@@ -878,10 +980,17 @@ index 61ca690..bd48366 100644
      /** CCAccelerometer associated with this director
       @since v2.0
       @js NA
-@@ -375,6 +394,10 @@ public:
+@@ -375,6 +407,17 @@ public:
  
      /* delta time since last tick to main loop */
  	CC_PROPERTY_READONLY(float, m_fDeltaTime, DeltaTime);
++
++    /* RobTop 1.93 (vtable slots after getDeltaTime) */
++    CC_SYNTHESIZE_READONLY(bool, m_bIsTransitioning, IsTransitioning); // set by replaceScene
++    CC_SYNTHESIZE(bool, m_bSmoothFix, SmoothFix);
++    CC_SYNTHESIZE(bool, m_bSmoothFixCheck, SmoothFixCheck);
++    CC_SYNTHESIZE_READONLY(int, m_nSmoothFixCounter, SmoothFixCounter);
++    CC_SYNTHESIZE_READONLY(TextureQuality, m_eLoadedTextureQuality, LoadedTextureQuality);
 +
 +    /* RobTop: scene delegate (vtable slots after getDeltaTime, member stored at the end of the class) */
 +    virtual CCSceneDelegate* getSceneDelegate(void) const { return m_pSceneDelegate; }
@@ -889,13 +998,17 @@ index 61ca690..bd48366 100644
  	
  public:
      /** returns a shared instance of the director 
-@@ -459,6 +482,9 @@ protected:
+@@ -459,6 +502,13 @@ protected:
  
      /* Projection protocol delegate */
      CCDirectorDelegate *m_pProjectionDelegate;
 +
 +    /* RobTop: scene delegate */
 +    CCSceneDelegate *m_pSceneDelegate;
++
++    /* RobTop 1.93: design size (setupScreenScale) and screen size (updateScreenScale) */
++    CCSize m_obDesignSize;
++    CCSize m_obScreenSize;
      
      // CCEGLViewProtocol will recreate stats labels to fit visible rect
      friend class CCEGLViewProtocol;
@@ -1011,6 +1124,36 @@ index d729ffb..f821305 100644
  private:
      /// lazy allocs
      void childrenAlloc(void);
+diff --git a/cocos2dx/cocoa/CCArray.cpp b/cocos2dx/cocoa/CCArray.cpp
+index 12e5bb2..0cfd277 100644
+--- a/cocos2dx/cocoa/CCArray.cpp
++++ b/cocos2dx/cocoa/CCArray.cpp
+@@ -227,6 +227,12 @@ CCObject* CCArray::objectAtIndex(unsigned int index)
+     return data->arr[index];
+ }
+ 
++// RobTop 1.93 (0x3476e0)
++CCString* CCArray::stringAtIndex(unsigned int index)
++{
++    return (CCString*)objectAtIndex(index);
++}
++
+ CCObject* CCArray::lastObject()
+ {
+     if( data->num > 0 )
+diff --git a/cocos2dx/cocoa/CCArray.h b/cocos2dx/cocoa/CCArray.h
+index a09c199..fdaf628 100644
+--- a/cocos2dx/cocoa/CCArray.h
++++ b/cocos2dx/cocoa/CCArray.h
+@@ -178,6 +178,8 @@ public:
+     CCObject* objectAtIndex(unsigned int index);
+     /** Returns last element */
+     CCObject* lastObject();
++    /** RobTop 1.93: objectAtIndex as a CCString */
++    CCString* stringAtIndex(unsigned int index);
+     /** Returns a random element */
+     CCObject* randomObject();
+     /** Returns a Boolean value that indicates whether object is present in array. */
 diff --git a/cocos2dx/cocoa/CCDictionary.cpp b/cocos2dx/cocoa/CCDictionary.cpp
 index b7f15d3..ff8dc17 100644
 --- a/cocos2dx/cocoa/CCDictionary.cpp
@@ -1080,6 +1223,20 @@ index c932b96..1f7db45 100644
      friend class CCAutoreleasePool;
  };
  
+diff --git a/cocos2dx/draw_nodes/CCDrawNode.h b/cocos2dx/draw_nodes/CCDrawNode.h
+index a6e0d40..08a89df 100644
+--- a/cocos2dx/draw_nodes/CCDrawNode.h
++++ b/cocos2dx/draw_nodes/CCDrawNode.h
+@@ -42,7 +42,8 @@ NS_CC_BEGIN
+  @since v2.1
+  @lua NA
+  */
+-class CC_DLL CCDrawNode : public CCNode
++// RobTop 1.93: derives from CCNodeRGBA (1.8: CCNode)
++class CC_DLL CCDrawNode : public CCNodeRGBA
+ {
+ protected:
+     GLuint      m_uVao;
 diff --git a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp b/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
 index 2d27ce0..7839c0d 100644
 --- a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
@@ -1272,10 +1429,10 @@ index 0000000..88ee5de
 +NS_CC_END
 diff --git a/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.h b/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.h
 new file mode 100644
-index 0000000..0ae80ee
+index 0000000..2e97a5c
 --- /dev/null
 +++ b/cocos2dx/keyboard_dispatcher/CCKeyboardDelegate.h
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,56 @@
 +#ifndef __CCKEYBOARD_DELEGATE_H__
 +#define __CCKEYBOARD_DELEGATE_H__
 +
@@ -1285,11 +1442,31 @@ index 0000000..0ae80ee
 +
 +NS_CC_BEGIN
 +
++/** RobTop 1.93: key codes (Windows virtual-key values plus arrows and controller buttons).
++    Only the values the engine itself uses are named; names follow CCKeyboardDispatcher::keyToString. */
++enum enumKeyCodes {
++    KEY_Shift = 0x10,
++    KEY_Control = 0x11,
++    KEY_Alt = 0x12,
++    KEY_Escape = 0x1b,
++    KEY_Left = 0x25,
++    KEY_Up = 0x26,
++    KEY_Right = 0x27,
++    KEY_Down = 0x28,
++    KEY_ArrowUp = 0x11b,
++    KEY_ArrowDown = 0x11c,
++    KEY_ArrowLeft = 0x11d,
++    KEY_ArrowRight = 0x11e,
++    KEY_Controller_B = 0x3ea,
++    KEY_Controller_Back = 0x3ee,
++};
++
 +class CC_DLL CCKeyboardDelegate
 +{
 +public:
-+    virtual void keyDown(int key) {}
-+    virtual void keyUp(int key) {}
++    // RobTop 1.93: takes enumKeyCodes (1.8: int)
++    virtual void keyDown(enumKeyCodes key) {}
++    virtual void keyUp(enumKeyCodes key) {}
 +};
 +
 +class CC_DLL CCKeyboardHandler : public CCObject
@@ -1314,10 +1491,10 @@ index 0000000..0ae80ee
 +#endif // __CCKEYBOARD_DELEGATE_H__
 diff --git a/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.cpp b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.cpp
 new file mode 100644
-index 0000000..1c5d9e3
+index 0000000..beae7b2
 --- /dev/null
 +++ b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.cpp
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,356 @@
 +#include "CCKeyboardDispatcher.h"
 +#include "support/data_support/ccCArray.h"
 +
@@ -1413,10 +1590,30 @@ index 0000000..1c5d9e3
 +    }
 +}
 +
-+bool CCKeyboardDispatcher::dispatchKeyboardMSG(int key, bool down)
++// RobTop 1.93 (0x3bf460)
++enumKeyCodes CCKeyboardDispatcher::convertKeyCode(enumKeyCodes key)
++{
++    switch (key)
++    {
++    case KEY_ArrowUp: return KEY_Up;
++    case KEY_ArrowDown: return KEY_Down;
++    case KEY_ArrowLeft: return KEY_Left;
++    case KEY_ArrowRight: return KEY_Right;
++    default: return key;
++    }
++}
++
++bool CCKeyboardDispatcher::dispatchKeyboardMSG(enumKeyCodes key, bool down)
 +{
 +    CCKeyboardHandler*  pHandler = NULL;
 +    CCKeyboardDelegate* pDelegate = NULL;
++
++    // RobTop 1.93
++    key = convertKeyCode(key);
++    if ((key >= KEY_Shift && key <= KEY_Alt) || key == KEY_Controller_Back)
++    {
++        return false;
++    }
 +
 +    m_bLocked = true;
 +
@@ -1463,6 +1660,188 @@ index 0000000..1c5d9e3
 +    return true;
 +}
 +
++// RobTop 1.93 (0x3bf6a0)
++const char* CCKeyboardDispatcher::keyToString(enumKeyCodes key)
++{
++    switch (key)
++    {
++    case 0x8: return "Backspace";
++    case 0x9: return "Tab";
++    case 0xc: return "Clear";
++    case 0xd: return "Enter";
++    case 0x10: return "Shift";
++    case 0x11: return "Control";
++    case 0x12: return "Alt";
++    case 0x13: return "Pause";
++    case 0x14: return "CapsLock";
++    case 0x1b: return "Escape";
++    case 0x20: return "Space";
++    case 0x21: return "PageUp";
++    case 0x22: return "PageDown";
++    case 0x23: return "End";
++    case 0x24: return "Home";
++    case 0x25: return "Left";
++    case 0x26: return "Up";
++    case 0x27: return "Right";
++    case 0x28: return "Down";
++    case 0x29: return "Select";
++    case 0x2a: return "Print";
++    case 0x2b: return "Execute";
++    case 0x2c: return "PrintScreen";
++    case 0x2d: return "Insert";
++    case 0x2e: return "Delete";
++    case 0x2f: return "Help";
++    case 0x30: return "0";
++    case 0x31: return "1";
++    case 0x32: return "2";
++    case 0x33: return "3";
++    case 0x34: return "4";
++    case 0x35: return "5";
++    case 0x36: return "6";
++    case 0x37: return "7";
++    case 0x38: return "8";
++    case 0x39: return "9";
++    case 0x41: return "A";
++    case 0x42: return "B";
++    case 0x43: return "V";
++    case 0x44: return "D";
++    case 0x45: return "E";
++    case 0x46: return "F";
++    case 0x47: return "G";
++    case 0x48: return "H";
++    case 0x49: return "I";
++    case 0x4a: return "J";
++    case 0x4b: return "K";
++    case 0x4c: return "L";
++    case 0x4d: return "M";
++    case 0x4e: return "N";
++    case 0x4f: return "O";
++    case 0x50: return "P";
++    case 0x51: return "Q";
++    case 0x52: return "R";
++    case 0x53: return "S";
++    case 0x54: return "T";
++    case 0x55: return "U";
++    case 0x56: return "V";
++    case 0x57: return "W";
++    case 0x58: return "X";
++    case 0x59: return "Y";
++    case 0x5a: return "Z";
++    case 0x5b: return "LeftWindowsKey";
++    case 0x5c: return "RightWindowsKey";
++    case 0x5d: return "ApplicationsKey";
++    case 0x5f: return "Sleep";
++    case 0x60: return "NumPad0";
++    case 0x61: return "NumPad1";
++    case 0x62: return "NumPad2";
++    case 0x63: return "NumPad3";
++    case 0x64: return "NumPad4";
++    case 0x65: return "NumPad5";
++    case 0x66: return "NumPad6";
++    case 0x67: return "NumPad7";
++    case 0x68: return "NumPad8";
++    case 0x69: return "NumPad9";
++    case 0x6a: return "Multiply";
++    case 0x6b: return "Add";
++    case 0x6c: return "Separator";
++    case 0x6d: return "Subtract";
++    case 0x6e: return "Decimal";
++    case 0x6f: return "Divide";
++    case 0x70: return "F1";
++    case 0x71: return "F2";
++    case 0x72: return "F3";
++    case 0x73: return "F4";
++    case 0x74: return "F5";
++    case 0x75: return "F6";
++    case 0x76: return "F7";
++    case 0x77: return "F8";
++    case 0x78: return "F9";
++    case 0x79: return "F10";
++    case 0x7a: return "F11";
++    case 0x7b: return "F12";
++    case 0x7c: return "F13";
++    case 0x7d: return "F14";
++    case 0x7e: return "F15";
++    case 0x7f: return "F16";
++    case 0x80: return "F17";
++    case 0x81: return "F18";
++    case 0x82: return "F19";
++    case 0x83: return "F20";
++    case 0x84: return "F21";
++    case 0x85: return "F22";
++    case 0x86: return "F23";
++    case 0x87: return "F24";
++    case 0x90: return "Numlock";
++    case 0x91: return "ScrollLock";
++    case 0xa0: return "LeftShift";
++    case 0xa1: return "RightShift";
++    case 0xa2: return "LeftControl";
++    case 0xa3: return "RightContol";
++    case 0xa4: return "LeftMenu";
++    case 0xa5: return "RightMenu";
++    case 0xa6: return "BrowserBack";
++    case 0xa7: return "BrowserForward";
++    case 0xa8: return "BrowserRefresh";
++    case 0xa9: return "BrowserStop";
++    case 0xaa: return "BrowserSearch";
++    case 0xab: return "BrowserFavorites";
++    case 0xac: return "BrowserHome";
++    case 0xad: return "VolumeMute";
++    case 0xae: return "VolumeDown";
++    case 0xaf: return "VolumeUp";
++    case 0xb0: return "NextTrack";
++    case 0xb1: return "PreviousTrack";
++    case 0xb2: return "StopMedia";
++    case 0xb3: return "PlayPause";
++    case 0xb4: return "LaunchMail";
++    case 0xb5: return "SelectMedia";
++    case 0xb6: return "LaunchApp1";
++    case 0xb7: return "LaunchApp2";
++    case 0xb8: return "OEMPlus";
++    case 0xba: return "OEM1";
++    case 0xbc: return ",";
++    case 0xbd: return "-";
++    case 0xbe: return ".";
++    case 0xbf: return "OEM2";
++    case 0xc0: return "OEM3";
++    case 0xdb: return "OEM4";
++    case 0xdc: return "OEM5";
++    case 0xdd: return "OEM6";
++    case 0xde: return "OEM7";
++    case 0xdf: return "OEM8";
++    case 0xe2: return "<";
++    case 0xe5: return "Process";
++    case 0xe7: return "Packet";
++    case 0xf6: return "Attn";
++    case 0xf7: return "CrSel";
++    case 0xf8: return "ExSel";
++    case 0xf9: return "EraseEOF";
++    case 0xfa: return "Play";
++    case 0xfb: return "Zoom";
++    case 0xfd: return "PA1";
++    case 0xfe: return "OEMClear";
++    case 0x11b: return "ArrowUp";
++    case 0x11c: return "ArrowDown";
++    case 0x11d: return "ArrowLeft";
++    case 0x11e: return "ArrowRight";
++    case 0x3e9: return "Controller_A";
++    case 0x3ea: return "Controller_B";
++    case 0x3eb: return "Controller_Y";
++    case 0x3ec: return "Controller_X";
++    case 0x3ed: return "Controller_Start";
++    case 0x3ee: return "Controller_Back";
++    case 0x3ef: return "Controller_RB";
++    case 0x3f0: return "Controller_LB";
++    case 0x3f1: return "Controller_RT";
++    case 0x3f2: return "Controller_LT";
++    case 0x3f3: return "Controller_Up";
++    case 0x3f4: return "Controller_Down";
++    case 0x3f5: return "Controller_Left";
++    case 0x3f6: return "Controller_Right";
++    default: return NULL;
++    }
++}
++
 +void CCKeyboardDispatcher::updateModifierKeys(bool shift, bool ctrl, bool alt, bool cmd)
 +{
 +    m_bShiftPressed = shift;
@@ -1474,10 +1853,10 @@ index 0000000..1c5d9e3
 +NS_CC_END
 diff --git a/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.h b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.h
 new file mode 100644
-index 0000000..3aea5fc
+index 0000000..bf38922
 --- /dev/null
 +++ b/cocos2dx/keyboard_dispatcher/CCKeyboardDispatcher.h
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,51 @@
 +#ifndef __CCKEYBOARD_DISPATCHER_H__
 +#define __CCKEYBOARD_DISPATCHER_H__
 +
@@ -1502,7 +1881,12 @@ index 0000000..3aea5fc
 +    void forceRemoveDelegate(CCKeyboardDelegate* pDelegate);
 +
 +    // only the most recently added delegate gets the key
-+    bool dispatchKeyboardMSG(int key, bool down);
++    // RobTop 1.93: takes enumKeyCodes; modifier keys and Controller_Back are not dispatched
++    bool dispatchKeyboardMSG(enumKeyCodes key, bool down);
++    // RobTop 1.93: ArrowUp/Down/Left/Right -> Up/Down/Left/Right
++    enumKeyCodes convertKeyCode(enumKeyCodes key);
++    // RobTop 1.93: key name, NULL for unknown keys
++    const char* keyToString(enumKeyCodes key);
 +
 +    void updateModifierKeys(bool shift, bool ctrl, bool alt, bool cmd);
 +
@@ -1525,10 +1909,28 @@ index 0000000..3aea5fc
 +
 +#endif //__CCKEYBOARD_DISPATCHER_H__
 diff --git a/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp b/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
-index d2ccb71..4fda0d7 100644
+index d2ccb71..d4fa896 100644
 --- a/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
 +++ b/cocos2dx/keypad_dispatcher/CCKeypadDispatcher.cpp
-@@ -127,20 +127,23 @@ bool CCKeypadDispatcher::dispatchKeypadMSG(ccKeypadMSGType nMsgType)
+@@ -24,6 +24,7 @@ THE SOFTWARE.
+ 
+ #include "CCKeypadDispatcher.h"
+ #include "support/data_support/ccCArray.h"
++#include "CCDirector.h" // RobTop 1.93
+ 
+ NS_CC_BEGIN
+ 
+@@ -123,24 +124,33 @@ bool CCKeypadDispatcher::dispatchKeypadMSG(ccKeypadMSGType nMsgType)
+     CCKeypadHandler*  pHandler = NULL;
+     CCKeypadDelegate* pDelegate = NULL;
+ 
++    // RobTop 1.93: swallowed while a scene transition runs
++    if (CCDirector::sharedDirector()->getIsTransitioning())
++    {
++        return true;
++    }
++
+     m_bLocked = true;
  
      if (m_pDelegates->count() > 0)
      {
@@ -1579,8 +1981,46 @@ index 9d1c789..13628a6 100644
    
    CCAssert(((CCString*)dict->objectForKey("version"))->intValue() == 1, "Unsupported version. Upgrade cocos2d version");
      
+diff --git a/cocos2dx/label_nodes/CCLabelBMFont.cpp b/cocos2dx/label_nodes/CCLabelBMFont.cpp
+index f48898c..bf8e295 100644
+--- a/cocos2dx/label_nodes/CCLabelBMFont.cpp
++++ b/cocos2dx/label_nodes/CCLabelBMFont.cpp
+@@ -1210,6 +1210,20 @@ float CCLabelBMFont::getLetterPosXRight( CCSprite* sp )
+ }
+ 
+ // LabelBMFont - FntFile
++// RobTop 1.93 (0x35b4e0)
++void CCLabelBMFont::limitLabelWidth(float maxWidth, float maxScale, float minScale)
++{
++    float width = getContentSize().width;
++    float scale = getScale();
++    if (width > maxWidth)
++        scale = maxWidth / width;
++    if (maxScale != 0)
++        scale = MIN(scale, maxScale);
++    if (minScale != 0)
++        scale = MAX(scale, minScale);
++    setScale(scale);
++}
++
+ void CCLabelBMFont::setFntFile(const char* fntFile)
+ {
+     if (fntFile != NULL && strcmp(fntFile, m_sFntFile.c_str()) != 0 )
+diff --git a/cocos2dx/label_nodes/CCLabelBMFont.h b/cocos2dx/label_nodes/CCLabelBMFont.h
+index b88a43c..444e53a 100644
+--- a/cocos2dx/label_nodes/CCLabelBMFont.h
++++ b/cocos2dx/label_nodes/CCLabelBMFont.h
+@@ -257,6 +257,8 @@ public:
+     virtual void setCascadeColorEnabled(bool cascadeColorEnabled);
+ 
+     void setFntFile(const char* fntFile);
++    /** RobTop 1.93: scales the label down to maxWidth, clamped to [minScale, maxScale] (0 = no limit) */
++    void limitLabelWidth(float maxWidth, float maxScale, float minScale);
+     const char* getFntFile();
+ 	CCBMFontConfiguration* getConfiguration() const;
+ #if CC_LABELBMFONT_DEBUG_DRAW
 diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
-index 660ece7..826cefd 100644
+index 660ece7..71fb33b 100644
 --- a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
 +++ b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
 @@ -28,6 +28,8 @@ THE SOFTWARE.
@@ -1601,7 +2041,17 @@ index 660ece7..826cefd 100644
  , m_pScriptTouchHandlerEntry(NULL)
  , m_pScriptKeypadHandlerEntry(NULL)
  , m_pScriptAccelerateHandlerEntry(NULL)
-@@ -300,6 +304,58 @@ void CCLayer::setKeypadEnabled(bool enabled)
+@@ -281,6 +285,9 @@ bool CCLayer::isKeypadEnabled()
+ /// isKeypadEnabled setter
+ void CCLayer::setKeypadEnabled(bool enabled)
+ {
++    // RobTop 1.93: the keyboard follows the keypad
++    setKeyboardEnabled(enabled);
++
+     if (enabled != m_bKeypadEnabled)
+     {
+         m_bKeypadEnabled = enabled;
+@@ -300,6 +307,58 @@ void CCLayer::setKeypadEnabled(bool enabled)
      }
  }
  
@@ -1660,7 +2110,23 @@ index 660ece7..826cefd 100644
  void CCLayer::registerScriptKeypadHandler(int nHandler)
  {
      unregisterScriptKeypadHandler();
-@@ -353,6 +409,17 @@ void CCLayer::onEnter()
+@@ -320,6 +379,15 @@ void CCLayer::keyBackClicked(void)
+     }
+ }
+ 
++// RobTop 1.93 (0x361390)
++void CCLayer::keyDown(enumKeyCodes key)
++{
++    if (key == KEY_Escape || key == KEY_Controller_B)
++    {
++        CCDirector::sharedDirector()->getKeypadDispatcher()->dispatchKeypadMSG(kTypeBackClicked);
++    }
++}
++
+ void CCLayer::keyMenuClicked(void)
+ {
+     if (m_pScriptKeypadHandlerEntry)
+@@ -353,6 +421,17 @@ void CCLayer::onEnter()
      {
          pDirector->getKeypadDispatcher()->addDelegate(this);
      }
@@ -1678,7 +2144,7 @@ index 660ece7..826cefd 100644
  }
  
  void CCLayer::onExit()
-@@ -377,6 +444,17 @@ void CCLayer::onExit()
+@@ -377,6 +456,17 @@ void CCLayer::onExit()
          pDirector->getKeypadDispatcher()->removeDelegate(this);
      }
  
@@ -1697,7 +2163,7 @@ index 660ece7..826cefd 100644
  }
  
 diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h
-index 2c98c40..89508e0 100644
+index 2c98c40..ac4fc84 100644
 --- a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h
 +++ b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.h
 @@ -32,6 +32,8 @@ THE SOFTWARE.
@@ -1731,7 +2197,16 @@ index 2c98c40..89508e0 100644
      /** Register keypad events handler */
      void registerScriptKeypadHandler(int nHandler);
      /** Unregister keypad events handler */
-@@ -173,6 +181,8 @@ protected:
+@@ -165,6 +173,8 @@ public:
+ 
+     virtual void keyBackClicked(void);
+     virtual void keyMenuClicked(void);
++    // RobTop 1.93: Escape and Controller_B act as the back key
++    virtual void keyDown(enumKeyCodes key);
+     
+     inline CCTouchScriptHandlerEntry* getScriptTouchHandlerEntry() { return m_pScriptTouchHandlerEntry; };
+     inline CCScriptHandlerEntry* getScriptKeypadHandlerEntry() { return m_pScriptKeypadHandlerEntry; };
+@@ -173,6 +183,8 @@ protected:
      bool m_bTouchEnabled;
      bool m_bAccelerometerEnabled;
      bool m_bKeypadEnabled;
@@ -1740,6 +2215,45 @@ index 2c98c40..89508e0 100644
      
  private:
      // Script touch events handler
+diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCScene.cpp b/cocos2dx/layers_scenes_transitions_nodes/CCScene.cpp
+index 99e69d0..984e0a6 100644
+--- a/cocos2dx/layers_scenes_transitions_nodes/CCScene.cpp
++++ b/cocos2dx/layers_scenes_transitions_nodes/CCScene.cpp
+@@ -40,6 +40,20 @@ CCScene::~CCScene()
+ {
+ }
+ 
++// RobTop 1.93 (0x362e40)
++int CCScene::getHighestChildZ()
++{
++    int highest = 0;
++    CCArray* children = getChildren();
++    for (unsigned int i = 0; i < children->count(); i++)
++    {
++        int z = ((CCNode*)children->objectAtIndex(i))->getZOrder();
++        if (highest < z)
++            highest = z;
++    }
++    return highest;
++}
++
+ bool CCScene::init()
+ {
+     bool bRet = false;
+diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCScene.h b/cocos2dx/layers_scenes_transitions_nodes/CCScene.h
+index 7bff730..aaa3c3d 100644
+--- a/cocos2dx/layers_scenes_transitions_nodes/CCScene.h
++++ b/cocos2dx/layers_scenes_transitions_nodes/CCScene.h
+@@ -61,6 +61,9 @@ public:
+     bool init();
+ 
+     static CCScene *create(void);
++
++    /** RobTop 1.93: highest z order among the children (at least 0) */
++    int getHighestChildZ();
+ };
+ 
+ // end of scene group
 diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp b/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp
 index 9d7d8cd..286456c 100644
 --- a/cocos2dx/layers_scenes_transitions_nodes/CCTransition.cpp
@@ -1754,10 +2268,18 @@ index 9d7d8cd..286456c 100644
  
  
 diff --git a/cocos2dx/misc_nodes/CCMotionStreak.cpp b/cocos2dx/misc_nodes/CCMotionStreak.cpp
-index 66a475a..45723f2 100644
+index 66a475a..bde406a 100644
 --- a/cocos2dx/misc_nodes/CCMotionStreak.cpp
 +++ b/cocos2dx/misc_nodes/CCMotionStreak.cpp
-@@ -105,6 +105,7 @@ bool CCMotionStreak::initWithFade(float fade, float minSeg, float stroke, const
+@@ -53,6 +53,7 @@ CCMotionStreak::CCMotionStreak()
+ {
+     m_tBlendFunc.src = GL_SRC_ALPHA;
+     m_tBlendFunc.dst = GL_ONE_MINUS_SRC_ALPHA;
++    m_bDontOpacityFade = false; // RobTop 1.93
+ }
+ 
+ CCMotionStreak::~CCMotionStreak()
+@@ -105,6 +106,7 @@ bool CCMotionStreak::initWithFade(float fade, float minSeg, float stroke, const
      setAnchorPoint(CCPointZero);
      ignoreAnchorPointForPosition(true);
      m_bStartingPositionInitialized = false;
@@ -1765,7 +2287,17 @@ index 66a475a..45723f2 100644
  
      m_tPositionR = CCPointZero;
      m_bFastMode = true;
-@@ -263,6 +264,12 @@ void CCMotionStreak::update(float delta)
+@@ -249,7 +251,8 @@ void CCMotionStreak::update(float delta)
+             }else
+                 newIdx2 = newIdx*8;
+ 
+-            const GLubyte op = (GLubyte)(m_pPointState[newIdx] * 255.0f);
++            // RobTop 1.93: m_bDontOpacityFade keeps the points opaque
++            const GLubyte op = m_bDontOpacityFade ? 255 : (GLubyte)(m_pPointState[newIdx] * 255.0f);
+             m_pColorPointer[newIdx2+3] = op;
+             m_pColorPointer[newIdx2+7] = op;
+         }
+@@ -263,6 +266,12 @@ void CCMotionStreak::update(float delta)
          appendNewPoint = false;
      }
  
@@ -1778,7 +2310,7 @@ index 66a475a..45723f2 100644
      else if(m_uNuPoints>0)
      {
          bool a1 = ccpDistanceSQ(m_pPointVertexes[m_uNuPoints-1], m_tPositionR) < m_fMinSeg;
-@@ -271,6 +278,18 @@ void CCMotionStreak::update(float delta)
+@@ -271,6 +280,18 @@ void CCMotionStreak::update(float delta)
          {
              appendNewPoint = false;
          }
@@ -1797,7 +2329,7 @@ index 66a475a..45723f2 100644
      }
  
      if(appendNewPoint)
-@@ -358,12 +377,28 @@ void CCMotionStreak::draw()
+@@ -358,12 +379,28 @@ void CCMotionStreak::draw()
      CC_INCREMENT_GL_DRAWS(1);
  }
  
@@ -1830,10 +2362,10 @@ index 66a475a..45723f2 100644
  
  NS_CC_END
 diff --git a/cocos2dx/misc_nodes/CCMotionStreak.h b/cocos2dx/misc_nodes/CCMotionStreak.h
-index 076c3cc..e86e6ac 100644
+index 076c3cc..fe44efc 100644
 --- a/cocos2dx/misc_nodes/CCMotionStreak.h
 +++ b/cocos2dx/misc_nodes/CCMotionStreak.h
-@@ -101,6 +101,12 @@ public:
+@@ -101,6 +101,15 @@ public:
  	void resumeStroke();
  	// @note RobTop Addition
  	void stopStroke();
@@ -1843,10 +2375,13 @@ index 076c3cc..e86e6ac 100644
 +	virtual float getM_fMaxSeg() const;
 +	// @note RobTop Addition (vtable 0x1f8, 0x2bbe20)
 +	virtual void setM_fMaxSeg(float maxSeg);
++	// RobTop 1.93: points keep full opacity instead of fading
++	virtual bool getDontOpacityFade() const { return m_bDontOpacityFade; }
++	virtual void setDontOpacityFade(bool value) { m_bDontOpacityFade = value; }
  
      /** When fast mode is enabled, new points are added faster but with lower precision */
      inline bool isFastMode() { return m_bFastMode; }
-@@ -115,7 +121,7 @@ protected:
+@@ -115,7 +124,7 @@ protected:
      bool m_bFastMode;
      bool m_bStartingPositionInitialized;
  	// @note RobTop Addition
@@ -1855,13 +2390,15 @@ index 076c3cc..e86e6ac 100644
  private:
      /** texture used for the motion streak */
      CCTexture2D* m_pTexture;
-@@ -138,6 +144,9 @@ private:
+@@ -138,6 +147,11 @@ private:
      ccVertex2F* m_pVertices;
      GLubyte* m_pColorPointer;
      ccTex2F* m_pTexCoords;
 +
 +	// @note RobTop Addition
 +	float m_fMaxSeg; // 0x140 (x86); not initialised by the ctor or initWithFade in the binary
++	// RobTop 1.93
++	bool m_bDontOpacityFade; // 0x144 (x86)
  };
  
  // end of misc_nodes group
@@ -2162,7 +2699,7 @@ index 0000000..ce8c985
 +
 +#endif //__CCMOUSE_DISPATCHER_H__
 diff --git a/cocos2dx/particle_nodes/CCParticleSystem.cpp b/cocos2dx/particle_nodes/CCParticleSystem.cpp
-index 52ebfc1..ba915d0 100644
+index 52ebfc1..f30a019 100644
 --- a/cocos2dx/particle_nodes/CCParticleSystem.cpp
 +++ b/cocos2dx/particle_nodes/CCParticleSystem.cpp
 @@ -42,6 +42,7 @@ THE SOFTWARE.
@@ -2205,6 +2742,15 @@ index 52ebfc1..ba915d0 100644
  }
  
  bool CCParticleSystem::initWithDictionary(CCDictionary *dictionary)
+@@ -360,7 +351,7 @@ bool CCParticleSystem::initWithDictionary(CCDictionary *dictionary, const char *
+                     if(dataLen != 0)
+                     {
+                         // if it fails, try to get it from the base64-gzipped data    
+-                        int decodeLen = base64Decode((unsigned char*)textureData, (unsigned int)dataLen, &buffer);
++                        int decodeLen = base64Decode((unsigned char*)textureData, (unsigned int)dataLen, &buffer, false); // RobTop 1.93: urlSafe
+                         CCAssert( buffer != NULL, "CCParticleSystem: error decoding textureImageData");
+                         CC_BREAK_IF(!buffer);
+                         
 @@ -559,7 +550,6 @@ void CCParticleSystem::initParticle(tCCParticle* particle)
      {
          // Set the default diameter of the particle from the source position
@@ -2223,10 +2769,23 @@ index 52ebfc1..ba915d0 100644
          }
  
 diff --git a/cocos2dx/platform/CCApplicationProtocol.h b/cocos2dx/platform/CCApplicationProtocol.h
-index 2dcd554..1b9870e 100644
+index 2dcd554..34d3bea 100644
 --- a/cocos2dx/platform/CCApplicationProtocol.h
 +++ b/cocos2dx/platform/CCApplicationProtocol.h
-@@ -91,6 +91,9 @@ public:
+@@ -75,6 +75,12 @@ public:
+     */
+     virtual void applicationWillEnterForeground() = 0;
+ 
++    /** RobTop 1.93: empty by default */
++    virtual void applicationWillBecomeActive() {}
++    virtual void applicationWillResignActive() {}
++    virtual void trySaveGame() {}
++    virtual void gameDidSave() {}
++
+     /**
+     @brief    Callback by CCDirector for limit FPS.
+     @interval       The time, expressed in seconds, between current frame and next. 
+@@ -91,6 +97,9 @@ public:
       @brief Get target platform
       */
      virtual TargetPlatform getTargetPlatform() = 0;
@@ -2236,11 +2795,91 @@ index 2dcd554..1b9870e 100644
  };
  
  // end of platform group
+diff --git a/cocos2dx/platform/CCEGLViewProtocol.cpp b/cocos2dx/platform/CCEGLViewProtocol.cpp
+index 51e9ee0..5dc1145 100644
+--- a/cocos2dx/platform/CCEGLViewProtocol.cpp
++++ b/cocos2dx/platform/CCEGLViewProtocol.cpp
+@@ -103,6 +103,47 @@ void CCEGLViewProtocol::setDesignResolutionSize(float width, float height, Resol
+     CCDirector::sharedDirector()->setGLDefaultValues();
+ }
+ 
++// RobTop 1.93 (0x3846a0)
++void CCEGLViewProtocol::updateDesignResolutionSize()
++{
++    if (m_obScreenSize.width > 0 && m_obScreenSize.height > 0
++        && m_obDesignResolutionSize.width > 0 && m_obDesignResolutionSize.height > 0)
++    {
++        m_fScaleX = (float)m_obScreenSize.width / m_obDesignResolutionSize.width;
++        m_fScaleY = (float)m_obScreenSize.height / m_obDesignResolutionSize.height;
++
++        if (m_eResolutionPolicy == kResolutionNoBorder)
++        {
++            m_fScaleX = m_fScaleY = MAX(m_fScaleX, m_fScaleY);
++        }
++
++        if (m_eResolutionPolicy == kResolutionShowAll)
++        {
++            m_fScaleX = m_fScaleY = MIN(m_fScaleX, m_fScaleY);
++        }
++
++        if (m_eResolutionPolicy == kResolutionFixedHeight) {
++            m_fScaleX = m_fScaleY;
++            m_obDesignResolutionSize.width = ceilf(m_obScreenSize.width/m_fScaleX);
++        }
++
++        if (m_eResolutionPolicy == kResolutionFixedWidth) {
++            m_fScaleY = m_fScaleX;
++            m_obDesignResolutionSize.height = ceilf(m_obScreenSize.height/m_fScaleY);
++        }
++
++        float viewPortW = m_obDesignResolutionSize.width * m_fScaleX;
++        float viewPortH = m_obDesignResolutionSize.height * m_fScaleY;
++
++        m_obViewPortRect.setRect((m_obScreenSize.width - viewPortW) / 2, (m_obScreenSize.height - viewPortH) / 2, viewPortW, viewPortH);
++
++        CCDirector* director = CCDirector::sharedDirector();
++        director->m_obWinSizeInPoints = getDesignResolutionSize();
++        director->createStatsLabel();
++        director->setGLDefaultValues();
++    }
++}
++
+ const CCSize& CCEGLViewProtocol::getDesignResolutionSize() const 
+ {
+     return m_obDesignResolutionSize;
+diff --git a/cocos2dx/platform/CCEGLViewProtocol.h b/cocos2dx/platform/CCEGLViewProtocol.h
+index a77a4e8..659ec0a 100644
+--- a/cocos2dx/platform/CCEGLViewProtocol.h
++++ b/cocos2dx/platform/CCEGLViewProtocol.h
+@@ -159,6 +159,10 @@ public:
+      * @lua NA
+      */
+     virtual void handleTouchesCancel(int num, int ids[], float xs[], float ys[]);
++    /** RobTop 1.93: empty by default (vtable slot after handleTouchesCancel) */
++    virtual void pollInputEvents() {}
++    /** RobTop 1.93: redoes setDesignResolutionSize's scale/viewport math with the stored size and policy */
++    void updateDesignResolutionSize();
+ 
+     /**
+      * Get the opengl view port rectangle.
 diff --git a/cocos2dx/platform/CCFileUtils.cpp b/cocos2dx/platform/CCFileUtils.cpp
-index da096ef..0aae362 100644
+index da096ef..6d25224 100644
 --- a/cocos2dx/platform/CCFileUtils.cpp
 +++ b/cocos2dx/platform/CCFileUtils.cpp
-@@ -600,21 +600,32 @@ bool CCFileUtils::shouldUseHD()
+@@ -480,6 +480,12 @@ bool CCFileUtils::init()
+ 	return true;
+ }
+ 
++// RobTop 1.93 (0x37e530)
++std::string CCFileUtils::getWritablePath2()
++{
++    return getWritablePath();
++}
++
+ void CCFileUtils::purgeCachedEntries()
+ {
+ 	m_fullPathCache.clear();
+@@ -600,21 +606,32 @@ bool CCFileUtils::shouldUseHD()
  	return director->getContentScaleFactor() == 2.0f;
  }
  
@@ -2280,16 +2919,47 @@ index da096ef..0aae362 100644
  	if (isAbsolutePath(pszFileName))
  	{
  		return pszFileName;
-@@ -639,7 +650,7 @@ std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
- 			for (int j = 0; j != 2; ++j)
+@@ -636,23 +653,28 @@ std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
+ 		for (std::vector<std::string>::iterator resOrderIter = m_searchResolutionsOrderArray.begin();
+ 			resOrderIter != m_searchResolutionsOrderArray.end(); ++resOrderIter)
+ 		{
+-			for (int j = 0; j != 2; ++j)
++			// RobTop 1.93: -uhd at content scale 4, -hd at 2, then the plain name (bSkipSuffix: plain name only)
++			int j;
++			if (CCDirector::sharedDirector()->getContentScaleFactor() >= 4 && !bSkipSuffix)
++				j = 0;
++			else if (CCDirector::sharedDirector()->getContentScaleFactor() >= 2)
++				j = bSkipSuffix ? 2 : 1;
++			else
++				j = 2;
++
++			for (; j <= 2; ++j)
  			{
  				std::string candidate;
 -				if (shouldUseHD())
-+				if (!bSkipSuffix && shouldUseHD())
++				if (j == 0)
  				{
- 					if (!j)
- 					{
-@@ -670,6 +681,16 @@ std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
+-					if (!j)
+-					{
+-						candidate = addSuffix(newFilename, "-hd");
+-					}
+-					else
+-					{
+-						candidate = newFilename;
+-					}
++					candidate = addSuffix(newFilename, "-uhd");
++				}
++				else if (j == 1)
++				{
++					candidate = addSuffix(newFilename, "-hd");
+ 				}
+ 				else
+ 				{
+-					j = 1;
+ 					candidate = newFilename;
+ 				}
+ 
+@@ -670,6 +692,16 @@ std::string CCFileUtils::fullPathForFilename(const char* pszFileName)
  	return pszFileName;
  }
  
@@ -2307,7 +2977,7 @@ index da096ef..0aae362 100644
  {
  	std::string relativeFile = pszRelativeFile;
 diff --git a/cocos2dx/platform/CCFileUtils.h b/cocos2dx/platform/CCFileUtils.h
-index 5d4ef1d..b4fb911 100644
+index 5d4ef1d..04d9954 100644
 --- a/cocos2dx/platform/CCFileUtils.h
 +++ b/cocos2dx/platform/CCFileUtils.h
 @@ -155,7 +155,11 @@ public:
@@ -2323,7 +2993,17 @@ index 5d4ef1d..b4fb911 100644
      
      /**
       * Loads the filenameLookup dictionary from the contents of a filename.
-@@ -353,6 +357,13 @@ protected:
+@@ -300,6 +304,9 @@ public:
+      *  @lua NA
+      */
+     virtual std::string getWritablePath() = 0;
++
++    /** RobTop 1.93: getWritablePath() by default */
++    virtual std::string getWritablePath2();
+     
+     /**
+      *  Checks whether a file exists.
+@@ -353,6 +360,13 @@ protected:
       *          If the original filename wasn't in the dictionary, it will return the original filename.
       */
      virtual std::string getNewFilename(const char* pszFileName);
@@ -2337,7 +3017,7 @@ index 5d4ef1d..b4fb911 100644
      
      /**
       *  Gets full path for filename, resolution directory and search path.
-@@ -429,14 +440,15 @@ protected:
+@@ -429,14 +443,15 @@ protected:
       *  This variable is used for improving the performance of file search.
       */
      std::map<std::string, std::string> m_fullPathCache;
@@ -2567,10 +3247,10 @@ index 5d19156..5440ebb 100644
      <ClInclude Include="..\text_input_node\CCTextFieldTTF.h" />
 diff --git a/cocos2dx/robtop/content/CCContentManager.cpp b/cocos2dx/robtop/content/CCContentManager.cpp
 new file mode 100644
-index 0000000..c3c0b19
+index 0000000..7280009
 --- /dev/null
 +++ b/cocos2dx/robtop/content/CCContentManager.cpp
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,54 @@
 +#include "CCContentManager.h"
 +#include "../xml/DS_Dictionary.h"
 +
@@ -2605,16 +3285,17 @@ index 0000000..c3c0b19
 +	return true;
 +}
 +
-+// @0x308b90
++// @0x308b90 (1.93: 0x3c0580)
 +CCDictionary* CCContentManager::addDict(const char* file, bool unk)
 +{
 +	CCDictionary* dict = static_cast<CCDictionary*>(m_pDicts->objectForKey(std::string(file)));
 +	if (dict)
 +		return dict;
 +
-+	DS_Dictionary* dsDict = new DS_Dictionary(); // never deleted in the binary
++	DS_Dictionary* dsDict = new DS_Dictionary();
 +	dsDict->loadRootSubDictFromFile(file);
 +	dict = dsDict->getDictForKey(NULL);
++	delete dsDict; // RobTop 1.93: deleted now (1.8 leaked it)
 +	m_pDicts->setObject(dict, std::string(file));
 +	return dict;
 +}
@@ -2949,14 +3630,15 @@ index 0000000..88c4551
 +
 +#endif // __CCLIGHTNING_H__
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-index 5764c12..63e23c7 100644
+index 5764c12..07fa133 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-@@ -1,7 +1,9 @@
+@@ -1,7 +1,10 @@
  #include "DS_Dictionary.h"
 +#include <sstream>
 +#include <fstream>
 +#include <iterator>
++#include "support/zip_support/ZipUtils.h"
  
 -// source: https://forum.cocosengine.org/t/c-c-plist-reader-parser/1256/4
 -// other source: https://github.com/matcool/cocos2d-x-gd/blob/main/cocos2dx/robtop/xml/DS_Dictionary.cpp
@@ -2964,7 +3646,7 @@ index 5764c12..63e23c7 100644
  // fun fact: the DS stands for DigitalSynapses, which is the guy who originally made this
  using namespace std;
  using namespace cocos2d;
-@@ -9,27 +11,37 @@ using namespace pugi;
+@@ -9,27 +12,37 @@ using namespace pugi;
  
  #include "DS_Dictionary_Extra.h"
  
@@ -3015,7 +3697,7 @@ index 5764c12..63e23c7 100644
  string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
  {
  	string cleanStr = _str;
-@@ -37,6 +49,567 @@ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
+@@ -37,6 +50,618 @@ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
  	return cleanStr;
  }
  
@@ -3046,6 +3728,31 @@ index 5764c12..63e23c7 100644
 +	return true;
 +}
 +
++// 1.93 @0x3c15d0
++bool DS_Dictionary::loadRootSubDictFromCompressedFile(const char* fileName)
++{
++	dictTree.clear();
++	dictTree.push_back(xml_node());
++
++	std::string path = FileOperation::getFilePath().append(fileName, strlen(fileName));
++	unsigned long size = 0;
++	unsigned char* data = CCFileUtils::sharedFileUtils()->getFileData(path.c_str(), "r", &size);
++	xml_parse_result result;
++	if (data)
++	{
++		std::string str = ZipUtils::decompressString2(data, true, size);
++		result = doc.load_buffer(str.c_str(), str.length(), parse_default, encoding_auto);
++	}
++
++	// data is only freed on success, like the binary
++	if (!result || !data)
++		return false;
++
++	dictTree.back() = doc.child("plist").child("dict");
++	delete[] data;
++	return true;
++}
++
 +// @0x3097c0
 +bool DS_Dictionary::loadRootSubDictFromString(std::string str)
 +{
@@ -3072,6 +3779,32 @@ index 5764c12..63e23c7 100644
 +	rename(path.c_str(), backup.c_str());
 +
 +	bool saved = doc.save_file(path.c_str(), "\t", format_indent, encoding_auto);
++	if (!saved)
++	{
++		std::ifstream in(backup.c_str());
++		std::ofstream out(path.c_str());
++		std::copy(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>(), std::ostreambuf_iterator<char>(out));
++	}
++	return saved;
++}
++
++// 1.93 @0x3c2670
++bool DS_Dictionary::saveRootSubDictToCompressedFile(const char* fileName)
++{
++	std::string path = FileOperation::getFilePath().append(fileName, strlen(fileName));
++	std::string backup(path.c_str());
++	backup.append(".bak", 4);
++	rename(path.c_str(), backup.c_str());
++
++	std::string compressed = ZipUtils::compressString(saveRootSubDictToString(), true);
++	// the binary leaves this flag uninitialized when fopen fails
++	bool saved = false;
++	FILE* file = fopen(path.c_str(), "wb");
++	if (file)
++	{
++		saved = fwrite(compressed.c_str(), 1, compressed.length(), file) != 0;
++		fclose(file);
++	}
 +	if (!saved)
 +	{
 +		std::ifstream in(backup.c_str());
@@ -3583,7 +4316,7 @@ index 5764c12..63e23c7 100644
  void DS_Dictionary::split(const string& src, const char* token, vector<string>& vect)
  {
  	int nend = 0;
-@@ -52,69 +625,353 @@ void DS_Dictionary::split(const string& src, const char* token, vector<string>&
+@@ -52,69 +677,353 @@ void DS_Dictionary::split(const string& src, const char* token, vector<string>&
  	}
  }
  
@@ -3591,13 +4324,13 @@ index 5764c12..63e23c7 100644
 +bool DS_Dictionary::splitWithForm(const string& content, vector<string>& strs)
 +{
 +	bool bRet = false;
- 
--bool DS_Dictionary::stepIntoSubDictWithKey(const char* key)
++
 +	do
 +	{
 +		if (content.length() == 0)
 +			break;
-+
+ 
+-bool DS_Dictionary::stepIntoSubDictWithKey(const char* key)
 +		int nPosLeft = content.find('{');
 +		int nPosRight = content.find('}');
 +
@@ -3627,11 +4360,13 @@ index 5764c12..63e23c7 100644
 +
 +// @0x30c840
 +bool DS_Dictionary::vec2FromString(const string& str, CCPoint& point)
-+{
+ {
+-	/*for (xml_node node = dictTree.back().child(COMPAT_STR("key")); node; node = node.next_sibling(COMPAT_STR("key")))
 +	bool bRet = false;
 +	vector<string> strs;
 +	if (splitWithForm(cleanStringWhiteSpace(str), strs))
-+	{
+ 	{
+-		if (node.child_value() == string(key) && node.next_sibling() == node.next_sibling(COMPAT_STR("dict")))
 +		point = CCPoint((float)strtod(strs[0].c_str(), NULL), (float)strtod(strs[1].c_str(), NULL));
 +		bRet = true;
 +	}
@@ -3640,14 +4375,12 @@ index 5764c12..63e23c7 100644
 +
 +// @0x30c9c0
 +bool DS_Dictionary::rectFromString(const string& str, CCRect& rect)
- {
--	/*for (xml_node node = dictTree.back().child(COMPAT_STR("key")); node; node = node.next_sibling(COMPAT_STR("key")))
++{
 +	bool bRet = false;
 +	string content = cleanStringWhiteSpace(str);
 +
 +	do
- 	{
--		if (node.child_value() == string(key) && node.next_sibling() == node.next_sibling(COMPAT_STR("dict")))
++	{
 +		int nPosLeft = content.find('{');
 +		int nPosRight = content.find('}');
 +		for (int i = 1; i < 3; ++i)
@@ -3754,11 +4487,11 @@ index 5764c12..63e23c7 100644
 +{
 +	stringstream stream;
 +	stream << value;
++
++	removeKey(key);
  
 -		if (key) {
 -			stepOutOfSubDict();
-+	removeKey(key);
-+
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
@@ -3906,7 +4639,7 @@ index 5764c12..63e23c7 100644
 +	stream << "{{" << rect.origin.x << "," << rect.origin.y << "},{" << rect.size.width << "," << rect.size.height << "}}";
 +
 +	removeKey(key);
- 
++
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
@@ -3923,21 +4656,21 @@ index 5764c12..63e23c7 100644
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
 +	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++}
+ 
++// @0x30fb80
++void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect)
++{
++	setRectForKey(key, rect, false);
  }
  
 -void DS_Dictionary::setBoolForKey(char const* key, bool value)
-+// @0x30fb80
-+void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect)
- {
-+	setRectForKey(key, rect, false);
-+}
- 
 +// @0x30fbc0
 +void DS_Dictionary::setFloatForKey(const char* key, float value, bool alphaNumericallySorted)
-+{
+ {
 +	stringstream stream;
 +	stream << value;
-+
+ 
 +	removeKey(key);
 +
 +	xml_node keyNode;
@@ -3964,7 +4697,7 @@ index 5764c12..63e23c7 100644
 +	setFloatForKey(key, value, false);
  }
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.h b/cocos2dx/robtop/xml/DS_Dictionary.h
-index fcfc16b..b89998f 100644
+index fcfc16b..70c76a5 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.h
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.h
 @@ -6,11 +6,11 @@
@@ -3982,7 +4715,7 @@ index fcfc16b..b89998f 100644
  
  public:
  	std::string cleanStringWhiteSpace(const std::string&);
-@@ -23,16 +23,14 @@ public:
+@@ -23,16 +23,17 @@ public:
  	DS_Dictionary();
  	~DS_Dictionary();
  
@@ -3995,15 +4728,17 @@ index fcfc16b..b89998f 100644
 -	bool loadRootSubDictFromCompressedFile(const char*);
 -	bool loadRootSubDictFromString(std::string const&);
 +	bool loadRootSubDictFromString(std::string);
++	// 1.93: the save file is ZipUtils-compressed
++	bool loadRootSubDictFromCompressedFile(const char* fileName);
  
  	bool saveRootSubDictToFile(const char*);
--	bool saveRootSubDictToCompressedFile(const char*);
+ 	bool saveRootSubDictToCompressedFile(const char*);
 +	// 1.8: copies file `from` to file `to`, both relative to FileOperation::getFilePath()
 +	static void copyFile(const char* from, const char* to);
  	std::string saveRootSubDictToString();
  
  	bool stepIntoSubDictWithKey(const char*);
-@@ -80,16 +78,10 @@ public:
+@@ -80,16 +81,10 @@ public:
  	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&);
  	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&, bool);
  	void setArrayForKey(const char*, cocos2d::CCArray*);
@@ -4216,10 +4951,41 @@ index 77b4dcf..67ec81f 100644
  		xml_node document_element() const;
  	};
 diff --git a/cocos2dx/sprite_nodes/CCSprite.cpp b/cocos2dx/sprite_nodes/CCSprite.cpp
-index 1fc613b..a0fce8a 100644
+index 1fc613b..e119cdb 100644
 --- a/cocos2dx/sprite_nodes/CCSprite.cpp
 +++ b/cocos2dx/sprite_nodes/CCSprite.cpp
-@@ -543,11 +543,6 @@ void CCSprite::updateTransform(void)
+@@ -193,6 +193,8 @@ bool CCSprite::initWithTexture(CCTexture2D *pTexture, const CCRect& rect, bool r
+         // by default use "Self Render".
+         // if the sprite is added to a batchnode, then it will automatically switch to "batchnode Render"
+         setBatchNode(NULL);
++
++        m_bDontDraw = false; // RobTop 1.93
+         
+         return true;
+     }
+@@ -475,6 +477,13 @@ void CCSprite::updateTransform(void)
+                 m_transformToBatch = CCAffineTransformConcat( nodeToParentTransform() , ((CCSprite*)m_pParent)->m_transformToBatch );
+             }
+ 
++            // RobTop 1.93: empty quad while m_bDontDraw is set
++            if (m_bDontDraw)
++            {
++                m_sQuad.br.vertices = m_sQuad.tl.vertices = m_sQuad.tr.vertices = m_sQuad.bl.vertices = vertex3(0,0,0);
++            }
++            else
++            {
+             //
+             // calculate the Quad based on the Affine Matrix
+             //
+@@ -509,6 +518,7 @@ void CCSprite::updateTransform(void)
+             m_sQuad.br.vertices = vertex3( RENDER_IN_SUBPIXEL(bx), RENDER_IN_SUBPIXEL(by), m_fVertexZ );
+             m_sQuad.tl.vertices = vertex3( RENDER_IN_SUBPIXEL(dx), RENDER_IN_SUBPIXEL(dy), m_fVertexZ );
+             m_sQuad.tr.vertices = vertex3( RENDER_IN_SUBPIXEL(cx), RENDER_IN_SUBPIXEL(cy), m_fVertexZ );
++            }
+         }
+ 
+         // MARMALADE CHANGE: ADDED CHECK FOR NULL, TO PERMIT SPRITES WITH NO BATCH NODE / TEXTURE ATLAS
+@@ -543,15 +553,16 @@ void CCSprite::updateTransform(void)
  #endif // CC_SPRITE_DEBUG_DRAW
  }
  
@@ -4231,7 +4997,17 @@ index 1fc613b..a0fce8a 100644
  // draw
  
  void CCSprite::draw(void)
-@@ -568,7 +563,7 @@ void CCSprite::draw(void)
+ {
++    // RobTop 1.93
++    if (m_bDontDraw)
++    {
++        return;
++    }
++
+     CC_PROFILER_START_CATEGORY(kCCProfilerCategorySprite, "CCSprite - draw");
+ 
+     CCAssert(!m_pobBatchNode, "If CCSprite is being rendered by CCSpriteBatchNode, CCSprite#draw SHOULD NOT be called");
+@@ -568,7 +579,7 @@ void CCSprite::draw(void)
      long offset = 0;
      setGLBufferData(&m_sQuad, 4 * kQuadSize, 0);
  #else
@@ -4241,7 +5017,7 @@ index 1fc613b..a0fce8a 100644
  
      // vertex
 diff --git a/cocos2dx/sprite_nodes/CCSprite.h b/cocos2dx/sprite_nodes/CCSprite.h
-index 160f71b..7d986f7 100644
+index 160f71b..db55d17 100644
 --- a/cocos2dx/sprite_nodes/CCSprite.h
 +++ b/cocos2dx/sprite_nodes/CCSprite.h
 @@ -322,9 +322,6 @@ public:
@@ -4254,8 +5030,28 @@ index 160f71b..7d986f7 100644
      /**
       * Returns the batch node object if this sprite is rendered by CCSpriteBatchNode
       *
+@@ -511,6 +508,9 @@ protected:
+     virtual void updateBlendFunc(void);
+     virtual void setReorderChildDirtyRecursively(void);
+     virtual void setDirtyRecursively(bool bValue);
++    // RobTop 1.93: a sprite with m_bDontDraw set is skipped by draw() and gets an empty quad in a batch node
++    virtual bool getDontDraw() const { return m_bDontDraw; }
++    virtual void setDontDraw(bool value) { m_bDontDraw = value; }
+ 
+     //
+     // Data used when the sprite is rendered using a CCSpriteSheet
+@@ -552,6 +552,9 @@ protected:
+     // image is flipped
+     bool m_bFlipX;                              /// Whether the sprite is flipped horizaontally or not.
+     bool m_bFlipY;                              /// Whether the sprite is flipped vertically or not.
++
++    // RobTop 1.93
++    bool m_bDontDraw; // 0x1b7 (x86)
+ };
+ 
+ 
 diff --git a/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp b/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
-index 5b4b8fc..ec059d5 100644
+index 5b4b8fc..8083724 100644
 --- a/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
 +++ b/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
 @@ -116,7 +116,9 @@ bool CCSpriteBatchNode::initWithFile(const char* fileImage, unsigned int capacit
@@ -4296,11 +5092,57 @@ index 5b4b8fc..ec059d5 100644
      }
  }
  
+@@ -411,20 +423,26 @@ void CCSpriteBatchNode::increaseAtlasCapacity(void)
+     // if we're going beyond the current TextureAtlas's capacity,
+     // all the previously initialized sprites will need to redo their texture coords
+     // this is likely computationally expensive
++    // RobTop 1.93: goes through increaseAtlasCapacity(unsigned int)
+     unsigned int quantity = (m_pobTextureAtlas->getCapacity() + 1) * 4 / 3;
++    increaseAtlasCapacity(quantity);
++}
+ 
+-    CCLOG("cocos2d: CCSpriteBatchNode: resizing TextureAtlas capacity from [%lu] to [%lu].",
+-        (long)m_pobTextureAtlas->getCapacity(),
+-        (long)quantity);
+-
+-    if (! m_pobTextureAtlas->resizeCapacity(quantity))
++// RobTop 1.93 (0x392cd0)
++void CCSpriteBatchNode::increaseAtlasCapacity(unsigned int capacity)
++{
++    if (m_pobTextureAtlas->getCapacity() < capacity)
+     {
+-        // serious problems
+-        CCLOGWARN("cocos2d: WARNING: Not enough memory to resize the atlas");
+-        CCAssert(false, "Not enough memory to resize the atlas");
++        m_pobTextureAtlas->resizeCapacity(capacity);
+     }
+ }
+ 
++// RobTop 1.93 (0x392d90)
++unsigned int CCSpriteBatchNode::getAtlasCapacity()
++{
++    return m_pobTextureAtlas->getCapacity();
++}
++
+ unsigned int CCSpriteBatchNode::rebuildIndexInOrder(CCSprite *pobParent, unsigned int uIndex)
+ {
+     CCArray *pChildren = pobParent->getChildren();
 diff --git a/cocos2dx/sprite_nodes/CCSpriteBatchNode.h b/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
-index 62035fa..509a8cf 100644
+index 62035fa..e396bd6 100644
 --- a/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
 +++ b/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
-@@ -154,6 +154,9 @@ public:
+@@ -118,6 +118,10 @@ public:
+     bool init();
+ 
+     void increaseAtlasCapacity();
++    // RobTop 1.93: grows the atlas to at least `capacity` quads
++    void increaseAtlasCapacity(unsigned int capacity);
++    // RobTop 1.93
++    unsigned int getAtlasCapacity();
+ 
+     /** removes a child given a certain index. It will also cleanup the running actions depending on the cleanup parameter.
+     @warning Removing a child from a CCSpriteBatchNode is very slow
+@@ -154,6 +158,9 @@ public:
      virtual void sortAllChildren();
      virtual void draw(void);
  
@@ -4310,7 +5152,7 @@ index 62035fa..509a8cf 100644
  protected:
      /** Inserts a quad at a certain index into the texture atlas. The CCSprite won't be added into the children array.
       This method should be called only when you are dealing with very big AtlasSrite and when most of the CCSprite won't be updated.
-@@ -181,6 +184,11 @@ protected:
+@@ -181,6 +188,11 @@ protected:
  
      // all descendants: children, gran children, etc...
      CCArray* m_pobDescendants;
@@ -4323,7 +5165,7 @@ index 62035fa..509a8cf 100644
  
  // end of sprite_nodes group
 diff --git a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp b/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
-index de55c8f..f88e0ed 100644
+index de55c8f..6a91cd0 100644
 --- a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
 +++ b/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
 @@ -37,6 +37,7 @@ THE SOFTWARE.
@@ -4356,20 +5198,193 @@ index de55c8f..f88e0ed 100644
 -        std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszPlist);
 -        CCDictionary *dict = CCDictionary::createWithContentsOfFileThreadSafe(fullPath.c_str());
 +        // RobTop: load through CCContentManager instead of fullPathForFilename +
-+        // createWithContentsOfFileThreadSafe (0x2e36da); the dict is still released below.
++        // createWithContentsOfFileThreadSafe (0x2e36da).
 +        CCDictionary *dict = CCContentManager::sharedManager()->addDict(pszPlist, false);
  
          string texturePath("");
  
-@@ -276,6 +276,9 @@ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist)
+@@ -276,7 +276,7 @@ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist)
              CCLOG("cocos2d: CCSpriteFrameCache: Couldn't load texture");
          }
  
-+        // 0x2e396b: the binary releases the dict even though CCContentManager caches it (it is the
-+        // create()d dict the cache retained once), leaving a dangling cache entry. Harmless in practice:
-+        // m_pLoadedFileNames stops the same plist being re-added and nothing clears the cache.
-         dict->release();
+-        dict->release();
++        // RobTop 1.93: the dict is no longer released (1.8 released the dict CCContentManager caches)
      }
+ 
+ }
+diff --git a/cocos2dx/support/CCProfiling.cpp b/cocos2dx/support/CCProfiling.cpp
+index 8a61141..cb9f6b7 100644
+--- a/cocos2dx/support/CCProfiling.cpp
++++ b/cocos2dx/support/CCProfiling.cpp
+@@ -87,8 +87,7 @@ void CCProfiler::displayTimers()
+     CCDictElement* pElement = NULL;
+     CCDICT_FOREACH(m_pActiveTimers, pElement)
+     {
+-        CCProfilingTimer* timer = (CCProfilingTimer*)pElement->getObject();
+-        CCLog("%s", timer->description());
++        // RobTop 1.93: the loop no longer logs anything
+     }
+ }
+ 
+diff --git a/cocos2dx/support/base64.cpp b/cocos2dx/support/base64.cpp
+index 4bbbf38..ec2498f 100644
+--- a/cocos2dx/support/base64.cpp
++++ b/cocos2dx/support/base64.cpp
+@@ -29,19 +29,24 @@ THE SOFTWARE.
+ namespace cocos2d {
+ 
+ unsigned char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++// RobTop 1.93: URL-safe alphabet, used when urlSafe is set
++unsigned char alphabetURL[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+ 
+-int _base64Decode( unsigned char *input, unsigned int input_len, unsigned char *output, unsigned int *output_len );
++int _base64Decode( const unsigned char *input, unsigned int input_len, unsigned char *output, unsigned int *output_len, bool urlSafe );
++void _base64Encode( const unsigned char *input, unsigned int input_len, char *output, bool urlSafe );
+ 
+-int _base64Decode( unsigned char *input, unsigned int input_len, unsigned char *output, unsigned int *output_len )
++// RobTop 1.93 (0x39be10): urlSafe picks the alphabet; truncated input is no longer reported
++int _base64Decode( const unsigned char *input, unsigned int input_len, unsigned char *output, unsigned int *output_len, bool urlSafe )
+ {
+     static char inalphabet[256], decoder[256];
+     int i, bits, c = 0, char_count, errors = 0;
+     unsigned int input_idx = 0;
+     unsigned int output_idx = 0;
++    unsigned char* table = urlSafe ? alphabetURL : alphabet;
+ 
+     for (i = (sizeof alphabet) - 1; i >= 0 ; i--) {
+-        inalphabet[alphabet[i]] = 1;
+-        decoder[alphabet[i]] = i;
++        inalphabet[table[i]] = 1;
++        decoder[table[i]] = i;
+     }
+ 
+     char_count = 0;
+@@ -50,7 +55,7 @@ int _base64Decode( unsigned char *input, unsigned int input_len, unsigned char *
+         c = input[ input_idx ];
+         if (c == '=')
+             break;
+-        if (c > 255 || ! inalphabet[c])
++        if (! inalphabet[c])
+             continue;
+         bits += decoder[c];
+         char_count++;
+@@ -81,35 +86,71 @@ int _base64Decode( unsigned char *input, unsigned int input_len, unsigned char *
+                 output[ output_idx++ ] = (( bits >> 8 ) & 0xff);
+                 break;
+             }
+-    } else if ( input_idx < input_len ) {
+-        if (char_count) {
+-#if (CC_TARGET_PLATFORM != CC_PLATFORM_BADA)
+-            std::fprintf(stderr, "base64 encoding incomplete: at least %d bits truncated",
+-                    ((4 - char_count) * 6));
+-#endif
+-            errors++;
+-        }
+     }
+     
+     *output_len = output_idx;
+     return errors;
+ }
+ 
+-int base64Decode(unsigned char *in, unsigned int inLength, unsigned char **out)
++// RobTop 1.93 (0x39c010)
++void _base64Encode( const unsigned char *input, unsigned int input_len, char *output, bool urlSafe )
++{
++    unsigned char* table = urlSafe ? alphabetURL : alphabet;
++    unsigned int char_count = 0;
++    unsigned int bits = 0;
++    unsigned int input_idx = 0;
++    unsigned int output_idx = 0;
++
++    for( input_idx=0; input_idx < input_len ; input_idx++ ) {
++        bits |= input[ input_idx ];
++
++        char_count++;
++        if (char_count == 3) {
++            output[ output_idx++ ] = table[(bits >> 18) & 0x3f];
++            output[ output_idx++ ] = table[(bits >> 12) & 0x3f];
++            output[ output_idx++ ] = table[(bits >> 6) & 0x3f];
++            output[ output_idx++ ] = table[bits & 0x3f];
++            bits = 0;
++            char_count = 0;
++        } else {
++            bits <<= 8;
++        }
++    }
++
++    if (char_count) {
++        if (char_count == 1) {
++            bits <<= 8;
++        }
++
++        output[ output_idx++ ] = table[(bits >> 18) & 0x3f];
++        output[ output_idx++ ] = table[(bits >> 12) & 0x3f];
++        if (char_count > 1) {
++            output[ output_idx++ ] = table[(bits >> 6) & 0x3f];
++        } else {
++            output[ output_idx++ ] = '=';
++        }
++        output[ output_idx++ ] = '=';
++    }
++
++    output[ output_idx++ ] = 0;
++}
++
++// RobTop 1.93 (0x39c1b0): malloc instead of new[], urlSafe
++int base64Decode(const unsigned char *in, unsigned int inLength, unsigned char **out, bool urlSafe)
+ {
+     unsigned int outLength = 0;
+     
+     //should be enough to store 6-bit buffers in 8-bit buffers
+-    *out = new unsigned char[(size_t)(inLength * 3.0f / 4.0f + 1)];
++    *out = (unsigned char*)malloc((size_t)(inLength * 3.0f / 4.0f + 1));
+     if( *out ) {
+-        int ret = _base64Decode(in, inLength, *out, &outLength);
++        int ret = _base64Decode(in, inLength, *out, &outLength, urlSafe);
+         
+         if (ret > 0 )
+         {
+ #if (CC_TARGET_PLATFORM != CC_PLATFORM_BADA)
+             printf("Base64Utils: error decoding");
+ #endif
+-            delete [] *out;
++            free(*out);
+             *out = NULL;            
+             outLength = 0;
+         }
+@@ -117,4 +158,17 @@ int base64Decode(unsigned char *in, unsigned int inLength, unsigned char **out)
+     return outLength;
+ }
+ 
++// RobTop 1.93 (0x39c2d0)
++int base64Encode(const unsigned char *in, unsigned int inLength, char **out, bool urlSafe)
++{
++    unsigned int outLength = inLength * 4 / 3 + (inLength % 3 > 0 ? 4 : 0);
++    
++    //should be enough to store 8-bit buffers in 6-bit buffers
++    *out = (char*)malloc(outLength+1);
++    if( *out ) {
++        _base64Encode(in, inLength, *out, urlSafe);
++    }
++    return outLength;
++}
++
+ }//namespace   cocos2d 
+diff --git a/cocos2dx/support/base64.h b/cocos2dx/support/base64.h
+index 8aa696d..dad8517 100644
+--- a/cocos2dx/support/base64.h
++++ b/cocos2dx/support/base64.h
+@@ -43,7 +43,10 @@ namespace cocos2d {
+  *
+  @since v0.8.1
+  */
+-int base64Decode(unsigned char *in, unsigned int inLength, unsigned char **out);
++int base64Decode(const unsigned char *in, unsigned int inLength, unsigned char **out, bool urlSafe); // RobTop 1.93: urlSafe; *out is malloc'ed
++
++/** RobTop 1.93: encodes into a malloc'ed, NUL-terminated *out; returns the encoded length */
++int base64Encode(const unsigned char *in, unsigned int inLength, char **out, bool urlSafe);
+ 
+ }//namespace   cocos2d 
  
 diff --git a/cocos2dx/support/ccUTF8.cpp b/cocos2dx/support/ccUTF8.cpp
 index 963d5cd..32a0722 100644
@@ -6116,6 +7131,340 @@ index 597c388..f6b2a6a 100644
          }
          CCComponent *pComponent = dynamic_cast<CCComponent*>(m_pComponents->objectForKey(pCom->getName()));
          
+diff --git a/cocos2dx/support/zip_support/ZipUtils.cpp b/cocos2dx/support/zip_support/ZipUtils.cpp
+index c392f0c..70cd7e9 100644
+--- a/cocos2dx/support/zip_support/ZipUtils.cpp
++++ b/cocos2dx/support/zip_support/ZipUtils.cpp
+@@ -30,6 +30,8 @@
+ #include "platform/CCFileUtils.h"
+ #include "unzip.h"
+ #include <map>
++#include <sstream>
++#include "support/base64.h"
+ 
+ NS_CC_BEGIN
+ 
+@@ -229,6 +231,243 @@ int ZipUtils::ccInflateMemory(unsigned char *in, unsigned int inLength, unsigned
+     return ccInflateMemoryWithHint(in, inLength, out, 256 * 1024);
+ }
+ 
++// RobTop 1.93 (0x3a6400)
++int ZipUtils::ccDeflateMemory(unsigned char *in, unsigned int inLength, unsigned char **out)
++{
++    unsigned int bufferSize = 256 * 1024;
++    *out = new unsigned char[bufferSize];
++
++    z_stream d_stream;
++    d_stream.next_in = in;
++    d_stream.avail_in = inLength;
++    d_stream.next_out = *out;
++    d_stream.avail_out = bufferSize;
++    d_stream.zalloc = (alloc_func)0;
++    d_stream.zfree = (free_func)0;
++    d_stream.opaque = (voidpf)0;
++
++    // gzip header (15 + 16)
++    int err = deflateInit2(&d_stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY);
++    if (err != Z_OK)
++    {
++        return err;
++    }
++
++    for (;;)
++    {
++        err = deflate(&d_stream, Z_FINISH);
++        if (err == Z_STREAM_END)
++        {
++            break;
++        }
++
++        switch (err)
++        {
++        case Z_NEED_DICT:
++            err = Z_DATA_ERROR;
++        case Z_DATA_ERROR:
++        case Z_MEM_ERROR:
++            deflateEnd(&d_stream);
++            return err;
++        }
++
++        // not enough memory ?
++        unsigned int newSize = bufferSize * 2;
++        *out = (unsigned char*)realloc(*out, newSize);
++        if (!*out)
++        {
++            deflateEnd(&d_stream);
++            return Z_MEM_ERROR;
++        }
++
++        d_stream.next_out = *out + bufferSize;
++        d_stream.avail_out = bufferSize;
++        bufferSize = newSize;
++    }
++
++    int length = bufferSize - d_stream.avail_out;
++    deflateEnd(&d_stream);
++    return length;
++}
++
++// RobTop 1.93 (0x3a6580)
++std::string ZipUtils::compressString(std::string str, bool encrypt)
++{
++    unsigned char* deflated = NULL;
++    int deflatedLen = ccDeflateMemory((unsigned char*)str.c_str(), str.size(), &deflated);
++    if (deflatedLen <= 0)
++    {
++        if (deflated) { delete[] deflated; deflated = NULL; }
++        return str;
++    }
++
++    char* encoded = NULL;
++    int encodedLen = base64Encode(deflated, deflatedLen, &encoded, true);
++    if (encodedLen <= 0)
++    {
++        if (encoded) { delete[] encoded; encoded = NULL; }
++        if (deflated) { delete[] deflated; deflated = NULL; }
++        return str;
++    }
++
++    std::string result;
++    if (encrypt)
++    {
++        std::string encodedStr;
++        encodedStr.assign(encoded, encodedLen);
++        std::string in = encodedStr;
++        std::string out = "";
++        for (unsigned int i = 0; i < in.size(); i++)
++        {
++            out += (char)(in[i] ^ 11);
++        }
++        result = out;
++    }
++    else
++    {
++        result.assign(encoded, encodedLen);
++    }
++
++    if (encoded) { delete[] encoded; encoded = NULL; }
++    if (deflated) { delete[] deflated; deflated = NULL; }
++    return result;
++}
++
++// RobTop 1.93 (0x3a5c80)
++std::string ZipUtils::decompressString(std::string str, bool encrypted)
++{
++    if (strlen(str.c_str()) <= 0)
++    {
++        return str;
++    }
++
++    unsigned char* decoded = NULL;
++    int decodedLen;
++    if (encrypted)
++    {
++        std::string in = str;
++        std::string out = "";
++        for (unsigned int i = 0; i < in.size(); i++)
++        {
++            out += (char)(in[i] ^ 11);
++        }
++        decodedLen = base64Decode((const unsigned char*)out.c_str(), strlen(out.c_str()), &decoded, true);
++    }
++    else
++    {
++        decodedLen = base64Decode((const unsigned char*)str.c_str(), strlen(str.c_str()), &decoded, true);
++    }
++
++    if (decodedLen <= 0)
++    {
++        if (decoded) { delete[] decoded; decoded = NULL; }
++        return str;
++    }
++
++    unsigned char* inflated = NULL;
++    int inflatedLen = ccInflateMemory(decoded, decodedLen, &inflated);
++    if (inflatedLen <= 0)
++    {
++        if (decoded) { delete[] decoded; decoded = NULL; }
++        if (inflated) { delete[] inflated; inflated = NULL; }
++        return str;
++    }
++
++    std::string result;
++    result.assign((char*)inflated, inflatedLen);
++    if (decoded) { delete[] decoded; decoded = NULL; }
++    if (inflated) { delete[] inflated; inflated = NULL; }
++    return result;
++}
++
++// RobTop 1.93 (0x3a5fa0)
++std::string ZipUtils::decompressString2(unsigned char *data, bool encrypted, int size)
++{
++    if (!data)
++    {
++        return "";
++    }
++    int length = strlen((char*)data);
++    if (length <= 0)
++    {
++        return "";
++    }
++
++    unsigned char* decoded = NULL;
++    int decodedLen;
++    if (encrypted)
++    {
++        std::string dataStr;
++        dataStr.assign((char*)data, size);
++        std::string in = dataStr;
++        std::string out = "";
++        for (unsigned int i = 0; i < in.size(); i++)
++        {
++            out += (char)(in[i] ^ 11);
++        }
++        length = strlen(out.c_str());
++        decodedLen = base64Decode((const unsigned char*)out.c_str(), length, &decoded, true);
++    }
++    else
++    {
++        decodedLen = base64Decode(data, length, &decoded, true);
++    }
++
++    std::string result;
++    if (decodedLen <= 0)
++    {
++        if (decoded) { delete[] decoded; decoded = NULL; }
++        result.assign((char*)data, length);
++        return result;
++    }
++
++    unsigned char* inflated = NULL;
++    int inflatedLen = ccInflateMemory(decoded, decodedLen, &inflated);
++    if (inflatedLen <= 0)
++    {
++        if (decoded) { delete[] decoded; decoded = NULL; }
++        if (inflated) { delete[] inflated; inflated = NULL; }
++        result.assign((char*)data, length);
++        return result;
++    }
++
++    result.assign((char*)inflated, inflatedLen);
++    if (decoded) { delete[] decoded; decoded = NULL; }
++    if (inflated) { delete[] inflated; inflated = NULL; }
++    return result;
++}
++
++// RobTop 1.93 (0x3a57c0)
++char ZipUtils::hexToChar(const std::string& str)
++{
++    unsigned short value = 0;
++    if (str.size() != 0)
++    {
++        std::istringstream stream(str);
++        stream >> std::hex >> value;
++    }
++    return (char)value;
++}
++
++// RobTop 1.93 (0x3a7340)
++std::string ZipUtils::urlDecode(const std::string& str)
++{
++    std::ostringstream stream;
++    for (unsigned int i = 0; i < str.size(); i++)
++    {
++        if (str[i] == '%')
++        {
++            stream << hexToChar(str.substr(i + 1, 2));
++            i += 2;
++        }
++        else
++        {
++            stream << str.at(i);
++        }
++    }
++    return stream.str();
++}
++
+ int ZipUtils::ccInflateGZipFile(const char *path, unsigned char **out)
+ {
+     int len;
+diff --git a/cocos2dx/support/zip_support/ZipUtils.h b/cocos2dx/support/zip_support/ZipUtils.h
+index 1f7a91f..23f0766 100644
+--- a/cocos2dx/support/zip_support/ZipUtils.h
++++ b/cocos2dx/support/zip_support/ZipUtils.h
+@@ -146,6 +146,19 @@ namespace cocos2d
+         */
+         static void ccSetPvrEncryptionKey(unsigned int keyPart1, unsigned int keyPart2, unsigned int keyPart3, unsigned int keyPart4);
+ 
++        // RobTop 1.93: gzip-deflates into a new[] buffer (256k, grown with realloc); returns the length or a zlib error
++        static int ccDeflateMemory(unsigned char *in, unsigned int inLength, unsigned char **out);
++        // RobTop 1.93: deflate + URL-safe base64, XOR 11 when encrypt; returns str unchanged on failure
++        static std::string compressString(std::string str, bool encrypt);
++        // RobTop 1.93: the reverse of compressString; returns str unchanged on failure
++        static std::string decompressString(std::string str, bool encrypted);
++        // RobTop 1.93: decompressString on a raw buffer (size is only used when encrypted)
++        static std::string decompressString2(unsigned char *data, bool encrypted, int size);
++        // RobTop 1.93: two hex digits -> char
++        static char hexToChar(const std::string& str);
++        // RobTop 1.93: decodes %XX escapes
++        static std::string urlDecode(const std::string& str);
++
+     private:
+         static int ccInflateMemoryWithHint(unsigned char *in, unsigned int inLength, unsigned char **out, unsigned int *outLength, 
+                                            unsigned int outLenghtHint);
+diff --git a/cocos2dx/text_input_node/CCIMEDispatcher.cpp b/cocos2dx/text_input_node/CCIMEDispatcher.cpp
+index 1371557..5456f38 100644
+--- a/cocos2dx/text_input_node/CCIMEDispatcher.cpp
++++ b/cocos2dx/text_input_node/CCIMEDispatcher.cpp
+@@ -128,6 +128,12 @@ void CCIMEDispatcher::addDelegate(CCIMEDelegate* pDelegate)
+     m_pImpl->m_DelegateList.push_front(pDelegate);
+ }
+ 
++// RobTop 1.93 (0x3ac670)
++bool CCIMEDispatcher::hasDelegate()
++{
++    return m_pImpl->m_DelegateWithIme != 0;
++}
++
+ bool CCIMEDispatcher::attachDelegateWithIME(CCIMEDelegate * pDelegate)
+ {
+     bool bRet = false;
+@@ -304,6 +310,13 @@ void CCIMEDispatcher::dispatchKeyboardWillHide(CCIMEKeyboardNotificationInfo& in
+     }
+ }
+ 
++// RobTop 1.93 (0x3aca80)
++void CCIMEDispatcher::dispatchKeyboardWillHide()
++{
++    CCIMEKeyboardNotificationInfo info;
++    dispatchKeyboardWillHide(info);
++}
++
+ void CCIMEDispatcher::dispatchKeyboardDidHide(CCIMEKeyboardNotificationInfo& info)
+ {
+     if (m_pImpl)
+diff --git a/cocos2dx/text_input_node/CCIMEDispatcher.h b/cocos2dx/text_input_node/CCIMEDispatcher.h
+index 8e3ea5f..bb80411 100644
+--- a/cocos2dx/text_input_node/CCIMEDispatcher.h
++++ b/cocos2dx/text_input_node/CCIMEDispatcher.h
+@@ -75,6 +75,8 @@ public:
+     void dispatchKeyboardWillShow(CCIMEKeyboardNotificationInfo& info);
+     void dispatchKeyboardDidShow(CCIMEKeyboardNotificationInfo& info);
+     void dispatchKeyboardWillHide(CCIMEKeyboardNotificationInfo& info);
++    /** RobTop 1.93: dispatchKeyboardWillHide with empty rects */
++    void dispatchKeyboardWillHide();
+     void dispatchKeyboardDidHide(CCIMEKeyboardNotificationInfo& info);
+ 
+ protected:
+@@ -91,6 +93,8 @@ protected:
+             can attach to the IME, return true, otherwise false.
+     */
+     bool attachDelegateWithIME(CCIMEDelegate * pDelegate);
++    /** RobTop 1.93: whether a delegate is attached with the IME */
++    bool hasDelegate();
+     bool detachDelegateWithIME(CCIMEDelegate * pDelegate);
+ 
+     /**
 diff --git a/cocos2dx/text_input_node/CCTextFieldTTF.cpp b/cocos2dx/text_input_node/CCTextFieldTTF.cpp
 index 8213937..03dcb6a 100644
 --- a/cocos2dx/text_input_node/CCTextFieldTTF.cpp
@@ -6252,8 +7601,21 @@ index 3d704e1..56ab5d0 100644
  
      /* Returns a Texture2D object given a file image
      * If the file image was not previously loaded, it will create a new CCTexture2D object and it will return it.
+diff --git a/cocos2dx/tilemap_parallax_nodes/CCTMXXMLParser.cpp b/cocos2dx/tilemap_parallax_nodes/CCTMXXMLParser.cpp
+index 09986b6..95c9e59 100644
+--- a/cocos2dx/tilemap_parallax_nodes/CCTMXXMLParser.cpp
++++ b/cocos2dx/tilemap_parallax_nodes/CCTMXXMLParser.cpp
+@@ -704,7 +704,7 @@ void CCTMXMapInfo::endElement(void *ctx, const char *name)
+ 
+         std::string currentString = pTMXMapInfo->getCurrentString();
+         unsigned char *buffer;
+-        len = base64Decode((unsigned char*)currentString.c_str(), (unsigned int)currentString.length(), &buffer);
++        len = base64Decode((unsigned char*)currentString.c_str(), (unsigned int)currentString.length(), &buffer, false); // RobTop 1.93: urlSafe
+         if( ! buffer ) 
+         {
+             CCLOG("cocos2d: TiledMap: decode data error");
 diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
-index 9af2566..32d66a4 100644
+index 9af2566..9bcc8d1 100644
 --- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
 +++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
 @@ -152,6 +152,10 @@ void CCTouchDispatcher::addStandardDelegate(CCTouchDelegate *pDelegate, int nPri
@@ -6267,8 +7629,45 @@ index 9af2566..32d66a4 100644
      CCTouchHandler *pHandler = CCTargetedTouchHandler::handlerWithDelegate(pDelegate, nPriority, bSwallowsTouches);
      if (! m_bLocked)
      {
+@@ -295,6 +299,21 @@ void CCTouchDispatcher::rearrangeHandlers(CCArray *pArray)
+     std::sort(pArray->data->arr, pArray->data->arr + pArray->data->num, less);
+ }
+ 
++// RobTop 1.93 (0x3bd680)
++void CCTouchDispatcher::incrementForcePrio()
++{
++    m_forcePrio = true;
++    m_targetPrio--;
++}
++
++// RobTop 1.93 (0x3bd690)
++void CCTouchDispatcher::decrementForcePrio()
++{
++    if (m_forcePrio)
++        m_targetPrio++;
++    m_forcePrio = false;
++}
++
+ void CCTouchDispatcher::setPriority(int nPriority, CCTouchDelegate *pDelegate)
+ {
+     CCAssert(pDelegate != NULL, "");
+diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
+index 5909115..798fedc 100644
+--- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
++++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
+@@ -223,6 +223,10 @@ protected:
+ 	CC_SYNTHESIZE(bool, m_forcePrio, ForcePrio);
+ 	// @note RobTop Addition
+ 	CC_SYNTHESIZE(int, m_targetPrio, TargetPrio);
++public:
++	// RobTop 1.93: forced priority one step lower (increment) / back up (decrement)
++	void incrementForcePrio();
++	void decrementForcePrio();
+ 
+ };
+ 
 diff --git a/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp b/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
-index 11b419f..54263af 100644
+index 11b419f..eef7e23 100644
 --- a/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
 +++ b/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
 @@ -36,76 +36,37 @@
@@ -6367,7 +7766,7 @@ index 11b419f..54263af 100644
  CCControlColourPicker* CCControlColourPicker::create()
  {
      CCControlColourPicker *pRet = new CCControlColourPicker();
-@@ -132,43 +94,48 @@ CCControlColourPicker* CCControlColourPicker::create()
+@@ -132,43 +94,54 @@ CCControlColourPicker* CCControlColourPicker::create()
      return pRet;
  }
  
@@ -6376,19 +7775,19 @@ index 11b419f..54263af 100644
 +{
 +    return CCControlColourPicker::create();
 +}
- 
--void CCControlColourPicker::setColor(const ccColor3B& color)
++
 +// 0x254070
 +const ccColor3B& CCControlColourPicker::getColorValue() const
++{
++    return m_colorValue;
++}
+ 
+-void CCControlColourPicker::setColor(const ccColor3B& color)
++// 0x254640
++void CCControlColourPicker::setColorValue(const ccColor3B& colorValue)
  {
 -    // XXX fixed me if not correct
 -    CCControl::setColor(color);
-+    return m_colorValue;
-+}
-+
-+// 0x254640
-+void CCControlColourPicker::setColorValue(const ccColor3B& colorValue)
-+{
 +    m_colorValue = colorValue;
      
      RGBA rgba;
@@ -6414,9 +7813,14 @@ index 11b419f..54263af 100644
 +        m_colorTarget->setColor(m_colorValue);
      }
 -    if (m_colourPicker)
--    {
++
++    // RobTop 1.93
++    if (m_delegate)
+     {
 -        m_colourPicker->setEnabled(enabled);
 -    } 
++        m_delegate->colorValueChanged(m_colorValue);
++    }
  }
  
  
@@ -6432,7 +7836,7 @@ index 11b419f..54263af 100644
  void CCControlColourPicker::updateHueAndControlPicker()
  {
      m_huePicker->setHue(m_hsv.h);
-@@ -177,20 +144,26 @@ void CCControlColourPicker::updateHueAndControlPicker()
+@@ -177,20 +150,32 @@ void CCControlColourPicker::updateHueAndControlPicker()
  }
  
  
@@ -6455,13 +7859,19 @@ index 11b419f..54263af 100644
 +    {
 +        m_colorTarget->setColor(m_colorValue);
 +    }
++
++    // RobTop 1.93
++    if (m_delegate)
++    {
++        m_delegate->colorValueChanged(m_colorValue);
++    }
  }
  
 +// 0x254150
  void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCControlEvent controlEvent)
  {
      m_hsv.s=((CCControlSaturationBrightnessPicker*)sender)->getSaturation();
-@@ -199,14 +172,19 @@ void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCContro
+@@ -199,14 +184,25 @@ void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCContro
  
       // Update the value
      RGBA rgb    = CCControlUtils::RGBfromHSV(m_hsv);
@@ -6476,6 +7886,12 @@ index 11b419f..54263af 100644
 +    {
 +        m_colorTarget->setColor(m_colorValue);
 +    }
++
++    // RobTop 1.93
++    if (m_delegate)
++    {
++        m_delegate->colorValueChanged(m_colorValue);
++    }
  }
  
  //ignore all touches, handled by children
@@ -6484,10 +7900,20 @@ index 11b419f..54263af 100644
  {
      return false;
 diff --git a/extensions/GUI/CCControlExtension/CCControlColourPicker.h b/extensions/GUI/CCControlExtension/CCControlColourPicker.h
-index b9445f3..cf639f2 100644
+index b9445f3..c30e00b 100644
 --- a/extensions/GUI/CCControlExtension/CCControlColourPicker.h
 +++ b/extensions/GUI/CCControlExtension/CCControlColourPicker.h
-@@ -50,22 +50,28 @@ NS_CC_EXT_BEGIN
+@@ -47,25 +47,40 @@ NS_CC_EXT_BEGIN
+  * @{
+  */
+ 
++// RobTop 1.93: told about every colour change of a CCControlColourPicker
++class ColorPickerDelegate
++{
++public:
++    virtual void colorValueChanged(ccColor3B color) {}
++};
++
  class CCControlColourPicker: public CCControl
  {
  public:
@@ -6514,6 +7940,8 @@ index b9445f3..cf639f2 100644
 +    CC_SYNTHESIZE_READONLY(CCSprite*, m_background, Background) // 0x164
 +    // sprite whose setColor() follows the picked colour
 +    CC_SYNTHESIZE(CCSprite*, m_colorTarget, ColorTarget) // 0x168
++    // RobTop 1.93
++    CC_SYNTHESIZE(ColorPickerDelegate*, m_delegate, Delegate) // 0x178 (x86)
 +
  public:
  
@@ -6525,6 +7953,87 @@ index b9445f3..cf639f2 100644
      void hueSliderValueChanged(CCObject * sender, CCControlEvent controlEvent);
      void colourSliderValueChanged(CCObject * sender, CCControlEvent controlEvent);
  
+diff --git a/extensions/GUI/CCControlExtension/CCControlHuePicker.cpp b/extensions/GUI/CCControlExtension/CCControlHuePicker.cpp
+index 1277e01..52f2f37 100644
+--- a/extensions/GUI/CCControlExtension/CCControlHuePicker.cpp
++++ b/extensions/GUI/CCControlExtension/CCControlHuePicker.cpp
+@@ -165,6 +165,16 @@ bool CCControlHuePicker::checkSliderPosition(CCPoint location)
+     return false;
+ }
+ 
++void CCControlHuePicker::registerWithTouchDispatcher()
++{
++    int priority = -500;
++    if (CCDirector::sharedDirector()->getTouchDispatcher()->getForcePrio())
++    {
++        priority = CCDirector::sharedDirector()->getTouchDispatcher()->getTargetPrio() - 1;
++    }
++    CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, priority, true);
++}
++
+ bool CCControlHuePicker::ccTouchBegan(CCTouch* touch, CCEvent* event)
+ {
+     if (!isEnabled() || !isVisible())
+diff --git a/extensions/GUI/CCControlExtension/CCControlHuePicker.h b/extensions/GUI/CCControlExtension/CCControlHuePicker.h
+index 9466894..26f71ef 100644
+--- a/extensions/GUI/CCControlExtension/CCControlHuePicker.h
++++ b/extensions/GUI/CCControlExtension/CCControlHuePicker.h
+@@ -71,6 +71,8 @@ protected:
+     bool checkSliderPosition(CCPoint location);
+ 
+     virtual bool ccTouchBegan(CCTouch* touch, CCEvent* pEvent);
++    // RobTop 1.93: priority -500, or one below the touch dispatcher's forced priority
++    virtual void registerWithTouchDispatcher();
+     virtual void ccTouchMoved(CCTouch *pTouch, CCEvent *pEvent);
+ };
+ 
+diff --git a/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.cpp b/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.cpp
+index fc8fa18..fdf7132 100644
+--- a/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.cpp
++++ b/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.cpp
+@@ -182,6 +182,16 @@ bool CCControlSaturationBrightnessPicker::checkSliderPosition(CCPoint location)
+ }
+ 
+ 
++void CCControlSaturationBrightnessPicker::registerWithTouchDispatcher()
++{
++    int priority = -500;
++    if (CCDirector::sharedDirector()->getTouchDispatcher()->getForcePrio())
++    {
++        priority = CCDirector::sharedDirector()->getTouchDispatcher()->getTargetPrio() - 1;
++    }
++    CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, priority, true);
++}
++
+ bool CCControlSaturationBrightnessPicker::ccTouchBegan(CCTouch* touch, CCEvent* event)
+ {
+     if (!isEnabled() || !isVisible())
+diff --git a/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.h b/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.h
+index 9e0a5de..4edc7e8 100644
+--- a/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.h
++++ b/extensions/GUI/CCControlExtension/CCControlSaturationBrightnessPicker.h
+@@ -79,6 +79,8 @@ protected:
+     bool checkSliderPosition(CCPoint location);
+ 
+     virtual bool ccTouchBegan(CCTouch* touch, CCEvent* pEvent);
++    // RobTop 1.93: priority -500, or one below the touch dispatcher's forced priority
++    virtual void registerWithTouchDispatcher();
+     virtual void ccTouchMoved(CCTouch *pTouch, CCEvent *pEvent);
+ };
+ 
+diff --git a/extensions/GUI/CCControlExtension/CCScale9Sprite.cpp b/extensions/GUI/CCControlExtension/CCScale9Sprite.cpp
+index cad8af6..739cb61 100644
+--- a/extensions/GUI/CCControlExtension/CCScale9Sprite.cpp
++++ b/extensions/GUI/CCControlExtension/CCScale9Sprite.cpp
+@@ -621,7 +621,7 @@ CCScale9Sprite* CCScale9Sprite::createWithSpriteFrameName(const char* spriteFram
+     }
+     CC_SAFE_DELETE(pReturn);
+ 
+-    CCLog("Could not allocate CCScale9Sprite()");
++    // RobTop 1.93: no longer logs "Could not allocate CCScale9Sprite()"
+     return NULL;
+     
+ }
 diff --git a/extensions/GUI/CCEditBox/CCEditBoxImplAndroid.cpp b/extensions/GUI/CCEditBox/CCEditBoxImplAndroid.cpp
 index d5d92e8..6175a07 100644
 --- a/extensions/GUI/CCEditBox/CCEditBoxImplAndroid.cpp
@@ -6577,34 +8086,156 @@ index f9a6b65..9373a9d 100644
  				for (long i = 0; i < length; i++)
  				{
  					strToShow.append("*");
+diff --git a/extensions/GUI/CCScrollView/CCScrollView.cpp b/extensions/GUI/CCScrollView/CCScrollView.cpp
+index 729f9e5..327bb41 100644
+--- a/extensions/GUI/CCScrollView/CCScrollView.cpp
++++ b/extensions/GUI/CCScrollView/CCScrollView.cpp
+@@ -42,6 +42,7 @@ static float convertDistanceFromPointToInch(float pointDis)
+ 
+ CCScrollView::CCScrollView()
+ : m_fZoomScale(0.0f)
++, m_bDisableAnimation(false) // RobTop 1.93
+ , m_fMinZoomScale(0.0f)
+ , m_fMaxZoomScale(0.0f)
+ , m_pDelegate(NULL)
+@@ -728,7 +729,8 @@ void CCScrollView::ccTouchEnded(CCTouch* touch, CCEvent* event)
+     }
+     if (m_pTouches->containsObject(touch))
+     {
+-        if (m_pTouches->count() == 1 && m_bTouchMoved)
++        // RobTop 1.93: no deceleration while m_bDisableAnimation is set
++        if (m_pTouches->count() == 1 && m_bTouchMoved && !m_bDisableAnimation)
+         {
+             this->schedule(schedule_selector(CCScrollView::deaccelerateScrolling));
+         }
+diff --git a/extensions/GUI/CCScrollView/CCScrollView.h b/extensions/GUI/CCScrollView/CCScrollView.h
+index 538a72e..8e9d0f6 100644
+--- a/extensions/GUI/CCScrollView/CCScrollView.h
++++ b/extensions/GUI/CCScrollView/CCScrollView.h
+@@ -186,6 +186,9 @@ public:
+      */
+     CCScrollViewDirection getDirection() { return m_eDirection; }
+     virtual void setDirection(CCScrollViewDirection eDirection) { m_eDirection = eDirection; }
++    // RobTop 1.93: no deceleration after a drag while set
++    virtual bool getDisableAnimation() const { return m_bDisableAnimation; }
++    virtual void setDisableAnimation(bool value) { m_bDisableAnimation = value; }
+ 
+     CCScrollViewDelegate* getDelegate() { return m_pDelegate; }
+     void setDelegate(CCScrollViewDelegate* pDelegate) { m_pDelegate = pDelegate; }
+@@ -335,6 +338,7 @@ protected:
+      */
+     CCRect m_tParentScissorRect;
+     bool m_bScissorRestored;
++    bool m_bDisableAnimation; // RobTop 1.93 (0x18d)
+ public:
+     enum ScrollViewScriptEventType
+     {
+diff --git a/extensions/network/HttpClient.cpp b/extensions/network/HttpClient.cpp
+index d1f32c0..362e94b 100644
+--- a/extensions/network/HttpClient.cpp
++++ b/extensions/network/HttpClient.cpp
+@@ -230,7 +230,7 @@ static void* networkThread(void *data)
+ }
+ 
+ //Configure curl's timeout property
+-static bool configureCURL(CURL *handle)
++static bool configureCURL(CURL *handle, CCHttpRequest *request)
+ {
+     if (!handle) {
+         return false;
+@@ -241,7 +241,11 @@ static bool configureCURL(CURL *handle)
+     if (code != CURLE_OK) {
+         return false;
+     }
+-    code = curl_easy_setopt(handle, CURLOPT_TIMEOUT, CCHttpClient::getInstance()->getTimeoutForRead());
++    // RobTop 1.93: a request's own timeout wins over the client's
++    int timeout = request->getTimeout();
++    if (timeout <= 0)
++        timeout = CCHttpClient::getInstance()->getTimeoutForRead();
++    code = curl_easy_setopt(handle, CURLOPT_TIMEOUT, timeout);
+     if (code != CURLE_OK) {
+         return false;
+     }
+@@ -297,7 +301,7 @@ public:
+     {
+         if (!m_curl)
+             return false;
+-        if (!configureCURL(m_curl))
++        if (!configureCURL(m_curl, request))
+             return false;
+ 
+         /* get custom header data (if set) */
+@@ -335,12 +339,28 @@ public:
+     }
+ };
+ 
++// RobTop 1.93 (0x318d10): curl progress callback; non-zero aborts the transfer
++int progress_func(void* ptr, double totalToDownload, double nowDownloaded, double totalToUpload, double nowUploaded)
++{
++    CCHttpRequest* request = (CCHttpRequest*)ptr;
++    if (request->getShouldCancel())
++    {
++        return 1;
++    }
++    request->setDownloadProgress((int)floorf((float)(nowDownloaded / totalToDownload * 100.0)));
++    return 0;
++}
++
+ //Process Get Request
+ static int processGetTask(CCHttpRequest *request, write_callback callback, void *stream, int32_t *responseCode, write_callback headerCallback, void *headerStream)
+ {
+     CURLRaii curl;
++    // RobTop 1.93: progress reporting through progress_func
+     bool ok = curl.init(request, callback, stream, headerCallback, headerStream)
+             && curl.setOption(CURLOPT_FOLLOWLOCATION, true)
++            && curl.setOption(CURLOPT_NOPROGRESS, false)
++            && curl.setOption(CURLOPT_PROGRESSDATA, request)
++            && curl.setOption(CURLOPT_PROGRESSFUNCTION, progress_func)
+             && curl.perform(responseCode);
+     return ok ? 0 : 1;
+ }
 diff --git a/extensions/network/HttpRequest.h b/extensions/network/HttpRequest.h
-index 30097d7..8f5d2f8 100644
+index 30097d7..85b7b66 100644
 --- a/extensions/network/HttpRequest.h
 +++ b/extensions/network/HttpRequest.h
-@@ -71,6 +71,7 @@ public:
+@@ -71,6 +71,10 @@ public:
          _pTarget = NULL;
          _pSelector = NULL;
          _pUserData = NULL;
 +        _type = 0;
++        _shouldCancel = false; // RobTop 1.93
++        _downloadProgress = 0;
++        _timeout = 0; // RobTop 1.93
      };
      
      /** Destructor */
-@@ -136,6 +137,10 @@ public:
+@@ -136,6 +140,18 @@ public:
      
      /** Option field. You can set a string tag to identify your request, this tag can be found in HttpResponse->getHttpRequest->getTag()
       */
 +    // RobTop 1.8 (inlined in GameLevelManager::ProcessHttpRequest / onProcessHttpRequestCompleted)
 +    inline void setType(int type) { _type = type; }
 +    inline int getType() { return _type; }
++    // RobTop 1.93: read by progress_func (accessors inlined in the binary; names are ours)
++    inline void setShouldCancel(bool cancel) { _shouldCancel = cancel; }
++    inline bool getShouldCancel() { return _shouldCancel; }
++    inline void setDownloadProgress(int progress) { _downloadProgress = progress; }
++    inline int getDownloadProgress() { return _downloadProgress; }
++    // RobTop 1.93: per-request read timeout in seconds, used by CURLRaii::init when > 0 (accessors inlined; names are ours)
++    inline void setTimeout(int timeout) { _timeout = timeout; }
++    inline int getTimeout() { return _timeout; }
 +
      inline void setTag(const char* tag)
      {
          _tag = tag;
-@@ -228,6 +233,7 @@ protected:
+@@ -228,6 +244,10 @@ protected:
      SEL_HttpResponse            _pSelector;      /// callback function, e.g. MyLayer::onHttpResponse(CCHttpClient *sender, CCHttpResponse * response)
      void*                       _pUserData;      /// You can add your customed data here 
      std::vector<std::string>    _headers;		      /// custom http headers
 +    int                         _type;           /// RobTop 1.8: GD's GJHttpType for this request (accessors are inlined in the binary; names are ours)
++    bool                        _shouldCancel;   /// RobTop 1.93 (0x50): progress_func aborts the transfer when set
++    int                         _downloadProgress; /// RobTop 1.93 (0x54): percent done, written by progress_func
++    int                         _timeout;        /// RobTop 1.93 (0x58): read timeout override, 0 = the client's
  };
  
  NS_CC_EXT_END

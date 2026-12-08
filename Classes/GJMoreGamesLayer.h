@@ -10,8 +10,9 @@ public:
 	virtual ~GJMoreGamesLayer();
 	static GJMoreGamesLayer* create();
 	virtual void customSetup();
+	cocos2d::CCArray* getMoreGamesList();
 
-	cocos2d::CCArray* m_gamesList; // 0x1a8
+	cocos2d::CCArray* m_gamesList; // 0x1bc
 };
 
 #endif /* defined(__GeometryDash__GJMoreGamesLayer__) */

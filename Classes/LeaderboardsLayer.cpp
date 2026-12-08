@@ -7,6 +7,7 @@
 #include "GameManager.h"
 #include "LoadingCircle.h"
 #include "PlatformToolbox.h"
+#include "GameToolbox.h"
 #include "TextArea.h"
 #include "FLAlertLayer.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
@@ -122,6 +123,9 @@ bool LeaderboardsLayer::init(LeaderboardState state)
 	CCMenu* backMenu = CCMenu::create(backBtn, NULL);
 	addChild(backMenu, 1);
 	backMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 24.0f, CCDirector::sharedDirector()->getScreenTop() - 23.0f));
+
+	if (PlatformToolbox::isControllerConnected())
+		GameToolbox::addBackButton(this, backBtn);
 
 	return true;
 }

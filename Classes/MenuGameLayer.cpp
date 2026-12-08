@@ -110,8 +110,8 @@ bool MenuGameLayer::init()
 #pragma endregion
 
 #pragma region Player
-	float cube = ceilf(CCRANDOM_0_1() * 41.0f);
-	float ship = ceilf(CCRANDOM_0_1() * 15.0f);
+	float cube = ceilf(CCRANDOM_0_1() * 47.0f);
+	float ship = ceilf(CCRANDOM_0_1() * 17.0f);
 
 	int tmpStreak = GameManager::sharedState()->getPlayerStreak();
 	GameManager::sharedState()->setPlayerStreak(1);
@@ -121,8 +121,10 @@ bool MenuGameLayer::init()
 
 	m_playerObject->setPosition(ccp(0.0f, 105.0f));
 
-	m_playerObject->setColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 20.0f));
-	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 20.0f));
+	m_playerObject->setColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 24.0f));
+	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 24.0f));
+	m_playerObject->updateGlowColor();
+	m_playerObject->setAudioScale(0.5f);
 
 	GameManager::sharedState()->setPlayerStreak(tmpStreak);
 #pragma endregion
@@ -178,7 +180,7 @@ void MenuGameLayer::update(float delta)
 	if (playerScale == 1.0f)
 		balancer = 0.0f;
 	else
-		balancer = ((1.0f - playerScale) * 30.0f) * 0.5f;
+		balancer = ((1.0f - playerScale) * m_playerObject->getGroundHeight()) * 0.5f;
 
 	float groundY = (CCDirector::sharedDirector()->getScreenBottom() + 90.0f) + 15.0f - balancer;
 	if (m_playerObject->getPosition().y < groundY)
@@ -205,38 +207,51 @@ void MenuGameLayer::update(float delta)
 void MenuGameLayer::resetPlayer()
 {
 	m_playerObject->deactivateStreak();
+	m_playerObject->deactivateParticle();
 
 	m_playerObject->setPosition(ccp(-100.0f - (CCRANDOM_0_1() * 5.0f * 100.0f), m_playerObject->getPosition().y));
+	m_playerObject->resetAllParticles();
+	m_playerObject->togglePlayerScale(false);
 
-	m_playerObject->setColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 20.0f)));
-	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 20.0f)));
+	m_playerObject->setColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 24.0f)));
+	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 24.0f)));
 
-	m_playerObject->updatePlayerFrame((int)roundf(CCRANDOM_0_1() * 42.0f));
+	m_playerObject->updatePlayerFrame((int)roundf(CCRANDOM_0_1() * 48.0f));
 	m_playerObject->update(0);
 
-	if (CCRANDOM_0_1() < 0.2f && !m_playerObject->getFlyMode())
+	// one random value for the whole chain
+	float mode = CCRANDOM_0_1();
+	if (mode < 0.2f && !m_playerObject->getFlyMode())
 	{
 		m_playerObject->toggleFlyMode(true);
-		m_playerObject->updatePlayerShipFrame((int)roundf(CCRANDOM_0_1() * 16.0f));
+		m_playerObject->updatePlayerShipFrame((int)roundf(CCRANDOM_0_1() * 18.0f));
 	}
-	else if (CCRANDOM_0_1() < 0.4f && !m_playerObject->getRollMode())
+	else if (mode < 0.4f && !m_playerObject->getRollMode())
 	{
 		m_playerObject->releaseButton(PlayerButton::Jump);
 		m_playerObject->toggleRollMode(true);
-		m_playerObject->updatePlayerRollFrame((int)roundf(CCRANDOM_0_1() * 8.0f));
+		if (m_playerObject->getScale() == 1.0f)
+			m_playerObject->updatePlayerRollFrame((int)roundf(CCRANDOM_0_1() * 10.0f));
 	}
-	else if (CCRANDOM_0_1() < 0.6f && !m_playerObject->getBirdMode())
+	else if (mode < 0.6f && !m_playerObject->getBirdMode())
 	{
 		m_playerObject->toggleBirdMode(true);
-		m_playerObject->updatePlayerBirdFrame((int)roundf(CCRANDOM_0_1() * 8.0f));
+		m_playerObject->updatePlayerBirdFrame((int)roundf(CCRANDOM_0_1() * 10.0f));
+	}
+	else if (mode < 0.7f && !m_playerObject->getDartMode())
+	{
+		m_playerObject->toggleDartMode(true);
+		m_playerObject->updatePlayerDartFrame((int)roundf(CCRANDOM_0_1() * 10.0f));
 	}
 	else
 	{
 		m_playerObject->toggleFlyMode(false);
 		m_playerObject->toggleRollMode(false);
 		m_playerObject->toggleBirdMode(false);
+		m_playerObject->toggleDartMode(false);
 	}
 
+	m_playerObject->togglePlayerScale(CCRANDOM_0_1() <= 0.1f);
 	m_playerObject->updateGlowColor();
 
 	float speed = CCRANDOM_0_1();
@@ -276,8 +291,6 @@ void MenuGameLayer::destroyPlayer()
 
 bool MenuGameLayer::ccTouchBegan(CCTouch* pTouch, CCEvent* pEvent)
 {
-	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-
 	CCPoint location = pTouch->getLocation();
 	location = this->convertToNodeSpace(location);
 
@@ -307,6 +320,7 @@ void MenuGameLayer::registerWithTouchDispatcher()
 
 void MenuGameLayer::tryJump(float dt)
 {
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 	float jumpChance = m_playerDestroyed ? 0.4f : 0.2f;
 
 	if (m_playerObject->getFlyMode())
@@ -322,6 +336,13 @@ void MenuGameLayer::tryJump(float dt)
 	{
 		bool belowCeiling = m_playerObject->getPosition().y < CCDirector::sharedDirector()->getScreenBottom() + 90.0f + 15.0f + 200.0f;
 		jumpChance = belowCeiling ? 0.4f : 0.0f;
+	}
+	else if (m_playerObject->getDartMode())
+	{
+		if (m_playerObject->getPosition().y < CCDirector::sharedDirector()->getScreenBottom() + 90.0f + 75.0f)
+			jumpChance = 1.0f;
+		else
+			jumpChance = (winSize.height - 75.0f < m_playerObject->getPosition().y) ? 0.0f : 0.5f;
 	}
 
 	if (CCRANDOM_0_1() <= jumpChance

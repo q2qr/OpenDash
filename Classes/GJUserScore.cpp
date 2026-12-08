@@ -1,4 +1,6 @@
 #include "GJUserScore.h"
+#include "GJAccountManager.h"
+#include "GameManager.h"
 USING_NS_CC;
 
 // inlined into create in the binary
@@ -6,6 +8,7 @@ GJUserScore::GJUserScore()
 {
 	m_scoreType = (GJScoreType)0;
 	m_userID = 0;
+	m_accountID = 0;
 	m_stars = 0;
 	m_demons = 0;
 	m_rank = 0;
@@ -48,6 +51,7 @@ GJUserScore* GJUserScore::create(CCDictionary* dict)
 	int color2 = dict->valueForKey("11")->intValue();
 	int iconType = dict->valueForKey("14")->intValue();
 	int special = dict->valueForKey("15")->intValue();
+	int accountID = dict->valueForKey("16")->intValue();
 
 	GJUserScore* score = GJUserScore::create();
 	score->setUserName(userName);
@@ -60,6 +64,7 @@ GJUserScore* GJUserScore::create(CCDictionary* dict)
 	score->setCoins(coins);
 	score->setIconType(iconType);
 	score->setSpecial(special);
+	score->setAccountID(accountID);
 	score->setIcon(icon);
 	score->setColor1(color1);
 	score->setColor2(color2);
@@ -74,4 +79,13 @@ bool GJUserScore::init()
 	m_color2 = 3;
 	m_iconType = 0;
 	return true;
+}
+
+// 1.93: same account, or (no account match) same device
+bool GJUserScore::isCurrentUser()
+{
+	int accountID = GJAccountManager::sharedState()->getAccountID();
+	if (accountID && accountID == m_accountID)
+		return true;
+	return GameManager::sharedState()->getPlayerUDID() == m_userUDID;
 }

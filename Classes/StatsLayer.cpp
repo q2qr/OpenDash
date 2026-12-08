@@ -28,6 +28,8 @@ void StatsLayer::customSetup()
 	stats->addObject(StatsObject::create("5", GameStatsManager::sharedState()->getStat("5")));
 	stats->addObject(StatsObject::create("8", GameStatsManager::sharedState()->getStat("8")));
 	stats->addObject(StatsObject::create("7", GameStatsManager::sharedState()->getStat("7")));
+	stats->addObject(StatsObject::create("10", GameStatsManager::sharedState()->getStat("10")));
+	stats->addObject(StatsObject::create("11", GameStatsManager::sharedState()->getStat("11")));
 	if (GameStatsManager::sharedState()->getStat("9") > 0)
 		stats->addObject(StatsObject::create("9", GameStatsManager::sharedState()->getStat("9")));
 

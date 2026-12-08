@@ -1,12 +1,12 @@
 #include "CreateMenuItem.h"
 USING_NS_CC;
 
-// 0x1d9be0
+// 0x23a6f0
 CreateMenuItem::~CreateMenuItem()
 {
 }
 
-// 0x1dedb0
+// 0x242040
 CreateMenuItem* CreateMenuItem::create(CCNode* normalSprite, CCNode* selectedSprite, CCObject* target, SEL_MenuHandler selector)
 {
 	CreateMenuItem* ret = new CreateMenuItem();
@@ -18,7 +18,7 @@ CreateMenuItem* CreateMenuItem::create(CCNode* normalSprite, CCNode* selectedSpr
 	return NULL;
 }
 
-// 0x1ded60
+// 0x241ff0
 bool CreateMenuItem::init(CCNode* normalSprite, CCNode* selectedSprite, CCObject* target, SEL_MenuHandler selector)
 {
 	return CCMenuItemSpriteExtra::init(normalSprite, selectedSprite, target, selector);

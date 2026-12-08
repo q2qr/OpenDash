@@ -3,13 +3,15 @@
 #   .\proj.win32\build.ps1                 # Debug build
 #   .\proj.win32\build.ps1 -Release -Run   # Release build, then launch
 #   .\proj.win32\build.ps1 -Apk path\to\gd1.710.apk   # also extract the game assets into Resources\ first
+#   .\proj.win32\build.ps1 -FmodDll path\to\fmod.dll  # 1.9+: FMOD 1.5.10 from the 1.9 PC build (copied once)
 #
 # Expects this repo at cocos2d-x\projects\GD (the README's recursive clone); a junction to it works too.
 # Engine patches (..\engine-robtop.patch, then engine-win32.patch next to this script) are applied to the engine checkout automatically.
 param(
     [switch]$Release,
     [switch]$Run,
-    [string]$Apk
+    [string]$Apk,
+    [string]$FmodDll
 )
 $ErrorActionPreference = 'Stop'
 
@@ -84,11 +86,25 @@ $toolset = @{ 16 = 'v142'; 17 = 'v143'; 18 = 'v145' }[$vsVer]
 if (-not $toolset) { $toolset = 'v143' }
 
 $config = if ($Release) { 'Release' } else { 'Debug' }
+$out = "$gd\proj.win32\$config.win32"
+New-Item -ItemType Directory -Force $out | Out-Null
+
+# 1.9 plays audio through FMOD. RobTop's fmod.dll (1.5.10, from the 1.9 PC build) isn't in the repo: it is copied in
+# once with -FmodDll; fmod.lib is made from proj.win32\fmod\fmod.def (the dll's own export names).
+if ($FmodDll) { Copy-Item $FmodDll "$out\fmod.dll" -Force }
+if (-not (Test-Path "$out\fmod.dll")) { throw "fmod.dll missing: pass -FmodDll path\to\fmod.dll (from the 1.9 PC build)" }
+$def = "$gd\proj.win32\fmod\fmod.def"
+if (-not (Test-Path "$out\fmod.lib") -or (Get-Item $def).LastWriteTime -gt (Get-Item "$out\fmod.lib").LastWriteTime) {
+    $lib = & $vswhere -latest -prerelease -find 'VC\Tools\MSVC\**\bin\Hostx64\x86\lib.exe' | Select-Object -Last 1
+    if (-not $lib) { throw 'lib.exe not found (Visual Studio C++ tools)' }
+    & $lib /nologo /def:$def /machine:x86 /out:"$out\fmod.lib" | Out-Null
+    if ($LASTEXITCODE) { throw "could not make fmod.lib from $def" }
+}
+
 & $msbuild "$gd\proj.win32\GeometryDash.sln" /m /nologo /v:minimal `
     /p:Configuration=$config /p:Platform=Win32 /p:PlatformToolset=$toolset /p:WindowsTargetPlatformVersion=10.0
 if ($LASTEXITCODE) { throw "Build failed ($LASTEXITCODE)" }
 
-$out = "$gd\proj.win32\$config.win32"
 Write-Host "Built $out\GeometryDash.exe"
 if ($Run) {
     Start-Process "$out\GeometryDash.exe" -WorkingDirectory $out

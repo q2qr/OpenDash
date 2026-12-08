@@ -13,12 +13,17 @@ CCBlockLayer* CCBlockLayer::create() {
 	return NULL;
 }
 
-bool CCBlockLayer::init() {
-	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(true);
-	CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio((int)0x80000002);
+CCBlockLayer::~CCBlockLayer() {
+	if (m_forcePrioRegistered)
+		CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+}
 
+bool CCBlockLayer::init() {
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 125)))
 		return false;
+
+	m_forcePrioRegistered = true;
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 
 	this->setTouchEnabled(true);
 	this->setKeypadEnabled(true);
@@ -46,19 +51,12 @@ void CCBlockLayer::ccTouchEnded(CCTouch* pTouch, CCEvent* pEvent) {}
 void CCBlockLayer::ccTouchCancelled(CCTouch* pTouch, CCEvent* pEvent) {}
 
 void CCBlockLayer::registerWithTouchDispatcher() {
-	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, (int)0x80000003, true);
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, -500, true);
 }
 
 void CCBlockLayer::keyBackClicked() {
 	this->exitLayer();
 }
-
-void CCBlockLayer::keyDown(int key) {
-	if (key == 0x35) // the 1.8 key code for Escape
-		this->keyBackClicked();
-}
-
-void CCBlockLayer::keyUp(int key) {}
 
 void CCBlockLayer::customSetup() {}
 

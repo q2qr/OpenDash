@@ -69,7 +69,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\..\..\cocos2dx;$(ProjectDir)..\..\..\cocos2dx\include;$(ProjectDir)..\..\..\cocos2dx\kazmath\include;$(ProjectDir)..\..\..\cocos2dx\platform\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32\OGLES;$(ProjectDir)..\..\..\external;$(ProjectDir)..\..\..\external\chipmunk\include\chipmunk;$(ProjectDir)..\..\..\CocosDenshion\include;$(ProjectDir)..\..\..\extensions;..\Classes;..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)fmod;$(ProjectDir)..\..\..\cocos2dx;$(ProjectDir)..\..\..\cocos2dx\include;$(ProjectDir)..\..\..\cocos2dx\kazmath\include;$(ProjectDir)..\..\..\cocos2dx\platform\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32\OGLES;$(ProjectDir)..\..\..\external;$(ProjectDir)..\..\..\external\chipmunk\include\chipmunk;$(ProjectDir)..\..\..\CocosDenshion\include;$(ProjectDir)..\..\..\extensions;..\Classes;..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USE_MATH_DEFINES;GL_GLEXT_PROTOTYPES;CC_ENABLE_CHIPMUNK_INTEGRATION=1;COCOS2D_DEBUG=1;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MinimalRebuild>true</MinimalRebuild>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
@@ -81,7 +81,7 @@
       <DisableSpecificWarnings>4267;4251;4244;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>libExtensions.lib;libcocos2d.lib;libCocosDenshion.lib;opengl32.lib;glew32.lib;libBox2d.lib;libchipmunk.lib;libcurl_imp.lib;pthreadVCE2.lib;websockets.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>fmod.lib;libExtensions.lib;libcocos2d.lib;libCocosDenshion.lib;opengl32.lib;glew32.lib;libBox2d.lib;libchipmunk.lib;libcurl_imp.lib;pthreadVCE2.lib;websockets.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(ProjectName).exe</OutputFile>
       <AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -100,7 +100,7 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile>
       <Optimization>MaxSpeed</Optimization>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\..\..\cocos2dx;$(ProjectDir)..\..\..\cocos2dx\include;$(ProjectDir)..\..\..\cocos2dx\kazmath\include;$(ProjectDir)..\..\..\cocos2dx\platform\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32\OGLES;$(ProjectDir)..\..\..\external;$(ProjectDir)..\..\..\external\chipmunk\include\chipmunk;$(ProjectDir)..\..\..\CocosDenshion\include;$(ProjectDir)..\..\..\extensions;..\Classes;..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)fmod;$(ProjectDir)..\..\..\cocos2dx;$(ProjectDir)..\..\..\cocos2dx\include;$(ProjectDir)..\..\..\cocos2dx\kazmath\include;$(ProjectDir)..\..\..\cocos2dx\platform\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32;$(ProjectDir)..\..\..\cocos2dx\platform\third_party\win32\OGLES;$(ProjectDir)..\..\..\external;$(ProjectDir)..\..\..\external\chipmunk\include\chipmunk;$(ProjectDir)..\..\..\CocosDenshion\include;$(ProjectDir)..\..\..\extensions;..\Classes;..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USE_MATH_DEFINES;GL_GLEXT_PROTOTYPES;CC_ENABLE_CHIPMUNK_INTEGRATION=1;_CRT_SECURE_NO_WARNINGS;_SCL_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
@@ -111,7 +111,7 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
       <DisableSpecificWarnings>4267;4251;4244;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>libExtensions.lib;libcocos2d.lib;libCocosDenshion.lib;opengl32.lib;glew32.lib;libBox2d.lib;libchipmunk.lib;libcurl_imp.lib;pthreadVCE2.lib;websockets.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>fmod.lib;libExtensions.lib;libcocos2d.lib;libCocosDenshion.lib;opengl32.lib;glew32.lib;libBox2d.lib;libchipmunk.lib;libcurl_imp.lib;pthreadVCE2.lib;websockets.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(ProjectName).exe</OutputFile>
       <AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -162,7 +162,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\SelectArtLayer.cpp" />
     <ClCompile Include="..\Classes\LevelSettingsLayer.cpp" />
     <ClCompile Include="..\Classes\ColorSelectPopup.cpp" />
-    <ClCompile Include="..\Classes\ColorPickerPopup.cpp" />
     <ClCompile Include="..\Classes\UndoObject.cpp" />
     <ClCompile Include="..\Classes\LevelCell.cpp" />
     <ClCompile Include="..\Classes\EditButtonBar.cpp" />
@@ -198,7 +197,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\SlideInLayer.cpp" />
     <ClCompile Include="..\Classes\SearchButton.cpp" />
     <ClCompile Include="..\Classes\MoreSearchLayer.cpp" />
-    <ClCompile Include="..\Classes\MoreGamesLayer.cpp" />
     <ClCompile Include="..\Classes\LoadingCircle.cpp" />
     <ClCompile Include="..\Classes\ListCell.cpp" />
     <ClCompile Include="..\Classes\LevelSearchLayer.cpp" />
@@ -263,7 +261,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\LocalLevelManager.cpp" />
     <ClCompile Include="..\Classes\MenuGameLayer.cpp" />
     <ClCompile Include="..\Classes\MenuLayer.cpp" />
-    <ClCompile Include="..\Classes\MoreGamesManager.cpp" />
     <ClCompile Include="..\Classes\MultilineBitmapFont.cpp" />
     <ClCompile Include="..\Classes\MyLevelsLayer.cpp" />
     <ClCompile Include="..\Classes\ObjectToolbox.cpp" />
@@ -274,6 +271,7 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\PlayLayer.cpp" />
     <ClCompile Include="..\Classes\RetryLevelLayer.cpp" />
     <ClCompile Include="..\Classes\RT_COCOS\CCBlockLayer.cpp" />
+    <ClCompile Include="..\Classes\RT_COCOS\CCExtenderNode.cpp" />
     <ClCompile Include="..\Classes\RT_COCOS\CCMenuItemSpriteExtra.cpp" />
     <ClCompile Include="..\Classes\RT_COCOS\CCMenuItemToggler.cpp" />
     <ClCompile Include="..\Classes\RT_COCOS\CCSpritePlus.cpp" />
@@ -289,6 +287,35 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\TutorialLayer.cpp" />
     <ClCompile Include="..\Classes\TutorialPopup.cpp" />
     <ClCompile Include="..\Classes\UILayer.cpp" />
+    <ClCompile Include="..\Classes\AccountHelpLayer.cpp" />
+    <ClCompile Include="..\Classes\AccountLayer.cpp" />
+    <ClCompile Include="..\Classes\AccountLoginLayer.cpp" />
+    <ClCompile Include="..\Classes\AccountRegisterLayer.cpp" />
+    <ClCompile Include="..\Classes\CreateGuidelinesLayer.cpp" />
+    <ClCompile Include="..\Classes\CustomSongCell.cpp" />
+    <ClCompile Include="..\Classes\CustomSongLayer.cpp" />
+    <ClCompile Include="..\Classes\CustomSongWidget.cpp" />
+    <ClCompile Include="..\Classes\CustomizeObjectLayer.cpp" />
+    <ClCompile Include="..\Classes\EveryplayToolbox.cpp" />
+    <ClCompile Include="..\Classes\FMODAudioEngine.cpp" />
+    <ClCompile Include="..\Classes\FMODSound.cpp" />
+    <ClCompile Include="..\Classes\GJAccountManager.cpp" />
+    <ClCompile Include="..\Classes\GJSongBrowser.cpp" />
+    <ClCompile Include="..\Classes\HardStreak.cpp" />
+    <ClCompile Include="..\Classes\KeybindingsLayer.cpp" />
+    <ClCompile Include="..\Classes\KeybindingsManager.cpp" />
+    <ClCompile Include="..\Classes\ListButtonBar.cpp" />
+    <ClCompile Include="..\Classes\ListButtonPage.cpp" />
+    <ClCompile Include="..\Classes\MoreVideoOptionsLayer.cpp" />
+    <ClCompile Include="..\Classes\MusicDelegateHandler.cpp" />
+    <ClCompile Include="..\Classes\MusicDownloadManager.cpp" />
+    <ClCompile Include="..\Classes\PointNode.cpp" />
+    <ClCompile Include="..\Classes\ScrollingLayer.cpp" />
+    <ClCompile Include="..\Classes\SetGroupIDLayer.cpp" />
+    <ClCompile Include="..\Classes\SettingsColorObject.cpp" />
+    <ClCompile Include="..\Classes\SongInfoObject.cpp" />
+    <ClCompile Include="..\Classes\SongOptionsLayer.cpp" />
+    <ClCompile Include="..\Classes\VideoOptionsLayer.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -352,7 +379,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\EditorPauseLayer.h" />
     <ClInclude Include="..\Classes\DrawGridLayer.h" />
     <ClInclude Include="..\Classes\ColorSelectPopup.h" />
-    <ClInclude Include="..\Classes\ColorPickerPopup.h" />
     <ClInclude Include="..\Classes\SpeedObject.h" />
     <ClInclude Include="..\Classes\GhostTrailEffect.h" />
     <ClInclude Include="..\Classes\GameEffectsManager.h" />
@@ -368,7 +394,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\SlideInLayer.h" />
     <ClInclude Include="..\Classes\SearchButton.h" />
     <ClInclude Include="..\Classes\MoreSearchLayer.h" />
-    <ClInclude Include="..\Classes\MoreGamesLayer.h" />
     <ClInclude Include="..\Classes\LoadingCircle.h" />
     <ClInclude Include="..\Classes\ListCell.h" />
     <ClInclude Include="..\Classes\LevelUploadDelegate.h" />
@@ -439,7 +464,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\LocalLevelManager.h" />
     <ClInclude Include="..\Classes\MenuGameLayer.h" />
     <ClInclude Include="..\Classes\MenuLayer.h" />
-    <ClInclude Include="..\Classes\MoreGamesManager.h" />
     <ClInclude Include="..\Classes\MultilineBitmapFont.h" />
     <ClInclude Include="..\Classes\MyLevelsLayer.h" />
     <ClInclude Include="..\Classes\ObjectToolbox.h" />
@@ -452,6 +476,7 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\RT_COCOS\CCBlockLayer.h" />
     <ClInclude Include="..\Classes\RT_COCOS\CCMenuItemSpriteExtra.h" />
     <ClInclude Include="..\Classes\RT_COCOS\CCMenuItemToggler.h" />
+    <ClInclude Include="..\Classes\RT_COCOS\CCExtenderNode.h" />
     <ClInclude Include="..\Classes\RT_COCOS\CCSpritePlus.h" />
     <ClInclude Include="..\Classes\RT_COCOS\CCTextInputNode.h" />
     <ClInclude Include="..\Classes\SavedLevelsLayer.h" />
@@ -465,6 +490,37 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\TutorialLayer.h" />
     <ClInclude Include="..\Classes\TutorialPopup.h" />
     <ClInclude Include="..\Classes\UILayer.h" />
+    <ClInclude Include="..\Classes\AccountHelpLayer.h" />
+    <ClInclude Include="..\Classes\AccountLayer.h" />
+    <ClInclude Include="..\Classes\AccountLoginLayer.h" />
+    <ClInclude Include="..\Classes\AccountRegisterLayer.h" />
+    <ClInclude Include="..\Classes\CreateGuidelinesLayer.h" />
+    <ClInclude Include="..\Classes\CustomSongCell.h" />
+    <ClInclude Include="..\Classes\CustomSongLayer.h" />
+    <ClInclude Include="..\Classes\CustomSongWidget.h" />
+    <ClInclude Include="..\Classes\CustomizeObjectLayer.h" />
+    <ClInclude Include="..\Classes\EveryplayToolbox.h" />
+    <ClInclude Include="..\Classes\FMODAudioEngine.h" />
+    <ClInclude Include="..\Classes\FMODSound.h" />
+    <ClInclude Include="..\Classes\GJAccountManager.h" />
+    <ClInclude Include="..\Classes\GJSongBrowser.h" />
+    <ClInclude Include="..\Classes\GameplayDelegate.h" />
+    <ClInclude Include="..\Classes\HardStreak.h" />
+    <ClInclude Include="..\Classes\KeybindingsLayer.h" />
+    <ClInclude Include="..\Classes\KeybindingsManager.h" />
+    <ClInclude Include="..\Classes\ListButtonBar.h" />
+    <ClInclude Include="..\Classes\ListButtonPage.h" />
+    <ClInclude Include="..\Classes\MoreVideoOptionsLayer.h" />
+    <ClInclude Include="..\Classes\MusicDelegateHandler.h" />
+    <ClInclude Include="..\Classes\MusicDownloadManager.h" />
+    <ClInclude Include="..\Classes\PlatformDownloadDelegate.h" />
+    <ClInclude Include="..\Classes\PointNode.h" />
+    <ClInclude Include="..\Classes\ScrollingLayer.h" />
+    <ClInclude Include="..\Classes\SetGroupIDLayer.h" />
+    <ClInclude Include="..\Classes\SettingsColorObject.h" />
+    <ClInclude Include="..\Classes\SongInfoObject.h" />
+    <ClInclude Include="..\Classes\SongOptionsLayer.h" />
+    <ClInclude Include="..\Classes\VideoOptionsLayer.h" />
     <ClInclude Include="main.h" />
   </ItemGroup>
   <ItemGroup>

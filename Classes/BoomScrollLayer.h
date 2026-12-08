@@ -23,13 +23,20 @@ public:
 	virtual void scrollLayerMoved(cocos2d::CCPoint position) {};
 };
 
+// 1.93: lets a looped layer reuse a few page objects for many pages (LevelSelectLayer implements it)
+class DynamicScrollDelegate {
+public:
+	virtual void updatePageWithObject(cocos2d::CCObject* page, cocos2d::CCObject* object) = 0;
+};
+
 // robtop took CCScrollLayer and added looping / dynamic pages to it
 class BoomScrollLayer : public cocos2d::CCLayer {
 public:
 	BoomScrollLayer();
 	virtual ~BoomScrollLayer();
 	static BoomScrollLayer* create(cocos2d::CCArray* pages, int offset, bool looped);
-	bool init(cocos2d::CCArray* pages, int offset, bool looped);
+	static BoomScrollLayer* create(cocos2d::CCArray* pages, int offset, bool looped, cocos2d::CCArray* pageSetup, DynamicScrollDelegate* delegate);
+	bool init(cocos2d::CCArray* pages, int offset, bool looped, cocos2d::CCArray* pageSetup, DynamicScrollDelegate* delegate);
 
 	virtual void visit();
 	virtual void registerWithTouchDispatcher();
@@ -46,7 +53,8 @@ public:
 	void instantMoveToPage(int page);
 	void moveToPageEnded();
 	void selectPage(int page);
-	void setPageSetup(cocos2d::CCArray* setup);
+	void setupDynamicScrolling(cocos2d::CCArray* setup, DynamicScrollDelegate* delegate);
+	void setDotScale(float scale);
 	cocos2d::CCPoint positionForPageWithNumber(int page);
 	cocos2d::CCPoint getRelativePosForPage(int page);
 	void repositionPagesLooped();
@@ -63,48 +71,48 @@ public:
 
 	cocos2d::CCLayer* getPage(int page);
 
-	cocos2d::CCArray* m_dotsArray; // 0x10c
-	int m_animatingToPage; // 0x110 (previous screen)
-	float m_touchStartX; // 0x114
-	float m_touchSpeed; // 0x118
-	bool m_looped; // 0x11c
-
-	cocos2d::CCArray* m_pageSetup; // 0x120
-	bool m_dynamicPages; // 0x124
-	int m_scrollState; // 0x128 (1 = sliding)
-	bool m_stealingTouch; // 0x12c
-	cocos2d::CCTouch* m_scrollTouch; // 0x130
-	cocos2d::CCArray* m_actualPages; // 0x134
-	float m_touchStartTime; // 0x138
-	cocos2d::CCPoint m_targetPos; // 0x13c
+	cocos2d::CCArray* m_dotsArray; // 0x118
+	int m_animatingToPage; // 0x11c (previous screen)
+	float m_touchStartX; // 0x120
+	float m_touchSpeed; // 0x124
+	bool m_looped; // 0x128
+	DynamicScrollDelegate* m_dynamicDelegate; // 0x12c, 1.93
+	cocos2d::CCArray* m_pageSetup; // 0x130
+	bool m_dynamicPages; // 0x134
+	int m_scrollState; // 0x138 (1 = sliding)
+	bool m_stealingTouch; // 0x13c
+	cocos2d::CCTouch* m_scrollTouch; // 0x140
+	cocos2d::CCArray* m_actualPages; // 0x144
+	double m_touchStartTime; // 0x148 (1.93: double, from gettimeofday)
+	cocos2d::CCPoint m_targetPos; // 0x150
 
 	// vars
-	CC_SYNTHESIZE_READONLY(ExtendedLayer*, m_internalLayer, InternalLayer); // 0x144
-	CC_SYNTHESIZE(cocos2d::CCRect, m_scrollArea, ScrollArea); // 0x148
+	CC_SYNTHESIZE_READONLY(ExtendedLayer*, m_internalLayer, InternalLayer); // 0x158
+	CC_SYNTHESIZE(cocos2d::CCRect, m_scrollArea, ScrollArea); // 0x15c
 
 	// touch speeds
-	CC_SYNTHESIZE(float, m_minTouchSpeed, MinTouchSpeed); // 0x158
-	CC_SYNTHESIZE(float, m_touchSpeedFast, TouchSpeedFast); // 0x15c
-	CC_SYNTHESIZE(float, m_touchSpeedMid, TouchSpeedMid); // 0x160
+	CC_SYNTHESIZE(float, m_minTouchSpeed, MinTouchSpeed); // 0x16c
+	CC_SYNTHESIZE(float, m_touchSpeedFast, TouchSpeedFast); // 0x170
+	CC_SYNTHESIZE(float, m_touchSpeedMid, TouchSpeedMid); // 0x174
 
-	CC_SYNTHESIZE(BoomScrollLayerDelegate*, m_delegate, Delegate); // 0x164
-	CC_SYNTHESIZE_READONLY(bool, m_movingToPage, MovingToPage); // 0x168
+	CC_SYNTHESIZE(BoomScrollLayerDelegate*, m_delegate, Delegate); // 0x178
+	CC_SYNTHESIZE_READONLY(bool, m_movingToPage, MovingToPage); // 0x17c
 
-	CC_SYNTHESIZE(float, m_minimumTouchLengthToSlide, MinimumTouchLengthToSlide); // 0x16c
-	CC_SYNTHESIZE(float, m_minimumTouchLengthToChangePage, MinimumTouchLengthToChangePage); // 0x170
+	CC_SYNTHESIZE(float, m_minimumTouchLengthToSlide, MinimumTouchLengthToSlide); // 0x180
+	CC_SYNTHESIZE(float, m_minimumTouchLengthToChangePage, MinimumTouchLengthToChangePage); // 0x184
 
-	CC_SYNTHESIZE(float, m_marginOffset, MarginOffset); // 0x174
-	CC_SYNTHESIZE(bool, m_stealTouches, StealTouches); // 0x178
-	CC_SYNTHESIZE(bool, m_showPagesIndicator, ShowPagesIndicator); // 0x179
+	CC_SYNTHESIZE(float, m_marginOffset, MarginOffset); // 0x188
+	CC_SYNTHESIZE(bool, m_stealTouches, StealTouches); // 0x18c
+	CC_SYNTHESIZE(bool, m_showPagesIndicator, ShowPagesIndicator); // 0x18d
 
-	cocos2d::CCPoint m_pagesIndicatorPosition; // 0x17c
+	cocos2d::CCPoint m_pagesIndicatorPosition; // 0x190
 
-	CC_SYNTHESIZE(cocos2d::ccColor4B, m_pagesIndicatorSelectedColor, PagesIndicatorSelectedColor); // 0x184
-	CC_SYNTHESIZE(cocos2d::ccColor4B, m_pagesIndicatorNormalColor, PagesIndicatorNormalColor); // 0x188
+	CC_SYNTHESIZE(cocos2d::ccColor4B, m_pagesIndicatorSelectedColor, PagesIndicatorSelectedColor); // 0x198
+	CC_SYNTHESIZE(cocos2d::ccColor4B, m_pagesIndicatorNormalColor, PagesIndicatorNormalColor); // 0x19c
 
-	CC_SYNTHESIZE_READONLY(int, m_currentScreen, CurrentScreen); // 0x18c
-	CC_SYNTHESIZE(float, m_pagesWidthOffset, PagesWidthOffset); // 0x190
-	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_pages, pages); // 0x194
+	CC_SYNTHESIZE_READONLY(int, m_currentScreen, CurrentScreen); // 0x1a0
+	CC_SYNTHESIZE(float, m_pagesWidthOffset, PagesWidthOffset); // 0x1a4
+	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_pages, pages); // 0x1a8
 };
 
 #endif

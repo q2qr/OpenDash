@@ -433,7 +433,7 @@ index 8487dd0..942772d 100644
  void
  cpInitChipmunk(void)
 diff --git a/cocos2dx/platform/win32/CCEGLView.cpp b/cocos2dx/platform/win32/CCEGLView.cpp
-index 90e46b2..2f30230 100644
+index 90e46b2..02b52bd 100644
 --- a/cocos2dx/platform/win32/CCEGLView.cpp
 +++ b/cocos2dx/platform/win32/CCEGLView.cpp
 @@ -49,6 +49,8 @@ typedef WINUSERAPI BOOL (WINAPI *CloseTouchInputHandleFn)(_In_ HTOUCHINPUT hTouc
@@ -454,12 +454,13 @@ index 90e46b2..2f30230 100644
              0, 0,                                                // Window Position
              //TODO: Initializing width with a large value to avoid getting a wrong client area by 'GetClientRect' function.
              1000,                                               // Window Width
-@@ -438,6 +440,19 @@ LRESULT CCEGLView::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
+@@ -438,6 +440,21 @@ LRESULT CCEGLView::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
        break;
  #endif /* #if(_MSC_VER >= 1600) */
      case WM_SIZE:
-+        // Win32 port: a resized window rescales the game through 1.8's CCDirector::updateScreenScale
-+        // (same design size AppDelegate passed to setupScreenScale; screens laid out earlier keep their layout)
++        // Win32 port: a resized window rescales the game through CCDirector::updateScreenScale
++        // (1.93's version keeps the design size from setupScreenScale and no longer sets the frame size itself;
++        // screens laid out earlier keep their layout)
 +        if ((wParam == SIZE_RESTORED || wParam == SIZE_MAXIMIZED) && CCDirector::sharedDirector()->getOpenGLView())
 +        {
 +            CCSize design = getDesignResolutionSize();
@@ -467,14 +468,15 @@ index 90e46b2..2f30230 100644
 +            if (width > 0 && height > 0 && design.width > 0 && (width != m_obScreenSize.width || height != m_obScreenSize.height))
 +            {
 +                s_bInSizeMessage = true;
-+                CCDirector::sharedDirector()->updateScreenScale(design, CCSizeMake(width, height));
++                setFrameSize(width, height);
++                CCDirector::sharedDirector()->updateScreenScale(CCSizeMake(width, height));
 +                s_bInSizeMessage = false;
 +            }
 +        }
          switch (wParam)
          {
          case SIZE_RESTORED:
-@@ -669,6 +684,8 @@ float CCEGLView::getFrameZoomFactor()
+@@ -669,6 +686,8 @@ float CCEGLView::getFrameZoomFactor()
  void CCEGLView::setFrameSize(float width, float height)
  {
      CCEGLViewProtocol::setFrameSize(width, height);

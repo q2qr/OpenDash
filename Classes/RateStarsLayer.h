@@ -26,7 +26,7 @@ public:
 	CCMenuItemSpriteExtra* m_submitBtn; // 0x1a4
 	cocos2d::CCArray* m_starButtons; // 0x1a8 (retained)
 	int m_levelID; // 0x1ac
-	int m_starsRate; // 0x1b0 (0 = none)
+	int m_starsRate; // 0x1b0 (-1 = none)
 	CC_SYNTHESIZE(RateLevelDelegate*, m_delegate, Delegate); // 0x1b4
 };
 

@@ -2,6 +2,8 @@
 #include "AppDelegate.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 #include "MenuLayer.h"
+#include "PlatformToolbox.h"
+#include "GameToolbox.h"
 #include "GameLevelManager.h"
 #include "GJSearchObject.h"
 #include "LevelBrowserLayer.h"
@@ -96,6 +98,9 @@ bool CreatorLayer::init()
 	backMenu->setPosition(ccp(director->getScreenLeft() + 24.0f, director->getScreenTop() - 23.0f));
 
 	GameManager::sharedState()->setLastLevelID(0);
+
+	if (PlatformToolbox::isControllerConnected())
+		GameToolbox::addBackButton(this, backBtn);
 	return true;
 }
 
@@ -107,7 +112,7 @@ void CreatorLayer::keyBackClicked()
 void CreatorLayer::onBack(CCObject* sender)
 {
 	setKeypadEnabled(false);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene()));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene(false)));
 }
 
 void CreatorLayer::onMyLevels(CCObject* sender)

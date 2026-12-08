@@ -1,0 +1,33 @@
+; Win32 port: import names for the FMOD 1.5.10 functions GD 1.93 calls, exactly as fmod.dll (1.9 PC build) exports them.
+; build.ps1 turns this into fmod.lib with lib.exe. FMOD_System_Create is looked up at runtime instead (see fmod.hpp).
+LIBRARY fmod
+EXPORTS
+    ?getPosition@Channel@FMOD@@QAG?AW4FMOD_RESULT@@PAII@Z
+    ?setPosition@Channel@FMOD@@QAG?AW4FMOD_RESULT@@II@Z
+    ?getDSP@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@HPAPAVDSP@2@@Z
+    ?getPaused@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@PA_N@Z
+    ?getVolume@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@PAM@Z
+    ?isPlaying@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@PA_N@Z
+    ?setCallback@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@P6G?AW43@PAUFMOD_CHANNELCONTROL@@W4FMOD_CHANNELCONTROL_TYPE@@W4FMOD_CHANNELCONTROL_CALLBACK_TYPE@@PAX3@Z@Z
+    ?setMode@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@I@Z
+    ?setPaused@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@_N@Z
+    ?setVolume@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@M@Z
+    ?stop@ChannelControl@FMOD@@QAG?AW4FMOD_RESULT@@XZ
+    ?getMeteringInfo@DSP@FMOD@@QAG?AW4FMOD_RESULT@@PAUFMOD_DSP_METERING_INFO@@0@Z
+    ?setMeteringEnabled@DSP@FMOD@@QAG?AW4FMOD_RESULT@@_N0@Z
+    ?release@Sound@FMOD@@QAG?AW4FMOD_RESULT@@XZ
+    ?close@System@FMOD@@QAG?AW4FMOD_RESULT@@XZ
+    ?createSound@System@FMOD@@QAG?AW4FMOD_RESULT@@PBDIPAUFMOD_CREATESOUNDEXINFO@@PAPAVSound@2@@Z
+    ?createStream@System@FMOD@@QAG?AW4FMOD_RESULT@@PBDIPAUFMOD_CREATESOUNDEXINFO@@PAPAVSound@2@@Z
+    ?getSoftwareFormat@System@FMOD@@QAG?AW4FMOD_RESULT@@PAHPAW4FMOD_SPEAKERMODE@@0@Z
+    ?getStreamBufferSize@System@FMOD@@QAG?AW4FMOD_RESULT@@PAI0@Z
+    ?getVersion@System@FMOD@@QAG?AW4FMOD_RESULT@@PAI@Z
+    ?init@System@FMOD@@QAG?AW4FMOD_RESULT@@HIPAX@Z
+    ?mixerResume@System@FMOD@@QAG?AW4FMOD_RESULT@@XZ
+    ?mixerSuspend@System@FMOD@@QAG?AW4FMOD_RESULT@@XZ
+    ?playSound@System@FMOD@@QAG?AW4FMOD_RESULT@@PAVSound@2@PAVChannelGroup@2@_NPAPAVChannel@2@@Z
+    ?release@System@FMOD@@QAG?AW4FMOD_RESULT@@XZ
+    ?setOutput@System@FMOD@@QAG?AW4FMOD_RESULT@@W4FMOD_OUTPUTTYPE@@@Z
+    ?setSoftwareFormat@System@FMOD@@QAG?AW4FMOD_RESULT@@HW4FMOD_SPEAKERMODE@@H@Z
+    ?setStreamBufferSize@System@FMOD@@QAG?AW4FMOD_RESULT@@II@Z
+    ?update@System@FMOD@@QAG?AW4FMOD_RESULT@@XZ

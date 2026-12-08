@@ -80,10 +80,8 @@ void LevelCell::loadCustomLevelCell()
 	m_mainLayer->addChild(nameLabel);
 	nameLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 	nameLabel->setScale(1.0f);
-	nameLabel->setPosition(ccp(50.0f, m_height * 0.5f + 20.0f));
-	if (nameLabel->getContentSize().width > 190.0f)
-		nameLabel->setScale(190.0f / nameLabel->getContentSize().width);
-	nameLabel->setScale(nameLabel->getScale() > 0.8f ? 0.8f : nameLabel->getScale());
+	nameLabel->setPosition(ccp(50.0f, m_height * 0.5f + 30.0f));
+	nameLabel->limitLabelWidth(190.0f, 0.8f, 0.0f);
 
 	GJGameLevel* savedLevel = GameLevelManager::sharedState()->getSavedLevel(m_level->getLevelID());
 
@@ -105,7 +103,7 @@ void LevelCell::loadCustomLevelCell()
 		btnTexture = "GJ_button_01.png";
 		btnText = "View";
 	}
-	else if (m_level->getGameVersion() > 11)
+	else if (m_level->getGameVersion() > 19)
 	{
 		btnTexture = "GJ_button_04.png";
 		btnText = "NA";
@@ -128,14 +126,27 @@ void LevelCell::loadCustomLevelCell()
 	m_mainLayer->addChild(menu);
 	menu->setPosition(ccp(m_width - btnSprite->getContentSize().width * 0.5f - 9.0f, m_height * 0.5f));
 
+	int accountID = GameLevelManager::sharedState()->accountIDForID(m_level->getUserID());
 	CCLabelBMFont* authorLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", m_level->getUserName().c_str())->getCString(), "goldFont.fnt");
 	m_mainLayer->addChild(authorLabel);
 	authorLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 	authorLabel->setScale(1.0f);
-	authorLabel->setPosition(nameLabel->getPosition() + ccp(2.0f, -21.0f));
+	authorLabel->setPosition(nameLabel->getPosition() + ccp(2.0f, -22.0f));
+	if (!accountID)
+		authorLabel->setColor(ccc3(90, 255, 255));
 	if (authorLabel->getContentSize().width > 140.0f)
 		authorLabel->setScale(140.0f / authorLabel->getContentSize().width);
 	authorLabel->setScale(authorLabel->getScale() > 0.7f ? 0.7f : authorLabel->getScale());
+
+	CCLabelBMFont* songLabel = CCLabelBMFont::create(m_level->getSongName().c_str(), "bigFont.fnt");
+	m_mainLayer->addChild(songLabel);
+	songLabel->setAnchorPoint(ccp(0.0f, 0.5f));
+	songLabel->setPosition(ccp(authorLabel->getPosition().x, m_height * 0.5f - 12.0f));
+	songLabel->limitLabelWidth(200.0f, 0.45f, 0.0f);
+	if (m_level->getSongID() > 0)
+		songLabel->setColor(ccc3(255, 130, 255));
+	else
+		songLabel->setColor(ccc3(40, 210, 255));
 
 	float iconX = nameLabel->getPosition().x + 9.0f;
 
@@ -159,6 +170,7 @@ void LevelCell::loadCustomLevelCell()
 	lengthLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 	lengthLabel->setPosition(timeIcon->getPosition() + ccp(9.0f, 0.0f));
 	lengthLabel->setScale(0.4f);
+	lengthLabel->limitLabelWidth(60.0f, 0.4f, 0.0f);
 
 	CCLabelBMFont* downloadsLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", m_level->getDownloads())->getCString(), "bigFont.fnt");
 	m_mainLayer->addChild(downloadsLabel);
@@ -211,10 +223,21 @@ void LevelCell::loadLocalLevelCell()
 	m_mainLayer->addChild(nameLabel);
 	nameLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 	nameLabel->setScale(1.0f);
-	nameLabel->setPosition(ccp(12.0f, m_height * 0.5f + 12.0f));
+	nameLabel->setPosition(ccp(12.0f, m_height * 0.5f + 14.0f));
 	if (nameLabel->getContentSize().width > 200.0f)
 		nameLabel->setScale(200.0f / nameLabel->getContentSize().width);
 	nameLabel->setScale(nameLabel->getScale() > 0.8f ? 0.8f : nameLabel->getScale());
+
+	if (m_level->getLevelRev() > 0)
+	{
+		CCLabelBMFont* revLabel = CCLabelBMFont::create(CCString::createWithFormat("Rev. %i", m_level->getLevelRev())->getCString(), "goldFont.fnt");
+		m_mainLayer->addChild(revLabel);
+		revLabel->setAnchorPoint(ccp(0.0f, 0.0f));
+		revLabel->setScale(0.4f);
+		float nameScale = nameLabel->getScale();
+		CCSize nameSize = CCSize(nameLabel->getContentSize());
+		revLabel->setPosition(nameLabel->getPosition() + ccp(nameSize.width * nameScale + 10.0f, -(nameSize.height * 0.5f) * nameScale));
+	}
 
 	ButtonSprite* viewSprite = ButtonSprite::create("View", 50, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 30.0f);
 	CCMenuItemSpriteExtra* viewBtn = CCMenuItemSpriteExtra::create(viewSprite, nullptr, this, menu_selector(LevelCell::onClick));
@@ -241,7 +264,7 @@ void LevelCell::loadLocalLevelCell()
 	noteIcon->setPosition(lengthLabel->getPosition() + ccp(lengthLabel->getScale() * lengthLabel->getContentSize().width + 17.0f, 0.0f));
 	noteIcon->setScale(0.7f);
 
-	CCLabelBMFont* songLabel = CCLabelBMFont::create(LevelTools::getAudioTitle(m_level->getAudioTrack()), "bigFont.fnt");
+	CCLabelBMFont* songLabel = CCLabelBMFont::create(m_level->getSongName().c_str(), "bigFont.fnt");
 	m_mainLayer->addChild(songLabel);
 	songLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 	songLabel->setPosition(noteIcon->getPosition() + ccp(9.0f, 0.0f));
@@ -261,12 +284,12 @@ void LevelCell::loadLocalLevelCell()
 	m_mainLayer->addChild(statusLabel);
 	statusLabel->setAnchorPoint(ccp(0.0f, 0.5f));
 	statusLabel->setPosition(infoIcon->getPosition() + ccp(9.0f, 0.0f));
-	statusLabel->setScale(100.0f / statusLabel->getContentSize().width > 0.4f ? 0.4f : 100.0f / statusLabel->getContentSize().width);
+	statusLabel->setScale(60.0f / statusLabel->getContentSize().width > 0.4f ? 0.4f : 60.0f / statusLabel->getContentSize().width);
 }
 
 void LevelCell::onClick(CCObject* sender)
 {
-	if (m_level->getGameVersion() > 11)
+	if (m_level->getGameVersion() > 19)
 	{
 		FLAlertLayer::create(nullptr, "Unavailable", "Please update your application to download this level.", "Close", nullptr)->show();
 		return;

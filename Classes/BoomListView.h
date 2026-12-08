@@ -10,12 +10,15 @@ enum BoomListType {
 	kBoomListTypeDefault = 0,
 	kBoomListTypeStats = 3,
 	kBoomListTypeAchievement = 4,
-	kBoomListTypeLevel = 5,
-	kBoomListTypeComment = 6,
-	kBoomListTypeGame = 8,
-	kBoomListTypeSong = 9,
-	kBoomListTypeScore = 10,
-	kBoomListTypeMapPack = 11,
+	// 1.93 numbering (CustomListView::getListCell / loadCell / setupList switch tables)
+	kBoomListTypeLevel = 5, // online levels, 90 tall
+	kBoomListTypeLocalLevel = 6, // LevelBrowserLayer with SearchType::MyLevels, 70 tall
+	kBoomListTypeComment = 7,
+	kBoomListTypeGame = 9,
+	kBoomListTypeSong = 10,
+	kBoomListTypeScore = 11,
+	kBoomListTypeMapPack = 12,
+	kBoomListTypeCustomSong = 13,
 };
 
 class BoomListView : public cocos2d::CCLayer, public TableViewDelegate, public TableViewDataSource {

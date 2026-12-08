@@ -2,11 +2,13 @@
 #include "GameManager.h"
 #include "GameSoundManager.h"
 #include "PlatformToolbox.h"
+#include "EveryplayToolbox.h"
 USING_NS_CC;
 
 RetryLevelLayer* RetryLevelLayer::create()
 {
 	RetryLevelLayer* pRet = new RetryLevelLayer();
+	pRet->setHideBackButton(true);
 	if (pRet && pRet->init(" ", 230.0f))
 	{
 		pRet->autorelease();
@@ -27,6 +29,7 @@ void RetryLevelLayer::customSetup()
 	CCLabelBMFont* lvlNameLabel = CCLabelBMFont::create(PLAY_LAYER->getLevel()->getLevelName().c_str(), "bigFont.fnt");
 	lvlNameLabel->setPosition(ccp(winSize.width * 0.5f, (winSize.height * 0.5f) + 80.0f));
 	m_internalLayer->addChild(lvlNameLabel);
+	lvlNameLabel->limitLabelWidth(320.0f, 0.0f, 0.0f);
 	
 	this->setupLastProgress();
 	
@@ -71,8 +74,35 @@ void RetryLevelLayer::customSetup()
 	CCMenuItemSpriteExtra* menuBtnExtra = CCMenuItemSpriteExtra::create(menuBtnSpr, nullptr, this, menu_selector(RetryLevelLayer::onMenu));
 	m_buttonMenu->addChild(menuBtnExtra);
 	menuBtnExtra->setPosition(buttonBasePos + ccp(100.0f, 0.0f));
+
+	if (GM->getRecordGameplay() && !PLAY_LAYER->getPracticeMode()
+		&& !PLAY_LAYER->getTestMode() && EveryplayToolbox::isRecordingSupported()) {
+		CCSprite* replaySpr = CCSprite::createWithSpriteFrameName("GJ_watchReplay_001.png");
+		replaySpr->setRotation(-10.0f);
+		CCMenuItemSpriteExtra* everyplayBtn = CCMenuItemSpriteExtra::create(replaySpr, nullptr, this, menu_selector(RetryLevelLayer::onEveryplay));
+		m_buttonMenu->addChild(everyplayBtn);
+		CCPoint everyplayPos = ccp(winSize.width * 0.5f - 150.0f, winSize.height * 0.5f - 45.0f);
+		everyplayPos = m_buttonMenu->convertToNodeSpace(m_internalLayer->convertToWorldSpace(everyplayPos));
+		everyplayBtn->setPosition(everyplayPos);
+		CCActionInterval* grow = CCEaseInOut::create(CCScaleTo::create(0.7f, 1.025f), 2.0f);
+		CCActionInterval* shrink = CCEaseInOut::create(CCScaleTo::create(0.7f, 0.975f), 2.0f);
+		replaySpr->runAction(CCRepeatForever::create(CCSequence::create(grow, shrink, nullptr)));
+	}
 	
 	m_internalLayer->setPosition(m_endPosition);
+
+	if (PlatformToolbox::isControllerConnected()) {
+		CCSprite* startIcon = CCSprite::createWithSpriteFrameName("controllerBtn_Start_001.png");
+		m_internalLayer->addChild(startIcon, 10);
+		CCPoint iconPos = m_internalLayer->convertToNodeSpace(replayBtnExtra->getParent()->convertToWorldSpace(replayBtnExtra->getPosition()));
+		startIcon->setPosition(iconPos + ccp(0.0f, -25.0f));
+
+		CCSprite* bIcon = CCSprite::createWithSpriteFrameName("controllerBtn_B_001.png");
+		m_internalLayer->addChild(bIcon, 10);
+		iconPos = m_internalLayer->convertToNodeSpace(menuBtnExtra->getParent()->convertToWorldSpace(menuBtnExtra->getPosition()));
+		bIcon->setPosition(iconPos + ccp(0.0f, -25.0f));
+		bIcon->setScale(0.8f);
+	}
 	
 	PlatformToolbox::tryShowRateDialog("Geometry Dash");
 }
@@ -115,8 +145,8 @@ void RetryLevelLayer::setupLastProgress()
 
 void RetryLevelLayer::enterAnimFinished()
 {
-	if (GM->getRecordGameplay() && !PLAY_LAYER->getPracticeMode())
-		PLAY_LAYER->getTestMode();
+	if (GM->getRecordGameplay() && !PLAY_LAYER->getPracticeMode() && !PLAY_LAYER->getTestMode())
+		EveryplayToolbox::stopRecording();
 }
 
 void RetryLevelLayer::showLayer(bool instantShow)
@@ -141,11 +171,40 @@ void RetryLevelLayer::showLayer(bool instantShow)
 
 void RetryLevelLayer::keyBackClicked()
 {
-	onMenu(nullptr);
+	if (!m_exiting) {
+		m_exiting = true;
+		onMenu(nullptr);
+	}
+}
+
+// 0x2b97d0
+void RetryLevelLayer::keyDown(enumKeyCodes key)
+{
+	switch (key) {
+	case 0x20: // space
+	case 0x3e9: // controller button (unnamed in the engine enum)
+	case 0x3ed: // controller button (unnamed in the engine enum)
+		onReplay(nullptr);
+		break;
+	case KEY_Escape:
+	case KEY_Controller_B:
+		onMenu(nullptr);
+		break;
+	default:
+		CCLayer::keyDown(key);
+		break;
+	}
+}
+
+// 0x2b93a0: empty
+void RetryLevelLayer::keyUp(enumKeyCodes key)
+{
 }
 
 void RetryLevelLayer::onReplay(CCObject* sender)
 {
+	if (!GM->getGameVariable("0024"))
+		PlatformToolbox::hideCursor();
 	PLAY_LAYER->resetLevel();
 	removeMeAndCleanup();
 }
@@ -157,7 +216,11 @@ void RetryLevelLayer::onMenu(CCObject* sender)
 	GameSoundManager::sharedManager()->playEffect("quitSound_01.ogg", 1.0f, 0.0f, 0.7f);
 }
 
-void RetryLevelLayer::onEveryplay(CCObject* sender) {}
+void RetryLevelLayer::onEveryplay(CCObject* sender)
+{
+	EveryplayToolbox::stopRecording();
+	EveryplayToolbox::playLastRecording();
+}
 
 char const* RetryLevelLayer::getEndText()
 {

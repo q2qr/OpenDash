@@ -19,6 +19,7 @@ RateLevelLayer::RateLevelLayer()
 // 0x21f5e0
 RateLevelLayer::~RateLevelLayer()
 {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 	CC_SAFE_RELEASE(m_difficultySprites);
 }
 
@@ -44,6 +45,8 @@ bool RateLevelLayer::init(int levelID)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
+
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 
 	m_levelID = levelID;
 	setTouchEnabled(true);

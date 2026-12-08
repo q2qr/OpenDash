@@ -33,7 +33,7 @@ void SongCell::loadFromObject(SongObject* song)
 
 	int artist = LevelTools::artistForAudio(song->getAudioTrack());
 
-	CCLabelBMFont* title = CCLabelBMFont::create(LevelTools::getAudioTitle(song->getAudioTrack()), "bigFont.fnt");
+	CCLabelBMFont* title = CCLabelBMFont::create(LevelTools::getAudioTitle(song->getAudioTrack()).c_str(), "bigFont.fnt");
 	m_mainLayer->addChild(title);
 	title->setAnchorPoint(CCPoint(0.0f, 0.5f));
 	title->setScale(1.0f);
@@ -49,7 +49,7 @@ void SongCell::loadFromObject(SongObject* song)
 	m_mainLayer->addChild(menu);
 	menu->setPosition(CCPoint(m_width - viewSprite->getContentSize().width * 0.5f - 9.0f, m_height * 0.5f));
 
-	CCLabelBMFont* artistLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", LevelTools::nameForArtist(artist))->getCString(), "goldFont.fnt");
+	CCLabelBMFont* artistLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", LevelTools::nameForArtist(artist).c_str())->getCString(), "goldFont.fnt");
 	m_mainLayer->addChild(artistLabel);
 	artistLabel->setAnchorPoint(CCPoint(0.0f, 0.5f));
 	artistLabel->setScale(1.0f);
@@ -61,7 +61,7 @@ void SongCell::loadFromObject(SongObject* song)
 
 void SongCell::onClick(CCObject* sender)
 {
-	SongInfoLayer::create(m_songObject)->show();
+	SongInfoLayer::create(m_songObject->getAudioTrack())->show();
 }
 
 void SongCell::updateBGColor(int index)

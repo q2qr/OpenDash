@@ -19,20 +19,20 @@ public:
 	void showDeleteButton(bool show);
 	void updateVisibility();
 
-	cocos2d::CCMenu* m_deleteMenu; // 0x10c
-	TableView* m_tableView; // 0x110
-	CCIndexPath m_indexPath; // 0x114
+	cocos2d::CCMenu* m_deleteMenu; // 0x118
+	TableView* m_tableView; // 0x11c
+	CCIndexPath m_indexPath; // 0x120
 
-	CC_SYNTHESIZE(bool, m_editable, Editable); // 0x134
-	CC_SYNTHESIZE(cocos2d::ccColor3B, m_delBtnColor, DelBtnColor); // 0x135
-	CC_SYNTHESIZE(cocos2d::CCMenuItem*, m_deleteButton, DeleteButton); // 0x138
-	CC_SYNTHESIZE_PASS_BY_REF(std::string, m_cellIdentifier, CellIdentifier); // 0x13c
+	CC_SYNTHESIZE(bool, m_editable, Editable); // 0x140
+	CC_SYNTHESIZE(cocos2d::ccColor3B, m_delBtnColor, DelBtnColor); // 0x141
+	CC_SYNTHESIZE(cocos2d::CCMenuItem*, m_deleteButton, DeleteButton); // 0x144
+	CC_SYNTHESIZE_PASS_BY_REF(std::string, m_cellIdentifier, CellIdentifier); // 0x148
 
 public:
-	float m_width; // 0x140
-	float m_height; // 0x144
-	cocos2d::CCLayerColor* m_backgroundLayer; // 0x148
-	cocos2d::CCLayer* m_mainLayer; // 0x14c
+	float m_width; // 0x14c
+	float m_height; // 0x150
+	cocos2d::CCLayerColor* m_backgroundLayer; // 0x154
+	cocos2d::CCLayer* m_mainLayer; // 0x158
 };
 
 #endif /* __TABLE_VIEW_CELL_H__ */

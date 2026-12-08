@@ -15,13 +15,14 @@ SelectArtLayer::SelectArtLayer()
 	m_delegate = nullptr;
 }
 
-// 0x1ce970
+// 0x222d50
 SelectArtLayer::~SelectArtLayer()
 {
 	CC_SAFE_RELEASE(m_artSprites);
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 }
 
-// 0x1d9370
+// 0x233780
 SelectArtLayer* SelectArtLayer::create(SelectArtType type)
 {
 	SelectArtLayer* pRet = new SelectArtLayer();
@@ -38,12 +39,13 @@ SelectArtLayer* SelectArtLayer::create(SelectArtType type)
 	}
 }
 
-// 0x1d8e50
+// 0x233230
 bool SelectArtLayer::init(SelectArtType type)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 	m_type = type;
 	const char* title;
 	if (type == kSelectArtTypeBackground)
@@ -73,6 +75,7 @@ bool SelectArtLayer::init(SelectArtType type)
 	CCLabelBMFont* titleLabel = CCLabelBMFont::create(title, "bigFont.fnt");
 	titleLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 90.0f - 20.0f));
 	m_internalLayer->addChild(titleLabel);
+	titleLabel->setScale(0.9f);
 
 	m_artSprites = CCArray::create();
 	m_artSprites->retain();
@@ -82,7 +85,7 @@ bool SelectArtLayer::init(SelectArtType type)
 	m_buttonMenu = CCMenu::create();
 	m_internalLayer->addChild(m_buttonMenu, 10);
 
-	for (int i = 1; i != 6; i++)
+	for (int i = 1; i != 8; i++)
 	{
 		const char* frame;
 		if (m_type != kSelectArtTypeBackground)
@@ -92,7 +95,7 @@ bool SelectArtLayer::init(SelectArtType type)
 
 		CCSprite* sprite = CCSprite::createWithSpriteFrameName(frame);
 		m_artSprites->addObject(sprite);
-		sprite->setScale(1.0f);
+		sprite->setScale(0.8f);
 
 		CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(sprite, nullptr, this, menu_selector(SelectArtLayer::selectArt));
 		btn->setTag(i);
@@ -100,7 +103,7 @@ bool SelectArtLayer::init(SelectArtType type)
 		buttons->addObject(btn);
 	}
 
-	GameToolbox::alignItemsHorisontally(buttons, 20.0f, m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f)));
+	GameToolbox::alignItemsHorisontally(buttons, 15.0f, m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f)));
 
 	m_controlTouchID = -1;
 	buttons->removeAllObjects();
@@ -113,7 +116,7 @@ bool SelectArtLayer::init(SelectArtType type)
 	return true;
 }
 
-// 0x1cdba0
+// 0x222400
 void SelectArtLayer::onClose(CCObject* sender)
 {
 	setKeypadEnabled(false);
@@ -122,13 +125,13 @@ void SelectArtLayer::onClose(CCObject* sender)
 		m_delegate->selectArtClosed(this);
 }
 
-// 0x1cdc00
+// 0x222460
 void SelectArtLayer::keyBackClicked()
 {
 	onClose(nullptr);
 }
 
-// 0x1cdc60
+// 0x222620
 void SelectArtLayer::selectArt(CCObject* sender)
 {
 	if (sender)

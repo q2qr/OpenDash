@@ -10,16 +10,21 @@
 #include "GameToolbox.h"
 #include "GaragePage.h"
 #include "CCCircleWave.h"
+#include "GJAccountManager.h"
+#include "PlatformToolbox.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
 
 GJGarageLayer::GJGarageLayer()
 {
+	// the binary leaves m_nameInput, m_playerSelectedItem and m_specialTab uninitialised
 	m_playerObject = NULL;
-	unk_0x11c = 0;
+	m_playerSelect = NULL;
 	m_colorSelect1 = NULL;
 	m_colorSelect2 = NULL;
-	unk_0x128 = 0;
+	m_selectedColor1 = NULL;
+	m_selectedColor2 = NULL;
+	unk_0x148 = 0;
 	m_likeSprite = NULL;
 	m_pages = NULL;
 	m_barHeight = 0.0f;
@@ -28,7 +33,6 @@ GJGarageLayer::GJGarageLayer()
 	m_shipTab = NULL;
 	m_ballTab = NULL;
 	m_birdTab = NULL;
-	m_specialTab = NULL;
 	m_rateSprite = NULL;
 	m_doSelect = false;
 }
@@ -65,6 +69,7 @@ bool GJGarageLayer::init()
 	GM->setMainMenuActive(true);
 	GM->setLastScene(LastGameScene::unk0);
     setKeypadEnabled(true);
+	setKeyboardEnabled(true);
 
 	CCDirector* director = CCDirector::sharedDirector();
 	CCSize winSize = director->getWinSize();
@@ -90,22 +95,37 @@ bool GJGarageLayer::init()
     sideArtRight->setFlipX(true);
     addChild(sideArtRight, -1);
 
-	CCTextInputNode* nameInput = CCTextInputNode::create(200.0f, 50.0f, "Player", "Thonburi", 24, "bigFont.fnt");
-	nameInput->setProfanityFilter(true);
-	addChild(nameInput, 20);
-	nameInput->setDelegate(this);
-	nameInput->setPosition(ccp(winSize.width * 0.5f, director->getScreenTop() - 34.0f));
-	nameInput->getTextField()->setVisible(false);
-	nameInput->setCharLimit(20);
-	nameInput->setLabelPlaceholderColor(ccc3(120, 170, 240));
-	nameInput->setLabelPlaceholderScale(0.7f);
-	if (GM->getPlayerName() != "")
-		nameInput->setString(GM->getPlayerName().c_str());
+	m_nameInput = CCTextInputNode::create(200.0f, 50.0f, "Player", "Thonburi", 24, "bigFont.fnt");
+	m_nameInput->setProfanityFilter(true);
+	addChild(m_nameInput, 20);
+	m_nameInput->setDelegate(this);
+	m_nameInput->setPosition(ccp(winSize.width * 0.5f, director->getScreenTop() - 34.0f));
+	m_nameInput->getTextField()->setVisible(false);
+	m_nameInput->setCharLimit(20);
+	m_nameInput->setLabelPlaceholderColor(ccc3(120, 170, 240));
+	m_nameInput->setLabelPlaceholderScale(0.7f);
+	m_nameInput->setAllowedChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
 
-	if (!GM->getClickedName()) {
-		CCSprite* nameTxt = CCSprite::createWithSpriteFrameName("GJ_nameTxt_001.png");
-		addChild(nameTxt);
-		nameTxt->setPosition(nameInput->getPosition() + ccp(-125.0f, 10.0f));
+	if (GJAccountManager::sharedState()->getAccountID() != 0) {
+		// 1.93: logged in, the name is the account name and can't be edited
+		m_nameInput->setString(GJAccountManager::sharedState()->getAccountUserName());
+		m_nameInput->setTouchEnabled(false);
+
+		CCSprite* lock = CCSprite::createWithSpriteFrameName("GJ_lockGray_001.png");
+		addChild(lock, 2);
+		lock->setPosition(m_nameInput->getPosition() + ccp(m_nameInput->getLabel()->getContentSize().width * 0.5f + 8.0f, 10.0f));
+		lock->setScale(0.6f);
+		m_nameInput->getLabel()->setColor(ccc3(255, 170, 50));
+	}
+	else {
+		if (GM->getPlayerName() != "")
+			m_nameInput->setString(GM->getPlayerName());
+
+		if (!GM->getClickedName()) {
+			CCSprite* nameTxt = CCSprite::createWithSpriteFrameName("GJ_nameTxt_001.png");
+			addChild(nameTxt);
+			nameTxt->setPosition(m_nameInput->getPosition() + ccp(-125.0f, 10.0f));
+		}
 	}
 
     CCSprite* floorLine = CCSprite::createWithSpriteFrameName("floorLine_001.png");
@@ -182,6 +202,9 @@ bool GJGarageLayer::init()
 		backMenu->addChild(infoBtn);
 		infoBtn->setPosition(backMenu->convertToNodeSpace(ccp(director->getScreenRight() - 15.0f, director->getScreenTop() - 15.0f)));
 	}
+
+	if (PlatformToolbox::isControllerConnected())
+		GameToolbox::addBackButton(this, backBtn);
 
     return true;
 }
@@ -275,85 +298,117 @@ void GJGarageLayer::setupColorSelect()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	CCMenu* menu = CCMenu::create();
-	addChild(menu, 2);
-
 	m_colorSelect1 = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
-	m_colorSelect1->setScale(0.69f);
+	m_colorSelect1->setScale(0.8f);
 	addChild(m_colorSelect1, 1);
 
 	m_colorSelect2 = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
-	m_colorSelect2->setScale(0.69f);
+	m_colorSelect2->setScale(0.8f);
 	addChild(m_colorSelect2, 1);
 
-	float y = m_barTop;
+	float barTop = m_barTop;
+	float barHeight = m_barHeight;
+	CCArray* items1 = CCArray::create();
+	CCArray* items2 = CCArray::create();
+	int selectedPos = 0;
+	float itemSize;
+
+	// 1.93: both colour rows go into one two-row ListButtonBar, 12 colours per row and page
+	for (int pos = 0; pos != 24; pos++) {
+		int col = GM->colorForPos(pos);
+		for (int j = 0; j != 2; j++) {
+			bool first = j == 0;
+			CCSprite* square = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
+			square->setScale(0.8f);
+			square->setColor(GM->colorForIdx(col));
+			itemSize = square->getTextureRect().size.width * 0.8f;
+
+			CCMenuItemSpriteExtra* item;
+			if (first) {
+				item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor1));
+				item->setTag(col);
+				items1->addObject(item);
+			}
+			else {
+				item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor2));
+				item->setTag(col);
+				items2->addObject(item);
+			}
+
+			if (!GM->isColorUnlocked(col, first)) {
+				std::string lockFrame("GJ_lockGray_001.png");
+				CCSprite* lock = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
+				lock->setScale(0.8f);
+				square->addChild(lock);
+				lock->setPosition(ccp(square->getTextureRect().size.width * 0.5f, square->getTextureRect().size.height * 0.5f));
+			}
+
+			if (first) {
+				if (col == GM->getPlayerColor()) {
+					selectedPos = pos;
+					m_selectedColor1 = item;
+				}
+			}
+			else if (col == GM->getPlayerColor2()) {
+				m_selectedColor2 = item;
+			}
+		}
+	}
+
 	CCArray* items = CCArray::create();
-	CCMenuItemSpriteExtra* selected = NULL;
-
-	for (int i = 0; i < 20; i++) {
-		int col = GM->colorForPos(i);
-		CCSprite* square = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-		square->setScale(0.69f);
-		square->setColor(GM->colorForIdx(col));
-
-		CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor1));
-		item->setTag(col);
-		menu->addChild(item);
-		items->addObject(item);
-
-		if (!GM->isColorUnlocked(col, true)) {
-			std::string lockFrame("GJ_lockGray_001.png");
-			CCSprite* lock = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
-			lock->setScale(0.69f);
-			square->addChild(lock);
-			lock->setPosition(ccp(square->getTextureRect().size.width * 0.5f, square->getTextureRect().size.height * 0.5f));
+	while (items1->count() != 0) {
+		for (int i = 12; i != 0 && items1->count() != 0; i--) {
+			items->addObject(items1->objectAtIndex(0));
+			items1->removeObjectAtIndex(0, true);
 		}
-
-		if (col == GM->getPlayerColor())
-			selected = item;
+		for (int i = 12; i != 0 && items2->count() != 0; i--) {
+			items->addObject(items2->objectAtIndex(0));
+			items2->removeObjectAtIndex(0, true);
+		}
 	}
 
-	y -= 21.0f;
-	GameToolbox::alignItemsHorisontally(items, 3.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y)));
-	for (unsigned int i = 0; i < items->count(); i++)
-		((CCMenuItemSpriteExtra*)items->objectAtIndex(i))->setSizeMult(1.1f);
-	if (selected)
-		m_colorSelect1->setPosition(menu->convertToWorldSpace(selected->getPosition()));
+	ListButtonBar* bar = ListButtonBar::create(items, ccp(winSize.width * 0.5f, barTop - barHeight * 0.5f + 5.0f), 12, 2, 5.0f, 5.0f, itemSize, 200.0f, 2);
+	addChild(bar, 100);
+	bar->setDelegate(this);
+	bar->setTag(1);
+	bar->goToPage(selectedPos / 12);
+}
 
-	items->removeAllObjects();
-	selected = NULL;
-
-	for (int i = 0; i < 20; i++) {
-		int col = GM->colorForPos(i);
-		CCSprite* square = CCSprite::createWithSpriteFrameName("whiteSquare60_001.png");
-		square->setScale(0.69f);
-		square->setColor(GM->colorForIdx(col));
-
-		CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(square, NULL, this, menu_selector(GJGarageLayer::onPlayerColor2));
-		item->setTag(col);
-		menu->addChild(item);
-		items->addObject(item);
-
-		if (!GM->isColorUnlocked(col, false)) {
-			std::string lockFrame("GJ_lockGray_001.png");
-			CCSprite* lock = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
-			lock->setScale(0.69f);
-			square->addChild(lock);
-			lock->setPosition(ccp(square->getTextureRect().size.width * 0.5f, square->getTextureRect().size.height * 0.5f));
-		}
-
-		if (col == GM->getPlayerColor2())
-			selected = item;
-
-		if (col == 13)
-			m_likeSprite = square;
+void GJGarageLayer::updateColorSelect(CCNode* node, bool first)
+{
+	CCPoint pos = convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition()));
+	if (first) {
+		m_colorSelect1->setPosition(pos);
+		m_colorSelect1->setVisible(true);
+		m_selectedColor1 = node;
 	}
+	else {
+		m_colorSelect2->setPosition(pos);
+		m_colorSelect2->setVisible(true);
+		m_selectedColor2 = node;
+	}
+}
 
-	GameToolbox::alignItemsHorisontally(items, 3.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y - 32.0f)));
-	for (unsigned int i = 0; i < items->count(); i++)
-		((CCMenuItemSpriteExtra*)items->objectAtIndex(i))->setSizeMult(1.1f);
-	if (selected)
-		m_colorSelect2->setPosition(menu->convertToWorldSpace(selected->getPosition()));
+void GJGarageLayer::listButtonBarSwitchedPage(ListButtonBar* bar, int page)
+{
+	if (bar->getTag() != 1)
+		return;
+
+	// the binary compares the colour IDs (not their positions) against 7
+	m_colorSelect1->setVisible(GM->getPlayerColor() <= 7 ? page == 0 : page == 1);
+	m_colorSelect2->setVisible(GM->getPlayerColor2() <= 7 ? page == 0 : page == 1);
+
+	if (m_selectedColor1)
+		updateColorSelect(m_selectedColor1, true);
+	if (m_selectedColor2)
+		updateColorSelect(m_selectedColor2, false);
+}
+
+void GJGarageLayer::updatePlayerSelect(CCNode* node)
+{
+	m_playerSelect->setPosition(convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition())));
+	m_playerSelect->setVisible(true);
+	m_playerSelectedItem = node;
 }
 
 void GJGarageLayer::updatePlayerColors()
@@ -398,7 +453,7 @@ void GJGarageLayer::textInputClosed(CCTextInputNode* input)
 void GJGarageLayer::onBack(CCObject* sender)
 {
 	setKeypadEnabled(false);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene()));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene(false)));
 }
 
 void GJGarageLayer::keyBackClicked()
@@ -557,7 +612,7 @@ void GJGarageLayer::onPlayerColor1(CCObject* sender)
 	GM->setPlayerScoreValid(false);
 	GM->setPlayerColor(col);
 	updatePlayerColors();
-	m_colorSelect1->setPosition(convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition())));
+	updateColorSelect(node, true);
 	if (col == 15)
 		playShadowEffect();
 }
@@ -572,7 +627,7 @@ void GJGarageLayer::onPlayerColor2(CCObject* sender)
 	GM->setPlayerScoreValid(false);
 	GM->setPlayerColor2(col);
 	updatePlayerColors();
-	m_colorSelect2->setPosition(convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition())));
+	updateColorSelect(node, false);
 }
 
 bool GJGarageLayer::checkIcon(int id)

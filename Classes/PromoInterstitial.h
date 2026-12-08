@@ -18,6 +18,8 @@ public:
 	virtual void ccTouchEnded(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
 	virtual void ccTouchCancelled(cocos2d::CCTouch* touch, cocos2d::CCEvent* event);
 	virtual void keyBackClicked();
+	virtual void registerWithTouchDispatcher();
+	virtual void show();
 
 	void onClick(cocos2d::CCObject* sender);
 	void onClose(cocos2d::CCObject* sender);

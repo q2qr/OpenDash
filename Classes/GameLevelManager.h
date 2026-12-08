@@ -39,7 +39,7 @@ public:
 	void encodeDataTo(DS_Dictionary* dict);
 
 	// main / local / saved levels
-	GJGameLevel* getMainLevel(int levelID);
+	GJGameLevel* getMainLevel(int levelID, bool loaded);
 	GJGameLevel* createNewLevel();
 	void deleteLevel(GJGameLevel* level);
 	GJGameLevel* getLocalLevel(int levelID);
@@ -117,11 +117,17 @@ public:
 	std::string createPageInfo(int total, int offset, int count);
 	cocos2d::CCScene* getSearchScene(char const* key);
 	void storeUserNames(std::string userNames);
-	std::string userNameForID(char const* userID);
+	std::string userNameForID(int userID);
+	// 1.93
+	int accountIDForID(int userID);
+	char const* accountIDKey(int userID);
+	void updateLevelRewards(GJGameLevel* level);
+	void doVerifyMapPacks(cocos2d::CCArray* packs);
+	void verifyMapPackUnlocks();
 
 	// online
 	cocos2d::CCArray* createAndGetLevels(std::string levels);
-	cocos2d::CCArray* createAndGetMapPacks(std::string packs);
+	cocos2d::CCArray* createAndGetMapPacks(std::string packs, bool verify);
 	cocos2d::CCArray* createAndGetComments(std::string comments, int levelID);
 	cocos2d::CCArray* createAndGetScores(std::string scores, GJScoreType type);
 	void parseRestoreData(std::string data);
@@ -176,33 +182,34 @@ public:
 
 	static cocos2d::CCDictionary* responseToDict(std::string response, bool p0);
 
-	cocos2d::CCDictionary* m_mainLevels; // 0xe8 (GLM_01)
-	cocos2d::CCDictionary* m_valueDict; // 0xec (GLM_04: downloaded/liked/rated flags, search filters)
-	cocos2d::CCDictionary* m_timerDict; // 0xf0
-	cocos2d::CCDictionary* m_knownUsers; // 0xf4
-	cocos2d::CCDictionary* m_storedLevels; // 0xf8
-	cocos2d::CCDictionary* m_pageInfo; // 0xfc
-	cocos2d::CCDictionary* unk_0x100; // 0x100
-	cocos2d::CCDictionary* m_onlineLevels; // 0x104 (GLM_03: saved levels)
+	// 1.93: GLM_02 (local levels) is gone, the saved levels moved to 0xf0
+	CC_SYNTHESIZE_RETAIN(cocos2d::CCDictionary*, m_mainLevels, MainLevels); // 0xe8 (GLM_01)
+	CC_SYNTHESIZE_RETAIN(cocos2d::CCDictionary*, m_valueDict, ValueDict); // 0xec (GLM_04: downloaded/liked/rated flags, search filters)
+	CC_SYNTHESIZE_RETAIN(cocos2d::CCDictionary*, m_onlineLevels, SavedLevelsDict); // 0xf0 (GLM_03: saved levels)
+	cocos2d::CCDictionary* m_timerDict; // 0xf4
+	cocos2d::CCDictionary* m_knownUsers; // 0xf8
+	cocos2d::CCDictionary* m_storedLevels; // 0xfc
+	cocos2d::CCDictionary* m_pageInfo; // 0x100
+	cocos2d::CCDictionary* unk_0x104; // 0x104
 	cocos2d::CCDictionary* m_mapPacks; // 0x108
 	cocos2d::CCDictionary* m_downloadsActive; // 0x10c
 	cocos2d::CCDictionary* m_uploadsActive; // 0x110
 
-	CC_SYNTHESIZE_READONLY(cocos2d::CCArray*, m_localLevels, LocalLevels); // 0x114 (GLM_02)
-	CC_SYNTHESIZE(std::string, m_lastSearchKey, LastSearchKey); // 0x118
-	CC_SYNTHESIZE(std::string, m_lastSearchKey2, LastSearchKey2); // 0x11c
-	CC_SYNTHESIZE(int, m_lastLeaderboard, LastLeaderboard); // 0x120
-	CC_SYNTHESIZE(bool, m_createdNewLevel, CreatedNewLevel); // 0x124
-	CC_SYNTHESIZE(LevelManagerDelegate*, m_delegate, Delegate); // 0x128
-	CC_SYNTHESIZE(LevelDownloadDelegate*, m_dlDelegate, DlDelegate); // 0x12c
-	CC_SYNTHESIZE(LevelCommentDelegate*, m_commentDelegate, CommentDelegate); // 0x130
-	CC_SYNTHESIZE(CommentUploadDelegate*, m_commentUpDelegate, CommentUpDelegate); // 0x134
-	CC_SYNTHESIZE(LevelUploadDelegate*, m_upDelegate, UpDelegate); // 0x138
-	CC_SYNTHESIZE(LevelUpdateDelegate*, m_updateDelegate, UpdateDelegate); // 0x13c
-	CC_SYNTHESIZE(LeaderboardManagerDelegate*, m_leaderboardDelegate, LeaderboardDelegate); // 0x140
-	CC_SYNTHESIZE(LevelDeleteDelegate*, m_lvlDelDelegate, LvlDelDelegate); // 0x144
-	CC_SYNTHESIZE(SearchType, m_lastSearchType, LastSearchType); // 0x148
-	CC_SYNTHESIZE(int, m_lastMapPackID, LastMapPackID); // 0x14c
+	CC_SYNTHESIZE(std::string, m_lastSearchKey, LastSearchKey); // 0x114
+	CC_SYNTHESIZE(std::string, m_lastSearchKey2, LastSearchKey2); // 0x118
+	CC_SYNTHESIZE(int, m_lastLeaderboard, LastLeaderboard); // 0x11c
+	CC_SYNTHESIZE(bool, m_createdNewLevel, CreatedNewLevel); // 0x120
+	CC_SYNTHESIZE(LevelManagerDelegate*, m_delegate, Delegate); // 0x124
+	CC_SYNTHESIZE(LevelDownloadDelegate*, m_dlDelegate, DlDelegate); // 0x128
+	CC_SYNTHESIZE(LevelCommentDelegate*, m_commentDelegate, CommentDelegate); // 0x12c
+	CC_SYNTHESIZE(CommentUploadDelegate*, m_commentUpDelegate, CommentUpDelegate); // 0x130
+	CC_SYNTHESIZE(LevelUploadDelegate*, m_upDelegate, UpDelegate); // 0x134
+	CC_SYNTHESIZE(LevelUpdateDelegate*, m_updateDelegate, UpdateDelegate); // 0x138
+	CC_SYNTHESIZE(LeaderboardManagerDelegate*, m_leaderboardDelegate, LeaderboardDelegate); // 0x13c
+	CC_SYNTHESIZE(LevelDeleteDelegate*, m_lvlDelDelegate, LvlDelDelegate); // 0x140
+	CC_SYNTHESIZE(SearchType, m_lastSearchType, LastSearchType); // 0x144
+	CC_SYNTHESIZE(int, m_lastMapPackID, LastMapPackID); // 0x148
+	CC_SYNTHESIZE(std::string, m_tempSave, TempSave); // 0x14c, 1.93
 };
 
 #endif

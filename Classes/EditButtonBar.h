@@ -15,9 +15,8 @@ public:
 
 	int getPage();
 	void goToPage(int page);
-	// Win32 port: the binary has no parameter; this one matches the selector type it is called through, because MSVC __thiscall callees pop their arguments
-	void onLeft(cocos2d::CCObject* = nullptr);
-	void onRight(cocos2d::CCObject* = nullptr); // Win32 port: see onLeft
+	void onLeft(cocos2d::CCObject* sender);
+	void onRight(cocos2d::CCObject* sender);
 
 	BoomScrollLayer* m_scrollLayer; // 0xe8
 	cocos2d::CCArray* m_pages; // 0xec (ButtonPages, retained)

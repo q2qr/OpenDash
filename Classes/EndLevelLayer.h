@@ -14,6 +14,8 @@ public:
 	virtual void showLayer(bool instant);
 	virtual void enterAnimFinished();
 	virtual void keyBackClicked();
+	virtual void keyDown(cocos2d::enumKeyCodes key);
+	virtual void keyUp(cocos2d::enumKeyCodes key);
 
 	char const* getEndText();
 	void tryShowBanner(float dt);
@@ -31,10 +33,11 @@ public:
 	void goEdit();
 
 protected:
-	bool m_exiting; // 0x1b1 (1.8) set by onMenu/onEdit so they only run once
-	cocos2d::CCMenu* m_buttonMenu; // 0x1a8
-	cocos2d::CCArray* m_coinsToAnimate; // 0x1ac
-	cocos2d::CCPoint m_starPos; // 0x1b0
+	bool m_exiting; // 0x1bc: set by onMenu/onEdit so they only run once
+	bool m_coinCollected; // 0x1bd: a coin was picked up this run (onMenu then quick-saves)
+	cocos2d::CCMenu* m_buttonMenu; // 0x1c0
+	cocos2d::CCArray* m_coinsToAnimate; // 0x1c4
+	cocos2d::CCPoint m_starPos; // 0x1c8
 };
 
 #endif

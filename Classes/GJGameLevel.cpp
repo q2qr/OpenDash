@@ -1,6 +1,10 @@
 #include "GJGameLevel.h"
 #include "GameLevelManager.h"
 #include "GameManager.h"
+#include "LevelTools.h"
+#include "MusicDownloadManager.h"
+#include "SongInfoObject.h"
+#include "support/zip_support/ZipUtils.h"
 
 USING_NS_CC;
 
@@ -36,6 +40,10 @@ GJGameLevel::GJGameLevel()
 	m_userID = 0;
 	m_difficulty = 0;
 	m_audioTrack = 0;
+	m_songID = 0;
+	m_levelRev = 0;
+	m_objectCount = 0;
+	m_order = 0;
 	m_ratings = 0;
 	m_ratingsSum = 0;
 	m_downloads = 0;
@@ -43,9 +51,9 @@ GJGameLevel::GJGameLevel()
 	m_isEditable = false;
 	m_isVerified = false;
 	m_isUploaded = false;
+	m_hasBeenModified = false;
 	m_levelVersion = 0;
 	m_gameVersion = 0;
-	// m_buildVersion is not initialized here in the binary
 	m_attempts = 0;
 	m_jumps = 0;
 	m_normalPercent = 0;
@@ -58,16 +66,18 @@ GJGameLevel::GJGameLevel()
 	m_stars = 0;
 	m_autoLevel = false;
 	m_coins = 0;
-	m_levelSize = 0;
 	m_password = 0;
 	m_originalLevel = 0;
 	m_twoPlayerMode = false;
 	m_failedPasswordAttempts = 0;
+	m_showedSongWarning = false;
 	m_starRatings = 0;
 	m_starRatingsSum = 0;
 	m_maxStarRatings = 0;
 	m_minStarRatings = 0;
 	m_demonVotes = 0;
+	m_rateStars = 0;
+	m_rateFeature = false;
 	m_dontSave = false;
 	m_isHidden = false;
 	m_requiredCoins = 0;
@@ -75,8 +85,13 @@ GJGameLevel::GJGameLevel()
 	m_lastEditorZoom = 0.0f;
 	m_lastBuildTab = 0;
 	m_lastBuildPage = 0;
+	m_lastBuildGroupID = 0;
 	m_levelType = GJLevelType::Default;
 	m_M_ID = 0;
+	m_capacity001 = 0;
+	m_capacity002 = 0;
+	m_capacity003 = 0;
+	m_capacity004 = 0;
 }
 
 GJGameLevel::~GJGameLevel()
@@ -108,7 +123,6 @@ bool GJGameLevel::init()
 	m_coins = 0;
 	m_stars = 0;
 	m_demon = false;
-	m_levelSize = 0;
 	m_dontSave = false;
 	m_isHidden = false;
 	setLastBuildSave(CCDictionary::create());
@@ -142,6 +156,8 @@ GJGameLevel* GJGameLevel::create(CCDictionary* dict)
 	int password = dict->valueForKey("27")->intValue();
 	int originalLevel = dict->valueForKey("30")->intValue();
 	bool twoPlayerMode = dict->valueForKey("31")->boolValue();
+	int songID = dict->valueForKey("35")->intValue();
+	std::string extraString = dict->valueForKey("36")->getCString();
 
 	GJGameLevel* level = GJGameLevel::create();
 	level->setLevelID(levelID);
@@ -150,7 +166,7 @@ GJGameLevel* GJGameLevel::create(CCDictionary* dict)
 	level->setLevelDesc(levelDesc);
 	level->setLevelString(levelString);
 	level->setUserID(userID);
-	level->setUserName(GameLevelManager::sharedState()->userNameForID(CCString::createWithFormat("%i", userID)->getCString()));
+	level->setUserName(GameLevelManager::sharedState()->userNameForID(userID));
 	level->setRecordString(recordString);
 	level->setRatings(ratings);
 	level->setRatingsSum(ratingsSum);
@@ -168,14 +184,17 @@ GJGameLevel* GJGameLevel::create(CCDictionary* dict)
 	level->setAutoLevel(autoLevel);
 	level->setPassword(password);
 	level->setOriginalLevel(originalLevel);
+	level->setSongID(songID);
+
+	if (extraString.length() != 0)
+		level->parseExtraString(extraString);
 
 	if (uploadDate.length() != 0)
 		level->setUploadDate(fixDateString(uploadDate.c_str()));
 	if (updateDate.length() != 0)
 		level->setUpdateDate(fixDateString(updateDate.c_str()));
 
-	// TODO: the binary copies levelString into a temporary before comparing it against std::string("")
-	// (looks like an inlined helper taking both strings by value); the result is the same as this.
+	// the binary compares a copy of levelString against std::string("")
 	if (levelString == std::string(""))
 		level->setLevelType(GJLevelType::SearchResult);
 	else
@@ -195,14 +214,23 @@ void GJGameLevel::encodeWithCoder(DS_Dictionary* dict)
 {
 	dict->setIntegerForKey("kCEK", 4);
 	dict->setIntegerForKey("k1", m_levelID);
+	// 1.93: a nameless level is saved under its temp name, or "Unknown"
+	if (m_levelName.length() == 0) {
+		if (m_tempName.length() != 0)
+			m_levelName = m_tempName;
+		else
+			m_levelName.assign("Unknown", 7);
+	}
 	dict->setStringForKey("k2", m_levelName);
 	dict->setStringForKey("k3", m_levelDesc);
-	if (m_isHidden || m_dontSave || m_levelType == GJLevelType::MainLevel || GameManager::sharedState()->getQuickSave())
+	if ((m_isHidden || m_dontSave || m_levelType == GJLevelType::MainLevel || GameManager::sharedState()->getQuickSave())
+		&& m_levelType != GJLevelType::LocalLevel)
 		dict->setStringForKey("k4", "");
 	else
 		dict->setStringForKey("k4", m_levelString);
 	dict->setStringForKey("k5", m_userName);
-	dict->setStringForKey("k34", m_recordString);
+	if (!GameManager::sharedState()->getQuickSave())
+		dict->setStringForKey("k34", m_recordString);
 	dict->setIntegerForKey("k6", m_userID);
 	dict->setIntegerForKey("k7", m_difficulty);
 	dict->setIntegerForKey("k8", m_audioTrack);
@@ -223,29 +251,36 @@ void GJGameLevel::encodeWithCoder(DS_Dictionary* dict)
 	dict->setIntegerForKey("k21", (int)m_levelType);
 	dict->setIntegerForKey("k16", m_levelVersion);
 	dict->setIntegerForKey("k17", m_gameVersion);
-	// read back into m_buildVersion by dataLoaded
-	dict->setIntegerForKey("k40", 12);
 	dict->setBoolForKey("k25", m_demon);
 	dict->setIntegerForKey("k26", m_stars);
 	dict->setIntegerForKey("k27", m_featured);
 	dict->setBoolForKey("k33", m_autoLevel);
 	dict->setBoolForKey("k35", m_isHidden);
-	dict->setIntegerForKey("k39", m_levelSize);
 	dict->setIntegerForKey("k41", m_password);
 	dict->setIntegerForKey("k42", m_originalLevel);
 	dict->setBoolForKey("k43", m_twoPlayerMode);
+	dict->setIntegerForKey("k45", m_songID);
+	// save-format version, checked by dataLoaded (<= 14 converts old level strings)
+	dict->setIntegerForKey("k50", 25);
+	dict->setIntegerForKey("k46", m_levelRev);
+	dict->setBoolForKey("k47", m_hasBeenModified);
+	dict->setIntegerForKey("k48", m_objectCount);
+	dict->setIntegerForKey("k51", m_capacity001);
+	dict->setIntegerForKey("k52", m_capacity002);
+	dict->setIntegerForKey("k53", m_capacity003);
+	dict->setIntegerForKey("k54", m_capacity004);
 
 	if (m_levelType == GJLevelType::MainLevel) {
 		dict->setBoolForKey("k38", m_isUnlocked);
 		dict->setIntegerForKey("k37", m_requiredCoins);
 	}
-
-	if (m_levelType == GJLevelType::LocalLevel) {
+	else if (m_levelType == GJLevelType::LocalLevel) {
 		dict->setFloatForKey("kI1", m_lastCameraPos.x);
 		dict->setFloatForKey("kI2", m_lastCameraPos.y);
 		dict->setFloatForKey("kI3", m_lastEditorZoom);
 		dict->setIntegerForKey("kI4", m_lastBuildPage);
 		dict->setIntegerForKey("kI5", m_lastBuildTab);
+		dict->setIntegerForKey("kI7", m_lastBuildGroupID);
 		dict->setDictForKey("kI6", m_lastBuildSave);
 	}
 }
@@ -283,7 +318,6 @@ void GJGameLevel::dataLoaded(DS_Dictionary* dict)
 	m_levelType = (GJLevelType)dict->getIntegerForKey("k21");
 	m_levelVersion = dict->getIntegerForKey("k16");
 	m_gameVersion = dict->getIntegerForKey("k17");
-	m_buildVersion = dict->getIntegerForKey("k40");
 	m_demon = dict->getBoolForKey("k25");
 	m_stars = dict->getIntegerForKey("k26");
 	m_featured = dict->getIntegerForKey("k27");
@@ -292,10 +326,14 @@ void GJGameLevel::dataLoaded(DS_Dictionary* dict)
 	m_password = dict->getIntegerForKey("k41");
 	m_originalLevel = dict->getIntegerForKey("k42");
 	m_twoPlayerMode = dict->getBoolForKey("k43");
-	m_levelSize = dict->getIntegerForKey("k39");
-
-	if (!m_levelSize && m_buildVersion)
-		updateLevelSize();
+	m_songID = dict->getIntegerForKey("k45");
+	m_levelRev = dict->getIntegerForKey("k46");
+	m_hasBeenModified = dict->getBoolForKey("k47");
+	m_objectCount = dict->getIntegerForKey("k48");
+	m_capacity001 = dict->getIntegerForKey("k51");
+	m_capacity002 = dict->getIntegerForKey("k52");
+	m_capacity003 = dict->getIntegerForKey("k53");
+	m_capacity004 = dict->getIntegerForKey("k54");
 
 	if (m_levelType == GJLevelType::MainLevel) {
 		m_isUnlocked = dict->getBoolForKey("k38");
@@ -307,7 +345,16 @@ void GJGameLevel::dataLoaded(DS_Dictionary* dict)
 		m_lastEditorZoom = dict->getFloatForKey("kI3");
 		m_lastBuildPage = dict->getIntegerForKey("kI4");
 		m_lastBuildTab = dict->getIntegerForKey("kI5");
+		m_lastBuildGroupID = dict->getIntegerForKey("kI7");
 		setLastBuildSave(dict->getDictForKey("kI6"));
+	}
+
+	// 1.93: saves older than format 15 stored plain level strings; local ones get compressed, the rest dropped
+	if (dict->getIntegerForKey("k50") <= 14 && m_levelString != std::string("")) {
+		if (m_levelType == GJLevelType::LocalLevel)
+			m_levelString = ZipUtils::compressString(m_levelString, false);
+		else
+			m_levelString.assign("", 0);
 	}
 }
 
@@ -318,6 +365,7 @@ void GJGameLevel::levelWasSubmitted()
 
 void GJGameLevel::levelWasAltered()
 {
+	m_hasBeenModified = true;
 	m_isVerified = false;
 	if (m_isUploaded) {
 		m_isUploaded = false;
@@ -348,7 +396,9 @@ int GJGameLevel::getLengthKey(int length)
 		return 1;
 	if (seconds < 60)
 		return 2;
-	return 3;
+	if (seconds < 120)
+		return 3;
+	return 4;
 }
 
 std::string GJGameLevel::lengthKeyToString(int key)
@@ -357,7 +407,8 @@ std::string GJGameLevel::lengthKeyToString(int key)
 		case 0: return "Tiny";
 		case 1: return "Short";
 		case 2: return "Medium";
-		default: return "Long";
+		case 3: return "Long";
+		default: return "Extra-Long";
 	}
 }
 
@@ -373,16 +424,6 @@ char const* GJGameLevel::getCoinKey(int coinNumber)
 	return CCString::createWithFormat("%i_%i", m_levelID, coinNumber)->getCString();
 }
 
-void GJGameLevel::updateLevelSize()
-{
-	m_levelSize = floorf(strlen(m_levelString.c_str()) * 0.152f);
-}
-
-bool GJGameLevel::levelIsValid()
-{
-	return m_levelSize == (int)floorf(strlen(m_levelString.c_str()) * 0.152f);
-}
-
 int GJGameLevel::getLastBuildPageForTab(int tab)
 {
 	return m_lastBuildSave->valueForKey(CCString::createWithFormat("%i", tab)->getCString())->intValue();
@@ -391,4 +432,75 @@ int GJGameLevel::getLastBuildPageForTab(int tab)
 void GJGameLevel::setLastBuildPageForTab(int page, int tab)
 {
 	m_lastBuildSave->setObject(CCString::createWithFormat("%i", page), CCString::createWithFormat("%i", tab)->getCString());
+}
+
+// 1.93
+std::string GJGameLevel::getAudioFileName()
+{
+	if (m_songID)
+		return MusicDownloadManager::sharedState()->pathForSong(m_songID);
+	return LevelTools::getAudioFileName(m_audioTrack);
+}
+
+// 1.93
+std::string GJGameLevel::getSongName()
+{
+	if (!m_songID)
+		return LevelTools::getAudioTitle(m_audioTrack);
+
+	std::string name = "";
+	SongInfoObject* song = SongInfoObject::create(m_songID);
+	if (!song || song->getIsUnloaded())
+		name.assign("Unknown", 7);
+	else
+		name = song->getSongName();
+	return name;
+}
+
+// 1.93: the four capacities as "a_b_c_d" (clamped to 999), or "" while all are below 30
+std::string GJGameLevel::getExtraString()
+{
+	int c1 = m_capacity001;
+	int c2 = m_capacity002;
+	int c3 = m_capacity003;
+	int c4 = m_capacity004;
+
+	if (c1 < 30 && c2 < 30 && c3 < 30 && c4 < 30)
+		return "";
+
+	if (c1 > 998)
+		c1 = 999;
+	if (c2 >= 999)
+		c2 = 999;
+	if (c3 >= 999)
+		c3 = 999;
+	if (c4 >= 999)
+		c4 = 999;
+	m_capacity001 = c1;
+	m_capacity002 = c2;
+	m_capacity003 = c3;
+	m_capacity004 = c4;
+	return CCString::createWithFormat("%i_%i_%i_%i", c1, c2, c3, c4)->getCString();
+}
+
+// 1.93
+void GJGameLevel::parseExtraString(std::string str)
+{
+	CCArray* parts = splitToCCArray(str, "_");
+	if (parts->count() <= 3)
+		return;
+	m_capacity001 = parts->stringAtIndex(0)->intValue();
+	m_capacity002 = parts->stringAtIndex(1)->intValue();
+	m_capacity003 = parts->stringAtIndex(2)->intValue();
+	m_capacity004 = parts->stringAtIndex(3)->intValue();
+}
+
+// 1.93: keeps the larger of each stat
+void GJGameLevel::handleStatsConflict(GJGameLevel* other)
+{
+	m_attempts = m_attempts < other->getAttempts() ? other->getAttempts() : m_attempts;
+	m_jumps = m_jumps < other->getJumps() ? other->getJumps() : m_jumps;
+	m_normalPercent = m_normalPercent < other->getNormalPercent() ? other->getNormalPercent() : m_normalPercent;
+	m_practicePercent = m_practicePercent < other->getPracticePercent() ? other->getPracticePercent() : m_practicePercent;
+	m_order = m_order < other->getOrder() ? other->getOrder() : m_order;
 }

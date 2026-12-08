@@ -3,7 +3,7 @@
 #include "GameToolbox.h"
 #include "LoadingLayer.h"
 #include "PlatformToolbox.h"
-#include "SimpleAudioEngine.h"
+#include "FMODAudioEngine.h"
 #include "GameManager.h"
 #include "GManager.h"
 #include "LocalLevelManager.h"
@@ -11,9 +11,10 @@
 #include "ObjectDecoder.h"
 #include "GJObjectDecoder.h"
 USING_NS_CC;
-using namespace CocosDenshion;
 
-AppDelegate::AppDelegate() {
+// inlined into Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeInit (0x188b00); object size 0x18
+AppDelegate::AppDelegate() : m_glViewSetUp(false), m_paused(false), m_scenePointer(NULL), m_loadingFinished(false),
+	m_managersLoaded(false), m_isIOS(false), m_isLowMemoryDevice(false), m_enableFPSTricks(false) {
 }
 
 AppDelegate::~AppDelegate() 
@@ -22,43 +23,47 @@ AppDelegate::~AppDelegate()
 
 AppDelegate* AppDelegate::get() { return static_cast<AppDelegate*>(sharedApplication()); }
 
+void AppDelegate::setupGLView()
+{
+	if (m_glViewSetUp)
+		return;
+	m_glViewSetUp = true;
+
+	GameManager::sharedState();
+	LocalLevelManager::sharedState();
+	CCDirector::sharedDirector()->setOpenGLView(CCEGLView::sharedOpenGLView());
+	CCSize frameSize = CCEGLView::sharedOpenGLView()->getFrameSize();
+	CCEGLView::sharedOpenGLView()->setFrameSize(frameSize.width, frameSize.height);
+	m_isLowMemoryDevice = PlatformToolbox::isLowMemoryDevice();
+	CCDirector::sharedDirector()->setupScreenScale(CCSize(480.0f, 320.0f), frameSize, (TextureQuality)m_isLowMemoryDevice);
+}
+
+void AppDelegate::platformShutdown() {}
+
 bool AppDelegate::applicationDidFinishLaunching() {
-    
-    
-    // initialize director
     m_paused = false;
     CCDirector* pDirector = CCDirector::sharedDirector();
-    CCEGLView* pEGLView = CCEGLView::sharedOpenGLView();
 
-    pDirector->setOpenGLView(pEGLView);
+	CCFileUtils::sharedFileUtils()->setAndroidPath("/data/data/com.robtopx.geometryjump/");
+	setupGLView();
 	pDirector->setProjection(kCCDirectorProjection2D);
-	m_isLowMemoryDevice = PlatformToolbox::isLowMemoryDevice();
-	pDirector->setupScreenScale(CCSizeMake(480.0f, 320.0f), m_isLowMemoryDevice);
+	CCContentManager::sharedManager();
+	ObjectDecoder::sharedDecoder()->setDelegate(GJObjectDecoder::sharedDecoder());
+	GameManager::sharedState();
+	LocalLevelManager::sharedState();
+	GameManager::sharedState()->loadVideoSettings();
+	GameManager::sharedState()->startUpdate();
 	m_enableFPSTricks = false;
-    
+
     CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA4444);
     CCTexture2D::PVRImagesHavePremultipliedAlpha(true);
     pDirector->setDepthTest(false);
 	pDirector->setAnimationInterval(1.0 / 60.0);
-
-	#if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
-		CCFileUtils::sharedFileUtils()->addSearchPath("Resources");
-	#endif
-	
-	#if (CC_TARGET_PLATFORM == CC_PLATFORM_IOS)
-
-	#else
-		m_isIOS = false;
-	#endif
-
-	CCFileUtils::sharedFileUtils()->setAndroidPath("/data/data/com.robtopx.geometryjump/");
-	CCContentManager::sharedManager();
-	ObjectDecoder::sharedDecoder()->setDelegate(GJObjectDecoder::sharedDecoder());
-    // check performance with this: pDirector->setDisplayStats(true);
+	m_isIOS = false;
 	AdToolbox::setupAds();
-    
-	// run
-    CCScene *pScene = LoadingLayer::scene();
+
+    CCScene *pScene = LoadingLayer::scene(false);
+    CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio(-500);
     pDirector->runWithScene(pScene);
 
     return true;
@@ -66,19 +71,27 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
 // This function will be called when the app is inactive. When comes a phone call,it's be invoked too
 void AppDelegate::applicationDidEnterBackground() {
+	FMODAudioEngine::sharedEngine()->stop();
+	FMODAudioEngine::sharedEngine()->update(0.0f);
 	pauseGame();
 	trySaveGame();
     
 	CCDirector::sharedDirector()->stopAnimation();
 	CCDirector::sharedDirector()->pause();
 
-	SimpleAudioEngine::sharedEngine()->pauseAllEffects();
+	FMODAudioEngine::sharedEngine()->pauseAllEffects();
 
 	if (m_loadingFinished) {
-		SimpleAudioEngine::sharedEngine()->pauseBackgroundMusic();
+		FMODAudioEngine::sharedEngine()->pauseBackgroundMusic();
         PlatformToolbox::onNativePause();
         GameManager::sharedState()->applicationDidEnterBackground();
     }
+	FMODAudioEngine::sharedEngine()->update(0.0f);
+}
+
+void AppDelegate::applicationWillBecomeActive()
+{
+	GameManager::sharedState()->applicationWillEnterForeground();
 }
 
 void AppDelegate::applicationWillResignActive()
@@ -112,15 +125,15 @@ bool AppDelegate::musicTest(){
 void AppDelegate::checkSound()
 {
     if (musicTest()) {
-        SimpleAudioEngine::sharedEngine()->pauseBackgroundMusic();
+        FMODAudioEngine::sharedEngine()->pauseBackgroundMusic();
     }
 }
 
 void AppDelegate::resumeSound(){
     if (!musicTest())
-		SimpleAudioEngine::sharedEngine()->resumeBackgroundMusic();
+		FMODAudioEngine::sharedEngine()->resumeBackgroundMusic();
 	
-	SimpleAudioEngine::sharedEngine()->resumeAllEffects();
+	FMODAudioEngine::sharedEngine()->resumeAllEffects();
 }
 
 // i have a feeling rob wasn't the best programmer when he first wrote this code...
@@ -129,6 +142,8 @@ void AppDelegate::applicationWillEnterForeground() {
     CCDirector::sharedDirector()->stopAnimation();
 	CCDirector::sharedDirector()->resume();
 	CCDirector::sharedDirector()->startAnimation();
+	FMODAudioEngine::sharedEngine()->start();
+	FMODAudioEngine::sharedEngine()->update(0.0f);
 
 	if (PlatformToolbox::shouldResumeSound())
 		resumeSound();
@@ -144,6 +159,7 @@ void AppDelegate::applicationWillEnterForeground() {
 	sequence->setTag(1);
 
 	CCDirector::sharedDirector()->getActionManager()->addAction(sequence, GameManager::sharedState(), false);
+	FMODAudioEngine::sharedEngine()->update(0.0f);
 }
 
 void AppDelegate::pauseGame(){
@@ -157,6 +173,7 @@ void AppDelegate::pauseGame(){
 			}
 		}
 	}
+	FMODAudioEngine::sharedEngine()->update(0.0f);
 }
 
 void AppDelegate::trySaveGame(){

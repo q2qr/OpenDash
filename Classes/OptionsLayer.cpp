@@ -2,28 +2,30 @@
 #include "TutorialLayer.h"
 #include "SupportLayer.h"
 #include "MoreOptionsLayer.h"
+#include "VideoOptionsLayer.h"
 #include "SongsLayer.h"
+#include "AccountLayer.h"
 #include "PlatformToolbox.h"
+#include "EveryplayToolbox.h"
+#include "FMODAudioEngine.h"
 #include "GameManager.h"
 #include "ButtonSprite.h"
-#include "RT_COCOS/CCMenuItemToggler.h"
+#include "Slider.h"
 USING_NS_CC;
 
+// 0x2a0680: only chains to GJDropDownLayer
 OptionsLayer::~OptionsLayer()
 {
-	if (GooglePlayManager::sharedState()->getDelegate2() == this)
-		GooglePlayManager::sharedState()->setDelegate2(NULL);
 }
 
 OptionsLayer* OptionsLayer::create()
 {
 	OptionsLayer* pRet = new OptionsLayer();
 	pRet->m_optionsMenu = NULL;
-	pRet->m_gpSignIn = NULL;
-	pRet->m_gpSignOut = NULL;
-	pRet->m_openSupport = false;
-	pRet->m_openSongs = false;
-	if (pRet->init("Options"))
+	pRet->m_recordToggle = NULL;
+	pRet->m_layerToOpen = 0;
+	pRet->m_recordSetupPending = false;
+	if (pRet->init("Settings"))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -39,10 +41,13 @@ void OptionsLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 void OptionsLayer::layerHidden()
 {
 	GJDropDownLayer* layer = NULL;
-	if (m_openSupport)
-		layer = SupportLayer::create();
-	else if (m_openSongs)
-		layer = SongsLayer::create();
+	switch (m_layerToOpen)
+	{
+	case 1: layer = SongsLayer::create(); break;
+	case 2: layer = SupportLayer::create(); break;
+	case 3: layer = AccountLayer::create(); break;
+	default: break;
+	}
 
 	if (layer)
 	{
@@ -53,7 +58,7 @@ void OptionsLayer::layerHidden()
 	GJDropDownLayer::layerHidden();
 }
 
-void OptionsLayer::createToggleButton(std::string text, SEL_MenuHandler callback, bool toggled, CCMenu* menu, CCPoint position)
+CCMenuItemToggler* OptionsLayer::createToggleButton(std::string text, SEL_MenuHandler callback, bool toggled, CCMenu* menu, CCPoint position)
 {
 	CCSprite* onSprite = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
 	CCSprite* offSprite = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
@@ -76,68 +81,81 @@ void OptionsLayer::createToggleButton(std::string text, SEL_MenuHandler callback
 		label->setScale(120.0f / label->getContentSize().width);
 
 	label->setScale(label->getScale() > 0.5f ? 0.5f : label->getScale());
+
+	return toggler;
 }
 
 void OptionsLayer::customSetup()
 {
-	m_openSongs = false;
-	m_openSupport = false;
-
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	ButtonSprite* supportSpr = ButtonSprite::create("Support", 130, 0, 1.0f, true);
-	CCMenuItemSpriteExtra* supportBtn = CCMenuItemSpriteExtra::create(supportSpr, NULL, this, menu_selector(OptionsLayer::onSupport));
+	m_optionsMenu = CCMenu::create();
+	CCPoint menuCenter = ccp(winSize.width * 0.5f, winSize.height * 0.5f + 80.0f);
+	CCPoint base = m_optionsMenu->convertToNodeSpace(menuCenter);
 
-	ButtonSprite* helpSpr = ButtonSprite::create("How to play", 130, 0, 1.0f, true);
-	CCMenuItemSpriteExtra* helpBtn = CCMenuItemSpriteExtra::create(helpSpr, NULL, this, menu_selector(OptionsLayer::onHelp));
+	CCMenuItemSpriteExtra* accountBtn = CCMenuItemSpriteExtra::create(
+		ButtonSprite::create("Account", 130, 0, 1.0f, true), NULL, this, menu_selector(OptionsLayer::onAccount));
+	m_optionsMenu->addChild(accountBtn);
 
-	m_optionsMenu = CCMenu::create(supportBtn, helpBtn, NULL);
-	m_optionsMenu->alignItemsHorizontallyWithPadding(10.0f);
-	m_optionsMenu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 80.0f));
+	CCMenuItemSpriteExtra* howToPlayBtn = CCMenuItemSpriteExtra::create(
+		ButtonSprite::create("How to play", 130, 0, 1.0f, true), NULL, this, menu_selector(OptionsLayer::onHelp));
+	m_optionsMenu->addChild(howToPlayBtn);
 
-	float buttonHeight = supportBtn->getContentSize().height * supportBtn->getScaleY();
+	CCMenuItemSpriteExtra* optionsBtn = CCMenuItemSpriteExtra::create(
+		ButtonSprite::create("Options", 110, 0, 1.0f, true), NULL, this, menu_selector(OptionsLayer::onOptions));
+	m_optionsMenu->addChild(optionsBtn);
 
-	ButtonSprite* rateSpr = ButtonSprite::create("Rate", 130, 0, 1.0f, true);
-	CCMenuItemSpriteExtra* rateBtn = CCMenuItemSpriteExtra::create(rateSpr, NULL, this, menu_selector(OptionsLayer::onRate));
+	CCMenuItemSpriteExtra* rateBtn = CCMenuItemSpriteExtra::create(
+		ButtonSprite::create("Rate", 78, 0, 1.0f, true), NULL, this, menu_selector(OptionsLayer::onRate));
 	m_optionsMenu->addChild(rateBtn);
-	rateBtn->setPosition(supportBtn->getPosition() + ccp(0.0f, -buttonHeight - 10.0f));
 
-	ButtonSprite* songsSpr = ButtonSprite::create("Soundtracks", 130, 0, 1.0f, true);
-	CCMenuItemSpriteExtra* songsBtn = CCMenuItemSpriteExtra::create(songsSpr, NULL, this, menu_selector(OptionsLayer::onSoundtracks));
+	CCMenuItemSpriteExtra* songsBtn = CCMenuItemSpriteExtra::create(
+		ButtonSprite::create("Songs", 78, 0, 1.0f, true), NULL, this, menu_selector(OptionsLayer::onSoundtracks));
 	m_optionsMenu->addChild(songsBtn);
-	songsBtn->setPosition(helpBtn->getPosition() + ccp(0.0f, -buttonHeight - 10.0f));
+
+	CCMenuItemSpriteExtra* helpBtn = CCMenuItemSpriteExtra::create(
+		ButtonSprite::create("Help", 78, 0, 1.0f, true), NULL, this, menu_selector(OptionsLayer::onSupport));
+	m_optionsMenu->addChild(helpBtn);
+
+	accountBtn->setPosition(base + ccp(-79.0f, 0.0f));
+	howToPlayBtn->setPosition(base + ccp(79.0f, 0.0f));
+	optionsBtn->setPosition(base + ccp(-89.0f, -80.0f));
+	rateBtn->setPosition(base + ccp(-105.0f, -40.0f));
+	songsBtn->setPosition(base + ccp(0.0f, -40.0f));
+	helpBtn->setPosition(base + ccp(105.0f, -40.0f));
 
 	m_internalLayer->addChild(m_optionsMenu, 1);
 
 	CCMenu* toggleMenu = CCMenu::create();
-	float leftX = winSize.width * 0.5f - 140.0f;
-	float rightX = winSize.width * 0.5f + 40.0f;
-	float midY = winSize.height * 0.5f;
 
-	createToggleButton("Music", menu_selector(OptionsLayer::onMusic), !GM->getMusicEnabled(), toggleMenu, ccp(leftX, midY));
-	createToggleButton("SFX", menu_selector(OptionsLayer::onFX), !GM->getFxEnabled(), toggleMenu, ccp(rightX, midY));
-	createToggleButton("Auto-Checkpoints", menu_selector(OptionsLayer::onAutoCheckpoints), !GM->getAutoCheckpoints(), toggleMenu, ccp(leftX, midY - 40.0f));
-	createToggleButton("Auto-Retry", menu_selector(OptionsLayer::onAutoRetry), !GM->getAutoRetryLevel(), toggleMenu, ccp(rightX, midY - 40.0f));
+	m_recordToggle = createToggleButton("Record Replays", menu_selector(OptionsLayer::onRecordReplays),
+		!GM->getRecordGameplay(), toggleMenu, menuCenter + ccp(9.0f, -80.0f));
+	// onRecordReplays / tryEnableRecord flip it themselves
+	m_recordToggle->setDontToggle(true);
 
-	GooglePlayManager::sharedState()->setDelegate2(this);
+	CCLabelBMFont* musicLabel = CCLabelBMFont::create("Music", "bigFont.fnt");
+	m_internalLayer->addChild(musicLabel);
+	musicLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 34.0f));
+	musicLabel->setScale(0.6f);
 
-	CCSprite* signInSpr = CCSprite::createWithSpriteFrameName("gplusSignIn_001.png");
-	CCSprite* signOutSpr = CCSprite::createWithSpriteFrameName("gplusSignOut_001.png");
-	m_gpSignIn = CCMenuItemSpriteExtra::create(signInSpr, NULL, this, menu_selector(OptionsLayer::onGPSignIn));
-	m_gpSignOut = CCMenuItemSpriteExtra::create(signOutSpr, NULL, this, menu_selector(OptionsLayer::onGPSignOut));
-	toggleMenu->addChild(m_gpSignIn);
-	toggleMenu->addChild(m_gpSignOut);
-	m_gpSignIn->setPosition(toggleMenu->convertToNodeSpace(ccp(winSize.width * 0.5f, midY - 80.0f)));
-	m_gpSignOut->setPosition(m_gpSignIn->getPosition());
+	m_musicSlider = Slider::create(this, menu_selector(OptionsLayer::musicSliderChanged));
+	m_musicSlider->setBarVisibility(true);
+	m_internalLayer->addChild(m_musicSlider);
+	m_musicSlider->setPosition(musicLabel->getPosition() + ccp(0.0f, -20.0f));
+	m_musicSlider->setTag(0);
+	m_musicSlider->setValue(FMODAudioEngine::sharedEngine()->getBackgroundMusicVolume());
 
-	this->toggleGP();
+	CCLabelBMFont* sfxLabel = CCLabelBMFont::create("SFX", "bigFont.fnt");
+	m_internalLayer->addChild(sfxLabel);
+	sfxLabel->setPosition(musicLabel->getPosition() + ccp(0.0f, -40.0f));
+	sfxLabel->setScale(0.6f);
 
-	CCSprite* optionsSpr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");
-	optionsSpr->setScale(0.8f);
-	CCMenuItemSpriteExtra* optionsBtn = CCMenuItemSpriteExtra::create(optionsSpr, NULL, this, menu_selector(OptionsLayer::onOptions));
-	optionsBtn->setSizeMult(2.0f);
-	toggleMenu->addChild(optionsBtn);
-	optionsBtn->setPosition(toggleMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenRight() - 20.0f, CCDirector::sharedDirector()->getScreenTop() - 20.0f)));
+	m_sfxSlider = Slider::create(this, menu_selector(OptionsLayer::sfxSliderChanged));
+	m_sfxSlider->setBarVisibility(true);
+	m_internalLayer->addChild(m_sfxSlider);
+	m_sfxSlider->setPosition(sfxLabel->getPosition() + ccp(0.0f, -20.0f));
+	m_sfxSlider->setTag(1);
+	m_sfxSlider->setValue(FMODAudioEngine::sharedEngine()->getEffectsVolume());
 
 	m_internalLayer->addChild(toggleMenu);
 }
@@ -147,52 +165,34 @@ void OptionsLayer::exitLayer()
 	GJDropDownLayer::exitLayer(NULL);
 }
 
-void OptionsLayer::toggleGP()
+// 0x2a0cd0
+void OptionsLayer::musicSliderChanged(CCObject* sender)
 {
-	if (PlatformToolbox::isSignedInGooglePlay())
-	{
-		m_gpSignIn->setVisible(false);
-		m_gpSignOut->setVisible(true);
-	}
-	else
-	{
-		m_gpSignIn->setVisible(true);
-		m_gpSignOut->setVisible(false);
-	}
+	float value = static_cast<SliderThumb*>(sender)->getValue();
+	if (value < 0.03f)
+		value = 0.0f;
+
+	float oldVolume = FMODAudioEngine::sharedEngine()->getBackgroundMusicVolume();
+	FMODAudioEngine::sharedEngine()->setBackgroundMusicVolume(value);
+
+	// music was off: start the menu loop again
+	if (oldVolume <= 0.0f && value > 0.0f)
+		FMODAudioEngine::sharedEngine()->playBackgroundMusic("menuLoop.mp3", true, false);
 }
 
-void OptionsLayer::googlePlaySignedIn()
+// 0x2a0610
+void OptionsLayer::sfxSliderChanged(CCObject* sender)
 {
-	this->toggleGP();
+	float value = static_cast<SliderThumb*>(sender)->getValue();
+	if (value < 0.03f)
+		value = 0.0f;
+	FMODAudioEngine::sharedEngine()->setEffectsVolume(value);
 }
 
-void OptionsLayer::onGC(CCObject* sender)
+void OptionsLayer::onAccount(CCObject* sender)
 {
-	GM->setGameCenterEnabled(!GM->getGameCenterEnabled());
-	if (GM->getGameCenterEnabled())
-		PlatformToolbox::activateGameCenter();
-}
-
-void OptionsLayer::onGPSignIn(CCObject* sender)
-{
-	if (PlatformToolbox::isSignedInGooglePlay())
-		this->toggleGP();
-	else
-		PlatformToolbox::signInGooglePlay();
-}
-
-void OptionsLayer::onGPSignOut(CCObject* sender)
-{
-	if (!PlatformToolbox::isSignedInGooglePlay())
-	{
-		this->toggleGP();
-		return;
-	}
-
-	PlatformToolbox::signOutGooglePlay();
-	GM->setDidSyncAchievements(false);
-	m_gpSignIn->setVisible(true);
-	m_gpSignOut->setVisible(false);
+	m_layerToOpen = 3;
+	this->exitLayer();
 }
 
 void OptionsLayer::onOptions(CCObject* sender)
@@ -200,17 +200,20 @@ void OptionsLayer::onOptions(CCObject* sender)
 	MoreOptionsLayer::create()->show();
 }
 
+void OptionsLayer::onVideo(CCObject* sender)
+{
+	VideoOptionsLayer::create()->show();
+}
+
 void OptionsLayer::onSupport(CCObject* sender)
 {
-	m_openSupport = true;
-	m_openSongs = false;
+	m_layerToOpen = 2;
 	this->exitLayer();
 }
 
 void OptionsLayer::onSoundtracks(CCObject* sender)
 {
-	m_openSongs = true;
-	m_openSupport = false;
+	m_layerToOpen = 1;
 	this->exitLayer();
 }
 
@@ -224,33 +227,41 @@ void OptionsLayer::onRate(CCObject* sender)
 	GM->rateGame();
 }
 
-void OptionsLayer::onMusic(CCObject* sender)
-{
-	GM->toggleMusic();
-}
-
-void OptionsLayer::onFX(CCObject* sender)
-{
-	GM->toggleFX();
-}
-
-void OptionsLayer::onAutoCheckpoints(CCObject* sender)
-{
-	GM->setAutoCheckpoints(!GM->getAutoCheckpoints());
-}
-
-void OptionsLayer::onAutoRetry(CCObject* sender)
-{
-	GM->setAutoRetryLevel(!GM->getAutoRetryLevel());
-}
-
 void OptionsLayer::onProgressBar(CCObject* sender)
 {
 	GM->setShowProgressBar(!GM->getShowProgressBar());
 }
 
+// 0x2a0ab0: Everyplay is set up once, a second before the setting is flipped
 void OptionsLayer::onRecordReplays(CCObject* sender)
 {
+	if (m_recordSetupPending)
+		return;
+
+	if (GM->getDidSetupEveryplay()) {
+		this->tryEnableRecord();
+		return;
+	}
+
+	EveryplayToolbox::firstSetup();
+	GM->setDidSetupEveryplay(true);
+	m_recordSetupPending = true;
+	CCCallFunc* tryEnable = CCCallFunc::create(this, callfunc_selector(OptionsLayer::tryEnableRecord));
+	this->runAction(CCSequence::create(CCDelayTime::create(1.0f), tryEnable, NULL));
+}
+
+// 0x2a0990
+void OptionsLayer::tryEnableRecord()
+{
+	m_recordSetupPending = false;
+
+	if (!EveryplayToolbox::isRecordingSupported()) {
+		FLAlertLayer::create(NULL, "Unavailable", "Gameplay recording is not supported on this device.", "OK", NULL, 300.0f)->show();
+		return;
+	}
+
 	GM->setRecordGameplay(!GM->getRecordGameplay());
-	GM->getRecordGameplay();
+	if (!GM->getRecordGameplay())
+		EveryplayToolbox::stopRecording();
+	m_recordToggle->toggle(!m_recordToggle->getIsActive());
 }

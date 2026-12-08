@@ -12,40 +12,44 @@
 #include "StartPosObject.h"
 #include "OBB2D.h"
 
-#include "SimpleAudioEngine.h"
-using namespace CocosDenshion;
+#include "GameSoundManager.h"
+#include "FMODAudioEngine.h"
+#include "support/zip_support/ZipUtils.h"
 USING_NS_CC;
 
-// 0x1cee00 (static helper without a symbol; splits on ';')
-static CCArray* splitToCCArray(std::string str)
+// 0x235560 (static helper without a symbol; splits str on delim, skips the empty token at the very end)
+static std::vector<std::string> splitToVector(std::string const& str, char const* delim)
 {
-	CCArray* arr = CCArray::create();
+	std::vector<std::string> result;
 	size_t start = 0;
-	size_t end = str.find(";", 0);
+	size_t end = str.find(delim, 0);
 	size_t len = str.length();
 	while (true) {
 		std::string token = str.substr(start, end - start);
 		if (token.length() != 0 || start != len)
-			arr->addObject(CCString::create(std::string(token.c_str())));
+			result.push_back(token);
 		if (end == std::string::npos)
 			break;
 		start = end + 1;
-		end = str.find(";", start);
+		end = str.find(delim, start);
 	}
-	return arr;
+	return result;
 }
 
-// inlined into LevelEditorLayer::create @0x2181c0
+// inlined into LevelEditorLayer::create @0x236d50
 LevelEditorLayer::LevelEditorLayer()
 {
-	unk_0x11c = false;
+	unk_0x120 = false;
 	m_lastStartSection = 0;
 	m_lastEndSection = 0;
+	m_groupIDFilter = 0;
 	m_startPosObject = nullptr;
 	m_objectBox = nullptr;
+	m_objectBox2 = nullptr;
 	m_snapCamera = 0;
 	m_sectionCenterY = 0;
 	m_newPlayer2Segment = false;
+	unk_0x151 = false;
 	m_cameraPortal = nullptr;
 	m_dualModeCamera = nullptr;
 	m_uiLayer = nullptr;
@@ -67,7 +71,7 @@ LevelEditorLayer::LevelEditorLayer()
 	m_maxPortalY = 0;
 }
 
-// 0x209810
+// 0x223e80
 LevelEditorLayer::~LevelEditorLayer()
 {
 	CC_SAFE_RELEASE(m_sections);
@@ -76,12 +80,13 @@ LevelEditorLayer::~LevelEditorLayer()
 	CC_SAFE_RELEASE(m_level);
 	CC_SAFE_RELEASE(m_levelSettings);
 	CC_SAFE_RELEASE(m_objectBox);
+	CC_SAFE_RELEASE(m_objectBox2);
 	CC_SAFE_RELEASE(m_player2);
 	CC_SAFE_RELEASE(m_startPosObject);
 	GameManager::sharedState()->setEditMode(false);
 }
 
-// 0x1d6770
+// 0x236f80
 CCScene* LevelEditorLayer::scene(GJGameLevel* level)
 {
 	CCScene* scene = CCScene::create();
@@ -92,7 +97,7 @@ CCScene* LevelEditorLayer::scene(GJGameLevel* level)
 	return scene;
 }
 
-// 0x1d6640
+// 0x236d50
 LevelEditorLayer* LevelEditorLayer::create(GJGameLevel* level)
 {
 	LevelEditorLayer* pRet = new LevelEditorLayer();
@@ -105,15 +110,14 @@ LevelEditorLayer* LevelEditorLayer::create(GJGameLevel* level)
 	return nullptr;
 }
 
-// 0x2179a0
+// 0x236440
 bool LevelEditorLayer::init(GJGameLevel* level)
 {
 	if (!CCLayer::init())
 		return false;
 
 	m_objectCount = 0;
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
-	GameManager::sharedState()->resetMusic();
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 
 	m_level = level;
 	m_level->retain();
@@ -129,16 +133,26 @@ bool LevelEditorLayer::init(GJGameLevel* level)
 	// the binary passes a file-static CCPoint(0, 0)
 	m_objectBox = OBB2D::create(CCPointZero, 1, 1, 0);
 	m_objectBox->retain();
+	m_objectBox2 = OBB2D::create(CCPointZero, 1, 1, 0);
+	m_objectBox2->retain();
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize(); // unused in the binary
 
 	m_gameLayer = CCLayer::create();
 	addChild(m_gameLayer, 1);
 
-	m_batchNode = CCSpriteBatchNode::createWithTexture(
-		CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet.png", false), 29);
+	CCTexture2D* sheet = CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet.png", false);
+	CCTexture2D* sheet02 = CCTextureCache::sharedTextureCache()->addImage("GJ_GameSheet02.png", false);
+
+	// the binary creates a GJ_GameSheet batch node, adds it and sets manual sort, then creates a second
+	// one into the same member (m_batchNode) that it adds with z 1; the first stays in m_gameLayer unused
+	m_batchNode = CCSpriteBatchNode::createWithTexture(sheet, 29);
 	m_gameLayer->addChild(m_batchNode);
 	m_batchNode->setManualSortChildren(true);
+	m_batchNode = CCSpriteBatchNode::createWithTexture(sheet, 29);
+	m_gameLayer->addChild(m_batchNode, 1);
+	m_batchNode2 = CCSpriteBatchNode::createWithTexture(sheet02, 29);
+	m_gameLayer->addChild(m_batchNode2, 2);
 
 	m_gridLayer = DrawGridLayer::create(m_gameLayer, this);
 	m_gameLayer->addChild(m_gridLayer, -1);
@@ -150,9 +164,10 @@ bool LevelEditorLayer::init(GJGameLevel* level)
 	m_player->setColor(GameManager::sharedState()->colorForIdx(GameManager::sharedState()->getPlayerColor()));
 	m_player->setSecondColor(GameManager::sharedState()->colorForIdx(GameManager::sharedState()->getPlayerColor2()));
 	m_player->updateGlowColor();
-	m_batchNode->addChild(m_player, 10);
+	m_batchNode2->addChild(m_player, 10);
 	m_player->setM_ID(1);
 	m_player->setVisible(false);
+	m_player->setGameDelegate(this);
 
 	m_player2 = PlayerObject::create(GameManager::sharedState()->getPlayerFrame(), GameManager::sharedState()->getPlayerShip(), m_gameLayer);
 	m_player2->setColor(GameManager::sharedState()->colorForIdx(GameManager::sharedState()->getPlayerColor2()));
@@ -162,6 +177,7 @@ bool LevelEditorLayer::init(GJGameLevel* level)
 	m_player2->setIsSecondPlayer(true);
 	m_player2->setM_ID(2);
 	m_player2->setOpacity(0);
+	m_player2->setGameDelegate(this);
 
 	m_deathCross = CCSprite::createWithSpriteFrameName("d_cross_01_001.png");
 	m_batchNode->addChild(m_deathCross, 10);
@@ -169,10 +185,12 @@ bool LevelEditorLayer::init(GJGameLevel* level)
 	m_deathCross->setVisible(false);
 	m_deathCross->setScale(0.7f);
 
-	createObjectsFromSetup(m_level->getLevelString());
+	m_oldLevelString = ZipUtils::decompressString(m_level->getLevelString(), false);
+	createObjectsFromSetup(m_oldLevelString);
 
 	if (!m_levelSettings) {
 		m_levelSettings = LevelSettingsObject::create();
+		m_levelSettings->setLevel(m_level);
 		m_levelSettings->retain();
 	}
 
@@ -189,9 +207,7 @@ bool LevelEditorLayer::init(GJGameLevel* level)
 		m_uiLayer->updateSlider();
 	}
 
-	m_gridLayer->loadTimeMarkers(LevelTools::getAudioString(m_level->getAudioTrack()));
-	m_gridLayer->loadBPM((float)LevelTools::getAudioBPM(m_level->getAudioTrack()));
-	m_gridLayer->setBpmOffset(LevelTools::offsetBPMForTrack(m_level->getAudioTrack()));
+	levelSettingsUpdated();
 
 	schedule(schedule_selector(LevelEditorLayer::updateVisibility), 0.05f);
 	schedule(schedule_selector(LevelEditorLayer::sortBatchnodeChildren), 0.125f);
@@ -210,21 +226,21 @@ void LevelEditorLayer::sortBatchnodeChildren(float dt)
 	m_batchNode->manualSortAllChildren();
 }
 
-// 0x20a750
+// 0x2240a0
 void LevelEditorLayer::createBackground()
 {
 	if (m_bgSprite)
 		removeBackground();
 
-	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-	CCSprite* bgSprite = CCSprite::create(GameManager::sharedState()->getBGTexture(m_levelSettings->getBGIdx()));
-	bgSprite->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
-	addChild(bgSprite, -1);
-	bgSprite->setScale(AppDelegate::get()->bgScale());
-	// TODO: the binary never assigns bgSprite to m_bgSprite (0x154), so removeBackground never removes it
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize(); // unused in the binary
+	m_bgSprite = CCSprite::create(GameManager::sharedState()->getBGTexture(m_levelSettings->getBGIdx()));
+	m_bgSprite->setAnchorPoint(ccp(0, 0));
+	addChild(m_bgSprite, -1);
+	m_bgSprite->setScale(AppDelegate::get()->bgScale());
+	m_bgSprite->setColor(ccc3(166, 166, 166));
 }
 
-// 0x1cefd0
+// 0x224070
 void LevelEditorLayer::removeBackground()
 {
 	if (m_bgSprite) {
@@ -233,17 +249,19 @@ void LevelEditorLayer::removeBackground()
 	}
 }
 
-// 0x2134c0
+// 0x236ff0
 void LevelEditorLayer::levelSettingsUpdated()
 {
-	m_gridLayer->loadTimeMarkers(LevelTools::getAudioString(m_levelSettings->getAudioTrack()));
-	m_gridLayer->loadBPM((float)LevelTools::getAudioBPM(m_level->getAudioTrack()));
-	m_gridLayer->setBpmOffset(LevelTools::offsetBPMForTrack(m_level->getAudioTrack()));
+	if (m_level->getSongID())
+		m_gridLayer->loadTimeMarkers(m_levelSettings->getSongString());
+	else
+		m_gridLayer->loadTimeMarkers(LevelTools::getAudioString(m_level->getAudioTrack()));
 }
 
 // 0x20b540
 void LevelEditorLayer::updateVisibility(float dt)
 {
+	int playerState = m_playerState;
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 	CCPoint pos = m_gameLayer->getPosition();
 	pos = pos * (1.0f / m_gameLayer->getScale());
@@ -272,15 +290,22 @@ void LevelEditorLayer::updateVisibility(float dt)
 		for (unsigned int j = 0; j < objects->count(); j++) {
 			GameObject* obj = (GameObject*)objects->objectAtIndex(j);
 			obj->setStartPos(obj->getPosition());
-			if (viewRect.intersectsRect(getObjectRect(obj))) {
+			if (viewRect.intersectsRect(getObjectRect(obj, true))) {
 				obj->setShouldHide(false);
 				if (!obj->getParent())
 					toAdd->addObject(obj);
+				// playtesting shows everything; otherwise objects outside the group filter are dimmed
+				unsigned char opacity = 255;
+				if (playerState != 1 && !validGroup(obj))
+					opacity = 50;
+				obj->setOpacity(opacity);
+				if (obj->getHasColor())
+					obj->getColorSprite()->setOpacity(opacity);
 			}
 		}
 	}
 
-	if (!unk_0x11c) {
+	if (!unk_0x120) {
 		for (int i = m_lastStartSection; i <= m_lastEndSection; i++) {
 			if (i < 0 || (unsigned int)i >= m_sections->count())
 				continue;
@@ -301,20 +326,29 @@ void LevelEditorLayer::updateVisibility(float dt)
 
 	for (unsigned int i = 0; i < toAdd->count(); i++) {
 		GameObject* obj = (GameObject*)toAdd->objectAtIndex(i);
-		m_batchNode->addChild(obj, obj->getObjectZ());
 		if (obj->getHasColor())
 			m_batchNode->addChild(obj->getColorSprite(), obj->getObjectZ());
+		m_batchNode->addChild(obj, obj->getObjectZ());
 	}
 
-	unk_0x11c = false;
+	unk_0x120 = false;
 	m_lastStartSection = startSection;
 	m_lastEndSection = endSection;
 }
 
-// 0x1cf2d0
+// 0x224e90
+bool LevelEditorLayer::validGroup(GameObject* obj)
+{
+	if (m_groupIDFilter == -1)
+		return true;
+	return m_groupIDFilter == obj->getGroupID();
+}
+
+// 0x224370
 int LevelEditorLayer::sectionForPos(CCPoint pos)
 {
-	return (int)floorf(pos.x / 100.f);
+	float section = floorf(pos.x / 100.f);
+	return section > 0 ? (int)section : 0;
 }
 
 // 0x1cf310
@@ -331,6 +365,9 @@ void LevelEditorLayer::addToSection(GameObject* obj)
 	int x = (int)obj->getPosition().x;
 	if (x > m_levelDistance)
 		m_levelDistance = x;
+
+	if (!obj->getIsSelected())
+		obj->deselectObject();
 }
 
 // 0x1cf400
@@ -339,8 +376,8 @@ CCPoint LevelEditorLayer::getGridPos(CCPoint pos)
 	return CCPoint(pos.x / 30.f, pos.y / 30.f);
 }
 
-// 0x1cf460
-bool LevelEditorLayer::typeExistsAtPosition(std::string frame, CCPoint pos, bool flipX, bool flipY, float rotation)
+// 0x225ce0
+bool LevelEditorLayer::typeExistsAtPosition(int key, CCPoint pos, bool flipX, bool flipY, float rotation)
 {
 	CCPoint gridPos = getGridPos(pos);
 	int section = sectionForPos(pos);
@@ -351,12 +388,13 @@ bool LevelEditorLayer::typeExistsAtPosition(std::string frame, CCPoint pos, bool
 		CCArray* objects = (CCArray*)m_sections->objectAtIndex(i);
 		for (unsigned int j = 0; j < objects->count(); j++) {
 			GameObject* obj = (GameObject*)objects->objectAtIndex(j);
-			if (obj->getFrame() == frame
+			if (validGroup(obj)
+				&& obj->getObjectKey() == key
 				&& obj->getRotation() == rotation
 				&& obj->isFlipX() == flipX
 				&& obj->isFlipY() == flipY) {
-				CCSize size(obj->getTextureRect().size.width * obj->getScaleX(),
-					obj->getTextureRect().size.height * obj->getScaleY());
+				CCSize size(obj->getTextureRect().size.width * obj->getRScaleX(),
+					obj->getTextureRect().size.height * obj->getRScaleY());
 				CCRect rect(obj->getPosition().x - size.width * 0.5f,
 					obj->getPosition().y - size.height * 0.5f,
 					size.width, size.height);
@@ -375,44 +413,63 @@ CCPoint LevelEditorLayer::getRelativeOffset(GameObject* obj)
 	return GameToolbox::getRelativeOffset(obj, obj->getUnflippedOffsetPositionFromCenter());
 }
 
-// 0x20b0d0
-CCRect LevelEditorLayer::getObjectRect(GameObject* obj)
+// 0x2245a0
+// ignoreRotation: always return the axis-aligned rect (updateVisibility passes true)
+CCRect LevelEditorLayer::getObjectRect(GameObject* obj, bool ignoreRotation)
 {
+	unk_0x151 = false;
 	CCSize size;
-	if (obj->getHasColor())
-		size = CCSize(obj->getContentSize().width * obj->getScaleX(), obj->getContentSize().height * obj->getScaleY());
+	if (obj->getHasColor() || obj->getHasCustomChildren())
+		size = CCSize(obj->getContentSize().width * obj->getRScaleX(), obj->getContentSize().height * obj->getRScaleY());
 	else
-		size = CCSize(obj->getTextureRect().size.width * obj->getScaleX(), obj->getTextureRect().size.height * obj->getScaleY());
+		size = CCSize(obj->getTextureRect().size.width * obj->getRScaleX(), obj->getTextureRect().size.height * obj->getRScaleY());
 	size.width = MAX(size.width, 15.f);
 	size.height = MAX(size.height, 15.f);
 
 	// the binary copies a file-static CCPoint(0, 0)
 	CCPoint offset = CCPointZero;
-	int rotation = (int)obj->getRotation();
-	if (rotation % 90 == 0) {
+	if (ignoreRotation || (int)obj->getRotation() % 90 == 0 || !obj->getParent()) {
 		if (obj->getIsRotated()) {
 			float w = size.width;
 			size.width = size.height;
 			size.height = w;
 		}
-		if (!obj->getHasColor())
+		if (!obj->getHasColor() && !obj->getHasCustomChildren())
 			offset = getRelativeOffset(obj);
 		return CCRect(obj->getPosition().x + offset.x - size.width * 0.5f,
 			obj->getPosition().y + offset.y - size.height * 0.5f,
 			size.width, size.height);
 	}
 
-	if (!obj->getHasColor())
+	if (!obj->getHasColor() && !obj->getHasCustomChildren())
 		offset = obj->getOffsetPosition();
 	CCPoint center = obj->convertToWorldSpace(CCPoint(size.width * 0.5f + offset.x, size.height * 0.5f + offset.y));
 	center = m_gameLayer->convertToNodeSpace(center);
-	m_objectBox->calculateWithCenter(center, size.width, size.height, obj->getRotation() * 0.0174533f);
+	m_objectBox->calculateWithCenter(center, size.width, size.height, -obj->getRotation() * 0.0174533f);
+	unk_0x151 = true;
 	return m_objectBox->getBoundingRect();
+}
+
+// 0x224a70
+void LevelEditorLayer::updateOBB2(CCRect rect)
+{
+	CCPoint center = rect.origin + CCPoint(rect.size.width * 0.5f, rect.size.height * 0.5f);
+	m_objectBox2->calculateWithCenter(center, rect.size.width, rect.size.height, 0);
+}
+
+// 0x224b40
+CCArray* LevelEditorLayer::getAllObjects()
+{
+	CCArray* objects = CCArray::create();
+	for (unsigned int i = 0; i < m_sections->count(); i++)
+		objects->addObjectsFromArray((CCArray*)m_sections->objectAtIndex(i));
+	return objects;
 }
 
 // 0x20bb30
 CCArray* LevelEditorLayer::objectsAtPosition(CCPoint pos)
 {
+	updateOBB2(CCRect(pos.x, pos.y, 1, 1));
 	CCArray* result = CCArray::create();
 	int section = sectionForPos(pos);
 	for (int i = section - 1; i <= section + 1; i++) {
@@ -421,7 +478,11 @@ CCArray* LevelEditorLayer::objectsAtPosition(CCPoint pos)
 		CCArray* objects = (CCArray*)m_sections->objectAtIndex(i);
 		for (unsigned int j = 0; j < objects->count(); j++) {
 			GameObject* obj = (GameObject*)objects->objectAtIndex(j);
-			if (getObjectRect(obj).containsPoint(pos))
+			if (!validGroup(obj))
+				continue;
+			CCRect objRect = getObjectRect(obj, false);
+			// rotated objects (getObjectRect set unk_0x151) are tested with their OBB against the 1x1 OBB
+			if (unk_0x151 ? m_objectBox->overlaps(m_objectBox2) : objRect.containsPoint(pos))
 				result->addObject(obj);
 		}
 	}
@@ -431,6 +492,7 @@ CCArray* LevelEditorLayer::objectsAtPosition(CCPoint pos)
 // 0x20bc60
 GameObject* LevelEditorLayer::objectAtPosition(CCPoint pos)
 {
+	updateOBB2(CCRect(pos.x, pos.y, 1, 1));
 	int section = sectionForPos(pos);
 	for (int i = section - 1; i <= section + 1; i++) {
 		if (i < 0 || (unsigned int)i >= m_sections->count())
@@ -438,7 +500,10 @@ GameObject* LevelEditorLayer::objectAtPosition(CCPoint pos)
 		CCArray* objects = (CCArray*)m_sections->objectAtIndex(i);
 		for (unsigned int j = 0; j < objects->count(); j++) {
 			GameObject* obj = (GameObject*)objects->objectAtIndex(j);
-			if (getObjectRect(obj).containsPoint(pos))
+			if (!validGroup(obj))
+				continue;
+			CCRect objRect = getObjectRect(obj, false);
+			if (unk_0x151 ? m_objectBox->overlaps(m_objectBox2) : objRect.containsPoint(pos))
 				return obj;
 		}
 	}
@@ -448,6 +513,7 @@ GameObject* LevelEditorLayer::objectAtPosition(CCPoint pos)
 // 0x20bd70
 CCArray* LevelEditorLayer::objectsInRect(CCRect rect)
 {
+	updateOBB2(rect);
 	int startSection = sectionForPos(CCPoint(rect.origin.x, 0.f)) - 1;
 	int endSection = sectionForPos(CCPoint(rect.origin.x + rect.size.width, 0.f)) + 1;
 	CCArray* result = CCArray::create();
@@ -458,7 +524,10 @@ CCArray* LevelEditorLayer::objectsInRect(CCRect rect)
 		CCArray* objects = (CCArray*)m_sections->objectAtIndex(i);
 		for (unsigned int j = 0; j < objects->count(); j++) {
 			GameObject* obj = (GameObject*)objects->objectAtIndex(j);
-			if (rect.intersectsRect(getObjectRect(obj)))
+			if (!validGroup(obj))
+				continue;
+			CCRect objRect = getObjectRect(obj, false);
+			if (unk_0x151 ? m_objectBox->overlaps(m_objectBox2) : rect.intersectsRect(objRect))
 				result->addObject(obj);
 		}
 	}
@@ -565,11 +634,11 @@ void LevelEditorLayer::removeSpecial(GameObject* obj)
 		m_gridLayer->removeFromEffects(obj);
 	}
 	else if (obj->getEditorSelected()) {
-		int key = atoi(ObjectToolbox::sharedState()->frameToKey(obj->getFrame().c_str()));
-		switch (key) {
+		switch (obj->getObjectKey()) {
 		case 13:
 		case 47:
 		case 111:
+		case 660:
 			m_gridLayer->removeFromGuides(obj);
 			break;
 		case 200:
@@ -615,18 +684,19 @@ void LevelEditorLayer::removeAllObjectsOfType(int type)
 // 0x20f6e0
 void LevelEditorLayer::addSpecial(GameObject* obj)
 {
-	obj->getHasColor(); // result unused in the binary (the color sprite is added by updateVisibility since 1.8)
+	if (obj->getHasColor())
+		obj->getColorSprite()->setOpacity(175);
 
 	if (obj->getType() == Decoration && obj->getShouldSpawn()) // type 7
 		m_gridLayer->addToEffects(obj);
 	if (obj->getType() == unk26)
 		obj->determineSlopeDirection();
 	if (obj->getEditorSelected()) {
-		int key = atoi(ObjectToolbox::sharedState()->frameToKey(obj->getFrame().c_str()));
-		switch (key) {
+		switch (obj->getObjectKey()) {
 		case 13:
 		case 47:
 		case 111:
+		case 660:
 			m_gridLayer->addToGuides(obj);
 			break;
 		case 200:
@@ -764,14 +834,16 @@ void LevelEditorLayer::redoLastAction()
 }
 
 // 0x20f890
-GameObject* LevelEditorLayer::createObject(char const* frame, CCPoint pos)
+GameObject* LevelEditorLayer::createObject(int key, CCPoint pos)
 {
-	GameObject* obj = GameObject::createObject(frame);
-	obj->setObjectKey(atoi(ObjectToolbox::sharedState()->frameToKey(frame)));
+	GameObject* obj = GameObject::createObject(ObjectToolbox::sharedState()->intKeyToFrame(key));
+	obj->setObjectKey(key);
 	if (obj->getObjectKey() == 9)
 		obj->setObjectZ(2);
 	obj->customSetup();
 	obj->addColorSprite();
+	if (m_groupIDFilter != -1)
+		obj->setGroupID(m_groupIDFilter);
 	obj->setStartPos(pos);
 	addToSection(obj);
 	addSpecial(obj);
@@ -799,11 +871,13 @@ CCArray* LevelEditorLayer::createObjectsFromString(std::string str, bool noUndo)
 
 	m_redoList->removeAllObjects();
 	CCArray* result = CCArray::create();
-	CCArray* objectStrings = splitToCCArray(str);
-	for (unsigned int i = 0; i < objectStrings->count(); i++) {
-		GameObject* obj = addObjectFromString(((CCString*)objectStrings->objectAtIndex(i))->getCString());
+	std::vector<std::string> objectStrings = splitToVector(str, ";");
+	for (unsigned int i = 0; i < objectStrings.size(); i++) {
+		GameObject* obj = addObjectFromString(objectStrings[i]);
 		if (!obj)
 			continue;
+		if (m_groupIDFilter != -1)
+			obj->setGroupID(m_groupIDFilter);
 		result->addObject(obj);
 		if (!noUndo)
 			addToUndoList(UndoObject::create(obj, kUndoCommandNew), false);
@@ -839,12 +913,13 @@ void LevelEditorLayer::createObjectsFromSetup(std::string str)
 	if (str == " " || str == "")
 		return;
 
-	CCArray* objectStrings = splitToCCArray(str);
-	m_levelSettings = LevelSettingsObject::objectFromString(((CCString*)objectStrings->objectAtIndex(0))->getCString());
+	std::vector<std::string> objectStrings = splitToVector(str, ";");
+	m_levelSettings = LevelSettingsObject::objectFromString(objectStrings[0]);
+	m_levelSettings->setLevel(m_level);
 	m_levelSettings->retain();
 
-	for (unsigned int i = 1; i < objectStrings->count(); i++)
-		addObjectFromString(((CCString*)objectStrings->objectAtIndex(i))->getCString());
+	for (unsigned int i = 1; i < objectStrings.size(); i++)
+		addObjectFromString(objectStrings[i]);
 }
 
 // 0x20c350 (same code as PlayLayer::objectIntersectsCircle)
@@ -884,7 +959,7 @@ void LevelEditorLayer::flipGravity(PlayerObject* player, bool flip, bool instant
 }
 
 // 0x20c710
-void LevelEditorLayer::switchToFlyMode(PlayerObject* player, GameObject* portal, bool instant, bool birdMode)
+void LevelEditorLayer::switchToFlyMode(PlayerObject* player, GameObject* portal, bool instant, int mode)
 {
 	player->toggleRollMode(false);
 	GameObject* camera = (m_dualMode && m_dualModeCamera) ? m_dualModeCamera : portal;
@@ -893,10 +968,13 @@ void LevelEditorLayer::switchToFlyMode(PlayerObject* player, GameObject* portal,
 		player->setPortalObject(camera);
 		m_cameraPortal = camera;
 	}
-	if (birdMode)
+	// 5 ship, 20 bird, anything else (27) dart
+	if (mode == 5)
+		player->toggleFlyMode(true);
+	else if (mode == 20)
 		player->toggleBirdMode(true);
 	else
-		player->toggleFlyMode(true);
+		player->toggleDartMode(true);
 }
 
 // 0x20c810
@@ -904,6 +982,7 @@ void LevelEditorLayer::switchToRollMode(PlayerObject* player, GameObject* portal
 {
 	player->toggleFlyMode(false);
 	player->toggleBirdMode(false);
+	player->toggleDartMode(false);
 	GameObject* camera = (m_dualMode && m_dualModeCamera) ? m_dualModeCamera : portal;
 	if (camera) {
 		player->setPortalP(camera->getPosition());
@@ -942,7 +1021,7 @@ void LevelEditorLayer::onPausePlaytest()
 	m_player->pauseSchedulerAndActions();
 	m_player2->pauseSchedulerAndActions();
 	unscheduleUpdate();
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 }
 
 // 0x20cb00
@@ -959,7 +1038,7 @@ void LevelEditorLayer::setStartPosObject(StartPosObject* obj)
 void LevelEditorLayer::spawnPlayer2()
 {
 	if (!m_player2->getParent())
-		m_batchNode->addChild(m_player2, 9);
+		m_batchNode2->addChild(m_player2, 9);
 	m_player2->spawnFromPlayer(m_player);
 }
 
@@ -1013,6 +1092,8 @@ float LevelEditorLayer::getGroundHeightForMode(int mode)
 		return 260;
 	case 20:
 		return 320;
+	case 27:
+		return 320;
 	default:
 		return 290;
 	}
@@ -1058,8 +1139,8 @@ void LevelEditorLayer::playerWillSwitchMode(PlayerObject* player, GameObject* po
 		return;
 
 	PlayerObject* other = getOtherPlayer(player);
-	// TODO(0x20d178): the binary leaves flip uninitialised for any other portal type
-	bool flip = false;
+	bool flip = false; // any other portal type returns without flipping
+
 	switch (portal->getType()) {
 	case CubePortal:
 		if (other->isFlying() || other->getRollMode())
@@ -1094,6 +1175,8 @@ void LevelEditorLayer::toggleDualMode(GameObject* portal, bool dual, PlayerObjec
 	if (m_dualMode) {
 		m_newPlayer2Segment = true;
 		spawnPlayer2();
+		if (m_levelSettings->getTwoPlayerMode())
+			m_player2->releaseButton(PlayerButton::Jump);
 		if (portal)
 			m_dualModeCamera = portal;
 	}
@@ -1101,7 +1184,6 @@ void LevelEditorLayer::toggleDualMode(GameObject* portal, bool dual, PlayerObjec
 		if (player && player->getM_ID() == m_player2->getM_ID())
 			m_player->copyAttributes(m_player2);
 		removePlayer2();
-		m_player->spawnPortalCircle(ccc3(0, 255, 100), 50);
 		// results unused in the binary
 		if (!m_player->isFlying())
 			m_player->getRollMode();
@@ -1130,7 +1212,7 @@ void LevelEditorLayer::onStopPlaytest()
 	}
 	m_player->setVisible(false);
 	m_player2->setVisible(false);
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 }
 
 // 0x20d510
@@ -1144,6 +1226,8 @@ void LevelEditorLayer::updateTimeMod(float timeMod)
 // 0x20d580
 void LevelEditorLayer::setupLevelStart(LevelSettingsObject* settings)
 {
+	if (settings->getGravityFlipped())
+		m_player->flipGravity(true, true);
 	if (settings->getStartDualMode())
 		toggleDualMode(nullptr, true, nullptr, true);
 	m_player->togglePlayerScale(settings->getStartMiniMode());
@@ -1155,10 +1239,10 @@ void LevelEditorLayer::setupLevelStart(LevelSettingsObject* settings)
 	int mode;
 	switch (settings->getStartMode()) {
 	case 1:
-		switchToFlyMode(m_player, nullptr, true, false);
+		switchToFlyMode(m_player, nullptr, true, 5);
 		mode = 5;
 		if (m_dualMode)
-			switchToFlyMode(m_player2, nullptr, true, false);
+			switchToFlyMode(m_player2, nullptr, true, 5);
 		break;
 	case 2:
 		switchToRollMode(m_player, nullptr, true);
@@ -1167,10 +1251,16 @@ void LevelEditorLayer::setupLevelStart(LevelSettingsObject* settings)
 			switchToRollMode(m_player2, nullptr, true);
 		break;
 	case 3:
-		switchToFlyMode(m_player, nullptr, true, true);
+		switchToFlyMode(m_player, nullptr, true, 20);
 		mode = 20;
 		if (m_dualMode)
-			switchToFlyMode(m_player2, nullptr, true, true);
+			switchToFlyMode(m_player2, nullptr, true, 20);
+		break;
+	case 4:
+		switchToFlyMode(m_player, nullptr, true, 27);
+		mode = 27;
+		if (m_dualMode)
+			switchToFlyMode(m_player2, nullptr, true, 27);
 		break;
 	default:
 		mode = 6;
@@ -1193,7 +1283,16 @@ void LevelEditorLayer::setupLevelStart(LevelSettingsObject* settings)
 	}
 }
 
-// 0x212e20
+// 0x22c360
+void LevelEditorLayer::playMusic()
+{
+	if (!GameManager::sharedState()->getGameVariable("0002"))
+		return;
+	GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, false);
+	FMODAudioEngine::sharedEngine()->setBackgroundMusicTime(m_gridLayer->timeForXPos(m_player->getPosition().x) + m_levelSettings->getSongOffset());
+}
+
+// 0x22c500
 void LevelEditorLayer::onResumePlaytest()
 {
 	m_lastEditorScale = m_gameLayer->getScale();
@@ -1215,10 +1314,7 @@ void LevelEditorLayer::onResumePlaytest()
 		}
 	}
 
-	if (GameManager::sharedState()->getGameVariable("0002")) {
-		SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_levelSettings->getAudioTrack()), false);
-		SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(m_gridLayer->timeForXPos(m_player->getPosition().x));
-	}
+	playMusic();
 }
 
 // 0x213030
@@ -1269,10 +1365,7 @@ void LevelEditorLayer::onPlaytest()
 	m_playerState = 1;
 	scheduleUpdate();
 
-	if (GameManager::sharedState()->getGameVariable("0002")) {
-		SimpleAudioEngine::sharedEngine()->playBackgroundMusic(LevelTools::getAudioFileName(m_levelSettings->getAudioTrack()), false);
-		SimpleAudioEngine::sharedEngine()->setBackgroundMusicTime(m_gridLayer->timeForXPos(m_player->getPosition().x));
-	}
+	playMusic();
 }
 
 // 0x2137d0
@@ -1410,7 +1503,7 @@ int LevelEditorLayer::checkCollisions(PlayerObject* player, float dt)
 	if (player->getPlayerScale() == 1)
 		scaleOffset = 0;
 	else
-		scaleOffset = (1 - player->getPlayerScale()) * 30 * 0.5f;
+		scaleOffset = (1 - player->getPlayerScale()) * player->getGroundHeight() * 0.5f;
 
 	float groundY = 105 - scaleOffset;
 	bool checkTop = true;
@@ -1443,7 +1536,8 @@ int LevelEditorLayer::checkCollisions(PlayerObject* player, float dt)
 		float top = m_maxPortalY;
 		float bottom = m_minPortalY;
 
-		float ceiling = top - 15 + scaleOffset;
+		float halfHeight = player->getGroundHeight() * 0.5f;
+		float ceiling = top - halfHeight + scaleOffset;
 		if (player->getPosition().y > ceiling) {
 			if (player->getWasOnSlope() && player->getPosition().y > ceiling + 15)
 				return 1;
@@ -1470,7 +1564,7 @@ int LevelEditorLayer::checkCollisions(PlayerObject* player, float dt)
 			player->setWasOnSlope(false);
 		}
 		else {
-			float floor = 15 + bottom - scaleOffset;
+			float floor = halfHeight + bottom - scaleOffset;
 			if (floor > player->getPosition().y) {
 				if (player->getWasOnSlope() && floor - 15 > player->getPosition().y)
 					return 1;
@@ -1560,7 +1654,7 @@ int LevelEditorLayer::checkCollisions(PlayerObject* player, float dt)
 				break;
 			case ShipPortal:
 				playerWillSwitchMode(player, obj);
-				switchToFlyMode(player, obj, false, false);
+				switchToFlyMode(player, obj, false, 5);
 				obj->activatedByPlayer(player);
 				break;
 			case CubePortal:
@@ -1570,6 +1664,7 @@ int LevelEditorLayer::checkCollisions(PlayerObject* player, float dt)
 				player->toggleFlyMode(false);
 				player->toggleBirdMode(false);
 				player->toggleRollMode(false);
+				player->toggleDartMode(false);
 				obj->activatedByPlayer(player);
 				break;
 			case YellowPad:
@@ -1599,7 +1694,7 @@ int LevelEditorLayer::checkCollisions(PlayerObject* player, float dt)
 				obj->activatedByPlayer(player);
 				player->setPortalObject(obj);
 				player->propellPlayer(0.8f);
-				player->flipGravity(flip, true);
+				flipGravity(player, flip, true);
 				break;
 			}
 			case unk12:
@@ -1629,7 +1724,12 @@ int LevelEditorLayer::checkCollisions(PlayerObject* player, float dt)
 				break;
 			case unk20:
 				playerWillSwitchMode(player, obj);
-				switchToFlyMode(player, obj, false, true);
+				switchToFlyMode(player, obj, false, 20);
+				obj->activatedByPlayer(player);
+				break;
+			case unk27:
+				playerWillSwitchMode(player, obj);
+				switchToFlyMode(player, obj, false, 27);
 				obj->activatedByPlayer(player);
 				break;
 			case unk21:

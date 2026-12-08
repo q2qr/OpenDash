@@ -4,7 +4,7 @@
 #include "AppDelegate.h"
 #include "GameManager.h"
 #include "GameStoreManager.h"
-#include "MoreGamesManager.h"
+#include "PlayLayer.h"
 #include "GooglePlayManager.h"
 USING_NS_CC;
 
@@ -51,10 +51,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_hideLoadingCirc
 	AppDelegate::get()->hideLoadingCircle();
 }
 
-// 0x15aff0: the binary reads no Java arguments and always passes an empty string
+// 1.93 @0x18a720: empty (MoreGamesManager is gone)
 extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_promoImageDownloaded(JNIEnv* env, jobject thiz)
 {
-	MoreGamesManager::sharedState()->promoImageDownloaded("");
 }
 
 // 0x15b090
@@ -91,6 +90,31 @@ extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_googlePlaySigne
 extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_userDidAttemptToRateApp(JNIEnv* env, jobject thiz)
 {
 	GameManager::sharedState()->setDidRateGame(true);
+}
+
+// 1.93 @0x18aa00
+extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_videoAdShowed(JNIEnv* env, jobject thiz)
+{
+	GameManager::sharedState()->videoAdShowed();
+}
+
+// 1.93 @0x18aa30
+extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_videoAdHidden(JNIEnv* env, jobject thiz)
+{
+	GameManager::sharedState()->videoAdHidden();
+}
+
+// 1.93 @0x18aa60: empty
+extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_setupHSSAssets(JNIEnv* env, jobject thiz)
+{
+}
+
+// 1.93 @0x18aa70
+extern "C" JNIEXPORT void JNICALL Java_com_customRobTop_JniToCpp_everyplayRecordingStopped(JNIEnv* env, jobject thiz)
+{
+	CCLog("Recording stopped");
+	if (GameManager::sharedState()->getPlayLayer() && GameManager::sharedState()->getPlayLayer()->getShouldRestartAfterStopped())
+		GameManager::sharedState()->getPlayLayer()->startRecordingDelayed();
 }
 
 #endif

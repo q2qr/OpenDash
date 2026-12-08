@@ -8,7 +8,7 @@
 // defined in PlayLayer.h
 enum class EnterEffect;
 
-// sizeof == 0x128 (operator new in CheckpointObject::create @0x1d6ac0)
+// sizeof == 0x134 (operator new in CheckpointObject::create @0x1e0fb0)
 class CheckpointObject : public cocos2d::CCNode {
 public:
 	CheckpointObject();
@@ -31,11 +31,14 @@ public:
 	CC_SYNTHESIZE_RETAIN(ColorAction*, m_lineColorAction, LineColorAction); // 0x104
 	CC_SYNTHESIZE_RETAIN(ColorAction*, m_objColorAction, ObjColorAction); // 0x108
 	CC_SYNTHESIZE_RETAIN(ColorAction*, m_gColorAction, GColorAction); // 0x10c
-	CC_SYNTHESIZE_RETAIN(ColorAction*, m_tintObjColorAction, TintObjColorAction); // 0x110
-	CC_SYNTHESIZE(EnterEffect, m_activeEnterEffect, ActiveEnterEffect); // 0x114
-	CC_SYNTHESIZE(GameObject*, m_portalObject, PortalObject); // 0x118
-	CC_SYNTHESIZE(double, m_timeStamp, TimeStamp); // 0x11c
-	CC_SYNTHESIZE(bool, m_tintObjectsUseBlend, TintObjectsUseBlend); // 0x124
+	CC_SYNTHESIZE_RETAIN(ColorAction*, m_dLineColorAction, DLineColorAction); // 0x110 (1.93; replaces the tint-object colour)
+	CC_SYNTHESIZE_RETAIN(ColorAction*, m_customColor01Action, CustomColor01Action); // 0x114
+	CC_SYNTHESIZE_RETAIN(ColorAction*, m_customColor02Action, CustomColor02Action); // 0x118
+	CC_SYNTHESIZE_RETAIN(ColorAction*, m_customColor03Action, CustomColor03Action); // 0x11c
+	CC_SYNTHESIZE_RETAIN(ColorAction*, m_customColor04Action, CustomColor04Action); // 0x120
+	CC_SYNTHESIZE(EnterEffect, m_activeEnterEffect, ActiveEnterEffect); // 0x124
+	CC_SYNTHESIZE(GameObject*, m_portalObject, PortalObject); // 0x128
+	CC_SYNTHESIZE(double, m_timeStamp, TimeStamp); // 0x12c
 };
 
 #endif // _CHECKPOINT_OBJECT_H_

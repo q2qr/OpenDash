@@ -27,12 +27,13 @@ bool SliderThumb::init(CCNode* target, SEL_MenuHandler selector, const char* nor
 
 float SliderThumb::getValue()
 {
-	return (getPosition().x + 100.0f) / 200.0f;
+	return (getPosition().x + getScale() * 200.0f * 0.5f) / (getScale() * 200.0f);
 }
 
 void SliderThumb::setValue(float value)
 {
-	setPosition(CCPoint(value * 200.0f - 100.0f, getPosition().y));
+	float y = getPosition().y;
+	setPosition(CCPoint(getScale() * 200.0f * value - getScale() * 200.0f * 0.5f, y));
 }
 
 // ---------------------------------------------------------------- SliderTouchLogic
@@ -42,10 +43,10 @@ SliderTouchLogic::~SliderTouchLogic()
 {
 }
 
-SliderTouchLogic* SliderTouchLogic::create(CCNode* target, SEL_MenuHandler selector, const char* thumb, const char* thumbSelected)
+SliderTouchLogic* SliderTouchLogic::create(CCNode* target, SEL_MenuHandler selector, const char* thumb, const char* thumbSelected, float scale)
 {
 	SliderTouchLogic* pRet = new SliderTouchLogic();
-	if (pRet->init(target, selector, thumb, thumbSelected))
+	if (pRet->init(target, selector, thumb, thumbSelected, scale))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -54,18 +55,29 @@ SliderTouchLogic* SliderTouchLogic::create(CCNode* target, SEL_MenuHandler selec
 	return NULL;
 }
 
-bool SliderTouchLogic::init(CCNode* target, SEL_MenuHandler selector, const char* thumb, const char* thumbSelected)
+bool SliderTouchLogic::init(CCNode* target, SEL_MenuHandler selector, const char* thumb, const char* thumbSelected, float scale)
 {
 	if (!CCMenu::init())
 		return false;
 
+	m_length = scale * 200.0f;
 	setPosition(CCPoint(0.0f, 0.0f));
 	m_liveDragging = true;
 
 	m_thumb = SliderThumb::create(target, selector, thumb, thumbSelected);
 	addChild(m_thumb);
+	m_thumb->setScale(scale);
 
 	return true;
+}
+
+// 1.93: honours the dispatcher's forced priority
+void SliderTouchLogic::registerWithTouchDispatcher()
+{
+	int prio = -500;
+	if (CCDirector::sharedDirector()->getTouchDispatcher()->getForcePrio())
+		prio = CCDirector::sharedDirector()->getTouchDispatcher()->getTargetPrio() - 1;
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, prio, true);
 }
 
 bool SliderTouchLogic::ccTouchBegan(CCTouch* touch, CCEvent* event)
@@ -81,10 +93,10 @@ void SliderTouchLogic::ccTouchMoved(CCTouch* touch, CCEvent* event)
 	CCPoint pos = convertTouchToNodeSpace(touch);
 	pos = pos - m_touchOffset;
 
-	if (pos.x < -100.0f)
-		m_thumb->setPosition(CCPoint(-100.0f, 0.0f));
-	else if (pos.x > 100.0f)
-		m_thumb->setPosition(CCPoint(100.0f, 0.0f));
+	if (-m_length * 0.5f > pos.x)
+		m_thumb->setPosition(CCPoint(-m_length * 0.5f, 0.0f));
+	else if (pos.x > 0.5f * m_length)
+		m_thumb->setPosition(CCPoint(0.5f * m_length, 0.0f));
 	else
 		m_thumb->setPosition(CCPoint(pos.x, 0.0f));
 
@@ -112,13 +124,18 @@ Slider::Slider()
 
 Slider* Slider::create(CCNode* target, SEL_MenuHandler selector)
 {
-	return Slider::create(target, selector, "sliderBar.png", "slidergroove.png", "sliderthumb.png", "sliderthumbsel.png");
+	return Slider::create(target, selector, 1.0f);
 }
 
-Slider* Slider::create(CCNode* target, SEL_MenuHandler selector, const char* bar, const char* groove, const char* thumb, const char* thumbSelected)
+Slider* Slider::create(CCNode* target, SEL_MenuHandler selector, float scale)
+{
+	return Slider::create(target, selector, "sliderBar.png", "slidergroove.png", "sliderthumb.png", "sliderthumbsel.png", scale);
+}
+
+Slider* Slider::create(CCNode* target, SEL_MenuHandler selector, const char* bar, const char* groove, const char* thumb, const char* thumbSelected, float scale)
 {
 	Slider* pRet = new Slider();
-	if (pRet->init(target, selector, bar, groove, thumb, thumbSelected))
+	if (pRet->init(target, selector, bar, groove, thumb, thumbSelected, scale))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -127,14 +144,15 @@ Slider* Slider::create(CCNode* target, SEL_MenuHandler selector, const char* bar
 	return NULL;
 }
 
-bool Slider::init(CCNode* target, SEL_MenuHandler selector, const char* bar, const char* groove, const char* thumb, const char* thumbSelected)
+bool Slider::init(CCNode* target, SEL_MenuHandler selector, const char* bar, const char* groove, const char* thumb, const char* thumbSelected, float scale)
 {
 	if (!CCLayer::init())
 		return false;
 
-	m_touchLogic = SliderTouchLogic::create(target, selector, thumb, thumbSelected);
+	m_touchLogic = SliderTouchLogic::create(target, selector, thumb, thumbSelected, scale);
 
 	CCSprite* grooveSprite = CCSprite::create(groove);
+	grooveSprite->setScale(scale);
 	addChild(grooveSprite);
 	addChild(m_touchLogic);
 

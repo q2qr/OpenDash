@@ -19,25 +19,21 @@
 #include "GameLevelManager.h"
 #include "OptionsLayer.h"
 #include "GJMoreGamesLayer.h"
-#include "MoreGamesManager.h"
+#include "VideoOptionsLayer.h"
+#include "EveryplayToolbox.h"
 #include "PromoInterstitial.h"
 USING_NS_CC;
 
-CCScene* MenuLayer::scene(){
-    // 'scene' is an autorelease object
+CCScene* MenuLayer::scene(bool openOptions){
     CCScene *scene = CCScene::create();
-    
-    // 'layer' is an autorelease object
-    // create() should be renamed to node()
-    AppDelegate* pApp = AppDelegate::get();
-    pApp->setScenePointer(scene);
-    
-    // 'layer' is an autorelease object
+    AppDelegate::get()->setScenePointer(scene);
+
     MenuLayer* layer = MenuLayer::node();
-    
-    // add layer as a child to scene
     scene->addChild(layer);
-    // return the scene
+
+    // reloadAllStep5 / LoadingLayer::loadingFinished pass true: reopen the options (video options) after a reload
+    if (openOptions)
+        layer->runAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(layer, callfunc_selector(MenuLayer::onOptionsInstant)), NULL));
     return scene;
 }
 
@@ -79,11 +75,23 @@ void MenuLayer::onAchievements(CCObject* sender)
 	layer->showLayer(false);
 }
 
-void MenuLayer::onOptions(CCObject* sender)
+void MenuLayer::openOptions(bool videoOptions)
 {
 	OptionsLayer* layer = OptionsLayer::create();
 	this->addChild(layer, 100);
-	layer->showLayer(false);
+	layer->showLayer(videoOptions);
+	if (videoOptions)
+		layer->addChild(VideoOptionsLayer::create(), 100);
+}
+
+void MenuLayer::onOptionsInstant()
+{
+	openOptions(true);
+}
+
+void MenuLayer::onOptions(CCObject* sender)
+{
+	openOptions(false);
 }
 
 void MenuLayer::onStats(CCObject* sender)
@@ -104,6 +112,11 @@ void MenuLayer::onFacebook(CCObject* sender)
     
 }
 
+void MenuLayer::onYouTube(CCObject* sender)
+{
+	GameManager::sharedState()->subYouTube();
+}
+
 void MenuLayer::onTwitter(CCObject* sender)
 {
 	GameManager::sharedState()->followTwitter();
@@ -119,7 +132,7 @@ void MenuLayer::onTrailer(CCObject* sender)
 
 void MenuLayer::onGameCenter(CCObject* sender)
 {
-	if (GameManager::sharedState()->getGameCenterEnabled())
+	if (GameManager::sharedState()->getGameVariable("0034"))
 	{
 		GameManager::sharedState()->syncPlatformAchievements();
 		PlatformToolbox::showAchievements();
@@ -172,45 +185,47 @@ MenuLayer::~MenuLayer()
 bool MenuLayer::init() {
     if (!CCLayer::init())
         return false;
-    
+
+	CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio(-500);
+
 	GameManager::sharedState()->fadeInMusic("menuLoop.mp3");
 	GameManager::sharedState()->setMainMenuActive(true);
 	GameManager::sharedState()->setLastScene(LastGameScene::unk0);
 	this->setKeypadEnabled(true);
 	this->setKeyboardEnabled(true);
-    
+
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
     MenuGameLayer* MGL = MenuGameLayer::create();
     this->addChild(MGL);
-    
+
     // creates the logo
     CCSprite* logo = CCSprite::createWithSpriteFrameName("GJ_logo_001.png");
     this->addChild(logo, 2);
 	logo->setPosition(CCPoint(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenTop() - 50.0f));
-    
+
     CCMenu* mainMenu = CCMenu::create();
-    
+
     // creates the play buttton
     CCSprite* playButton = CCSprite::createWithSpriteFrameName("GJ_playBtn_001.png");
     CCMenuItemSpriteExtra* playExtra = CCMenuItemSpriteExtra::create(playButton, NULL, this, menu_selector(MenuLayer::onPlay));
     mainMenu->addChild(playExtra);
     this->addChild(mainMenu);
     mainMenu->setPosition(CCPoint(winSize.width * 0.5f, (winSize.height * 0.5f) + 10.0f));
-    
+
     // creates the garage button
     CCSprite* garageButton = CCSprite::createWithSpriteFrameName("GJ_garageBtn_001.png");
     CCMenuItemSpriteExtra* garageExtra = CCMenuItemSpriteExtra::create(garageButton, NULL, this, menu_selector(MenuLayer::onGarage));
     mainMenu->addChild(garageExtra);
     garageExtra->setPosition(playExtra->getPosition() + CCPoint(-110.0f, 0.0f));
-    
+
 	if (!GameManager::sharedState()->getClickedGarage())
     {
         CCSprite* chrSel = CCSprite::createWithSpriteFrameName("GJ_chrSel_001.png");
         this->addChild(chrSel);
         chrSel->setPosition(mainMenu->convertToWorldSpace(garageExtra->getPosition()) + CCPoint(-50.0f, -50.0f));
     }
-    
+
     // creates the creator button
     CCSprite* creatorButton = CCSprite::createWithSpriteFrameName("GJ_creatorBtn_001.png");
     CCMenuItemSpriteExtra* creatorExtra = CCMenuItemSpriteExtra::create(creatorButton, NULL, this, menu_selector(MenuLayer::onCreator));
@@ -229,7 +244,7 @@ bool MenuLayer::init() {
     CCMenu* bottomMenu = CCMenu::create();
     this->addChild(bottomMenu);
 
-	// the 1.71 binary always adds the Google Play button here (no platform check)
+	// the binary always adds the Google Play button here (no platform check)
 	GooglePlayManager::sharedState()->setDelegate(this);
 	m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gpBtn_001.png");
 	CCMenuItemSpriteExtra* gplusExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGooglePlayGames));
@@ -239,68 +254,113 @@ bool MenuLayer::init() {
     CCSprite* achievementsButton = CCSprite::createWithSpriteFrameName("GJ_achBtn_001.png");
     CCMenuItemSpriteExtra* achievementsExtra = CCMenuItemSpriteExtra::create(achievementsButton, NULL, this, menu_selector(MenuLayer::onAchievements));
     bottomMenu->addChild(achievementsExtra);
-    
+
     CCSprite* optionsButton = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
     CCMenuItemSpriteExtra* optionsExtra = CCMenuItemSpriteExtra::create(optionsButton, NULL, this, menu_selector(MenuLayer::onOptions));
     bottomMenu->addChild(optionsExtra);
-    
+
     CCSprite* statsButton = CCSprite::createWithSpriteFrameName("GJ_statsBtn_001.png");
     CCMenuItemSpriteExtra* statsExtra = CCMenuItemSpriteExtra::create(statsButton, NULL, this, menu_selector(MenuLayer::onStats));
     bottomMenu->addChild(statsExtra);
-    
+
+	if (EveryplayToolbox::isEveryplaySupported()) {
+		CCSprite* everyplayButton = CCSprite::createWithSpriteFrameName("GJ_everyplayBtn_001.png");
+		bottomMenu->addChild(CCMenuItemSpriteExtra::create(everyplayButton, NULL, this, menu_selector(MenuLayer::onEveryplay)));
+	}
+
 	bottomMenu->setPosition(ccp(winSize.width * 0.5f, buttonMenuY));
     bottomMenu->alignItemsHorizontallyWithPadding(5.0f);
-    
+
 	float robtopLogoPos = CCDirector::sharedDirector()->getScreenBottom() + 30.0f;
 
     CCSprite* robtopLogo = CCSprite::createWithSpriteFrameName("robtoplogo_small.png");
     robtopLogo->setScale(0.8f);
     CCMenuItemSpriteExtra* robtopExtra = CCMenuItemSpriteExtra::create(robtopLogo, NULL, this, menu_selector(MenuLayer::onRobTop));
     robtopExtra->setSizeMult(1.5f);
-    
+
     CCMenu* socialsMenu = CCMenu::create(robtopExtra, NULL);
     this->addChild(socialsMenu, 2);
 	socialsMenu->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenLeft() + 50.0f, robtopLogoPos - 6.0f));
-    
+
     CCSprite* facebookIcon = CCSprite::createWithSpriteFrameName("gj_fbIcon_001.png");
+    facebookIcon->setScale(0.8f);
     CCMenuItemSpriteExtra* facebookExtra = CCMenuItemSpriteExtra::create(facebookIcon, NULL, this, menu_selector(MenuLayer::onFacebook));
     facebookExtra->setSizeMult(1.5f);
     socialsMenu->addChild(facebookExtra);
-    
+
     CCSprite* twitterIcon = CCSprite::createWithSpriteFrameName("gj_twIcon_001.png");
+    twitterIcon->setScale(0.8f);
     CCMenuItemSpriteExtra* twitterExtra = CCMenuItemSpriteExtra::create(twitterIcon, NULL, this, menu_selector(MenuLayer::onTwitter));
     twitterExtra->setSizeMult(1.5f);
     socialsMenu->addChild(twitterExtra);
-    
-	facebookExtra->setPosition(socialsMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, robtopLogoPos + 30.0f)));
-    twitterExtra->setPosition(facebookExtra->getPosition() + ccp(40.0, 0.0f));
-    
+
+    CCSprite* youtubeIcon = CCSprite::createWithSpriteFrameName("gj_ytIcon_001.png");
+    youtubeIcon->setScale(0.8f);
+    CCMenuItemSpriteExtra* youtubeExtra = CCMenuItemSpriteExtra::create(youtubeIcon, NULL, this, menu_selector(MenuLayer::onYouTube));
+    youtubeExtra->setSizeMult(1.5f);
+    socialsMenu->addChild(youtubeExtra);
+
+	facebookExtra->setPosition(socialsMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + 22.0f, robtopLogoPos + 25.0f)));
+    twitterExtra->setPosition(facebookExtra->getPosition() + ccp(30.0f, 0.0f));
+    youtubeExtra->setPosition(twitterExtra->getPosition() + ccp(30.0f, 0.0f));
+
     CCSprite* moreGamesButton = CCSprite::createWithSpriteFrameName("GJ_moreGamesBtn_001.png");
 	CCMenuItemSpriteExtra* moreGamesExtra = CCMenuItemSpriteExtra::create(moreGamesButton, NULL, this, menu_selector(MenuLayer::onMoreGames));
 
     CCMenu* extraMenu = CCMenu::create(moreGamesExtra, NULL);
     this->addChild(extraMenu, 2);
-    
-	extraMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - 43.0f, buttonMenuY));
 
-	if (MoreGamesManager::sharedState()->getHasNewGames()) {
-		CCSprite* exMark = CCSprite::createWithSpriteFrameName("exMark_001.png");
-		moreGamesButton->addChild(exMark);
-		exMark->setPosition(ccp(moreGamesButton->getTextureRect().size.width * 0.5f, moreGamesButton->getTextureRect().size.height + exMark->getTextureRect().size.height * 0.5f + 4));
-	}
+	extraMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - 43.0f, buttonMenuY));
 
 	GameManager::sharedState()->setFirstSetup(false);
 
-	// 1.8: logs lite achievements that share an icon
-	CCArray* liteAchievements = GameStatsManager::sharedState()->getLiteAchievements();
-	CCDictionary* icons = CCDictionary::create();
-	for (unsigned int i = 0; i < liteAchievements->count(); i++) {
-		CCDictionary* achievement = (CCDictionary*)liteAchievements->objectAtIndex(i);
-		const char* icon = achievement->valueForKey("icon")->getCString();
-		if (icons->objectForKey(icon))
-			CCLog("Double: %s", icon);
-		else
-			icons->setObject(CCNode::create(), icon);
+	if (PlatformToolbox::isControllerConnected()) {
+		CCPoint pos;
+
+		CCSprite* startBtn = CCSprite::createWithSpriteFrameName("controllerBtn_Start_001.png");
+		this->addChild(startBtn);
+		pos = this->convertToNodeSpace(mainMenu->convertToWorldSpace(playExtra->getPosition()));
+		startBtn->setPosition(pos + ccp(0.0f, -66.0f));
+
+		CCSprite* yBtn = CCSprite::createWithSpriteFrameName("controllerBtn_Y_001.png");
+		this->addChild(yBtn);
+		pos = this->convertToNodeSpace(creatorExtra->getParent()->convertToWorldSpace(creatorExtra->getPosition()));
+		yBtn->setPosition(pos + ccp(0.0f, -45.0f));
+		yBtn->setScale(0.8f);
+
+		CCSprite* xBtn = CCSprite::createWithSpriteFrameName("controllerBtn_X_001.png");
+		this->addChild(xBtn);
+		pos = this->convertToNodeSpace(garageExtra->getParent()->convertToWorldSpace(garageExtra->getPosition()));
+		xBtn->setPosition(pos + ccp(0.0f, -45.0f));
+		xBtn->setScale(0.8f);
+
+		CCSprite* downBtn = CCSprite::createWithSpriteFrameName("controllerBtn_DPad_Down_001.png");
+		this->addChild(downBtn);
+		pos = this->convertToNodeSpace(optionsExtra->getParent()->convertToWorldSpace(optionsExtra->getPosition()));
+		downBtn->setPosition(pos + ccp(0.0f, -34.0f));
+		downBtn->setScale(0.5f);
+
+		if (!GameManager::sharedState()->getGameVariable("0028")) {
+			CCSprite* thumbBtn = CCSprite::createWithSpriteFrameName("controllerBtn_LThumb_001.png");
+			this->addChild(thumbBtn);
+			thumbBtn->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 25.0f, winSize.height * 0.5f + 15.0f + 10.0f));
+
+			CCSprite* aBtn = CCSprite::createWithSpriteFrameName("controllerBtn_A_001.png");
+			this->addChild(aBtn);
+			aBtn->setPosition(thumbBtn->getPosition() + ccp(0.0f, -30.0f));
+
+			CCLabelBMFont* mouseLabel = CCLabelBMFont::create("Mouse", "goldFont.fnt");
+			mouseLabel->setScale(0.5f);
+			this->addChild(mouseLabel);
+			mouseLabel->setAnchorPoint(ccp(0.0f, 0.6f));
+			mouseLabel->setPosition(thumbBtn->getPosition() + ccp(16.0f, 1.0f));
+
+			CCLabelBMFont* clickLabel = CCLabelBMFont::create("Click", "goldFont.fnt");
+			clickLabel->setScale(0.5f);
+			this->addChild(clickLabel);
+			clickLabel->setAnchorPoint(ccp(0.0f, 0.6f));
+			clickLabel->setPosition(aBtn->getPosition() + ccp(16.0f, 1.0f));
+		}
 	}
     return true;
 }
@@ -317,6 +377,8 @@ void MenuLayer::syncPlatformAchievements(float dt) {
 
 void MenuLayer::tryShowAd(float dt)
 {
+	if (EveryplayToolbox::isRecording())
+		return;
 	if (GameManager::sharedState()->showInterstitial())
 		CCNode::unschedule(schedule_selector(MenuLayer::tryShowAd));
 }
@@ -349,7 +411,7 @@ void MenuLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 			this, false);
 		break;
 	case 1:
-		GameManager::sharedState()->setGameCenterEnabled(true);
+		GameManager::sharedState()->setGameVariable("0034", true);
 		PlatformToolbox::activateGameCenter();
 		if (PlatformToolbox::isLocalPlayerAuthenticated())
 			onGameCenter(nullptr);
@@ -362,17 +424,40 @@ void MenuLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 	}
 }
 
-void MenuLayer::keyDown(int key)
+void MenuLayer::keyDown(enumKeyCodes key)
 {
-	if (key == 0x35) // the 1.8 key code for Escape
-		this->keyBackClicked();
+	// controller buttons 0x3eb-0x3ed / 0x3f4 match the controllerBtn_Y / X / Start / DPad_Down hints init() shows
+	switch (key) {
+	case 0xd: // Enter
+	case 0x20: // Space
+	case 0x3ed:
+		onPlay(NULL);
+		break;
+	case 0x3eb:
+		onCreator(NULL);
+		break;
+	case 0x3ec:
+		onGarage(NULL);
+		break;
+	case 0x3f4:
+		onOptions(NULL);
+		break;
+	default:
+		CCLayer::keyDown(key);
+		break;
+	}
 }
 
-void MenuLayer::keyBackClicked()
+void MenuLayer::onQuit(CCObject* sender)
 {
 	FLAlertLayer* alert = FLAlertLayer::create(this, "Quit Game", "Are you sure you want to <cr>Quit</c>?", "Cancel", "Yes", 300.0f);
 	alert->setTag(0);
 	alert->show();
+}
+
+void MenuLayer::keyBackClicked()
+{
+	onQuit(NULL);
 }
 
 void MenuLayer::showPirateMessage()
@@ -385,4 +470,7 @@ void MenuLayer::showPirateMessage()
 	alert->show();
 }
 
-void MenuLayer::onEveryplay(CCObject* sender) {}
+void MenuLayer::onEveryplay(CCObject* sender)
+{
+	EveryplayToolbox::showEveryplay();
+}

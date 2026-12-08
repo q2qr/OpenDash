@@ -36,6 +36,7 @@ InfoLayer::InfoLayer()
 
 InfoLayer::~InfoLayer()
 {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
 	CC_SAFE_RELEASE(m_level);
 	if (GameLevelManager::sharedState()->getCommentDelegate() && GameLevelManager::sharedState()->getCommentDelegate() == this)
 		GameLevelManager::sharedState()->setCommentDelegate(nullptr);
@@ -61,8 +62,7 @@ InfoLayer* InfoLayer::create(GJGameLevel* level)
 
 bool InfoLayer::init(GJGameLevel* level)
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(true);
-	CCDirector::sharedDirector()->getTouchDispatcher()->setTargetPrio(-2147483646);
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
 
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
@@ -91,12 +91,18 @@ bool InfoLayer::init(GJGameLevel* level)
 	if (nameLabel->getContentSize().width > 300.0f)
 		nameLabel->setScale(300.0f / nameLabel->getContentSize().width);
 
+	int accountID = GameLevelManager::sharedState()->accountIDForID(m_level->getUserID());
 	CCLabelBMFont* userLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", level->getUserName().c_str())->getCString(), "goldFont.fnt");
 	m_internalLayer->addChild(userLabel, 20);
 	userLabel->setPosition(ccp(winSize.width * 0.5f, nameLabel->getPosition().y - 26.0f));
-	if (userLabel->getContentSize().width > 300.0f)
-		userLabel->setScale(300.0f / userLabel->getContentSize().width);
-	userLabel->setScale(MIN(userLabel->getScale(), 0.8f));
+	if (accountID) {
+		if (userLabel->getContentSize().width > 300.0f)
+			userLabel->setScale(300.0f / userLabel->getContentSize().width);
+		userLabel->setScale(MIN(userLabel->getScale(), 0.8f));
+	}
+	else {
+		userLabel->setColor(ccc3(90, 255, 255));
+	}
 
 	CCPoint descPos = ccp(winSize.width * 0.5f, winSize.height * 0.5f + 52.0f);
 	CCScale9Sprite* descBg = CCScale9Sprite::create("square02b_001.png", CCRect(0, 0, 80, 80));

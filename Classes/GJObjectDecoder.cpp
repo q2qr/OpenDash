@@ -1,5 +1,6 @@
 #include "GJObjectDecoder.h"
 #include "GJGameLevel.h"
+#include "SongInfoObject.h"
 USING_NS_CC;
 
 static GJObjectDecoder* s_sharedGJDecoder = NULL;
@@ -25,12 +26,14 @@ bool GJObjectDecoder::init()
 	return CCNode::init();
 }
 
-// 0x2a6050; key is the "kCEK" value stored with the encoded object
+// 0x2e8480; key is the "kCEK" value stored with the encoded object
 CCObject* GJObjectDecoder::getDecodedObject(int key, DS_Dictionary* dict)
 {
 	if (key == 4)
 		return GJGameLevel::createWithCoder(dict);
 	if (key == 5)
 		return CCObject::createWithCoder(dict);
+	if (key == 6)
+		return SongInfoObject::createWithCoder(dict);
 	return NULL;
 }

@@ -60,7 +60,7 @@ void GJScoreCell::loadFromScore(GJUserScore* score)
 		nameLabel->setScale(120.0f / nameLabel->getContentSize().width);
 	nameLabel->setScale(nameLabel->getScale() > 0.8f ? 0.8f : nameLabel->getScale());
 
-	if (GameManager::sharedState()->getPlayerUDID() == m_score->getUserUDID())
+	if (m_score->isCurrentUser())
 		m_backgroundLayer->setColor(ccc3(230, 150, 10));
 
 	if ((int)score->getScoreType() == 0)

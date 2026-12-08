@@ -13,8 +13,11 @@
 #include "RateLevelLayer.h"
 #include "RateStarsLayer.h"
 #include "EditLevelLayer.h"
-#include "SimpleAudioEngine.h"
-using namespace CocosDenshion;
+#include "CustomSongWidget.h"
+#include "SongInfoObject.h"
+#include "LevelTools.h"
+#include "PlatformToolbox.h"
+#include "MusicDownloadManager.h"
 USING_NS_CC;
 
 // inlined into create in the binary
@@ -26,11 +29,11 @@ LevelInfoLayer::LevelInfoLayer()
 	m_rateBtn = nullptr;
 	m_likeBtn = nullptr;
 	m_starRateBtn = nullptr;
-	unk_0x140 = nullptr;
+	unk_0x14c = nullptr;
 	m_lengthLabel = nullptr;
 	m_downloadsLabel = nullptr;
 	m_likesLabel = nullptr;
-	unk_0x150 = nullptr;
+	unk_0x15c = nullptr;
 	m_likesIcon = nullptr;
 	m_levelType = 0;
 	m_isUpdating = false;
@@ -96,6 +99,7 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	m_loadingCircle->setVisible(false);
 
 	setKeypadEnabled(true);
+	setKeyboardEnabled(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
@@ -120,17 +124,16 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 
 	CCLabelBMFont* nameLabel = CCLabelBMFont::create(m_level->getLevelName().c_str(), "bigFont.fnt");
 	addChild(nameLabel, 20);
-	nameLabel->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenTop() - 30.0f));
-	if (nameLabel->getContentSize().width > 300.0f)
-		nameLabel->setScale(300.0f / nameLabel->getContentSize().width);
+	nameLabel->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenTop() - 17.0f));
+	nameLabel->limitLabelWidth(300.0f, 0.8f, 0.0f);
 
+	int accountID = GameLevelManager::sharedState()->accountIDForID(m_level->getUserID());
 	CCLabelBMFont* creatorLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", m_level->getUserName().c_str())->getCString(), "goldFont.fnt");
 	addChild(creatorLabel, 20);
-	creatorLabel->setPosition(ccp(winSize.width * 0.5f, nameLabel->getPosition().y - 30.0f));
-	if (creatorLabel->getContentSize().width > 300.0f)
-		creatorLabel->setScale(300.0f / creatorLabel->getContentSize().width);
-	if (creatorLabel->getScale() > 0.8f)
-		creatorLabel->setScale(0.8f);
+	creatorLabel->setPosition(ccp(winSize.width * 0.5f, nameLabel->getPosition().y - 25.0f));
+	if (accountID == 0)
+		creatorLabel->setColor(ccc3(90, 255, 255));
+	creatorLabel->limitLabelWidth(300.0f, 0.8f, 0.0f);
 
 	if (m_level->getOriginalLevel() != 0)
 	{
@@ -142,9 +145,10 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 
 	m_playMenu = CCMenu::create();
 	addChild(m_playMenu);
-	CCMenuItemSpriteExtra* playBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onPlay));
+	CCSprite* playSprite = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
+	CCMenuItemSpriteExtra* playBtn = CCMenuItemSpriteExtra::create(playSprite, nullptr, this, menu_selector(LevelInfoLayer::onPlay));
 	m_playMenu->addChild(playBtn);
-	m_playMenu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 35.0f));
+	m_playMenu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 51.0f));
 	m_loadingCircle->getCircle()->setPosition(m_playMenu->getPosition());
 
 	if (m_level->getLevelType() == GJLevelType::SearchResult)
@@ -186,20 +190,25 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	infoBtn->setPosition(updateBtn->getPosition() + ccp(0, -50));
 	CCPoint lastPos = infoBtn->getPosition();
 
-	m_rateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_rateDiffBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onRate));
-	sideMenu->addChild(m_rateBtn);
-	m_rateBtn->setPosition(lastPos + ccp(0, -50));
-	lastPos = m_rateBtn->getPosition();
+	if (m_level->getStars() == 0)
+	{
+		m_rateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_rateDiffBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onRate));
+		sideMenu->addChild(m_rateBtn);
+		m_rateBtn->setPosition(lastPos + ccp(0, -50));
+		lastPos = m_rateBtn->getPosition();
+	}
 
 	m_likeBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_like2Btn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onLike));
 	sideMenu->addChild(m_likeBtn);
 	m_likeBtn->setPosition(lastPos + ccp(0, -50));
 	lastPos = m_likeBtn->getPosition();
 
-	m_starRateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_starBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onRateStars));
-	sideMenu->addChild(m_starRateBtn);
-	m_starRateBtn->setPosition(lastPos + ccp(0, -50));
-	lastPos = m_starRateBtn->getPosition();
+	if (m_level->getStars() == 0)
+	{
+		m_starRateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_starBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onRateStars));
+		sideMenu->addChild(m_starRateBtn);
+		m_starRateBtn->setPosition(lastPos + ccp(0, -50));
+	}
 
 	updateSideButtons();
 
@@ -246,73 +255,80 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	infoMenu->addChild(levelInfoBtn);
 	infoMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, CCDirector::sharedDirector()->getScreenBottom() + 30.0f));
 
+	SongInfoObject* song;
+	bool isRobtopSong;
+	if (m_level->getSongID() != 0)
+	{
+		song = SongInfoObject::create(m_level->getSongID());
+		isRobtopSong = false;
+	}
+	else
+	{
+		song = LevelTools::getSongObject(m_level->getAudioTrack());
+		isRobtopSong = true;
+	}
+	CustomSongWidget* songWidget = CustomSongWidget::create(song, nullptr, false, false, true, isRobtopSong, false);
+	addChild(songWidget);
+	songWidget->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 45.0f));
+	if (song->getIsUnloaded())
+		songWidget->onGetSongInfo(nullptr);
+
+	if (PlatformToolbox::isControllerConnected())
+	{
+		GameToolbox::addBackButton(this, backBtn);
+		CCSprite* startSprite = CCSprite::createWithSpriteFrameName("controllerBtn_Start_001.png");
+		playSprite->addChild(startSprite);
+		startSprite->setPosition(ccp(playSprite->getContentSize().width * 0.5f, playSprite->getContentSize().height * 0.5f - 40.0f));
+	}
+
 	return true;
 }
 
 void LevelInfoLayer::setupLevelInfo()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
-	CCArray* items = CCArray::create();
-
-	CCNode* timeNode = CCNode::create();
-	addChild(timeNode);
-	CCNode* downloadsNode = CCNode::create();
-	addChild(downloadsNode);
-	CCNode* likesNode = CCNode::create();
-	addChild(likesNode);
-	CCNode* unusedNode = CCNode::create(); // created and added, nothing is put in it
-	addChild(unusedNode);
 
 	CCSprite* timeIcon = CCSprite::createWithSpriteFrameName("GJ_timeIcon_001.png");
-	timeNode->addChild(timeIcon);
 	CCSprite* downloadsIcon = CCSprite::createWithSpriteFrameName("GJ_downloadsIcon_001.png");
-	downloadsNode->addChild(downloadsIcon);
 	m_likesIcon = CCSprite::createWithSpriteFrameName("GJ_likesIcon_001.png");
-	likesNode->addChild(m_likesIcon);
 
 	m_lengthLabel = CCLabelBMFont::create(" ", "bigFont.fnt");
-	timeNode->addChild(m_lengthLabel);
 	m_lengthLabel->setScale(0.5f);
 	m_lengthLabel->setAnchorPoint(ccp(0, 0.5f));
 
 	m_downloadsLabel = CCLabelBMFont::create(" ", "bigFont.fnt");
-	downloadsNode->addChild(m_downloadsLabel);
 	m_downloadsLabel->setScale(0.5f);
 	m_downloadsLabel->setAnchorPoint(ccp(0, 0.5f));
 
 	m_likesLabel = CCLabelBMFont::create(" ", "bigFont.fnt");
-	likesNode->addChild(m_likesLabel);
 	m_likesLabel->setScale(0.5f);
 	m_likesLabel->setAnchorPoint(ccp(0, 0.5f));
 
-	m_likesIcon->setPosition(m_likesIcon->getPosition() + ccp(0, 2));
+	addChild(timeIcon);
+	addChild(downloadsIcon);
+	addChild(m_likesIcon);
+	addChild(m_downloadsLabel);
+	addChild(m_lengthLabel);
+	addChild(m_likesLabel);
 
-	// the offset is a file-static CCPoint in .bss (0x75fc10) with no initializer found, i.e. (0, 0)
-	items->removeAllObjects();
-	items->addObject(timeIcon);
-	items->addObject(m_lengthLabel);
-	GameToolbox::alignItemsHorisontally(items, 1.0f, CCPointZero);
+	float iconX = winSize.width * 0.5f + 80.0f;
+	float labelX = iconX + 33.0f;
+	float y = winSize.height * 0.5f + 51.0f;
 
-	items->removeAllObjects();
-	items->addObject(downloadsIcon);
-	items->addObject(m_downloadsLabel);
-	GameToolbox::alignItemsHorisontally(items, 1.0f, CCPointZero);
+	downloadsIcon->setAnchorPoint(ccp(0, 0.5f));
+	downloadsIcon->setPosition(ccp(iconX, y + 30.0f));
+	m_downloadsLabel->setPosition(ccp(labelX, downloadsIcon->getPosition().y));
 
-	items->removeAllObjects();
-	items->addObject(m_likesIcon);
-	items->addObject(m_likesLabel);
-	GameToolbox::alignItemsHorisontally(items, 1.0f, CCPointZero);
+	m_likesIcon->setAnchorPoint(ccp(0, 0.5f));
+	m_likesIcon->setPosition(ccp(iconX, y + 1.0f));
+	m_likesLabel->setPosition(ccp(labelX, m_likesIcon->getPosition().y));
 
-	items->removeAllObjects();
-	items->addObject(timeNode);
-	items->addObject(downloadsNode);
-	items->addObject(likesNode);
-	GameToolbox::alignItemsHorisontally(items, 100.0f, ccp(winSize.width * 0.5f, winSize.height * 0.5f - 30.0f));
-
-	m_likesIcon->setPosition(m_likesIcon->getPosition() + ccp(0, 2));
+	timeIcon->setAnchorPoint(ccp(0, 0.5f));
+	timeIcon->setPosition(ccp(iconX, y - 30.0f));
+	m_lengthLabel->setPosition(ccp(labelX, timeIcon->getPosition().y));
 
 	m_difficultySprite = CCSprite::createWithSpriteFrameName("difficulty_01_btn_001.png");
-	m_difficultySprite->setPosition(ccp(winSize.width * 0.5f - 120.0f, winSize.height * 0.5f + 35.0f));
+	m_difficultySprite->setPosition(ccp(winSize.width * 0.5f - 100.0f, y + 5.0f));
 	addChild(m_difficultySprite, 2);
 
 	m_featuredSprite = CCSprite::createWithSpriteFrameName("GJ_featuredCoin_001.png");
@@ -325,7 +341,7 @@ void LevelInfoLayer::setupLevelInfo()
 
 	m_starsLabel = CCLabelBMFont::create("0", "bigFont.fnt");
 	addChild(m_starsLabel);
-	m_starsLabel->setAnchorPoint(ccp(1, 0.5f));
+	m_starsLabel->setAnchorPoint(ccp(1.0f, 0.5f));
 	m_starsLabel->setPosition(m_starsIcon->getPosition() + ccp(-8, 0));
 	m_starsLabel->setScale(0.4f);
 
@@ -341,6 +357,13 @@ void LevelInfoLayer::updateLabelValues()
 	m_likesLabel->setString(CCString::createWithFormat("%i", likes)->getCString());
 	const char* likesFrame = likes < 0 ? "GJ_dislikesIcon_001.png" : "GJ_likesIcon_001.png";
 	m_likesIcon->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(likesFrame));
+
+	if (GameManager::sharedState()->getPlayerUserID() == m_level->getUserID() && likes > 99)
+		GameManager::sharedState()->reportAchievementWithID("geometry.ach.creator01", 100, false);
+
+	m_lengthLabel->limitLabelWidth(70.0f, 0.5f, 0.0f);
+	m_downloadsLabel->limitLabelWidth(70.0f, 0.5f, 0.0f);
+	m_likesLabel->limitLabelWidth(70.0f, 0.5f, 0.0f);
 
 	int difficulty = m_level->getAverageDifficulty();
 	if (m_level->getDemon())
@@ -375,9 +398,9 @@ void LevelInfoLayer::setupProgressBars()
 	CCSprite* normalBar = CCSprite::create("GJ_progressBar_001.png");
 	normalBar->setColor(ccc3(0, 0, 0));
 	normalBar->setOpacity(125);
-	normalBar->setScale(1.0f);
+	normalBar->setScale(0.7f);
 	addChild(normalBar, 3);
-	normalBar->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 78.0f));
+	normalBar->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 136.0f));
 
 	CCSprite* normalFill = CCSprite::create("GJ_progressBar_001.png");
 	normalFill->setScaleX(0.992f);
@@ -394,9 +417,9 @@ void LevelInfoLayer::setupProgressBars()
 	CCSprite* practiceBar = CCSprite::create("GJ_progressBar_001.png");
 	practiceBar->setColor(ccc3(0, 0, 0));
 	practiceBar->setOpacity(125);
-	practiceBar->setScale(1.0f);
+	practiceBar->setScale(0.7f);
 	addChild(practiceBar, 3);
-	practiceBar->setPosition(normalBar->getPosition() + ccp(0, -50));
+	practiceBar->setPosition(normalBar->getPosition() + ccp(0, -32));
 
 	CCSprite* practiceFill = CCSprite::create("GJ_progressBar_001.png");
 	practiceFill->setScaleX(0.992f);
@@ -410,22 +433,22 @@ void LevelInfoLayer::setupProgressBars()
 
 	CCLabelBMFont* normalPercent = CCLabelBMFont::create(CCString::createWithFormat("%i%%", m_level->getNormalPercent())->getCString(), "bigFont.fnt");
 	normalPercent->setPosition(normalBar->getPosition());
-	normalPercent->setScale(0.5f);
+	normalPercent->setScale(0.4f);
 	addChild(normalPercent, 4);
 
 	CCLabelBMFont* practicePercent = CCLabelBMFont::create(CCString::createWithFormat("%i%%", m_level->getPracticePercent())->getCString(), "bigFont.fnt");
 	practicePercent->setPosition(practiceBar->getPosition());
-	practicePercent->setScale(0.5f);
+	practicePercent->setScale(0.4f);
 	addChild(practicePercent, 4);
 
 	CCLabelBMFont* normalTitle = CCLabelBMFont::create("Normal Mode", "bigFont.fnt");
-	normalTitle->setPosition(normalBar->getPosition() + ccp(0, 20));
-	normalTitle->setScale(0.5f);
+	normalTitle->setPosition(normalBar->getPosition() + ccp(0, 15));
+	normalTitle->setScale(0.4f);
 	addChild(normalTitle, 4);
 
 	CCLabelBMFont* practiceTitle = CCLabelBMFont::create("Practice Mode", "bigFont.fnt");
-	practiceTitle->setPosition(practiceBar->getPosition() + ccp(0, 20));
-	practiceTitle->setScale(0.5f);
+	practiceTitle->setPosition(practiceBar->getPosition() + ccp(0, 15));
+	practiceTitle->setScale(0.4f);
 	addChild(practiceTitle, 4);
 }
 
@@ -481,9 +504,8 @@ bool LevelInfoLayer::shouldDownloadLevel()
 {
 	if (m_level->getLevelType() == GJLevelType::SearchResult)
 		return true;
-	if (m_level->getLevelString() == "")
-		return true;
-	return !m_level->levelIsValid();
+	// 1.93: the levelIsValid() check is gone
+	return m_level->getLevelString() == "";
 }
 
 void LevelInfoLayer::downloadLevel()
@@ -576,15 +598,50 @@ void LevelInfoLayer::onPlay(CCObject* sender)
 		downloadLevel();
 		return;
 	}
+	if (m_level->getSongID() != 0 && !m_level->getShowedSongWarning()
+		&& !MusicDownloadManager::sharedState()->isSongDownloaded(m_level->getSongID()))
+	{
+		showSongWarning();
+		return;
+	}
 	if (m_isBusy)
 		return;
 
 	setKeypadEnabled(false);
 	m_isBusy = true;
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	GameSoundManager::sharedManager()->playEffect("playSound_01.ogg", 1.0f, 0.0f, 0.3f);
+	runAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(LevelInfoLayer::playStep2)), NULL));
+}
+
+void LevelInfoLayer::playStep2()
+{
+	GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
+	runAction(CCSequence::create(CCDelayTime::create(0.0f), CCCallFunc::create(this, callfunc_selector(LevelInfoLayer::playStep3)), NULL));
+}
+
+void LevelInfoLayer::playStep3()
+{
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
+}
+
+void LevelInfoLayer::showSongWarning()
+{
+	FLAlertLayer* alert = FLAlertLayer::create(this, "No Song",
+		"This level uses a <cl>custom song</c> that has not been <cg>downloaded</c> yet.\nDo you want to play without music?\n<cy>Download by using the bar below</c>",
+		"Cancel", "Play", 300.0f);
+	alert->setTag(9);
+	alert->show();
+}
+
+void LevelInfoLayer::keyDown(enumKeyCodes key)
+{
+	// 0x20 = Space, 0x3ed = the controller Start button init() shows a hint for
+	if ((key == 0x20 || key == 0x3ed) && m_playMenu->isVisible())
+		onPlay(nullptr);
+	else
+		CCLayer::keyDown(key);
 }
 
 void LevelInfoLayer::onPlayReplay(CCObject* sender)
@@ -595,7 +652,7 @@ void LevelInfoLayer::onPlayReplay(CCObject* sender)
 		return;
 	}
 
-	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(false);
+	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	GameSoundManager::sharedManager()->playEffect("playSound_01.ogg", 1.0f, 0.0f, 0.3f);
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
@@ -769,17 +826,21 @@ void LevelInfoLayer::onClone(CCObject* sender)
 	newLevel->setLevelString(m_level->getLevelString());
 
 	std::string levelName = m_level->getLevelName();
-	const char* name = levelName.c_str();
-	if (strlen(name) <= 18)
-		name = CCString::createWithFormat("%s 2", m_level->getLevelName().c_str())->getCString();
-	newLevel->setLevelName(name);
+	if (levelName.length() <= 18)
+		levelName.append(" 2");
+	newLevel->setLevelName(levelName);
 	newLevel->setAudioTrack(m_level->getAudioTrack());
+	newLevel->setTwoPlayerMode(m_level->getTwoPlayerMode());
+	newLevel->setOriginalLevel(m_level->getOriginalLevel() ? m_level->getOriginalLevel() : m_level->getLevelID());
 
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, EditLevelLayer::scene(newLevel)));
 }
 
 void LevelInfoLayer::onDelete(CCObject* sender)
 {
+	if (m_isBusy)
+		return;
+	m_isBusy = true;
 	m_playMenu->setEnabled(false);
 	GameLevelManager::sharedState()->deleteLevel(m_level);
 	onBack(nullptr);
@@ -813,6 +874,13 @@ void LevelInfoLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 		break;
 	case 8:
 		onRateStars(nullptr);
+		break;
+	case 9:
+		if (button2Clicked)
+		{
+			m_level->setShowedSongWarning(true);
+			onPlay(nullptr);
+		}
 		break;
 	}
 }

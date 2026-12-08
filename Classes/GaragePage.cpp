@@ -1,9 +1,22 @@
 #include "GaragePage.h"
 #include "GameManager.h"
 #include "GameToolbox.h"
+#include "BoomScrollLayer.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 USING_NS_CC;
 
+// inlined into create in the binary
+GaragePage::GaragePage()
+{
+	m_garage = NULL;
+	m_selectSprite = NULL;
+	m_selectedItem = NULL;
+	m_itemsPerPage = 0;
+}
+
+GaragePage::~GaragePage()
+{
+}
 
 GaragePage* GaragePage::create(IconType type, GJGarageLayer* garage, SEL_MenuHandler selector)
 {
@@ -31,16 +44,12 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	CCMenu* menu = CCMenu::create();
-	addChild(menu, 2);
-
 	m_selectSprite = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
 	m_selectSprite->setScale(0.85f);
 	addChild(m_selectSprite, 1);
 
-	CCArray* row1 = CCArray::create();
-	CCArray* row2 = CCArray::create();
-	CCArray* row3 = CCArray::create();
+	CCArray* items = CCArray::create();
+	m_itemsPerPage = 36;
 
 	std::string prefix;
 	int selectedID;
@@ -51,25 +60,25 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 		prefix = "player";
 		selectedID = GM->getPlayerFrame();
 		unlockType = (int)UnlockType::Cube;
-		count = 42;
+		count = 48;
 		break;
 	case IconType::Ship:
 		prefix = "ship";
 		selectedID = GM->getPlayerShip();
 		unlockType = (int)UnlockType::Ship;
-		count = 16;
+		count = 18;
 		break;
 	case IconType::Ball:
 		prefix = "player_ball";
 		selectedID = GM->getPlayerBall();
 		unlockType = (int)UnlockType::Ball;
-		count = 8;
+		count = 10;
 		break;
 	case IconType::UFO:
 		prefix = "bird";
 		selectedID = GM->getPlayerBird();
 		unlockType = (int)UnlockType::Bird;
-		count = 8;
+		count = 10;
 		break;
 	case IconType::Special:
 		prefix = "player_special";
@@ -78,18 +87,19 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 		count = 2;
 		break;
 	default:
-		// TODO: the binary leaves these uninitialised here (unreachable for valid IconTypes)
+		// no default case in the binary (IconType::Dart included): these stay uninitialised there, zeroed here
 		selectedID = 0;
 		unlockType = 0;
 		count = 0;
 		break;
 	}
 
-	CCMenuItemSpriteExtra* selectedItem = NULL;
+	CCSprite* square = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
+	float squareWidth = square->getTextureRect().size.width;
+
 	for (int i = 1; i <= count; i++) {
 		CCSprite* iconSprite;
 		if (GM->isIconUnlocked(i, type)) {
-			CCSprite* square = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
 			iconSprite = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("%s_%02d_001.png", prefix.c_str(), i)->getCString());
 			const char* secondFrame = CCString::createWithFormat("%s_%02d_2_001.png", prefix.c_str(), i)->getCString();
 			if (unlockType != (int)UnlockType::Special) {
@@ -106,6 +116,10 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 			iconSprite->setScale(scale);
 		}
 		else {
+			// 1.93: locked cubes 47 and 48 are not shown at all
+			if (type == IconType::Cube && (unsigned int)(i - 47) <= 1)
+				continue;
+
 			std::string lockFrame("GJ_lock_001.png");
 			iconSprite = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
 			CCSprite* lockSprite = CCSprite::createWithSpriteFrameName(lockFrame.c_str());
@@ -119,36 +133,61 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 
 		CCMenuItemSpriteExtra* item = CCMenuItemSpriteExtra::create(iconSprite, NULL, this, menu_selector(GaragePage::onSelect));
 		item->setTag(i);
-		menu->addChild(item);
-
-		if (i <= 14)
-			row1->addObject(item);
-		else if (i > 28)
-			row3->addObject(item);
-		else
-			row2->addObject(item);
+		items->addObject(item);
 
 		if (i == selectedID)
-			selectedItem = item;
+			m_selectedItem = item;
 	}
 
 	float y = winSize.height * 0.5f - 5.0f;
-	GameToolbox::alignItemsHorisontally(row1, 5.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y)));
-	GameToolbox::alignItemsHorisontally(row2, 5.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y - 31.0f)));
-	GameToolbox::alignItemsHorisontally(row3, 5.0f, menu->convertToNodeSpace(ccp(winSize.width * 0.5f, y - 62.0f)));
+	ListButtonBar* bar = ListButtonBar::create(items, ccp(winSize.width * 0.5f, y - 31.0f), 12, 3, 5.0f, 5.0f,
+		(float)(int)(squareWidth * 0.85f), 220.0f, 1);
+	addChild(bar, 100);
+	bar->setDelegate(this);
+	bar->setTag((int)type);
+	bar->goToPage((selectedID - 1) / m_itemsPerPage);
 
-	if (selectedItem)
-		m_selectSprite->setPosition(menu->convertToWorldSpace(selectedItem->getPosition()));
+	bar->m_scrollLayer->setPagesIndicatorPosition(ccp(winSize.width * 0.5f, y - 62.0f - 15.0f));
+	bar->m_scrollLayer->setDotScale(0.5f);
+	bar->m_scrollLayer->setShowPagesIndicator(false);
 
-    return true;
+	return true;
+}
+
+void GaragePage::updateSelect(CCNode* node)
+{
+	if (!node)
+		return;
+
+	m_selectSprite->setPosition(convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition())));
+	m_selectSprite->setVisible(true);
+	m_selectedItem = node;
+}
+
+void GaragePage::listButtonBarSwitchedPage(ListButtonBar* bar, int page)
+{
+	int selectedID;
+	switch ((IconType)bar->getTag()) {
+	case IconType::Cube: selectedID = GM->getPlayerFrame(); break;
+	case IconType::Ship: selectedID = GM->getPlayerShip(); break;
+	case IconType::Ball: selectedID = GM->getPlayerBall(); break;
+	case IconType::UFO: selectedID = GM->getPlayerBird(); break;
+	case IconType::Special: selectedID = GM->getPlayerStreak(); break;
+	default: selectedID = 0; break;
+	}
+
+	// only pages 0 and 1 are considered; updateSelect sets the sprite visible again right after (as in the binary)
+	if (selectedID <= m_itemsPerPage)
+		m_selectSprite->setVisible(page == 0);
+	else
+		m_selectSprite->setVisible(page == 1);
+	updateSelect(m_selectedItem);
 }
 
 void GaragePage::onSelect(CCObject* sender)
 {
 	(m_garage->*m_handler)(sender);
 
-	if (m_garage->getDoSelect()) {
-		CCNode* node = (CCNode*)sender;
-		m_selectSprite->setPosition(convertToNodeSpace(node->getParent()->convertToWorldSpace(node->getPosition())));
-	}
+	if (m_garage->getDoSelect())
+		updateSelect((CCNode*)sender);
 }

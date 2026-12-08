@@ -12,6 +12,9 @@
 #include "LevelTools.h"
 #include "SongsLayer.h"
 #include "ExtendedLayer.h"
+#include "AchievementManager.h"
+#include "PlatformToolbox.h"
+#include "GameToolbox.h"
 USING_NS_CC;
 
 LevelSelectLayer::LevelSelectLayer()
@@ -20,7 +23,13 @@ LevelSelectLayer::LevelSelectLayer()
     m_background = NULL;
     m_ground = NULL;
     m_scrollLayer = NULL;
-    unk_0x120 = 0;
+    unk_0x130 = 0;
+    m_scrolledPage = 0;
+    m_secretCoinAdded = false;
+}
+
+LevelSelectLayer::~LevelSelectLayer()
+{
 }
 
 CCScene* LevelSelectLayer::scene(int page)
@@ -63,6 +72,9 @@ bool LevelSelectLayer::init(int page)
 		return false;
 
 	this->setKeypadEnabled(true);
+	this->setKeyboardEnabled(true);
+	s_didClick = false;
+	m_secretCoinAdded = AchievementManager::sharedState()->isAchievementEarned("geometry.ach.secret04");
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
@@ -138,25 +150,22 @@ bool LevelSelectLayer::init(int page)
     CCSprite* sideArtRight = CCSprite::createWithSpriteFrameName("GJ_sideArt_001.png");
     sideArtRight->setAnchorPoint(CCPoint(1.0f, 0.0f));
 	sideArtRight->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenRight() + 1.0f, CCDirector::sharedDirector()->getScreenBottom() - 1.0f));
-	int i = 1;
     sideArtRight->setFlipX(true);
     this->addChild(sideArtRight, 1);
 
+	// 1.93: 3 reusable pages; the 18 main levels plus a "Coming Soon!" level (ID -1) are the page setup objects
     CCArray* pages = CCArray::create();
-	do {
-		GJGameLevel* level = GameLevelManager::sharedState()->getMainLevel(i);
-		i++;
-		pages->addObject(LevelPage::create(level));
-    } while (i != 17); // 1.8: 16 main levels
-    
-    // coming soon!
-    CCLayer* csLayer = CCLayer::create();
-    CCLabelBMFont* csLabel = CCLabelBMFont::create("Coming Soon!", "bigFont.fnt");
-    csLabel->setPosition(ccp(winSize.width * 0.5f, (winSize.height * 0.5f) + 50.0f));
-    csLayer->addChild(csLabel);
-    pages->addObject(csLayer);
-    
-	m_scrollLayer = BoomScrollLayer::create(pages, 0, pages->count() > 3);
+	CCArray* levels = CCArray::create();
+	for (int i = 1; i != 19; i++)
+		levels->addObject(GameLevelManager::sharedState()->getMainLevel(i, true));
+	for (int i = 3; i != 0; i--)
+		pages->addObject(LevelPage::create(nullptr));
+
+	GJGameLevel* soonLevel = GJGameLevel::create();
+	soonLevel->setLevelID(-1);
+	levels->addObject(soonLevel);
+
+	m_scrollLayer = BoomScrollLayer::create(pages, 0, true, levels, this);
 	this->addChild(m_scrollLayer);
 	m_scrollLayer->setPagesIndicatorPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 15.0f));
 	m_windowWidth = winSize.width;
@@ -166,8 +175,8 @@ bool LevelSelectLayer::init(int page)
 		this->scrollLayerMoved(CCPointZero);
 	}
 	else {
-		if (page == 16)
-			m_scrollLayer->instantMoveToPage(15);
+		if (page == 18)
+			m_scrollLayer->instantMoveToPage(17);
 		m_scrollLayer->instantMoveToPage(page);
 	}
 
@@ -182,15 +191,22 @@ bool LevelSelectLayer::init(int page)
     
     CCMenu* arrowsMenu = CCMenu::create();
     this->addChild(arrowsMenu, 5);
-    
-    CCSprite* leftBtnSprite = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
-    leftBtnSprite->setFlipX(true);
+
+	bool controller = PlatformToolbox::isControllerConnected();
+	CCSprite* leftBtnSprite;
+	if (controller) {
+		leftBtnSprite = CCSprite::createWithSpriteFrameName("controllerBtn_DPad_Left_001.png");
+	}
+	else {
+		leftBtnSprite = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
+		leftBtnSprite->setFlipX(true);
+	}
     CCMenuItemSpriteExtra* leftBtn = CCMenuItemSpriteExtra::create(leftBtnSprite, NULL, this, menu_selector(LevelSelectLayer::onPrev));
     arrowsMenu->addChild(leftBtn);
     leftBtn->setSizeMult(2.0f);
 	leftBtn->setPosition(arrowsMenu->convertToNodeSpace(CCPoint(CCDirector::sharedDirector()->getScreenLeft() + 25.0f, winSize.height * 0.5f)));
     
-    CCSprite* rightBtnSprite = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
+    CCSprite* rightBtnSprite = CCSprite::createWithSpriteFrameName(controller ? "controllerBtn_DPad_Right_001.png" : "navArrowBtn_001.png");
     CCMenuItemSpriteExtra* rightBtn = CCMenuItemSpriteExtra::create(rightBtnSprite, NULL, this, menu_selector(LevelSelectLayer::onNext));
     arrowsMenu->addChild(rightBtn);
     rightBtn->setSizeMult(2.0f);
@@ -212,6 +228,9 @@ bool LevelSelectLayer::init(int page)
     infoMenu->addChild(infoBtn);
 	infoMenu->setPosition(CCPoint(CCDirector::sharedDirector()->getScreenRight() - 20.0f, CCDirector::sharedDirector()->getScreenTop() - 20.0f));
 
+	if (controller)
+		GameToolbox::addBackButton(this, backBtn);
+
     return true;
 }
 
@@ -225,7 +244,7 @@ void LevelSelectLayer::onDownload(CCObject* sender)
 void LevelSelectLayer::onBack(CCObject* sender)
 {
 	this->setKeypadEnabled(false);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene()));
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene(false)));
 }
 
 void LevelSelectLayer::keyBackClicked()
@@ -235,9 +254,48 @@ void LevelSelectLayer::keyBackClicked()
 
 void LevelSelectLayer::onInfo(CCObject* sender)
 {
-	int pageNum = m_scrollLayer->getRelativePageForNum(m_scrollLayer->getCurrentScreen());
-	if (pageNum != m_scrollLayer->getTotalPages() + -1)
-		((LevelPage*)m_scrollLayer->getPage(pageNum))->onInfo(nullptr);
+	((LevelPage*)m_scrollLayer->getPage(m_scrollLayer->getCurrentScreen()))->onInfo(nullptr);
+}
+
+void LevelSelectLayer::onPlay(CCObject* sender)
+{
+	if (s_didClick)
+		return;
+	((LevelPage*)m_scrollLayer->getPage(m_scrollLayer->getCurrentScreen()))->onPlay(nullptr);
+}
+
+void LevelSelectLayer::keyDown(enumKeyCodes key)
+{
+	switch (key) {
+	case KEY_Right:
+	case 0x3f6: // controller DPad right
+		onNext(nullptr);
+		break;
+	case KEY_Left:
+	case 0x3f5: // controller DPad left
+		onPrev(nullptr);
+		break;
+	case 0xd: // Enter
+	case 0x20: // Space
+	case 0x3e9:
+	case 0x3ed: // controller Start
+		onPlay(nullptr);
+		break;
+	default:
+		CCLayer::keyDown(key);
+		break;
+	}
+}
+
+void LevelSelectLayer::updatePageWithObject(CCObject* page, CCObject* object)
+{
+	LevelPage* levelPage = (LevelPage*)page;
+	GJGameLevel* level = (GJGameLevel*)object;
+	levelPage->updateDynamicPage(level);
+	if (!m_secretCoinAdded && (float)m_scrolledPage > 47.5f && level->getLevelID() == -1) {
+		m_secretCoinAdded = true;
+		levelPage->addSecretCoin();
+	}
 }
 
 void LevelSelectLayer::onPrev(CCObject* sender)
@@ -296,12 +354,13 @@ void LevelSelectLayer::scrollLayerMoved(CCPoint pos)
 {
 	float pageFloat = -pos.x / m_windowWidth;
 	while (pageFloat < 0.0f)
-		pageFloat += 17.0f;
+		pageFloat += 19.0f;
 
 	int page = (int)floor(pageFloat);
-	int page1 = page % 17;
+	m_scrolledPage = page;
+	int page1 = page % 19;
 	int page2 = page1 + 1;
-	if (page2 == 17)
+	if (page2 == 19)
 		page2 = 0;
 
 	ccColor3B col = getColorValue(page1, page2, pageFloat - page);

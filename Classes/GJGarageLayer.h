@@ -7,8 +7,10 @@
 #include "FLAlertLayer.h"
 #include "RT_COCOS/CCMenuItemToggler.h"
 #include "RT_COCOS/CCTextInputNode.h"
+#include "ListButtonBar.h"
 
-class GJGarageLayer : public cocos2d::CCLayer, public TextInputDelegate, public FLAlertLayerProtocol, public GameRateDelegate
+// size 0x178
+class GJGarageLayer : public cocos2d::CCLayer, public TextInputDelegate, public FLAlertLayerProtocol, public GameRateDelegate, public ListButtonBarDelegate
 {
 public:
 	GJGarageLayer();
@@ -18,15 +20,18 @@ public:
     virtual bool init();
 
 	virtual void keyBackClicked();
-	// declaration order = binary primary vtable order (0x210..0x220)
+	// declaration order = binary primary vtable order (0x228..0x23c)
 	virtual void textInputOpened(CCTextInputNode* input);
 	virtual void textInputClosed(CCTextInputNode* input);
 	virtual void textChanged(CCTextInputNode* input);
+	virtual void listButtonBarSwitchedPage(ListButtonBar* bar, int page);
 	virtual void updateRate();
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
 	void setupIconSelect();
 	void setupColorSelect();
+	void updateColorSelect(cocos2d::CCNode* node, bool first);
+	void updatePlayerSelect(cocos2d::CCNode* node);
 
 	void updatePlayerColors();
 	void updatePlayerName(char const* name);
@@ -60,23 +65,28 @@ public:
 
 	void selectPage(IconType type);
 
-	SimplePlayer* m_playerObject; // 0x118
-	int unk_0x11c; // 0x11c
-	cocos2d::CCSprite* m_colorSelect1; // 0x120
-	cocos2d::CCSprite* m_colorSelect2; // 0x124
-	int unk_0x128; // 0x128
-	cocos2d::CCSprite* m_likeSprite; // 0x12c (colour 13 of the second colour row, unlocked by liking on facebook)
-	cocos2d::CCArray* m_pages; // 0x130
-	float m_barHeight; // 0x134
-	float m_barTop; // 0x138
+	// TextInputDelegate 0x118, FLAlertLayerProtocol 0x11c, GameRateDelegate 0x120, ListButtonBarDelegate 0x124
+	CCTextInputNode* m_nameInput; // 0x128
+	SimplePlayer* m_playerObject; // 0x12c
+	cocos2d::CCNode* m_playerSelect; // 0x130 (only read by updatePlayerSelect, never assigned)
+	cocos2d::CCNode* m_playerSelectedItem; // 0x134
+	cocos2d::CCSprite* m_colorSelect1; // 0x138
+	cocos2d::CCSprite* m_colorSelect2; // 0x13c
+	cocos2d::CCNode* m_selectedColor1; // 0x140
+	cocos2d::CCNode* m_selectedColor2; // 0x144
+	int unk_0x148; // 0x148
+	cocos2d::CCSprite* m_likeSprite; // 0x14c (1.93: never assigned, setupColorSelect no longer sets it)
+	cocos2d::CCArray* m_pages; // 0x150
+	float m_barHeight; // 0x154
+	float m_barTop; // 0x158
 
-	CCMenuItemToggler* m_cubeTab; // 0x13c
-	CCMenuItemToggler* m_shipTab; // 0x140
-	CCMenuItemToggler* m_ballTab; // 0x144
-	CCMenuItemToggler* m_birdTab; // 0x148
-	CCMenuItemToggler* m_specialTab; // 0x14c
+	CCMenuItemToggler* m_cubeTab; // 0x15c
+	CCMenuItemToggler* m_shipTab; // 0x160
+	CCMenuItemToggler* m_ballTab; // 0x164
+	CCMenuItemToggler* m_birdTab; // 0x168
+	CCMenuItemToggler* m_specialTab; // 0x16c
 
-	CC_SYNTHESIZE(cocos2d::CCSprite*, m_rateSprite, RateSprite); // 0x150
-	CC_SYNTHESIZE_READONLY(bool, m_doSelect, DoSelect); // 0x154
+	CC_SYNTHESIZE(cocos2d::CCSprite*, m_rateSprite, RateSprite); // 0x170
+	CC_SYNTHESIZE_READONLY(bool, m_doSelect, DoSelect); // 0x174
 };
 #endif

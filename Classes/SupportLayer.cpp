@@ -1,4 +1,5 @@
 #include "SupportLayer.h"
+#include "GJAccountManager.h"
 #include "GameManager.h"
 #include "GameLevelManager.h"
 #include "GameToolbox.h"
@@ -91,12 +92,17 @@ void SupportLayer::customSetup()
 
 	CCSprite* poweredBy = CCSprite::createWithSpriteFrameName("poweredBy_001.png");
 	m_internalLayer->addChild(poweredBy);
-	poweredBy->setPosition(ccp(leftX, developedBy->getPosition().y - 40.0f));
+	poweredBy->setPosition(ccp(leftX, developedBy->getPosition().y - 35.0f));
 
 	CCSprite* cocosSpr = CCSprite::createWithSpriteFrameName("cocos2DxLogo.png");
 	CCMenuItemSpriteExtra* cocosBtn = CCMenuItemSpriteExtra::create(cocosSpr, NULL, this, menu_selector(SupportLayer::onCocos2d));
 	logoMenu->addChild(cocosBtn);
 	cocosBtn->setPosition(logoMenu->convertToNodeSpace(ccp(rightX, poweredBy->getPosition().y)));
+
+	CCLabelBMFont* fmodLabel = CCLabelBMFont::create("FMOD by Firelight Technologies", "goldFont.fnt");
+	fmodLabel->setScale(0.4f);
+	m_internalLayer->addChild(fmodLabel);
+	fmodLabel->setPosition(ccp(winSize.width * 0.5f, poweredBy->getPosition().y - 26.0f));
 
 	m_internalLayer->addChild(logoMenu, 2);
 }
@@ -106,11 +112,22 @@ void SupportLayer::onEmail(CCObject* sender)
 	if (!GameToolbox::doWeHaveInternet())
 		return;
 
+	FLAlertLayer::create(this, "Send Email", "Do you want to send an <cg>email</c> to <cy>RobTop Games</c> support?", "Cancel", "Email", 300.0f)->show();
+}
+
+void SupportLayer::sendSupportMail()
+{
 	int platform = AppDelegate::get()->getIsIOS();
-	std::string body = CCString::createWithFormat("\n\nGame: %s\n\nUserID: %s\n\nPlatform: %i\n\nVersion: %i - %i",
-		"Geometry Dash", GM->getPlayerUDID().c_str(), platform, 11, 12)->getCString();
+	std::string body = CCString::createWithFormat("\n\nGame: %s\n\nUserID: %s\n\nAccount: %s\n\nPlatform: %i\n\nVersion: %i - %i",
+		"Geometry Dash", GM->getPlayerUDID().c_str(), GJAccountManager::sharedState()->getAccountUserName().c_str(), platform, 19, 25)->getCString();
 
 	PlatformToolbox::sendMail("Geometry Dash Support", body.c_str(), "support@robtopgames.com");
+}
+
+void SupportLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
+{
+	if (button2Clicked)
+		sendSupportMail();
 }
 
 void SupportLayer::onFAQ(CCObject* sender)
