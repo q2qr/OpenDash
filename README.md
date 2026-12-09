@@ -1,99 +1,177 @@
-# Geometry Dash (1.710) Decompilation
+# OpenDash
+
+![1.3](https://img.shields.io/badge/1.3-99.9%25-brightgreen)
+![1.71](https://img.shields.io/badge/1.71-99.9%25-brightgreen)
+![1.8](https://img.shields.io/badge/1.8-99.9%25-brightgreen)
+![1.93](https://img.shields.io/badge/1.93-99.9%25-yellow)
+![Platform](https://img.shields.io/badge/platform-Windows-blue)
+
+![Issues](https://img.shields.io/github/issues/q2qr/GDsuch)
+![Forks](https://img.shields.io/github/forks/q2qr/GDsuch)
+![Stars](https://img.shields.io/github/stars/q2qr/GDsuch)
+
+A decompilation of early **Geometry Dash** versions back into C++, built on cocos2d-x 2.2.3, with a Windows port.
+
+Each version lives on its own branch and is reconstructed function by function from RobTop's original binaries,
+aiming to match them 1:1. Nothing is invented: every function, member, constant and line of logic comes from the
+original game's code. Where something can't be determined from the binary, the code says so in a `// TODO:`
+rather than guessing.
+
+> [!NOTE]
+> You're on the **`1.8`** branch: Geometry Dash **1.8**. The other versions are on the `1.3`, `1.7`, `1.8` and
+> `1.93` branches.
 
 > [!IMPORTANT]
-> This is a **work-in-progress** decompilation of Geometry Dash version 1.710. Some of the core functionality is implemented, but not enough for it to be in a usable state.
+> OpenDash is a fan project. It is **not affiliated with or endorsed by RobTop Games**. Geometry Dash and all of its
+> assets belong to RobTop Games. This repository contains **no game assets**: you need your own copy of the game to
+> build and play it.
 
-### [Join the Discord server!](discord.gg/9ZKQQfzeX8)
+## Progress
 
-# Why decompile 1.7?
+Each version has its own branch: `1.3`, `1.7` (1.71), `1.8` (also `main`) and `1.93`. From 1.71 on, versions are
+climbed one at a time: each branch starts as a copy of the previous one and is updated to match the next binary.
+1.3, 1.71 and 1.8 are playable; 1.93 is playable and needs a full playtest.
 
-- It uses cocos2d-x 2.2.3 (the older version GD used has broken screen orientations)
-- It does not have slopes
-- SimpleAudioEngine is used as the audio engine (instead of FMOD which is used in current versions)
+<p align="center"><img src="docs/status/1.8.svg" alt="1.8 status: one square per game function, grouped by class" width="800"></p>
 
-# Building
+<details>
+<summary>The other versions</summary>
 
-### 1. Get the source code
+<p align="center"><img src="docs/status/1.93.svg" alt="1.93 status" width="800"></p>
+<p align="center"><img src="docs/status/1.71.svg" alt="1.71 status" width="800"></p>
+<p align="center"><img src="docs/status/1.3.svg" alt="1.3 status" width="800"></p>
 
-Before anything you're going to need to install [**Git**](https://git-scm.com/) onto your computer.
+</details>
 
-After you've done that, you can simply run the following line on your computer's terminal application: 
+Each square is one function of the original game, grouped by class: green is decompiled, amber is decompiled but
+still has a `// TODO:` in it, grey is missing. The images are generated from the source with
+`python tools/statusimg.py <version> <signature list> <branch>`.
+
+**1.93**: wave mode, accounts, custom songs, FMOD audio, new editor tools
+
+- [x] Every changed and new class decompiled
+- [x] Builds and runs: main levels, saves and the new garage work
+- [x] Audit against the binary: every missing direct and virtual call checked
+- [ ] Full playtest: editor, wave, online
+
+## What's 1:1 and what isn't
+
+- **Game code** (`Classes/`) is decompiled from each version's Android binary: the x86 `libcocos2dcpp.so` from 1.71
+  on, the ARM `libgame.so` for 1.3.
+- **Engine changes** RobTop made to cocos2d-x are decompiled into `engine-robtop.patch`, applied to the engine at build time.
+- **Windows port code** is anything the Android game never had: keyboard and mouse input, window resizing, saving on
+  close, modern MSVC fixes. It lives in `proj.win32/` and `proj.win32/engine-win32.patch`, and every piece of it
+  is labelled `Win32 port` in the source, so it's always clear what is RobTop's and what isn't.
+
+## Building (Windows)
+
+### You need
+
+- **Visual Studio 2022 or newer** with the "Desktop development with C++" workload
+- **Git**
+- **Your own copy of Geometry Dash 1.8**:
+  - the Android **APK** (for the game's assets)
+
+### 1. Get the source
+
+OpenDash builds inside aloaf812's cocos2d-x fork. Clone the engine, then this branch into its `projects/GD` folder:
+
 ```
-git clone --recursive https://github.com/aloaf812/cocos2d-x
+git clone https://github.com/aloaf812/cocos2d-x
+git clone -b 1.8 https://github.com/q2qr/GDsuch cocos2d-x/projects/GD
 ```
 
-What this does is it clones the *cocos2d-x* fork **recursively** so that both *cocos2d-x* and the *GD* repository are downloaded and set up.
+### 2. Build
 
-### 2. Compiling the code
+From `cocos2d-x/projects/GD`:
 
-:skull:
+```
+.\proj.win32\build.ps1 -Apk path\to\your.apk   # first build: extract assets and build
+.\proj.win32\build.ps1 -Run                    # later builds: build and launch
+```
 
-### 3. Online levels (local server)
+The script applies the engine patches, extracts the assets from your APK into `Resources\` (only needed once), and builds with the newest Visual Studio installed. The game is
+`proj.win32\Debug.win32\GeometryDash.exe`.
 
-On Windows, online features (level search, upload, comments, leaderboards) talk to a small local server in `server/` instead of RobTop's servers. It needs the [.NET SDK](https://dotnet.microsoft.com/download) (9 or newer):
+### Other platforms
+
+Android, Linux, macOS and iOS project files are kept up to date with the source list, but only Windows is built and
+tested. Other platforms use the game's original server address. To build elsewhere, apply only the RobTop engine
+patch from the engine root: `git apply projects/GD/engine-robtop.patch`.
+
+## Online features
+
+On Windows, OpenDash never talks to RobTop's servers. Online features (level search, uploads, comments,
+leaderboards) use a small local server in `server/`. It needs the [.NET SDK](https://dotnet.microsoft.com/download)
+9 or newer:
+
 ```
 dotnet run --project server
 ```
-It listens on `http://127.0.0.1:7171` (set in `Classes/ServerConfig.h`) and keeps its data in `server/data.json`. Other platforms use the 1.71 binary's URL (`http://www.boomlings.com/database`).
 
-### Engine patches
+The local server listens on `http://127.0.0.1:7171` and keeps its data in `server/data.json`. Accounts and custom song
+downloads (1.9) aren't supported by it yet.
 
-The decomp needs some changes to the cocos2d-x engine fork, kept as two patches:
+## Saves
 
-- `engine-robtop.patch`: RobTop's own engine changes, decompiled from the 1.71 binary (CCContentManager, DS_Dictionary, CCMotionStreak, keypad/touch dispatcher, and more). Needed on every platform.
-- `proj.win32/engine-win32.patch`: Windows port only (modern MSVC fixes, win32 audio volume, save folder next to the exe, ObjectDecoder hook for the engine DLL). Applies on top of the robtop patch.
+On Windows, saves are kept next to the game, not in `AppData`, so OpenDash never touches a real Geometry Dash install.
+From 1.9 saves are stored compressed, so a 1.8 save won't load in a 1.9+ build. Keep a copy of your saves before
+switching branches: each version overwrites them in its own format.
 
-`proj.win32/build.ps1` applies both automatically. For other platforms, apply only the robtop one from the engine root: `git apply projects/GD/engine-robtop.patch`.
+## Contributing
 
-# Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md). The one hard rule: **don't invent code.** If it isn't in the binary, it
+doesn't go in, and anything the Windows port needs is labelled as such.
 
-You can find information on contributing to the decompilation in the [CONTRIBUTING.md](https://github.com/aloaf812/GD/blob/1.7/CONTRIBUTING.md) file.
+The scripts in `tools/` (Python 3, plus `pyelftools` for the vtable ones) do the bookkeeping:
 
+| Script | What it does |
+|---|---|
+| `progress.py` | Counts which of a version's functions exist in the source; lists the missing ones |
+| `verdiff.py`, `intdiff.py`, `jtdiff.py`, `engdiff.py` | Diff two versions' binaries: changed functions, constants, switch tables, engine changes |
+| `callcheck.py` | Flags functions whose source makes fewer calls than the binary does (dropped lines) |
+| `vcallcheck.py` | The same for virtual calls, resolving vtable slots to method names |
+| `crashstack.py` | Runs the game under a tiny debugger: prints the log, and a symbolized stack on a crash |
+| `statusimg.py` | Draws the status images above, one square per function |
+| `check.sh` | Syntax-checks source files against the engine headers with g++, without a full build |
+| `dis.sh`, `annotate.py` | Disassemble one original function, with strings, floats and vtable calls named |
+| `addsrc.py` | Adds new `Classes/` files to every platform's project files |
 
-# Platform Support
-Currently the decomp only supports the following platforms, with more on the way:
-- iOS
-- Android
-- Mac
-- Windows
-- Linux
+The binary-diff and audit scripts read disassembly of each APK's x86 `libcocos2dcpp.so`, which you make from your
+own copy with `objdump`.
 
-# Special Thanks
- - [AntiMatter](https://github.com/a-zalt)
- - [System32](https://github.com/system32149)
- - [ItzZyann](https://github.com/ItzZyann)
- - [Staz](https://github.com/Stazzical)
+## License
 
-# SHA-1 File Hashes
+The parts written for OpenDash (the tools, the local server and the Windows port) are under the MIT license; see
+[LICENSE](LICENSE) for exactly what it covers. The decompiled game code is derived from Geometry Dash and isn't
+covered by it.
 
-## 1.71
+## Credits
 
-### Android
+OpenDash started as a fork of [aloaf812's GD decompilation](https://github.com/aloaf812/GD), with thanks to its
+contributors:
 
-* APK File: `aa680e1a03db4840e8f85171f1ab8469e3fbabe5`
+- [aloaf812](https://github.com/aloaf812)
+- [AntiMatter](https://github.com/a-zalt)
+- [System32](https://github.com/system32149)
+- [ItzZyann](https://github.com/ItzZyann)
+- [Staz](https://github.com/Stazzical)
 
-  **libcocos2dcpp.so:**
-  * armeabi: `c7146f1d213e9c6bf0501d8e85d7e5a5020205e3`
-  * armeabi-v7a: `b9c694455936aff06578c4f7332512f9950a0f97`
-  * x86: `05c7293d3f78d0bf70568ffa3ea26e9f1b037fde`
+Geometry Dash is made by **RobTop Games**. Go buy it.
 
-### iOS
+## Original binaries
 
-* IPA File: `d87adba92976d345cc499a83a8f7d5fa4ec7bcf6`
-* GeometryJump (executable): `1f6f06e6a0798b7e2c15436e5020f261db48c250`
+The versions here are decompiled from these files. Check yours match before building (`certutil -hashfile <file> SHA1`
+on Windows):
 
-## 1.70
-
-### Android
-
-* APK File: `4d445903218646cb55bb39a88004a0c488ad2cde`
-
-  **libcocos2dcpp.so:**
-  * armeabi: `1234cb7af26dd2b68db084c752747c3ea72cbd01`
-  * armeabi-v7a: `79a55b31a96d845a40e12398ef9090dbab9dc5c0`
-  * x86: `e474a0ff454a5111d7a037d5f163b9e8e0732d7d`
-
-###  iOS
-
-* IPA File: `269eef85b33ff75cba487b7cce77f0eb947d4ab0`
-* GeometryJump (executable): `f1dfe8232462155c02bd610f6b62942118f9cbfa`
+| Version | File | SHA-1 |
+|---|---|---|
+| 1.3 | APK (version code 10) | `6fc0b2efd616097a24e65eb445450924b5e581ff` |
+| 1.3 | `lib/armeabi/libgame.so` | `2b3362404009d8545ffa268eca24d8e54a23151d` |
+| 1.71 | APK (version code 18) | `aa680e1a03db4840e8f85171f1ab8469e3fbabe5` |
+| 1.71 | `lib/x86/libcocos2dcpp.so` | `05c7293d3f78d0bf70568ffa3ea26e9f1b037fde` |
+| 1.8 | APK (version code 19) | `253c3e5b6676f8ab34d8410194a82bfcbdcfe01c` |
+| 1.8 | `lib/x86/libcocos2dcpp.so` | `a2caaf948c791e28efbc399026510b9fa5319a56` |
+| 1.93 | APK (version code 26) | `683a3d7f8f9344096d35e611a0728eef18b50475` |
+| 1.93 | `lib/x86/libcocos2dcpp.so` | `da2a22d172002390427aa4cbefa36bc7a2bb9c99` |
+| 1.9 PC | `fmod.dll` (FMOD 1.5.10) | `f41805674b002aebdb74ff0f89f433bb99e4cba1` |
