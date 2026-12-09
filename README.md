@@ -6,9 +6,9 @@
 ![1.93](https://img.shields.io/badge/1.93-99.9%25-yellow)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 
-![Issues](https://img.shields.io/github/issues/q2qr/GDsuch)
-![Forks](https://img.shields.io/github/forks/q2qr/GDsuch)
-![Stars](https://img.shields.io/github/stars/q2qr/GDsuch)
+![Issues](https://img.shields.io/github/issues/q2qr/OpenDash)
+![Forks](https://img.shields.io/github/forks/q2qr/OpenDash)
+![Stars](https://img.shields.io/github/stars/q2qr/OpenDash)
 
 A decompilation of early **Geometry Dash** versions back into C++, built on cocos2d-x 2.2.3, with a Windows port.
 
@@ -78,7 +78,7 @@ OpenDash builds inside aloaf812's cocos2d-x fork. Clone the engine, then this br
 
 ```
 git clone https://github.com/aloaf812/cocos2d-x
-git clone -b 1.8 https://github.com/q2qr/GDsuch cocos2d-x/projects/GD
+git clone -b 1.8 https://github.com/q2qr/OpenDash cocos2d-x/projects/GD
 ```
 
 ### 2. Build
