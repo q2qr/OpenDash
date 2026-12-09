@@ -1,80 +1,75 @@
 # Contributing
 
+Thanks for helping. OpenDash rebuilds Geometry Dash's code from RobTop's original binaries, one version per branch,
+aiming to match them 1:1.
+
+## The rule: don't invent code
+
+Every function, member, constant and line of logic has to come from the original binary. If the binary doesn't
+show what something should be (a name, a value, a branch), don't guess: leave a `// TODO:` that says what's unknown.
+
+The only exception is the Windows port: things the Android game never had, like keyboard and mouse input, window
+resizing or modern compiler fixes. Port code goes in `proj.win32/` or `proj.win32/engine-win32.patch` when it can,
+and is always marked with a `// Win32 port` comment so nobody mistakes it for RobTop's.
+
+## What you need
+
+- Your own copy of the game: the Android APK of the version you're working on. Its `lib/x86/libcocos2dcpp.so` is
+  what everything is checked against (the x86 build keeps its symbol names, so every function is named).
+- A disassembler. The scripts in `tools/` use GNU binutils (`objdump`, `readelf`, `c++filt`); [Ghidra](https://github.com/NationalSecurityAgency/ghidra)
+  or [IDA](https://hex-rays.com/ida-pro/) are handy for reading bigger functions.
+- Python 3 with `pyelftools`, and a MinGW `g++` for quick syntax checks.
+- The Windows build setup from the [README](README.md#building-windows).
+
+## Working on a function
+
+1. **Read the original.** `GD_SO=path/to/libcocos2dcpp.so sh tools/dis.sh 'Class::method' | python tools/annotate.py`
+   prints the function with its strings, float constants and virtual calls named.
+2. **Write it to match.** Same calls in the same order, same constants, same conditions. Keep the conventions already
+   in the code: the function's address in a comment above it, member offsets in comments in the header, and the
+   class size above the class.
+3. **Check it.** `sh tools/check.sh Classes/Foo.cpp` syntax-checks a file in seconds without a full build. Then build,
+   and play the part of the game you touched.
+4. **Audit it.** `tools/callcheck.py` and `tools/vcallcheck.py` flag functions that make fewer direct or virtual
+   calls than the binary does, which usually means a dropped line. Many flags are false positives (inlined code,
+   unrolled loops), so check each against the disassembly.
+
+New source files need adding to every platform's project files: `python tools/addsrc.py .` from the repo root does that.
+
+## Engine changes
+
+RobTop changed cocos2d-x in places. Those changes are kept in `engine-robtop.patch`, which `build.ps1` applies to
+the engine checkout. To change it, edit the engine, then regenerate the patch from the engine root with the Win32
+patch taken out:
+
+```
+git apply --reverse projects/GD/proj.win32/engine-win32.patch
+git diff HEAD -- . ":!projects/GD" ":!.gd-applied" > projects/GD/engine-robtop.patch
+git apply projects/GD/proj.win32/engine-win32.patch
+```
+
+## Versions
+
+Each version lives on its own branch (`1.7`, `1.8`, `1.93`, ...). A fix that applies to several versions should go
+to each branch it affects. When climbing to a new version, `tools/verdiff.py`, `intdiff.py`, `jtdiff.py` and
+`engdiff.py` diff two versions' binaries to list what was added, changed and removed.
+
+## Don't commit
+
+- Game assets (`Resources/` is ignored for this reason), APKs or `.so` files.
+- `fmod.dll` or anything else from the PC build.
+
 ## Resources
-- [GD Docs:](https://boomlings.dev/) provides useful information on a lot of server-side and some client-side aspects of the game.
 
-- [Geode Docs:](https://docs.geode-sdk.org/) provides variable names, classes, and return types as well as some other useful infoformation.
+- [GD Docs](https://boomlings.dev/): server-side and some client-side details of the game.
+- [Geode docs](https://docs.geode-sdk.org/) and [Geode's bindings](https://github.com/geode-sdk/bindings): class
+  layouts, member names and types from later versions, often close to the early ones.
+- [Library of Geometria](https://a-zalt.github.io/gdknowledge): the game's technical quirks and changes between versions.
 
-- [Geode's 1.920 bindings](https://github.com/geode-sdk/bindings/blob/main/bindings/1.920/GeometryDash.bro) are also extremely useful with minimal differences to 1.710, containing discovered variable names, ordering, and types.
+### Other decompilations
 
-- [Library of Geometria:](https://a-zalt.github.io/gdknowledge) Provides knowledge on the game's technical quirks and changes between versions.
-
-## Previous Decompilation Attempts
-- [ProjectReversio](https://github.com/ProjectReversio/GeometryDash) (2.113 + lite versions)
+- [aloaf812/GD](https://github.com/aloaf812/GD) (1.7), which OpenDash started from
+- [ProjectReversio](https://github.com/ProjectReversio/GeometryDash) (2.113 and lite versions)
 - [WylieMaster](https://github.com/WylieMaster/GD-Decompiled) (2.113)
-- [CallocGD](https://github.com/callocgd/gd-2.205-decompiled) (2.205) [fork of wylie's decomp]
-- [OpenGD](https://github.com/open-gd/opengd) (2.2) [uses Axmol as its engine]
-## Disassemblers
-
-- *"If you want to decompile a game, first you need to know what the game does."*
-
-    ***aloaf812***
-
-That's why we use tools like **[Ghidra](https://github.com/NationalSecurityAgency/ghidra)** (free) or **[IDA Pro](https://hex-rays.com/ida-pro/)** (for those who have $1k+ to spare) to give us pseudocode representations of an app's binaries into something that's much more easily understandable for a human.
-
-For this project I'm using Ghidra since I can't afford IDA and I already have past experience with it.
-
-Before you get started decompiling a binary, you need to [**Install Ghidra**](https://github.com/NationalSecurityAgency/ghidra#Install).
-
-# (Extended) Project Setup
-This is a continuation of the [building guide](https://github.com/aloaf812/GD#building) from the README.
-
-### 1. Import the resources from the APK or IPA (optional)
-
-First, create a `Resources` folder in your new `GD` folder. Then, find and extract your APK or IPA and depending on which one you have:
-
-#### APK
-1. Extract your APK file and open the `Assets` folder in your extracted APK.
-
-2. Copy all of the files in this directory and paste them info your new `Resources` folder.
-
-#### IPA
-1. Open your extracted IPA and open the `GeometryJump.app` directory inside of the `Payload` directory. 
-
-2. Copy all of the files in this directory and paste them info your new `Resources` folder.
-
-... this is still an unfinished guide so this next section is quite irrelevant, give me a little bit of time to finish the guides...
-
-# How to build
-
-- Make sure you have correctly set up the project using the steps listed above. 
-
-#### Android
-1. Download Android NDK r8e ([Windows](https://dl.google.com/android/ndk/android-ndk-r8e-windows-x86_64.zip) | [Linux](https://dl.google.com/android/ndk/android-ndk-r8e-linux-x86_64.tar.bz2) | [Darwin (Mac)](https://dl.google.com/android/ndk/android-ndk-r8e-darwin-x86_64.tar.bz2)) and extract it somewhere on your drive.
-2. Open the proj.android directory and run the `build_native.sh` file.
-#### iOS
-* Any version of **Mac OS X** compatible with your Xcode version 
-* **[Xcode 4](https://developer.apple.com/services-account/download?path=/Developer_Tools/xcode_4_and_ios_sdk_4.3__final/xcode_4_and_ios_sdk_4.3__final.dmg)** or above ([Xcode 5.1.1](https://developer.apple.com/services-account/download?path=/Developer_Tools/xcode_5.1.1/xcode_5.1.1.dmg) was used to build 1.7)
-
-### TODO: explain how to actually compile this
-
-# Project Structure
-
-- [`cocos2d-x`](https://github.com/aloaf812/cocos2d-x) The root directory where all of cocos2d-x's source files are. This is a fork of the main cocos2d-x code due to some changes RobTop made to it and is kept in a separate repository for simplicity's sake.
-
-    - `projects` The projects folder which (obviously) contains cocos2d-x projects.
-
-        - [`GD`](https://github.com/aloaf812/GD) The actual folder containing all of the decomp's files and code.
-
-            - [`Classes`](https://github.com/aloaf812/GD/tree/1.7/Classes) The main decompiled code used across both iOS and Android.
-
-            - [`proj.android`](https://github.com/aloaf812/ tree/1.7/proj.android) Eclipse project for generating the APK file.
-                - `jni` Makefiles and main.cpp
-                - `res` App icons
-                - `src` Decompiled Java code
-
-            - [`proj.ios`](https://github.com/aloaf812/GD/tree/1.7/proj.ios) Xcode project for iOS.
-            
-            - [`proj.wp8-xaml`](https://github.com/aloaf812/GD/tree/1.7/proj.wp8-xaml) Source code for the Windows Phone 8 version.
-
-            - `Resources` Contains all of GD's assets. They can be extracted from either the APK or IPA (which will only render correctly on macOS). This folder isn't included in the repository to prevent piracy.
+- [CallocGD](https://github.com/callocgd/gd-2.205-decompiled) (2.205, a fork of WylieMaster's)
+- [OpenGD](https://github.com/open-gd/opengd) (2.2, on Axmol)
