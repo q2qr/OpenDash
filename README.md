@@ -28,7 +28,7 @@ rather than guessing.
 
 ## Progress
 
-Each version has its own branch: `1.3`, `1.7` (1.71), `1.8` and `1.93` (also `main`). From 1.71 on, versions are
+Each version has its own branch: `1.3`, `1.7` (1.71), `1.8` and `1.93`. From 1.71 on, versions are
 climbed one at a time: each branch starts as a copy of the previous one and is updated to match the next binary.
 1.3, 1.71 and 1.8 are playable; 1.93 is playable and needs a full playtest.
 
