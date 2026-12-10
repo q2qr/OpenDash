@@ -337,6 +337,8 @@ void InfoLayer::onLevelInfo(CCObject* sender)
 	if (std::string(updateDate) == std::string(""))
 		updateDate = "NA";
 	std::string text = CCString::createWithFormat("Uploaded: <cy>%s</c>\nUpdated: <cy>%s</c>", uploadDate, updateDate)->getCString();
+	if (m_level->getRequestedStars() > 0)
+		text = CCString::createWithFormat("%s\nStars Requested: <cy>%i</c>", text.c_str(), m_level->getRequestedStars())->getCString();
 	if (m_level->getOriginalLevel())
 		text = CCString::createWithFormat("%s\nOriginal: <cy>%i</c>", text.c_str(), m_level->getOriginalLevel())->getCString();
 	FLAlertLayer::create(nullptr, "Level Info", text.c_str(), "OK", nullptr, 300.0f)->show();

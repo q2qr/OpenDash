@@ -45,8 +45,7 @@ bool GJScaleControl::init()
 	m_slider = Slider::create(this, menu_selector(GJScaleControl::sliderChanged), "sliderBar.png", "slidergroove_02.png", "GJ_moveBtn.png", "GJ_moveSBtn.png", 1.0f);
 	m_slider->setBarVisibility(false);
 	addChild(m_slider, 2);
-	// TODO(Slider::disableTouch): needed here
-	// m_slider->disableTouch();
+	m_slider->disableTouch();
 	m_touchID = -1;
 
 	m_scaleLabel = CCLabelBMFont::create("Scale:", "bigFont.fnt");

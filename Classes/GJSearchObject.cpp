@@ -90,6 +90,9 @@ bool GJSearchObject::init(SearchType type, std::string string, std::string diffi
 
 char const* GJSearchObject::getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar, bool coins)
 {
+	// TODO: search type 14 has no SearchType name yet; its key is only type, string and page
+	if ((int)type == 14)
+		return CCString::createWithFormat("%i_%s_%i", 14, string.c_str(), page)->getCString();
 	return CCString::createWithFormat("%i_%s_%s_%s_%i_%i_%i_%i_%i_%i_%i_%i_%i_%i_%i",
 		(int)type, string.c_str(), difficultyStr.c_str(), lengthStr.c_str(), page, star, uncompleted, featured, song, original, twoP, customSong, songFilter, noStar, coins)->getCString();
 }

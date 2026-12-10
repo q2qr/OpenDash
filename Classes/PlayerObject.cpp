@@ -1243,6 +1243,8 @@ void PlayerObject::flipGravity(bool flip, bool noEffect)
 	m_dragEffect->setGravity(ccp(m_dragEffect->getGravity().x, -m_dragEffect->getGravity().y));
 	m_burstEffect->setAngle(m_burstEffect->getAngle() + 180.0f);
 	m_burstEffect->setGravity(ccp(m_burstEffect->getGravity().x, -m_burstEffect->getGravity().y));
+	m_burstEffect2->setAngle(m_burstEffect2->getAngle() + 180.0f);
+	m_burstEffect2->setGravity(ccp(m_burstEffect2->getGravity().x, -m_burstEffect2->getGravity().y));
 
 	if (!unk_0x458 && !noEffect)
 		spawnPortalCircle(flip ? ccc3(255, 200, 0) : ccc3(0, 150, 255), 45.0f);
@@ -1306,6 +1308,7 @@ void PlayerObject::saveToCheckpoint(PlayerCheckpoint* check)
 	check->setRollMode(m_rollMode);
 	check->setBirdMode(m_birdMode);
 	check->setDartMode(m_dartMode);
+	check->setRobotMode(m_robotMode);
 	check->setCanJump(m_canJump);
 	check->setGhostType((int)m_ghostType);
 	check->setIsScaled(m_playerScale != 1.0f);
@@ -2456,6 +2459,7 @@ void PlayerObject::setOpacity(GLubyte opacity)
 	m_vehicleSpriteSecondary->setOpacity(opacity);
 	m_vehicleSpriteThird->setOpacity(opacity);
 	m_vehicleGlow->setOpacity(opacity);
+	m_robotSprite->setOpacity(opacity);
 }
 
 // @0x208b80
@@ -2762,7 +2766,7 @@ void PlayerObject::spawnDualCircle()
 		return;
 
 	CCCircleWave* wave = CCCircleWave::create(50.0f, 2.0f, 0.25f, true);
-	wave->setColor(getGlowColor2());
+	wave->setColor(getGlowColor1());
 	wave->setPosition(getPosition());
 	m_gameLayer->addChild(wave, 0);
 	wave->followObject(this, true);

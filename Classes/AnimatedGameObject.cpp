@@ -110,6 +110,7 @@ void AnimatedGameObject::setupChildSprites() {
 				setDefaultSecondaryColorMode(1011);
 				part->addChild(m_colorSprite, 1);
 				CCSize size = part->getContentSize();
+				m_colorSprite->setPosition(ccp(size.width * 0.5f, size.height * 0.5f));
 				m_colorSprite->setPosition(CCPoint(size.width * 0.5f, size.height * 0.5f));
 			}
 		}

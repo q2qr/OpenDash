@@ -1441,11 +1441,12 @@ void LevelEditorLayer::flipGravity(PlayerObject* player, bool flip, bool instant
 		return;
 	player->flipGravity(flip, instant);
 
-	// the binary compares player 1's bird mode with player 2's roll mode
 	if (m_dualMode
 		&& m_player->getFlyMode() == m_player2->getFlyMode()
 		&& m_player->getRollMode() == m_player2->getRollMode()
-		&& m_player->getBirdMode() == m_player2->getRollMode()) {
+		&& m_player->getBirdMode() == m_player2->getBirdMode()
+		&& m_player->getDartMode() == m_player2->getDartMode()
+		&& m_player->getRobotMode() == m_player2->getRobotMode()) {
 		PlayerObject* other = player->getM_ID() != m_player->getM_ID() ? m_player : m_player2;
 		other->flipGravity(!flip, instant);
 	}
@@ -1888,9 +1889,8 @@ void LevelEditorLayer::onPlaytest()
 	recreateGroups();
 	dirtifyTriggers();
 	m_spawnObjects->removeAllObjects();
-	CCObject* item;
-	CCARRAY_FOREACH(m_moveTriggers, item) {
-		EffectGameObject* obj = (EffectGameObject*)item;
+	for (unsigned int i = 0; i < m_moveTriggers->count(); i++) {
+		EffectGameObject* obj = (EffectGameObject*)m_moveTriggers->objectAtIndex(i);
 		if (!obj->getTouchTriggered() && !obj->getSpawnedByTrigger())
 			m_spawnObjects->addObject(obj);
 		obj->calculateSpawnXPos();
@@ -2582,9 +2582,9 @@ void LevelEditorLayer::recreateGroups()
 			m_groups[i] = nullptr;
 		}
 	}
-	CCObject* item;
-	CCARRAY_FOREACH(m_objects, item)
-		addToGroup((GameObject*)item);
+	CCArray* objects = getAllObjects();
+	for (unsigned int i = 0; i < objects->count(); i++)
+		addToGroup((GameObject*)objects->objectAtIndex(i));
 }
 
 // 0x29a650
@@ -2601,9 +2601,8 @@ void LevelEditorLayer::addObjectsRecursiveFromArray(CCArray* objects, int colorI
 	if (!children)
 		return;
 	m_colorObjects[colorID] = nullptr;
-	CCObject* item;
-	CCARRAY_FOREACH(children, item) {
-		GameObject* obj = (GameObject*)item;
+	for (unsigned int i = 0; i < children->count(); i++) {
+		GameObject* obj = (GameObject*)children->objectAtIndex(i);
 		objects->addObject(obj);
 		addObjectsRecursiveFromArray(objects, obj->getColorIndex());
 	}

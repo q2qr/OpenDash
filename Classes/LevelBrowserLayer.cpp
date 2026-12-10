@@ -223,8 +223,8 @@ void LevelBrowserLayer::onEnter()
 		SearchType type = m_searchObject->getType();
 		if (type == SearchType::MapPack)
 		{
-			// TODO: 2.011 calls CustomListView::reloadAll() (0x258cb0) on m_list->getListView() when it is set;
-			// reloadAll is not ported yet.
+			if (m_list->getListView())
+				static_cast<CustomListView*>(m_list->getListView())->reloadAll();
 		}
 		else if (type != SearchType::MyLevels)
 		{

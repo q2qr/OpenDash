@@ -353,8 +353,7 @@ void SetGroupIDLayer::onClose(CCObject* sender)
 		for (unsigned int i = 0; i < m_targetObjects->count(); i++)
 			((GameObject*)m_targetObjects->objectAtIndex(i))->setNeedsReorder(true);
 	}
-	// TODO(EditorUI::updateObjectInfoLabel): needed here
-	// GameManager::sharedState()->getEditorLayer()->getUILayer()->updateObjectInfoLabel();
+	GameManager::sharedState()->getEditorLayer()->getUILayer()->updateObjectInfoLabel();
 	setKeypadEnabled(false);
 	removeFromParentAndCleanup(true);
 }

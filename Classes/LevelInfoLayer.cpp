@@ -930,6 +930,7 @@ void LevelInfoLayer::onClone(CCObject* sender)
 		levelName.append(" 2");
 	newLevel->setLevelName(levelName);
 	newLevel->setAudioTrack(m_level->getAudioTrack());
+	newLevel->setSongID(m_level->getSongID());
 	newLevel->setTwoPlayerMode(m_level->getTwoPlayerMode());
 	newLevel->setOriginalLevel(m_level->getOriginalLevel() ? m_level->getOriginalLevel() : m_level->getLevelID());
 

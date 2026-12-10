@@ -563,9 +563,9 @@ void GameObject::customSetup() {
 			m_rectOffset = CCPoint(-35.0f, 35.0f);
 			x = -unk_0x230;
 		} else {
-			unk_0x230 = 32.5f;
-			unk_0x234 = 32.5f;
-			x = -130.0f; // TODO: 2.011 uses the constant -130 here (key 925 uses -width); source expression unclear
+			unk_0x230 = 130.0f;
+			unk_0x234 = 130.0f;
+			x = -130.0f;
 		}
 		m_rectOffset = CCPoint(x * 0.5f, unk_0x234 * 0.5f);
 		break;

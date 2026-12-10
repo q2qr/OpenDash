@@ -292,5 +292,9 @@ void ButtonSprite::setColor(ccColor3B color) {
 	if (m_subSprite)
 		m_subSprite->setColor(color);
 
-	m_bgSprite->setColor(color);
+	// 2.011 (0x1d5370): whichever background exists, the Scale9 one first
+	if (m_bgSprite)
+		m_bgSprite->setColor(color);
+	else if (m_bgSpriteNormal)
+		m_bgSpriteNormal->setColor(color);
 }

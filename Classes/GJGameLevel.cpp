@@ -499,8 +499,7 @@ void GJGameLevel::handleStatsConflict(GJGameLevel* other)
 {
 	m_attempts = m_attempts < other->getAttempts() ? other->getAttempts() : m_attempts;
 	m_jumps = m_jumps < other->getJumps() ? other->getJumps() : m_jumps;
-	if (getNormalPercent() < other->getNormalPercent())
-		setNormalPercent(other->getNormalPercent());
+	setNormalPercent(getNormalPercent() < other->getNormalPercent() ? other->getNormalPercent() : getNormalPercent());
 	m_practicePercent = m_practicePercent < other->getPracticePercent() ? other->getPracticePercent() : m_practicePercent;
 	m_order = m_order < other->getOrder() ? other->getOrder() : m_order;
 }

@@ -572,14 +572,14 @@ int GameLevelManager::getSplitIntFromKey(char const* key, int index)
 	CCArray* parts = splitToCCArray(key, "_");
 	if (parts->count() < (unsigned int)(index + 1))
 		return 0;
-	return atoi(parts->stringAtIndex(index)->getCString());
+	return atoi(static_cast<CCString*>(parts->objectAtIndex(index))->getCString());
 }
 
 int GameLevelManager::levelIDFromPostCommentKey(char const* key)
 {
 	CCArray* parts = splitToCCArray(key, "_");
 	if (parts->count() > 1)
-		return atoi(parts->stringAtIndex(1)->getCString());
+		return atoi(static_cast<CCString*>(parts->objectAtIndex(1))->getCString());
 	return 0;
 }
 
@@ -587,7 +587,7 @@ int GameLevelManager::typeFromCommentKey(char const* key)
 {
 	CCArray* parts = splitToCCArray(key, "_");
 	if (parts->count() > 3)
-		return atoi(parts->stringAtIndex(3)->getCString());
+		return atoi(static_cast<CCString*>(parts->objectAtIndex(3))->getCString());
 	return 0;
 }
 
@@ -1529,7 +1529,7 @@ void GameLevelManager::onUpdateDescriptionCompleted(std::string response, std::s
 	int levelID = 0;
 	CCArray* parts = splitToCCArray(tag, "_");
 	if (parts->count() > 1)
-		levelID = atoi(parts->stringAtIndex(1)->getCString());
+		levelID = atoi(static_cast<CCString*>(parts->objectAtIndex(1))->getCString());
 
 	if (response == "-1") {
 		if (m_uActionDelegate)

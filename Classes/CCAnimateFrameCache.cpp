@@ -155,8 +155,8 @@ void CCAnimateFrameCache::addCustomSpriteFramesWithFile(char const* file)
 			str.replace(pos, find.length(), replace);
 			pos += replace.length();
 		}
-		const char* newName = CCString::create(std::string(str.c_str()))->getCString();
+		std::string newName = str.c_str();
 
-		addDict(ObjectManager::replaceAllOccurencesOfString(CCString::create(std::string("xyz")), copy, root), newName);
+		addDict(ObjectManager::replaceAllOccurencesOfString(CCString::create(std::string("xyz")), copy, root), newName.c_str());
 	}
 }

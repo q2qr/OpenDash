@@ -1461,10 +1461,8 @@ const char* GameManager::getFontTexture(int idx)
 // 2.011 @0x23ad80
 void GameManager::accountStatusChanged()
 {
-	if (m_menuLayer) {
-		// TODO(MenuLayer::updateUserProfileButton): needed here
-		// m_menuLayer->updateUserProfileButton();
-	}
+	if (m_menuLayer)
+		m_menuLayer->updateUserProfileButton();
 }
 
 // 2.011 @0x23adb0

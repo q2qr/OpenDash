@@ -3,6 +3,7 @@
 #include "GJSpriteColor.h"
 #include "GameManager.h"
 #include "LevelEditorLayer.h"
+#include "EditorUI.h"
 #include "LevelSettingsObject.h"
 #include "GJEffectManager.h"
 #include "ColorChannelSprite.h"
@@ -391,8 +392,7 @@ void CustomizeObjectLayer::onClose(CCObject* sender)
 	m_textInput->onClickTrackNode(false);
 	m_textInput->setDelegate(NULL);
 	GameManager::sharedState()->setLastCustomColorIdx(m_customColorChannel);
-	// TODO(EditorUI::updateObjectInfoLabel): needed here
-	// GameManager::sharedState()->getEditorLayer()->getUILayer()->updateObjectInfoLabel();
+	GameManager::sharedState()->getEditorLayer()->getUILayer()->updateObjectInfoLabel();
 	setKeypadEnabled(false);
 	removeFromParentAndCleanup(true);
 }

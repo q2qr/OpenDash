@@ -182,7 +182,7 @@ bool EditLevelLayer::init(GJGameLevel* level)
 
 	setupLevelInfo();
 
-	if (m_level->getLevelVersion() > 1)
+	if (m_level->getLevelVersion() > 1 || m_level->getIsUploaded())
 	{
 		CCMenuItemSpriteExtra* updateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png"), nullptr, this, menu_selector(EditLevelLayer::onUpdateDescription));
 		m_buttonMenu->addChild(updateBtn);
@@ -510,6 +510,8 @@ void EditLevelLayer::onHelp(CCObject* sender)
 
 void EditLevelLayer::onBack(CCObject* sender)
 {
+	if (CCDirector::sharedDirector()->getIsTransitioning())
+		return;
 	closeTextInputs();
 	verifyLevelName();
 	setKeypadEnabled(false);
@@ -581,7 +583,7 @@ void EditLevelLayer::confirmDelete(CCObject* sender)
 
 void EditLevelLayer::onClone()
 {
-	if (m_isBusy)
+	if (CCDirector::sharedDirector()->getIsTransitioning() || m_isBusy)
 		return;
 
 	setKeypadEnabled(false);
@@ -598,6 +600,7 @@ void EditLevelLayer::onClone()
 		name = CCString::createWithFormat("%s 2", m_level->getLevelName().c_str())->getCString();
 	newLevel->setLevelName(name);
 	newLevel->setAudioTrack(m_level->getAudioTrack());
+	newLevel->setSongID(m_level->getSongID());
 	newLevel->setTwoPlayerMode(m_level->getTwoPlayerMode());
 	newLevel->setOriginalLevel(m_level->getOriginalLevel() ? m_level->getOriginalLevel() : 0);
 

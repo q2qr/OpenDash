@@ -118,8 +118,7 @@ void EditButtonBar::loadFromItems(CCArray* items, int buttonsPerRow, int rows, b
 	}
 
 	m_scrollLayer = BoomScrollLayer::create(m_pages, 0, m_pages->count() > 1);
-	// TODO(BoomScrollLayer::setOnlyShowOnePage): needed here
-	// m_scrollLayer->setOnlyShowOnePage(true);
+	m_scrollLayer->setOnlyShowOnePage(true);
 	m_scrollLayer->setDotScale(0.4f);
 	addChild(m_scrollLayer);
 	m_scrollLayer->setPagesIndicatorPosition(ccp(winSize.width * 0.5f, 2.0f));

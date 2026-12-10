@@ -25,7 +25,9 @@ bool CreatorLayer::init()
 	if (!CCLayer::init())
 		return false;
 
+	GameManager::sharedState()->setLastLevelID(-1);
 	setKeypadEnabled(true);
+	setKeyboardEnabled(true);
 
 	CCDirector* director = CCDirector::sharedDirector();
 	CCSize winSize = director->getWinSize();

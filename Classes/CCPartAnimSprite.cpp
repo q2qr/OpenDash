@@ -50,7 +50,7 @@ bool CCPartAnimSprite::initWithAnimDesc(char const* file, CCTexture2D* texture)
 	for (unsigned int i = 0; i < usedTextures->count(); i++) {
 		CCDictionary* textureDict = (CCDictionary*)usedTextures->objectForKey(CCString::createWithFormat("texture_%i", i)->getCString());
 		CCString* textureName = (CCString*)textureDict->objectForKey("texture");
-		int tag = ((CCString*)textureDict->objectForKey("tag"))->intValue();
+		int tag = textureDict->valueForKey("tag")->intValue();
 
 		CCSpritePart* part;
 		if (textureName->isEqual(CCString::create("0")))

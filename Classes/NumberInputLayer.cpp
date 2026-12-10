@@ -149,7 +149,10 @@ void NumberInputLayer::keyBackClicked()
 // 0x24cca0
 void NumberInputLayer::registerWithTouchDispatcher()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, (int)0x80000003, true);
+	int prio = -501;
+	if (CCDirector::sharedDirector()->getTouchDispatcher()->getForcePrio())
+		prio = CCDirector::sharedDirector()->getTouchDispatcher()->getTargetPrio() - 1;
+	CCDirector::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, prio, true);
 }
 
 // 0x24cfc0

@@ -227,10 +227,11 @@ void LocalLevelManager::reorderLevels()
 // count, so only the first level is reached; kept as in the binary.
 int LocalLevelManager::updateLevelOrder()
 {
-	int i = 0;
-	for (; (unsigned int)i < m_localLevels->count(); i--)
-		((GJGameLevel*)m_localLevels->objectAtIndex(i))->setOrder(-i);
-	return -i;
+	// newest level (end of the array) gets order 0
+	unsigned int i = 0;
+	for (; i < m_localLevels->count(); i++)
+		((GJGameLevel*)m_localLevels->objectAtIndex(m_localLevels->count() - 1 - i))->setOrder(i);
+	return i;
 }
 
 // 1.93: names unnamed levels, then numbers same-name levels as revisions

@@ -485,3 +485,19 @@ index 90e46b2..02b52bd 100644
  
      resize(width, height); // adjust window size for menubar
      centerWindow();
+diff --git a/cocos2dx/sprite_nodes/CCAnimation.cpp b/cocos2dx/sprite_nodes/CCAnimation.cpp
+index 96076ea..2215d53 100644
+--- a/cocos2dx/sprite_nodes/CCAnimation.cpp
++++ b/cocos2dx/sprite_nodes/CCAnimation.cpp
+@@ -114,7 +114,11 @@ bool CCAnimation::init()
+ 
+ bool CCAnimation::initWithSpriteFrames(CCArray *pFrames, float delay/* = 0.0f*/)
+ {
++    // Win32 port: debug-only check (COCOS2D_DEBUG); the binary is a release build without it, and its
++    // SpriteAnimationManager::loadAnimations puts frame-name CCStrings here for part-animated sprites
++#ifndef _WIN32
+     CCARRAY_VERIFY_TYPE(pFrames, CCSpriteFrame*);
++#endif
+ 
+     m_uLoops = 1;
+     m_fDelayPerUnit = delay;

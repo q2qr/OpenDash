@@ -268,6 +268,7 @@ bool TableView::deleteTableViewCell(TableViewCell* cell)
 	if (!cell)
 		return false;
 
+	cell->getContentSize(); // result unused in the binary
 	int height = (int)cell->getContentSize().height;
 	unsigned int start = cell->m_indexPath.m_row;
 
