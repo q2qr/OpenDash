@@ -17,7 +17,6 @@ var dataPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "data.js
 var serverDir = Path.GetDirectoryName(Path.GetFullPath(dataPath))!;
 var savesDir = Path.Combine(serverDir, "saves");
 var songsDir = Path.Combine(serverDir, "songs");
-var http = new HttpClient();
 var db = Db.Load(dataPath);
 var gate = new object(); // ponytail: one global lock + full JSON rewrite per write; fine for a local server, move to SQLite if it ever gets real traffic
 
@@ -376,7 +375,7 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
 }
 
 // "~|~"-separated keys read by SongInfoObject::create: 1 id, 2 name, 3 artist id, 4 artist, 5 size (MB), 10 url-encoded url.
-// A file in server/songs wins; otherwise the info is fetched once from boomlings (song ID only) and cached in data.json.
+// Songs are the files in server/songs, named <song ID>.mp3; there is no other source.
 string SongInfo(int id)
 {
     if (id <= 0) return null;
@@ -387,17 +386,7 @@ string SongInfo(int id)
         var url = Uri.EscapeDataString($"http://127.0.0.1:7171/songs/{id}.mp3");
         return $"1~|~{id}~|~2~|~Song {id}~|~3~|~0~|~4~|~Local~|~5~|~{size}~|~6~|~~|~10~|~{url}~|~7~|~";
     }
-    if (db.Songs.TryGetValue(id, out var cached)) return cached;
-    try
-    {
-        var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["songID"] = id.ToString(), ["secret"] = Secret });
-        var r = http.PostAsync("http://www.boomlings.com/database/getGJSongInfo.php", form).Result.Content.ReadAsStringAsync().Result;
-        if (!r.StartsWith("1~|~")) return null;
-        db.Songs[id] = r;
-        db.Save();
-        return r;
-    }
-    catch { return null; }
+    return null;
 }
 
 class Account
@@ -514,7 +503,6 @@ class Db
     public List<Comment> Comments { get; set; } = new();
     public List<MapPack> MapPacks { get; set; } = new();
     public List<Account> Accounts { get; set; } = new();
-    public Dictionary<int, string> Songs { get; set; } = new();
     string path;
 
     public static Db Load(string path)
