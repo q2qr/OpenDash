@@ -356,6 +356,7 @@ void PauseLayer::sfxSliderChanged(CCObject* sender)
 
 void PauseLayer::onNormalMode(CCObject* sender)
 {
+	CCDirector::sharedDirector()->getScheduler()->setTimeScale(1.0f);
 	PLAY_LAYER->togglePracticeMode(false);
 	this->onResume(nullptr);
 }
@@ -417,4 +418,14 @@ void PauseLayer::keyBackClicked()
 		m_quitting = true;
 		onQuit(nullptr);
 	}
+}
+
+// 0x2d70f0 (2.011; no caller creates a button for it)
+void PauseLayer::onTime(CCObject* sender)
+{
+	if (((CCNode*)sender)->getTag() == 1)
+		CCDirector::sharedDirector()->getScheduler()->setTimeScale(0.1f);
+	else
+		CCDirector::sharedDirector()->getScheduler()->setTimeScale(1.0f);
+	onResume(nullptr);
 }

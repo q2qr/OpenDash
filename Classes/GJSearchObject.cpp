@@ -15,24 +15,25 @@ GJSearchObject::GJSearchObject()
 	m_song = 0;
 	m_original = false;
 	m_twoP = false;
+	m_coins = false;
 	m_customSong = false;
 	m_songFilter = false;
 }
 
 GJSearchObject* GJSearchObject::create(SearchType type)
 {
-	return GJSearchObject::create(type, "", "-", "-", 0, false, false, false, 0, false, false, false, false, false);
+	return GJSearchObject::create(type, "", "-", "-", 0, false, false, false, 0, false, false, false, false, false, false);
 }
 
 GJSearchObject* GJSearchObject::create(SearchType type, std::string string)
 {
-	return GJSearchObject::create(type, string, "-", "-", 0, false, false, false, 0, false, false, false, false, false);
+	return GJSearchObject::create(type, string, "-", "-", 0, false, false, false, 0, false, false, false, false, false, false);
 }
 
-GJSearchObject* GJSearchObject::create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar)
+GJSearchObject* GJSearchObject::create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar, bool coins)
 {
 	GJSearchObject* pRet = new GJSearchObject();
-	if (pRet && pRet->init(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song, original, twoP, customSong, songFilter, noStar))
+	if (pRet && pRet->init(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song, original, twoP, customSong, songFilter, noStar, coins))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -62,11 +63,12 @@ GJSearchObject* GJSearchObject::createFromKey(char const* key)
 	bool customSong = static_cast<CCString*>(parts->objectAtIndex(11))->boolValue();
 	bool songFilter = static_cast<CCString*>(parts->objectAtIndex(12))->boolValue();
 	bool noStar = static_cast<CCString*>(parts->objectAtIndex(13))->boolValue();
+	bool coins = parts->stringAtIndex(14)->boolValue(); // 2.011
 
-	return GJSearchObject::create(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song, original, twoP, customSong, songFilter, noStar);
+	return GJSearchObject::create(type, string, difficultyStr, lengthStr, page, star, uncompleted, featured, song, original, twoP, customSong, songFilter, noStar, coins);
 }
 
-bool GJSearchObject::init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar)
+bool GJSearchObject::init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar, bool coins)
 {
 	m_type = type;
 	m_string = string;
@@ -82,28 +84,29 @@ bool GJSearchObject::init(SearchType type, std::string string, std::string diffi
 	m_customSong = customSong;
 	m_songFilter = songFilter;
 	m_noStar = noStar;
+	m_coins = coins;
 	return true;
 }
 
-char const* GJSearchObject::getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar)
+char const* GJSearchObject::getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar, bool coins)
 {
-	return CCString::createWithFormat("%i_%s_%s_%s_%i_%i_%i_%i_%i_%i_%i_%i_%i_%i",
-		(int)type, string.c_str(), difficultyStr.c_str(), lengthStr.c_str(), page, star, uncompleted, featured, song, original, twoP, customSong, songFilter, noStar)->getCString();
+	return CCString::createWithFormat("%i_%s_%s_%s_%i_%i_%i_%i_%i_%i_%i_%i_%i_%i_%i",
+		(int)type, string.c_str(), difficultyStr.c_str(), lengthStr.c_str(), page, star, uncompleted, featured, song, original, twoP, customSong, songFilter, noStar, coins)->getCString();
 }
 
 char const* GJSearchObject::getKey()
 {
-	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar);
+	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar, m_coins);
 }
 
 char const* GJSearchObject::getNextPageKey()
 {
-	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar);
+	return getSearchKey(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar, m_coins);
 }
 
 GJSearchObject* GJSearchObject::getNextPageObject()
 {
-	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar);
+	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, m_page + 1, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar, m_coins);
 	obj->setTotal(m_total);
 	return obj;
 }
@@ -111,7 +114,7 @@ GJSearchObject* GJSearchObject::getNextPageObject()
 GJSearchObject* GJSearchObject::getPrevPageObject()
 {
 	int page = m_page > 0 ? m_page - 1 : 0;
-	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, page, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar);
+	GJSearchObject* obj = GJSearchObject::create(m_type, m_string, m_difficultyStr, m_lengthStr, page, m_star, m_uncompleted, m_featured, m_song, m_original, m_twoP, m_customSong, m_songFilter, m_noStar, m_coins);
 
 	obj->setTotal(m_total);
 	return obj;

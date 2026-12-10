@@ -20,8 +20,11 @@ public:
 	virtual void setDisplayFrame(cocos2d::CCSpriteFrame* frame);
 	virtual bool isFrameDisplayed(cocos2d::CCSpriteFrame* frame);
 	virtual cocos2d::CCSpriteFrame* displayFrame();
+	virtual void setOpacity(GLubyte opacity);
+	void tweenSpriteTo(frameValues values, float duration);
+	void tweenToFrame(cocos2d::CCSpriteFrame* frame, float duration);
 	// vtable 0x24c. The binary returns the array BY VALUE: it copies *m_spriteParts (CCArray copy ctor).
-	virtual cocos2d::CCArray getSpriteContainer() const;
+	virtual cocos2d::CCArray* getSpriteContainer() const;
 
 	// non-virtual in the binary (by-value ccColor3B, not in the vtable)
 	void setColor(cocos2d::ccColor3B color);

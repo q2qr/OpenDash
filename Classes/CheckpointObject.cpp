@@ -1,7 +1,7 @@
 #include "CheckpointObject.h"
 USING_NS_CC;
 
-// inlined into CheckpointObject::create (0x1e0fb0)
+// inlined into CheckpointObject::create (0x226830)
 CheckpointObject::CheckpointObject()
 {
 	m_object = nullptr;
@@ -9,15 +9,6 @@ CheckpointObject::CheckpointObject()
 	m_playerCheck02 = nullptr;
 	m_dualMode = false;
 	m_isFlipped = false;
-	m_bgColorAction = nullptr;
-	m_lineColorAction = nullptr;
-	m_objColorAction = nullptr;
-	m_gColorAction = nullptr;
-	m_dLineColorAction = nullptr;
-	m_customColor01Action = nullptr;
-	m_customColor02Action = nullptr;
-	m_customColor03Action = nullptr;
-	m_customColor04Action = nullptr;
 	m_activeEnterEffect = (EnterEffect)0;
 	m_portalObject = nullptr;
 	m_timeStamp = 0.0;
@@ -27,15 +18,6 @@ CheckpointObject::CheckpointObject()
 CheckpointObject::~CheckpointObject()
 {
 	CC_SAFE_RELEASE(m_object);
-	CC_SAFE_RELEASE(m_bgColorAction);
-	CC_SAFE_RELEASE(m_lineColorAction);
-	CC_SAFE_RELEASE(m_objColorAction);
-	CC_SAFE_RELEASE(m_gColorAction);
-	CC_SAFE_RELEASE(m_dLineColorAction);
-	CC_SAFE_RELEASE(m_customColor01Action);
-	CC_SAFE_RELEASE(m_customColor02Action);
-	CC_SAFE_RELEASE(m_customColor03Action);
-	CC_SAFE_RELEASE(m_customColor04Action);
 	CC_SAFE_RELEASE(m_playerCheck01);
 	CC_SAFE_RELEASE(m_playerCheck02);
 }
@@ -58,15 +40,15 @@ bool CheckpointObject::init()
 	return CCNode::init();
 }
 
-// 0x1e13c0
+// 0x226e40 (2.011)
 ColorAction* CheckpointObject::getColorAction(ColorAction* action, ccColor3B color)
 {
 	if (action && action->getDuration() != 0) {
-		float remaining = (float)((double)action->getDuration() - (m_timeStamp - action->getTimeStamp()));
+		float remaining = action->getDuration() - action->getDeltaTime();
 		if (0 < remaining)
 			return ColorAction::create(color, action->getToColor(), remaining, m_timeStamp, action->getBlend());
 	}
-	// 1.93 reads action->getBlend() here even when action is null (the null test jumps straight to this call)
+	// 2.011 still reads action->getBlend() here even when action is null (the null test jumps straight to this call)
 	return ColorAction::create(color, color, 0, 0.0, action->getBlend());
 }
 

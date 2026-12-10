@@ -33,9 +33,14 @@ public:
 	virtual void setScaleX(float fScaleX);
 	virtual void setScaleY(float fScaleY);
 
-	// new virtuals (vtable 0x24c / 0x250); CCSprite::setFlipX/Y are not virtual in this fork
+	// new virtuals (vtable 0x260 / 0x264 in 2.011); CCSprite::setFlipX/Y are not virtual in this fork
 	virtual void setFlipX(bool value);
 	virtual void setFlipY(bool value);
+
+	// new in 2.0 (vtable 0x268 / 0x26c): setScale/setScaleX/setScaleY pass the scale on to the followers when set
+	CC_SYNTHESIZE(bool, m_followScale, FollowScale); // 0x1c1
+
+	virtual bool initWithTexture(cocos2d::CCTexture2D* texture);
 
 	void stopFollow();
 };

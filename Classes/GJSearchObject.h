@@ -25,11 +25,11 @@ public:
 	GJSearchObject();
 	static GJSearchObject* create(SearchType type);
 	static GJSearchObject* create(SearchType type, std::string string);
-	static GJSearchObject* create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar);
+	static GJSearchObject* create(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar, bool coins);
 	static GJSearchObject* createFromKey(char const* key);
-	bool init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar);
+	bool init(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar, bool coins);
 
-	static char const* getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar);
+	static char const* getSearchKey(SearchType type, std::string string, std::string difficultyStr, std::string lengthStr, int page, bool star, bool uncompleted, bool featured, int song, bool original, bool twoP, bool customSong, bool songFilter, bool noStar, bool coins);
 	char const* getKey();
 	char const* getNextPageKey();
 	GJSearchObject* getNextPageObject();
@@ -47,6 +47,7 @@ public:
 	CC_SYNTHESIZE(bool, m_featured, Featured); // 0x105
 	CC_SYNTHESIZE(bool, m_original, Original); // 0x106
 	CC_SYNTHESIZE(bool, m_twoP, TwoP); // 0x107
+	CC_SYNTHESIZE(bool, m_coins, Coins); // 0x108, 2.011 (TODO: later offsets not remapped)
 	CC_SYNTHESIZE(int, m_song, Song); // 0x108
 	CC_SYNTHESIZE(bool, m_customSong, CustomSong); // 0x10c, 1.93
 	CC_SYNTHESIZE(bool, m_songFilter, SongFilter); // 0x10d, 1.93

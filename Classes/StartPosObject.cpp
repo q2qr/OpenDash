@@ -2,19 +2,19 @@
 #include "LevelSettingsObject.h"
 USING_NS_CC;
 
-// inlined into StartPosObject::create (0x206d90)
+// inlined into StartPosObject::create (0x32d080)
 StartPosObject::StartPosObject()
 {
 	m_settings = nullptr;
 }
 
-// 0x200d20
+// 0x32aa50
 StartPosObject::~StartPosObject()
 {
 	CC_SAFE_RELEASE(m_settings);
 }
 
-// 0x206d90
+// 0x32d080
 StartPosObject* StartPosObject::create()
 {
 	StartPosObject* ret = new StartPosObject();
@@ -26,7 +26,7 @@ StartPosObject* StartPosObject::create()
 	return nullptr;
 }
 
-// 0x207590
+// 0x32d300 (calls GameObject::init, not EffectGameObject::init)
 bool StartPosObject::init()
 {
 	if (!GameObject::init("edit_eStartPosBtn_001.png"))
@@ -36,7 +36,7 @@ bool StartPosObject::init()
 	return true;
 }
 
-// 0x201f60
+// 0x32b990
 std::string StartPosObject::getSaveString()
 {
 	std::string ret = GameObject::getSaveString();

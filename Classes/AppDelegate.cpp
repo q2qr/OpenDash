@@ -53,7 +53,8 @@ bool AppDelegate::applicationDidFinishLaunching() {
 	LocalLevelManager::sharedState();
 	GameManager::sharedState()->loadVideoSettings();
 	GameManager::sharedState()->startUpdate();
-	m_enableFPSTricks = false;
+	// 2.011: true on a 2x content scale (TODO: the flag's real meaning/name is unknown)
+	m_enableFPSTricks = pDirector->getContentScaleFactor() == 2.0f;
 
     CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA4444);
     CCTexture2D::PVRImagesHavePremultipliedAlpha(true);

@@ -19,6 +19,8 @@ public:
 	CC_SYNTHESIZE(int, m_levelID, LevelID); // 0x100
 	CC_SYNTHESIZE(bool, m_isHidden, IsHidden); // 0x104
 	CC_SYNTHESIZE(int, m_accountID, AccountID); // 0x108, 1.93
+	CC_SYNTHESIZE(std::string, m_commentDate, CommentDate); // 0x10c, 2.011
+	CC_SYNTHESIZE(bool, m_deleted, Deleted); // 0x110, 2.011
 };
 
 #endif

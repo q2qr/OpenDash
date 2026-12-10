@@ -1,20 +1,13 @@
 #include "LevelSettingsObject.h"
-#include "ObjectToolbox.h"
+#include "ColorAction.h"
+#include "GameToolbox.h"
 #include "FMODAudioEngine.h"
 USING_NS_CC;
 
-// inlined into LevelSettingsObject::create @0x22d760
+// inlined into LevelSettingsObject::create @0x2a9570
 LevelSettingsObject::LevelSettingsObject()
 {
-	m_backgroundColor = nullptr;
-	m_groundColor = nullptr;
-	m_lineColor = nullptr;
-	m_objectColor = nullptr;
-	m_DLineColor = nullptr;
-	m_customColor01 = nullptr;
-	m_customColor02 = nullptr;
-	m_customColor03 = nullptr;
-	m_customColor04 = nullptr;
+	m_colorManager = nullptr;
 	m_startMiniMode = false;
 	m_startDualMode = false;
 	m_twoPlayerMode = false;
@@ -23,42 +16,44 @@ LevelSettingsObject::LevelSettingsObject()
 	m_fadeOut = false;
 	m_BGIdx = 0;
 	m_GIdx = 0;
+	m_fontIdx = 0;
 	m_isLimited = false;
 	m_gravityFlipped = false;
 	m_level = nullptr;
 	m_songChanged = false;
+	m_lastColorPage = 0;
+	m_GLineIdx = 0;
 }
 
-// @0x223aa0
+// 0x296a70
 LevelSettingsObject::~LevelSettingsObject()
 {
-	CC_SAFE_RELEASE(m_backgroundColor);
-	CC_SAFE_RELEASE(m_groundColor);
-	CC_SAFE_RELEASE(m_lineColor);
-	CC_SAFE_RELEASE(m_objectColor);
-	CC_SAFE_RELEASE(m_DLineColor);
-	CC_SAFE_RELEASE(m_customColor01);
-	CC_SAFE_RELEASE(m_customColor02);
-	CC_SAFE_RELEASE(m_customColor03);
-	CC_SAFE_RELEASE(m_customColor04);
+	CC_SAFE_RELEASE(m_colorManager);
 }
 
-// @0x233a40
+// 0x295fd0 (BG 1000, G 1001 and line 1002 get their defaults; the line blends)
 bool LevelSettingsObject::init()
 {
-	SettingsColorObject* bg = SettingsColorObject::create();
-	bg->setColor(ccc3(40, 125, 255));
-	setBackgroundColor(bg);
-	SettingsColorObject* ground = SettingsColorObject::create();
-	ground->setColor(ccc3(0, 102, 255));
-	setGroundColor(ground);
-	setLineColor(SettingsColorObject::create());
-	setObjectColor(SettingsColorObject::create());
-	setCustomColor01(SettingsColorObject::create());
-	setCustomColor02(SettingsColorObject::create());
-	setCustomColor03(SettingsColorObject::create());
-	setCustomColor04(SettingsColorObject::create());
-	setDLineColor(SettingsColorObject::create());
+	setColorManager(GJEffectManager::create());
+
+	ColorAction* bg = ColorAction::create();
+	bg->m_fromColor = ccc3(40, 125, 255);
+	m_colorManager->setColorAction(bg, 1000);
+
+	ColorAction* ground = ColorAction::create();
+	ground->m_fromColor = ccc3(0, 102, 255);
+	m_colorManager->setColorAction(ground, 1001);
+
+	// TODO: 1009 is set up with the ground color; its meaning (2.0 ground 2?) isn't named by the binary
+	ColorAction* ground2 = ColorAction::create();
+	ground2->m_fromColor = ccc3(0, 102, 255);
+	m_colorManager->setColorAction(ground2, 1009);
+
+	ColorAction* line = ColorAction::create();
+	line->m_fromColor = ccc3(255, 255, 255);
+	line->setBlend(true);
+	m_colorManager->setColorAction(line, 1002);
+
 	m_startMiniMode = false;
 	m_startMode = 0;
 	m_startSpeed = 0;
@@ -68,21 +63,23 @@ bool LevelSettingsObject::init()
 	return true;
 }
 
-// @0x22d8b0
+// 0x2a9690
 void LevelSettingsObject::offsetMusic()
 {
 	if (m_songOffset > 0.0f)
 		FMODAudioEngine::sharedEngine()->setBackgroundMusicTime(m_songOffset);
 }
 
-// @0x2354c0
+// 0x2ac350
 LevelSettingsObject* LevelSettingsObject::objectFromString(std::string str) {
-	return objectFromDict(ObjectToolbox::stringSetupToDict(str, ","));
+	return objectFromDict(GameToolbox::stringSetupToDict(str, ","));
 }
 
-// @0x234130
+// 0x2aab70 (2.011: "kS38" holds the whole color manager; 1.93's per-color "kS29".."kS37" still load)
 LevelSettingsObject* LevelSettingsObject::objectFromDict(CCDictionary* dict) {
 	LevelSettingsObject* obj = LevelSettingsObject::create();
+	if (!dict)
+		return obj;
 
 	obj->setSongOffset(dict->valueForKey("kA13")->floatValue());
 	obj->setSongString(dict->valueForKey("kA14")->getCString());
@@ -96,27 +93,34 @@ LevelSettingsObject* LevelSettingsObject::objectFromDict(CCDictionary* dict) {
 	obj->setStartSpeed(dict->valueForKey("kA4")->intValue());
 	obj->setBGIdx(dict->valueForKey("kA6")->intValue());
 	obj->setGIdx(dict->valueForKey("kA7")->intValue());
+	obj->setGLineIdx(dict->valueForKey("kA17")->intValue());
+	obj->setFontIdx(dict->valueForKey("kA18")->intValue());
 	obj->setIsLimited(dict->valueForKey("kA9")->boolValue());
+	obj->setLastColorPage(dict->valueForKey("kS39")->intValue());
 
 	if (obj->getIsLimited()) return obj;
 
-	if (dict->objectForKey("kS29")) {
-		obj->getBackgroundColor()->setupFromString(dict->valueForKey("kS29")->getCString());
-		obj->getGroundColor()->setupFromString(dict->valueForKey("kS30")->getCString());
-		obj->getLineColor()->setupFromString(dict->valueForKey("kS31")->getCString());
-		obj->getObjectColor()->setupFromString(dict->valueForKey("kS32")->getCString());
-		obj->getCustomColor01()->setupFromString(dict->valueForKey("kS33")->getCString());
-		obj->getCustomColor02()->setupFromString(dict->valueForKey("kS34")->getCString());
-		obj->getCustomColor03()->setupFromString(dict->valueForKey("kS35")->getCString());
-		obj->getCustomColor04()->setupFromString(dict->valueForKey("kS36")->getCString());
-		obj->getDLineColor()->setupFromString(dict->valueForKey("kS37")->getCString());
+	if (dict->objectForKey("kS38")) {
+		obj->getColorManager()->setupFromString(dict->valueForKey("kS38")->getCString());
+	} else if (dict->objectForKey("kS29")) {
+		obj->getColorManager()->getColorAction(1000)->setupFromString(dict->valueForKey("kS29")->getCString());
+		obj->getColorManager()->getColorAction(1001)->setupFromString(dict->valueForKey("kS30")->getCString());
+		ColorAction* line = obj->getColorManager()->getColorAction(1002);
+		line->setupFromString(dict->valueForKey("kS31")->getCString());
+		line->setBlend(true);
+		obj->getColorManager()->getColorAction(1004)->setupFromString(dict->valueForKey("kS32")->getCString());
+		obj->getColorManager()->getColorAction(1)->setupFromString(dict->valueForKey("kS33")->getCString());
+		obj->getColorManager()->getColorAction(2)->setupFromString(dict->valueForKey("kS34")->getCString());
+		obj->getColorManager()->getColorAction(3)->setupFromString(dict->valueForKey("kS35")->getCString());
+		obj->getColorManager()->getColorAction(4)->setupFromString(dict->valueForKey("kS36")->getCString());
+		obj->getColorManager()->getColorAction(1003)->setupFromString(dict->valueForKey("kS37")->getCString());
 	} else if (dict->objectForKey("kS1")) {
 		obj->setupColorsFromLegacyMode(dict);
 	}
 	return obj;
 }
 
-// @0x22d900 (reads the 1.8 "kS1".."kS28" color keys)
+// 0x2a96e0 (reads the 1.8 "kS1".."kS28" color keys into the color manager's channels)
 void LevelSettingsObject::setupColorsFromLegacyMode(CCDictionary* dict) {
 	ccColor3B bg = ccc3(255, 255, 255);
 	ccColor3B ground = ccc3(255, 255, 255);
@@ -125,7 +129,6 @@ void LevelSettingsObject::setupColorsFromLegacyMode(CCDictionary* dict) {
 	ccColor3B color01 = ccc3(255, 255, 255);
 	ccColor3B color02 = ccc3(255, 255, 255);
 	ccColor3B color03 = ccc3(255, 255, 255);
-	ccColor3B color04 = ccc3(255, 255, 255);
 
 	bg = ccc3(dict->valueForKey("kS1")->intValue(), dict->valueForKey("kS2")->intValue(), dict->valueForKey("kS3")->intValue());
 	ground = ccc3(dict->valueForKey("kS4")->intValue(), dict->valueForKey("kS5")->intValue(), dict->valueForKey("kS6")->intValue());
@@ -140,49 +143,52 @@ void LevelSettingsObject::setupColorsFromLegacyMode(CCDictionary* dict) {
 	int groundCustom = dict->valueForKey("kS17")->intValue();
 	int lineCustom = dict->valueForKey("kS18")->intValue();
 	int objectCustom = dict->valueForKey("kS19")->intValue();
-	dict->valueForKey("kS27")->intValue(); // read but unused in 1.93
 	int color01Custom = dict->valueForKey("kS20")->intValue();
 	int color02Custom = dict->valueForKey("kS28")->intValue();
 	bool color01Blend = dict->valueForKey("kA5")->boolValue();
 	bool color03Blend = dict->valueForKey("kA12")->boolValue();
 
-	m_backgroundColor->setColor(bg);
-	m_backgroundColor->setCustom(bgCustom);
-	m_groundColor->setColor(ground);
-	m_groundColor->setCustom(groundCustom);
-	m_lineColor->setColor(line);
-	m_lineColor->setCustom(lineCustom);
-	m_objectColor->setColor(object);
-	m_objectColor->setCustom(objectCustom);
-	m_customColor01->setColor(color01);
-	m_customColor01->setCustom(color01Custom);
-	m_customColor01->setBlend(color01Blend);
-	m_customColor02->setColor(color02);
-	m_customColor02->setCustom(color02Custom);
-	m_customColor03->setColor(color03);
-	m_customColor03->setBlend(color03Blend);
-	m_customColor04->setColor(color04);
+	ColorAction* action = m_colorManager->getColorAction(1000);
+	action->m_fromColor = bg;
+	action->setCustom(bgCustom);
+	action = m_colorManager->getColorAction(1001);
+	action->m_fromColor = ground;
+	action->setCustom(groundCustom);
+	action = m_colorManager->getColorAction(1002);
+	action->m_fromColor = line;
+	action->setCustom(lineCustom);
+	action->setBlend(true);
+	action = m_colorManager->getColorAction(1004);
+	action->m_fromColor = object;
+	action->setCustom(objectCustom);
+	action = m_colorManager->getColorAction(1);
+	action->m_fromColor = color01;
+	action->setCustom(color01Custom);
+	action->setBlend(color01Blend);
+	action = m_colorManager->getColorAction(2);
+	action->m_fromColor = color02;
+	action->setCustom(color02Custom);
+	action = m_colorManager->getColorAction(3);
+	action->m_fromColor = color03;
+	action->setBlend(color03Blend);
+	action = m_colorManager->getColorAction(4);
+	action->m_fromColor = ccc3(255, 255, 255);
 }
 
-// @0x237a20 (1.93 builds this with fmt::MemoryWriter; floats use the default "%g" spec)
+// 0x2b41d0 (2.011 builds this with fmt::MemoryWriter; floats use the default "%g" spec)
 std::string LevelSettingsObject::getSaveString() {
 	std::string str;
 	if (!m_isLimited) {
-		str += "kS29,"; str += m_backgroundColor->getSaveString();
-		str += ",kS30,"; str += m_groundColor->getSaveString();
-		str += ",kS31,"; str += m_lineColor->getSaveString();
-		str += ",kS32,"; str += m_objectColor->getSaveString();
-		str += ",kS33,"; str += m_customColor01->getSaveString();
-		str += ",kS34,"; str += m_customColor02->getSaveString();
-		str += ",kS35,"; str += m_customColor03->getSaveString();
-		str += ",kS36,"; str += m_customColor04->getSaveString();
-		str += ",kS37,"; str += m_DLineColor->getSaveString();
+		str += "kS38,"; str += m_colorManager->getSaveString();
 		str += ",kA13,"; str += CCString::createWithFormat("%g", (double)m_songOffset)->getCString();
 		str += ",kA15,"; str += CCString::createWithFormat("%i", m_fadeIn)->getCString();
 		str += ",kA16,"; str += CCString::createWithFormat("%i", m_fadeOut)->getCString();
 		str += ",kA14,"; str += m_songString;
 		str += ",kA6,"; str += CCString::createWithFormat("%i", m_BGIdx)->getCString();
 		str += ",kA7,"; str += CCString::createWithFormat("%i", m_GIdx)->getCString();
+		str += ",kA17,"; str += CCString::createWithFormat("%i", m_GLineIdx)->getCString();
+		str += ",kA18,"; str += CCString::createWithFormat("%i", m_fontIdx)->getCString();
+		str += ",kS39,"; str += CCString::createWithFormat("%i", m_lastColorPage)->getCString();
 		str += ",";
 	}
 	str += "kA2,"; str += CCString::createWithFormat("%i", m_startMode)->getCString();
@@ -193,17 +199,4 @@ std::string LevelSettingsObject::getSaveString() {
 	str += ",kA10,"; str += CCString::createWithFormat("%i", m_twoPlayerMode)->getCString();
 	str += ",kA11,"; str += CCString::createWithFormat("%i", m_gravityFlipped)->getCString();
 	return str;
-}
-
-// @0x233c10
-void LevelSettingsObject::updateColors(ccColor3B color1, ccColor3B color2) {
-	m_backgroundColor->updateCustomColor(color1, color2);
-	m_groundColor->updateCustomColor(color1, color2);
-	m_lineColor->updateCustomColor(color1, color2);
-	m_objectColor->updateCustomColor(color1, color2);
-	m_customColor01->updateCustomColor(color1, color2);
-	m_customColor02->updateCustomColor(color1, color2);
-	m_customColor03->updateCustomColor(color1, color2);
-	m_customColor04->updateCustomColor(color1, color2);
-	m_DLineColor->updateCustomColor(color1, color2);
 }

@@ -3,8 +3,12 @@
 #include "GameLevelManager.h"
 #include "LocalLevelManager.h"
 #include "GameStatsManager.h"
+#include "AchievementManager.h"
+#include "MusicDownloadManager.h"
+#include "GJMapPack.h"
 #include "GameToolbox.h"
 #include "ServerConfig.h"
+#include "support/zip_support/ZipUtils.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
 
@@ -20,6 +24,7 @@ GJAccountManager::GJAccountManager()
 	m_accountDelegate = nullptr;
 	m_backupDelegate = nullptr;
 	m_syncDelegate = nullptr;
+	m_settingsDelegate = nullptr;
 }
 
 GJAccountManager::~GJAccountManager()
@@ -135,6 +140,9 @@ void GJAccountManager::handleIt(bool success, std::string response, std::string 
 	case GJHttpType::LoginAccount:
 		onLoginAccountCompleted(response, tag);
 		break;
+	case GJHttpType::UpdateAccountSettings:
+		onUpdateAccountSettingsCompleted(response, tag);
+		break;
 	default:
 		break;
 	}
@@ -192,12 +200,14 @@ bool GJAccountManager::backupAccount()
 	addDLToActive("bak_account");
 
 	GameManager::sharedState()->setQuickSave(true);
+	MusicDownloadManager::sharedState()->clearUnusedSongs();
 	std::string gameData = GameManager::sharedState()->getCompressedSaveString();
 	GameManager::sharedState()->setQuickSave(false);
 	LocalLevelManager::sharedState()->updateLevelOrder();
 	std::string levelData = LocalLevelManager::sharedState()->getCompressedSaveString();
 
-	std::string postData = CCString::createWithFormat("userName=%s&password=%s", m_userName.c_str(), m_password.c_str())->getCString();
+	std::string postData = CCString::createWithFormat("userName=%s&password=%s&gameVersion=%i&binaryVersion=%i",
+		m_userName.c_str(), m_password.c_str(), 20, 29)->getCString();
 	postData += "&saveData=";
 	postData += gameData.c_str();
 	postData += ";";
@@ -215,9 +225,9 @@ bool GJAccountManager::syncAccount()
 	addDLToActive("sync_account");
 
 	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfv", "3899", 'g', 'c', "9")->getCString();
-	char const* postData = CCString::createWithFormat("userName=%s&password=%s&secret=%s",
-		m_userName.c_str(), m_password.c_str(), secret)->getCString();
-	ProcessHttpRequest(GD_SERVER_URL "/accounts/syncGJAccount.php", postData, "SyncAccount", GJHttpType::SyncAccount);
+	char const* postData = CCString::createWithFormat("userName=%s&password=%s&secret=%s&gameVersion=%i&binaryVersion=%i",
+		m_userName.c_str(), m_password.c_str(), secret, 20, 29)->getCString();
+	ProcessHttpRequest(GD_SERVER_URL "/accounts/syncGJAccount20.php", postData, "SyncAccount", GJHttpType::SyncAccount);
 	return true;
 }
 
@@ -230,6 +240,7 @@ void GJAccountManager::linkToAccount(std::string userName, std::string password,
 	GameManager::sharedState()->setPlayerUserID(userID);
 	if (m_accountDelegate)
 		m_accountDelegate->accountStatusChanged();
+	GameManager::sharedState()->accountStatusChanged();
 }
 
 void GJAccountManager::unlinkFromAccount()
@@ -243,6 +254,7 @@ void GJAccountManager::unlinkFromAccount()
 	LocalLevelManager::sharedState()->firstLoad();
 	if (m_accountDelegate)
 		m_accountDelegate->accountStatusChanged();
+	GameManager::sharedState()->accountStatusChanged();
 }
 
 // ---- responses ----
@@ -344,17 +356,79 @@ void GJAccountManager::onSyncAccountCompleted(std::string response, std::string 
 		return;
 	}
 
+	// 2.011 @0x3c9420: "gameData;levelData;gameVersion;binaryVersion;starList;mapPacks"
 	CCArray* parts = splitToCCArray(response, ";");
-	if (parts->count() < 2) {
+	if (parts->count() <= 5) {
 		if (m_syncDelegate)
 			m_syncDelegate->syncAccountFailed(BackupAccountError::BackupOrSyncFailed);
 		return;
 	}
 	GameLevelManager::sharedState()->makeTimeStamp("sync_account");
-	GameStatsManager::sharedState()->resetPreSync();
+	AchievementManager::sharedState()->setDontNotifyAch(true);
 	GameManager::sharedState()->loadFromCompressedString(parts->stringAtIndex(0)->getCString());
 	LocalLevelManager::sharedState()->loadFromCompressedString(parts->stringAtIndex(1)->getCString());
-	GameLevelManager::sharedState()->verifyMapPackUnlocks();
+	// TODO: the binary reads parts 2 and 3 with intValue() and never uses the results
+	parts->stringAtIndex(2)->intValue();
+	parts->stringAtIndex(3)->intValue();
+
+	// parts 4 / 5: 20 characters, the compressed string, 20 characters
+	std::string starList = "";
+	std::string starListData = parts->stringAtIndex(4)->getCString();
+	if (strlen(starListData.c_str()) > 40)
+		starList = ZipUtils::decompressString(starListData.substr(20, starListData.size() - 40), false, 11);
+	std::string mapPackList = "";
+	std::string mapPackData = parts->stringAtIndex(5)->getCString();
+	if (strlen(mapPackData.c_str()) > 40)
+		mapPackList = ZipUtils::decompressString(mapPackData.substr(20, mapPackData.size() - 40), false, 11);
+
+	CCArray* mapPacks = GameLevelManager::sharedState()->createAndGetMapPacks(mapPackList);
+	for (unsigned int i = 0; i < mapPacks->count(); i++) {
+		GJMapPack* pack = (GJMapPack*)mapPacks->objectAtIndex(i);
+		if (pack->hasCompletedMapPack())
+			GameStatsManager::sharedState()->completedMapPack(pack);
+		int stars = pack->getPackStars();
+		GameStatsManager::sharedState()->setStarsForMapPack(pack->getPackID(), stars);
+	}
+	GameManager::sharedState()->recountUserStats(starList);
+	GameStatsManager::sharedState()->verifyUserCoins();
+	GameManager::sharedState()->setPlayerName(GJAccountManager::sharedState()->getAccountUserName());
+	AchievementManager::sharedState()->setDontNotifyAch(false);
 	if (m_syncDelegate)
 		m_syncDelegate->syncAccountFinished();
+}
+
+// 2.011 @0x3ca990
+std::string GJAccountManager::getGJP()
+{
+	return ZipUtils::base64EncodeEnc(m_password, "37526");
+}
+
+// 2.011 @0x3cafa0
+bool GJAccountManager::updateAccountSettings(int messageSetting, int friendRequestSetting, std::string youtube)
+{
+	if (isDLActive("acc_sett"))
+		return false;
+	addDLToActive("acc_sett");
+
+	char const* secret = CCString::createWithFormat("%c%s%s%c%c%s", 'W', "mfv", "3899", 'g', 'c', "9")->getCString();
+	char const* postData = CCString::createWithFormat("accountID=%i&gjp=%s&mS=%i&frS=%i&yt=%s&secret=%s",
+		GJAccountManager::sharedState()->getAccountID(), GJAccountManager::sharedState()->getGJP().c_str(),
+		messageSetting, friendRequestSetting, youtube.c_str(), secret)->getCString();
+	ProcessHttpRequest(GD_SERVER_URL "/updateGJAccSettings20.php", postData, "acc_sett",
+		GJHttpType::UpdateAccountSettings);
+	return true;
+}
+
+// 2.011 @0x3ca1a0
+void GJAccountManager::onUpdateAccountSettingsCompleted(std::string response, std::string tag)
+{
+	removeDLFromActive("acc_sett");
+
+	if (response == std::string("-1")) {
+		if (m_settingsDelegate)
+			m_settingsDelegate->updateSettingsFailed();
+	}
+	else if (m_settingsDelegate) {
+		m_settingsDelegate->updateSettingsFinished();
+	}
 }

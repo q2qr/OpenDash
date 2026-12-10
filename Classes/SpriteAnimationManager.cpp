@@ -1,4 +1,5 @@
 #include "SpriteAnimationManager.h"
+#include "CCPartAnimSprite.h"
 #include "ObjectManager.h"
 #include "GameLevelManager.h"
 
@@ -13,6 +14,7 @@ SpriteAnimationManager::SpriteAnimationManager()
 	m_priorities = nullptr;
 	m_animTypes = nullptr;
 	m_sounds = nullptr;
+	m_animateContainer = nullptr;
 	m_animationContainer = nullptr;
 }
 
@@ -26,6 +28,8 @@ SpriteAnimationManager::~SpriteAnimationManager()
 		m_animTypes->release();
 	if (m_sounds)
 		m_sounds->release();
+	if (m_animateContainer)
+		m_animateContainer->release();
 }
 
 SpriteAnimationManager* SpriteAnimationManager::createWithOwner(CCAnimatedSprite* owner, std::string type)
@@ -46,6 +50,8 @@ bool SpriteAnimationManager::initWithOwner(CCAnimatedSprite* owner, std::string 
 	m_animationContainer->retain();
 	m_sounds = CCDictionary::create();
 	m_sounds->retain();
+	m_animateContainer = CCDictionary::create();
+	m_animateContainer->retain();
 	m_priorities = CCDictionary::create();
 	m_priorities->retain();
 	m_priorities->setObject(CCString::createWithFormat("%i", 99), "not_used");
@@ -115,9 +121,11 @@ void SpriteAnimationManager::storeSoundForAnimation(CCString* sound, std::string
 	m_sounds->setObject(CCString::createWithFormat("%f", delay), name);
 }
 
-void SpriteAnimationManager::storeAnimation(CCAnimate* animation, std::string name, int prio, spriteMode mode, CCSpriteFrame* firstFrame)
+// @0x1f4430
+void SpriteAnimationManager::storeAnimation(CCAnimate* animation, CCAnimate* action, std::string name, int prio, spriteMode mode, CCSpriteFrame* firstFrame)
 {
-	m_animationContainer->setObject(animation, name);
+	m_animateContainer->setObject(animation, name);
+	m_animationContainer->setObject(action, name);
 	m_animationContainer->setObject(firstFrame, CCString::createWithFormat("%s_first", name.c_str())->getCString());
 	m_animTypes->setObject(CCString::createWithFormat("%i", mode), name.c_str());
 	m_priorities->setObject(CCString::createWithFormat("%i", prio), name.c_str());
@@ -168,19 +176,59 @@ void SpriteAnimationManager::executeAnimation(std::string name)
 	CCObject* animation = m_animationContainer->objectForKey(name);
 	if (animation->getObjType() != (CCObjectType)0) {
 		// single frame: the stored object is a CCSpriteFrame or a CCString frame name
-		m_owner->switchToMode((spriteMode)getAnimType(name));
+		int mode = getAnimType(name);
+		m_owner->willPlayAnimation();
+		m_owner->switchToMode((spriteMode)mode);
 		m_owner->getSprite()->setDisplayFrame((CCSpriteFrame*)animation);
 		return;
 	}
 
 	spriteMode previousMode = m_owner->getActiveSpriteMode();
-	m_owner->switchToMode((spriteMode)getAnimType(name));
+	int mode = getAnimType(name);
+	m_owner->willPlayAnimation();
+	m_owner->switchToMode((spriteMode)mode);
 	if (previousMode != m_owner->getActiveSpriteMode() || name == "spawn") {
 		CCObject* firstFrame = m_animationContainer->objectForKey(CCString::createWithFormat("%s_first", name.c_str())->getCString());
 		if (firstFrame->getObjType() == (CCObjectType)2 || firstFrame->getObjType() == (CCObjectType)1)
 			m_owner->getSprite()->setDisplayFrame((CCSpriteFrame*)firstFrame);
 	}
+	((CCAction*)animation)->setTag(1);
 	m_owner->getSprite()->runAction((CCAction*)animation);
+}
+
+// @0x1f5510
+void SpriteAnimationManager::stopAnimations()
+{
+	overridePrio();
+	if (m_owner->getAnimatedSprite())
+		m_owner->getAnimatedSprite()->stopAllActions();
+	if (m_owner->getNormalSprite())
+		m_owner->getNormalSprite()->stopAllActions();
+}
+
+// @0x1f63c0
+void SpriteAnimationManager::offsetCurrentAnimation(float offset)
+{
+	CCActionInterval* action = (CCActionInterval*)m_owner->getSprite()->getActionByTag(1);
+	if (!action)
+		return;
+	if (action->getM_bFirstTick())
+		action->step(0.0f);
+	action->step(offset);
+}
+
+// @0x1f43c0
+void SpriteAnimationManager::updateAnimationSpeed(float speed)
+{
+	m_speed = speed;
+	if (!m_animateContainer)
+		return;
+	CCDictElement* element;
+	CCDICT_FOREACH(m_animateContainer, element) {
+		CCObject* obj = element->getObject();
+		if (obj->getObjType() == (CCObjectType)0)
+			((CCAction*)obj)->setSpeedMod(speed);
+	}
 }
 
 void SpriteAnimationManager::loadAnimations(std::string type)
@@ -191,13 +239,10 @@ void SpriteAnimationManager::loadAnimations(std::string type)
 	for (unsigned int i = 0; i < keys->count(); i++) {
 		CCString* key = (CCString*)keys->objectAtIndex(i);
 		CCDictionary* animDict = (CCDictionary*)animations->objectForKey(key->getCString());
-		int prio = ((CCString*)animDict->objectForKey("prio"))->intValue();
-		CCString* loopedStr = (CCString*)animDict->objectForKey("looped");
-		bool looped = loopedStr ? loopedStr->boolValue() : false;
-		CCString* usesPartsStr = (CCString*)animDict->objectForKey("usesParts");
-		bool usesParts = usesPartsStr ? usesPartsStr->boolValue() : false;
-		CCString* dontPlayNextStr = (CCString*)animDict->objectForKey("dontPlayNext");
-		bool dontPlayNext = dontPlayNextStr ? dontPlayNextStr->boolValue() : false;
+		int prio = animDict->valueForKey("prio")->intValue();
+		bool looped = animDict->valueForKey("looped")->boolValue();
+		bool usesParts = animDict->valueForKey("usesParts")->boolValue();
+		bool dontPlayNext = animDict->valueForKey("dontPlayNext")->boolValue();
 		CCString* sound = (CCString*)animDict->objectForKey("sound");
 		if (sound && std::string(sound->getCString()) != std::string("0"))
 			storeSoundForAnimation(sound, key->getCString(), ((CCString*)animDict->objectForKey("soundDelay"))->floatValue());
@@ -205,12 +250,14 @@ void SpriteAnimationManager::loadAnimations(std::string type)
 		spriteMode mode = usesParts ? kSpriteModeAnimated : kSpriteModeNormal;
 		CCAnimation* animation = cache->animationByName(CCString::createWithFormat("%s_%s", type.c_str(), key->getCString())->getCString());
 
+		CCObject* animate;
 		CCObject* action;
 		CCSpriteFrame* firstFrame;
 		if (animDict->objectForKey("singleFrame")) {
 			// createAnimations stored the frame itself under this name, not a CCAnimation
 			animation->setObjType((CCObjectType)2);
 			firstFrame = (CCSpriteFrame*)animation;
+			animate = animation;
 			action = animation;
 		} else {
 			CCSpriteFrame* frame = (CCSpriteFrame*)animation->getFrames()->objectAtIndex(0);
@@ -218,15 +265,18 @@ void SpriteAnimationManager::loadAnimations(std::string type)
 				frame = ((CCAnimationFrame*)frame)->getSpriteFrame();
 			firstFrame = frame;
 
-			CCActionInterval* animate = CCAnimate::create(animation);
+			CCAnimate* anim = CCAnimate::create(animation);
+			anim->setObjType((CCObjectType)0);
+			CCActionInterval* run = anim;
 			if (looped)
-				animate = CCRepeatForever::create(animate);
+				run = CCRepeatForever::create(anim);
 			else if (!dontPlayNext)
-				animate = CCSequence::create(animate, CCCallFunc::create(this, callfunc_selector(SpriteAnimationManager::animationFinished)), NULL);
-			animate->setObjType((CCObjectType)0);
-			action = animate;
+				run = CCSequence::create(anim, CCCallFunc::create(this, callfunc_selector(SpriteAnimationManager::animationFinished)), NULL);
+			run->setObjType((CCObjectType)0);
+			animate = anim;
+			action = run;
 		}
-		storeAnimation((CCAnimate*)action, key->getCString(), prio, mode, firstFrame);
+		storeAnimation((CCAnimate*)animate, (CCAnimate*)action, key->getCString(), prio, mode, firstFrame);
 	}
 }
 

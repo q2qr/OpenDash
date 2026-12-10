@@ -137,7 +137,7 @@ void CCAnimateFrameCache::addCustomSpriteFramesWithFile(char const* file)
 	// the binary never deletes this DS_Dictionary
 	DS_Dictionary* dict = new DS_Dictionary();
 	dict->loadRootSubDictFromFile(file);
-	CCDictionary* root = dict->getDictForKey(nullptr);
+	CCDictionary* root = dict->getDictForKey(nullptr, false);
 	CCString* copies = (CCString*)root->objectForKey("copies");
 	if (!copies)
 		return;

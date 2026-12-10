@@ -60,7 +60,7 @@ void GameStoreManager::encodeDataTo(DS_Dictionary* dict)
 // 0x1743c0
 void GameStoreManager::dataLoaded(DS_Dictionary* dict)
 {
-	m_storeData = dict->getDictForKey("storeData");
+	m_storeData = dict->getDictForKey("storeData", false);
 	m_storeData->retain();
 }
 

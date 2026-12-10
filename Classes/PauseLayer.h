@@ -27,6 +27,7 @@ public:
     void onRecordReplays(cocos2d::CCObject* sender);
     void onRestart(cocos2d::CCObject* sender);
 	void onResume(cocos2d::CCObject* sender);
+	void onTime(cocos2d::CCObject* sender);
 	void musicSliderChanged(cocos2d::CCObject* sender);
 	void sfxSliderChanged(cocos2d::CCObject* sender);
 

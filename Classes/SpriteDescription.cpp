@@ -39,6 +39,7 @@ SpriteDescription* SpriteDescription::createDescription(CCDictionary* dict)
 	return nullptr;
 }
 
+// @0x1d7120
 bool SpriteDescription::initDescription(DS_Dictionary* dict)
 {
 	m_position = dict->getVec2ForKey("position");
@@ -47,7 +48,7 @@ bool SpriteDescription::initDescription(DS_Dictionary* dict)
 	m_rotation = (float)atof(dict->getStringForKey("rotation").c_str());
 	m_zValue = atoi(dict->getStringForKey("zValue").c_str());
 	m_tag = atoi(dict->getStringForKey("tag").c_str());
-	m_usesCustomTag = dict->getBoolForKey("usesCustomTag");
+	m_usesCustomTag = atoi(dict->getStringForKey("usesCustomTag").c_str()) != 0;
 	if (m_usesCustomTag) {
 		m_texture = CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(dict->getStringForKey("texture").c_str());
 		m_texture->retain();

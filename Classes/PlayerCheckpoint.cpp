@@ -1,7 +1,7 @@
 #include "PlayerCheckpoint.h"
 USING_NS_CC;
 
-// inlined into PlayerCheckpoint::create (0x1e0ec0)
+// inlined into PlayerCheckpoint::create (0x226730)
 PlayerCheckpoint::PlayerCheckpoint()
 {
 	m_playerYVel = 0;
@@ -10,6 +10,7 @@ PlayerCheckpoint::PlayerCheckpoint()
 	m_rollMode = false;
 	m_birdMode = false;
 	m_dartMode = false;
+	m_robotMode = false;
 	m_canJump = false;
 	m_ghostType = 0;
 	m_isScaled = false;

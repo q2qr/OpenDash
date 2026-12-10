@@ -5,6 +5,7 @@
 
 USING_NS_CC;
 
+// inlined into createWithType @0x1d6380
 CCAnimatedSprite::CCAnimatedSprite()
 {
 	m_animManager = nullptr;
@@ -15,6 +16,7 @@ CCAnimatedSprite::CCAnimatedSprite()
 	m_delegate = nullptr;
 }
 
+// @0x1d5770
 CCAnimatedSprite::~CCAnimatedSprite()
 {
 	if (m_animatedSprite)
@@ -25,6 +27,7 @@ CCAnimatedSprite::~CCAnimatedSprite()
 	m_animManager = nullptr;
 }
 
+// @0x1d6380
 CCAnimatedSprite* CCAnimatedSprite::createWithType(char const* type)
 {
 	CCAnimatedSprite* ret = new CCAnimatedSprite();
@@ -36,10 +39,11 @@ CCAnimatedSprite* CCAnimatedSprite::createWithType(char const* type)
 	return nullptr;
 }
 
+// @0x1d61b0
 bool CCAnimatedSprite::initWithType(char const* type)
 {
 	CCDictionary* definition = ObjectManager::instance()->getDefinition(type);
-	std::string sheet = ((CCString*)definition->objectForKey("spriteSheet"))->getCString();
+	std::string sheet = definition->valueForKey("spriteSheet")->getCString();
 	sheet += ".png";
 	CCTexture2D* texture = CCTextureCache::sharedTextureCache()->addImage(sheet.c_str());
 	if (!CCSprite::initWithTexture(texture, CCRect(0, 0, 0, 0)))
@@ -49,6 +53,7 @@ bool CCAnimatedSprite::initWithType(char const* type)
 	return true;
 }
 
+// @0x1d59e0
 void CCAnimatedSprite::loadType(char const* type)
 {
 	// m_type is compared but never assigned here, so this only returns early for ""
@@ -95,6 +100,7 @@ void CCAnimatedSprite::loadType(char const* type)
 	m_animManager->runAnimation(m_defaultAnimation.c_str());
 }
 
+// @0x1d5910
 void CCAnimatedSprite::cleanupSprite()
 {
 	if (m_animatedSprite)
@@ -114,6 +120,7 @@ void CCAnimatedSprite::cleanupSprite()
 	m_sprite = nullptr;
 }
 
+// @0x1d6480
 void CCAnimatedSprite::switchToMode(spriteMode mode)
 {
 	if (m_activeSpriteMode == mode)
@@ -136,6 +143,7 @@ void CCAnimatedSprite::switchToMode(spriteMode mode)
 	m_activeSpriteMode = mode;
 }
 
+// @0x1d55d0
 void CCAnimatedSprite::setOpacity(GLubyte opacity)
 {
 	if (m_normalSprite)
@@ -143,13 +151,74 @@ void CCAnimatedSprite::setOpacity(GLubyte opacity)
 	CCSprite::setOpacity(opacity);
 }
 
+// @0x1d5590
 void CCAnimatedSprite::animationFinished(char const* animation)
 {
 	if (m_delegate)
 		m_delegate->animationFinished(animation);
 }
 
+// @0x1d5650
 void CCAnimatedSprite::animationFinishedO(CCObject* animation)
 {
 	animationFinished(((CCString*)animation)->getCString());
+}
+
+// @0x1d6600
+void CCAnimatedSprite::runAnimation(std::string name)
+{
+	m_animManager->runAnimation(name);
+}
+
+// @0x1d6760
+void CCAnimatedSprite::runAnimationForced(std::string name)
+{
+	m_animManager->overridePrio();
+	m_animManager->runAnimation(name);
+}
+
+// @0x1d6810
+void CCAnimatedSprite::willPlayAnimation()
+{
+	stopActionByTag(1);
+	m_activeTween = "";
+}
+
+// @0x1d66a0
+void CCAnimatedSprite::tweenToAnimationFinished()
+{
+	runAnimation(m_activeTween);
+	m_activeTween = "";
+}
+
+// @0x1d6870
+void CCAnimatedSprite::tweenToAnimation(std::string name, float duration)
+{
+	if (m_animManager->getAnimType(name) != kSpriteModeAnimated)
+		return;
+	if (std::string(name) == std::string(m_activeTween) && getActionByTag(1))
+		return;
+	m_animManager->stopAnimations();
+	stopActionByTag(1);
+	CCObject* animation = m_animManager->getAnimationContainer()->objectForKey(name);
+	if (!animation)
+		return;
+	CCObject* frame = animation;
+	if (animation->getObjType() == (CCObjectType)0)
+		frame = m_animManager->getAnimationContainer()->objectForKey(CCString::createWithFormat("%s_first", name.c_str())->getCString());
+	m_animatedSprite->tweenToFrame((CCSpriteFrame*)frame, duration);
+	m_activeTween = name;
+	CCSequence* seq = CCSequence::create(CCDelayTime::create(duration), CCCallFunc::create(this, callfunc_selector(CCAnimatedSprite::tweenToAnimationFinished)), NULL);
+	seq->setTag(1);
+	runAction(seq);
+}
+
+// @0x1d6c40
+void CCAnimatedSprite::setColor(ccColor3B color)
+{
+	if (m_normalSprite)
+		m_normalSprite->setColor(color);
+	if (m_animatedSprite)
+		m_animatedSprite->setColor(color);
+	CCSprite::setColor(color);
 }

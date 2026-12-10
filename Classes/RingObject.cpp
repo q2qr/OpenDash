@@ -4,7 +4,7 @@
 #include "PlayLayer.h"
 USING_NS_CC;
 
-// @0x2163b0
+// @0x32c130
 RingObject* RingObject::create(const char* frame)
 {
 	RingObject* pRet = new RingObject();
@@ -16,42 +16,43 @@ RingObject* RingObject::create(const char* frame)
 	return nullptr;
 }
 
-// @0x216360
+// @0x32c100
 bool RingObject::init(const char* frame)
 {
 	if (!GameObject::init(frame))
 		return false;
-
-	// the binary fetches the win size here and never uses it
-	CCDirector::sharedDirector()->getWinSize();
 	return true;
 }
 
-// @0x216040
+// @0x32a5e0
 void RingObject::setScale(float scale)
 {
-	GameObject::setScale(MIN(scale + 0.3f, 1.2f));
+	if (!m_editorEnabled)
+		scale = MIN(scale + 0.3f, 1.2f);
+	GameObject::setScale(scale);
 }
 
-// @0x28ae70
+// @0x32a6f0
 void RingObject::setRScale(float scale)
 {
-	GameObject::setRScale(MIN(scale + 0.3f, 1.2f));
+	if (!m_editorEnabled)
+		scale = MIN(scale + 0.3f, 1.2f);
+	GameObject::setRScale(scale);
 }
 
-// @0x216220
+// @0x32a740
 void RingObject::setPosition(CCPoint const &position)
 {
 	GameObject::setPosition(position);
 }
 
-// @0x2161f0
+// @0x32a630
 void RingObject::setVisible(bool visible)
 {
 	GameObject::setVisible(visible);
 }
 
-// @0x216080
+// @0x32a6b0
 void RingObject::resetObject()
 {
 	GameObject::resetObject();
@@ -59,14 +60,14 @@ void RingObject::resetObject()
 	powerOffObject();
 }
 
-// @0x215fb0
+// @0x32a5a0
 void RingObject::triggerActivated()
 {
 	m_hasBeenActivated = true;
 	powerOffObject();
 }
 
-// @0x262830
+// @0x32c320
 void RingObject::powerOnObject()
 {
 	m_stateVar = true;
@@ -78,14 +79,14 @@ void RingObject::powerOnObject()
 		spawnCircle();
 }
 
-// @0x215fd0
+// @0x32a5c0
 void RingObject::powerOffObject()
 {
 	if (m_poweredOn)
 		m_poweredOn = false;
 }
 
-// @0x2160d0
+// @0x32c1e0
 void RingObject::spawnCircle()
 {
 	if (!GameManager::sharedState()->getPlayLayer())
@@ -99,7 +100,7 @@ void RingObject::spawnCircle()
 	GameManager::sharedState()->getPlayLayer()->addCircle(wave);
 }
 
-// @0x216720 (empty in the binary)
+// @0x32c1d0 (empty in the binary)
 void RingObject::updateColors(ccColor3B color)
 {
 }

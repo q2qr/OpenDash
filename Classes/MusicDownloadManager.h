@@ -59,6 +59,10 @@ public:
 	SongInfoObject* getSongInfoObject(int songID);
 	std::string pathForSong(int songID);
 	bool isSongDownloaded(int songID);
+	// 2.011
+	cocos2d::CCArray* getAllSongs();
+	void clearSong(int songID);
+	void clearUnusedSongs();
 	cocos2d::CCArray* getDownloadedSongs();
 	void deleteSong(int songID);
 	void limitDownloadedSongs();

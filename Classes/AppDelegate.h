@@ -59,7 +59,7 @@ public:
 	CC_SYNTHESIZE(bool, m_managersLoaded, ManagersLoaded); // 0x11
 	CC_SYNTHESIZE_READONLY(bool, m_isIOS, IsIOS); // 0x12
 	CC_SYNTHESIZE_READONLY(bool, m_isLowMemoryDevice, IsLowMemoryDevice); // 0x13
-	CC_SYNTHESIZE_READONLY(bool, m_enableFPSTricks, EnableFPSTricks); // 0x14, set false in applicationDidFinishLaunching, nothing sets it true
+	CC_SYNTHESIZE_READONLY(bool, m_enableFPSTricks, EnableFPSTricks); // 0x14, 2.011: set to (content scale == 2) in applicationDidFinishLaunching
     
 
 	static AppDelegate* get();

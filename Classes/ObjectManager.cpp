@@ -20,6 +20,15 @@ ObjectManager::~ObjectManager()
 	s_sharedObjectManager = nullptr;
 }
 
+// 0x1f0ae0
+void ObjectManager::purgeObjectManager()
+{
+	if (s_sharedObjectManager) {
+		s_sharedObjectManager->release();
+		s_sharedObjectManager = nullptr;
+	}
+}
+
 ObjectManager* ObjectManager::instance()
 {
 	if (!s_sharedObjectManager) {

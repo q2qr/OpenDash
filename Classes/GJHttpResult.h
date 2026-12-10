@@ -4,6 +4,9 @@
 #include "cocos2d.h"
 
 // values from the jump table in GameLevelManager::handleIt (1.8); names from the callback each one selects
+// 2.011 numbering: the value each request passes to ProcessHttpRequest / the handleIt switch cases
+// (GameLevelManager 1-18, 24, 25, 27-45; MusicDownloadManager 19; GJAccountManager 20-23, 26).
+// Names ours, after the request scripts / their on...Completed handlers. 1.93's RateLevel (rateGJLevel) is gone.
 enum class GJHttpType {
 	Unknown = 0, // handleIt does nothing
 	UploadLevel = 1,
@@ -11,26 +14,46 @@ enum class GJHttpType {
 	GetMapPacks = 3,
 	DownloadLevel = 4,
 	UpdateLevel = 5,
-	RateLevel = 6,
-	RateStars = 7,
-	DeleteServerLevel = 8,
-	SetLevelStars = 9,
-	SetLevelFeatured = 10,
-	UpdateUserScore = 11,
-	GetLeaderboardScores = 12,
-	GetLevelComments = 13,
-	UploadComment = 14,
-	DeleteComment = 15,
-	LikeItem = 16,
-	RestoreItems = 17,
-	SubmitUserInfo = 18,
-	ReportLevel = 19,
-	// 1.93 (names ours, after the request tags / scripts)
-	GetSongInfo = 20,
-	BackupAccount = 21,
-	SyncAccount = 22,
-	RegisterAccount = 23,
-	LoginAccount = 24
+	RateStars = 6,
+	DeleteServerLevel = 7,
+	SetLevelStars = 8,
+	SetLevelFeatured = 9,
+	UpdateUserScore = 10,
+	GetLeaderboardScores = 11,
+	GetLevelComments = 12,
+	UploadComment = 13,
+	DeleteComment = 14,
+	LikeItem = 15,
+	RestoreItems = 16,
+	SubmitUserInfo = 17,
+	ReportLevel = 18,
+	GetSongInfo = 19,
+	BackupAccount = 20,
+	SyncAccount = 21,
+	RegisterAccount = 22,
+	LoginAccount = 23,
+	UpdateDescription = 24,
+	GetAccountComments = 25,
+	UpdateAccountSettings = 26,
+	GetGJUserInfo = 27,
+	GetFriendRequests = 28,
+	UploadFriendRequest = 29,
+	DeleteFriendRequest = 30,
+	AcceptFriendRequest = 31,
+	ReadFriendRequest = 32,
+	RemoveFriend = 33,
+	BlockUser = 34,
+	UnblockUser = 35,
+	GetUserList = 36,
+	GetUserMessages = 37,
+	DownloadUserMessage = 38,
+	DeleteUserMessages = 39,
+	UploadUserMessage = 40,
+	GetUsers = 41,
+	BanUser = 42,
+	RequestUserAccess = 43,
+	GetLevelSaveData = 44,
+	SuggestLevelStars = 45
 };
 
 class GJHttpResult : public cocos2d::CCNode {

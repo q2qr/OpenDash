@@ -20,6 +20,8 @@ public:
 	cocos2d::CCArray* getAllAchievements();
 	// 1.93
 	cocos2d::CCArray* getAllAchievementsSorted();
+	// 2.011
+	cocos2d::CCDictionary* getAchievementRewardDict();
 	void firstSetup();
 	void dataLoaded(DS_Dictionary* dict);
 	void encodeDataTo(DS_Dictionary* dict);

@@ -53,6 +53,13 @@ public:
 	virtual void registerAccountFailed(AccountError error) {}
 };
 
+// vtable order from _ZTV25GJAccountSettingsDelegate (2.011)
+class GJAccountSettingsDelegate {
+public:
+	virtual void updateSettingsFinished() {}
+	virtual void updateSettingsFailed() {}
+};
+
 class GJAccountLoginDelegate {
 public:
 	virtual void loginAccountFinished(int accountID, int userID) {}
@@ -87,11 +94,14 @@ public:
 	bool syncAccount();
 	void linkToAccount(std::string userName, std::string password, int accountID, int userID);
 	void unlinkFromAccount();
+	std::string getGJP(); // 2.011
+	bool updateAccountSettings(int messageSetting, int friendRequestSetting, std::string youtube); // 2.011
 
 	void onRegisterAccountCompleted(std::string response, std::string tag);
 	void onLoginAccountCompleted(std::string response, std::string tag);
 	void onBackupAccountCompleted(std::string response, std::string tag);
 	void onSyncAccountCompleted(std::string response, std::string tag);
+	void onUpdateAccountSettingsCompleted(std::string response, std::string tag); // 2.011
 
 protected:
 	cocos2d::CCDictionary* m_activeDownloads; // 0xe8
@@ -104,6 +114,7 @@ protected:
 	CC_SYNTHESIZE(GJAccountDelegate*, m_accountDelegate, AccountDelegate); // 0x100
 	CC_SYNTHESIZE(GJAccountBackupDelegate*, m_backupDelegate, BackupDelegate); // 0x104
 	CC_SYNTHESIZE(GJAccountSyncDelegate*, m_syncDelegate, SyncDelegate); // 0x108
+	CC_SYNTHESIZE(GJAccountSettingsDelegate*, m_settingsDelegate, SettingsDelegate); // 0x10c (2.011)
 };
 
 #endif

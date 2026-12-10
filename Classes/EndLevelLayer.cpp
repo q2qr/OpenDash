@@ -80,20 +80,24 @@ void EndLevelLayer::customSetup()
 	timeLabel->setScale(0.8f);
 
 	if (PLAY_LAYER->getLevel()->getLevelType() == GJLevelType::LocalLevel) {
-		TextArea* text = TextArea::create(" ", 620.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt", 20.0f);
+		TextArea* text = TextArea::create(" ", "bigFont.fnt", 1.0f, 620.0f, ccp(0.5f, 1.0f), 20.0f, false);
 		m_internalLayer->addChild(text);
 		text->setScale(0.55f);
 		text->setLineSpace(34.0f);
 		text->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 51.0f));
 		if (PLAY_LAYER->getTestMode())
-			text->setString("You cannot verify a level if it contains a start pos.");
-		else if (!PLAY_LAYER->getPracticeMode() || PLAY_LAYER->getLevel()->getIsVerified())
-			text->setString("Level Verified!");
-		else
+			text->setString("You cannot verify a level if it has a start pos.");
+		else if (PLAY_LAYER->getPracticeMode() && !PLAY_LAYER->getLevel()->getIsVerified())
 			text->setString("Complete the level in normal mode to verify it!");
+		else if (!PLAY_LAYER->getLevel()->areCoinsVerified())
+			text->setString(getCoinString().c_str());
+		else if (PLAY_LAYER->getLevel()->getCoins() > 0)
+			text->setString("Level and Coins Verified!");
+		else
+			text->setString("Level Verified!");
 	}
 	else if (PLAY_LAYER->getPracticeMode()) {
-		TextArea* text = TextArea::create(" ", 620.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt", 20.0f);
+		TextArea* text = TextArea::create(" ", "bigFont.fnt", 1.0f, 620.0f, ccp(0.5f, 1.0f), 20.0f, false);
 		m_internalLayer->addChild(text);
 		text->setScale(0.55f);
 		text->setLineSpace(34.0f);
@@ -102,11 +106,9 @@ void EndLevelLayer::customSetup()
 	}
 	else if (PLAY_LAYER->getLevel()->getCoins() <= 0) {
 		CCLabelBMFont* endText = CCLabelBMFont::create(this->getEndText(), "bigFont.fnt");
+		endText->limitLabelWidth(260.0f, 0.9f, 0.0f);
 		m_internalLayer->addChild(endText, 3);
 		endText->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 60.0f));
-		if (endText->getContentSize().width > 346.0f)
-			endText->setScale(346.0f / endText->getContentSize().width);
-		endText->setScale(MIN(endText->getScale(), 0.9f));
 	}
 
 	m_buttonMenu = CCMenu::create();
@@ -150,8 +152,11 @@ void EndLevelLayer::customSetup()
 	}
 
 	GJGameLevel* level = PLAY_LAYER->getLevel();
+	m_userCoins = level->getLevelType() != GJLevelType::MainLevel;
+	m_coinsVerified = level->getCoinsVerified() != 0;
 	int coins = level->getCoins();
-	if (coins > 0 && !PLAY_LAYER->getPracticeMode()) {
+	// 2.0: an editor level shows no coin slots (its text says which coins still need verifying)
+	if (coins > 0 && !PLAY_LAYER->getPracticeMode() && level->getLevelType() != GJLevelType::LocalLevel) {
 		m_coinsToAnimate = CCArray::create();
 		m_coinsToAnimate->retain();
 
@@ -167,26 +172,38 @@ void EndLevelLayer::customSetup()
 
 		CCArray* coinSlots = CCArray::create();
 		for (int i = 1; i <= coins; i++) {
-			CCSprite* slot = CCSprite::createWithSpriteFrameName("secretCoin_b_01_001.png");
+			CCSprite* slot = CCSprite::createWithSpriteFrameName(m_userCoins ? "secretCoin_2_b_01_001.png" : "secretCoin_b_01_001.png");
 			m_internalLayer->addChild(slot, 8);
 			coinSlots->addObject(slot);
+			if (m_userCoins && !m_coinsVerified)
+				slot->setColor(ccc3(255, 175, 75));
 		}
 		GameToolbox::alignItemsHorisontally(coinSlots, coinSpacing, coinPos);
 
 		for (int i = 1; i <= coins; i++) {
 			CCNode* slot = (CCNode*)coinSlots->objectAtIndex(i - 1);
-			bool hasCoin = GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(i));
+			bool hasCoin;
+			if (!m_userCoins)
+				hasCoin = GameStatsManager::sharedState()->hasUniqueItem(level->getCoinKey(i));
+			else if (m_coinsVerified)
+				hasCoin = GameStatsManager::sharedState()->hasUserCoin(level->getCoinKey(i));
+			else
+				hasCoin = GameStatsManager::sharedState()->hasPendingUserCoin(level->getCoinKey(i));
 			bool pickedUp = PLAY_LAYER->hasItem(i);
 			if (hasCoin && !pickedUp) {
-				CCSprite* coin = CCSprite::createWithSpriteFrameName("secretCoinUI_001.png");
+				CCSprite* coin = CCSprite::createWithSpriteFrameName(m_userCoins ? "secretCoinUI2_001.png" : "secretCoinUI_001.png");
 				coin->setPosition(slot->getPosition());
 				m_internalLayer->addChild(coin, 9);
+				if (m_userCoins && !m_coinsVerified)
+					coin->setColor(ccc3(255, 175, 75));
 			}
 			else if (pickedUp) {
-				CCSprite* coin = CCSprite::createWithSpriteFrameName("secretCoinUI_001.png");
+				CCSprite* coin = CCSprite::createWithSpriteFrameName(m_userCoins ? "secretCoinUI2_001.png" : "secretCoinUI_001.png");
 				coin->setPosition(slot->getPosition());
 				m_coinsToAnimate->addObject(coin);
 				m_coinCollected = true;
+				if (m_userCoins && !m_coinsVerified)
+					coin->setColor(ccc3(255, 175, 75));
 			}
 		}
 	}
@@ -209,18 +226,59 @@ void EndLevelLayer::customSetup()
 
 char const* EndLevelLayer::getEndText()
 {
-	switch (rand() % 8) {
+	switch (rand() % 18) {
 	case 2: return "Good Job!";
 	case 3: return "Well Done!";
 	case 4: return "Impressive!";
 	case 5: return "Amazing!";
 	case 6: return "Incredible!";
 	case 7: return "Skillful!";
+	case 8: return "Brilliant!";
+	case 9: return "You are... The One!";
+	case 10: return "How is this possible!?";
+	case 11: return "You beat me...";
+	case 12: return "Challenge Breaker!";
+	case 13: return "I am speechless...";
+	case 14: return "Reflex Master!";
+	case 15: return "Not bad!";
+	case 16: return "Warp Speed!";
+	case 17: return "Y u do dis?";
 	default: return "Awesome!";
 	}
 }
 
+// lists the coins of an editor level that still need collecting to verify it
+std::string EndLevelLayer::getCoinString()
+{
+	std::string coinText = "<cy>all</c> coins";
+	GJGameLevel* level = PLAY_LAYER->getLevel();
+	bool coin1 = level->getCoin1Verified() != 0;
+	bool coin2 = level->getCoin2Verified() != 0;
+	bool coin3 = level->getCoin3Verified() != 0;
+	if (level->getCoins() > 1 && (coin1 || coin2 || coin3)) {
+		coinText = "coin ";
+		bool first = true;
+		if (!coin1) {
+			coinText += "<cy>1</c>";
+			first = false;
+		}
+		if (!coin2) {
+			if (!first)
+				coinText += ", ";
+			coinText += "<cy>2</c>";
+			first = false;
+		}
+		if (!coin3 && level->getCoins() > 2) {
+			if (!first)
+				coinText += ", ";
+			coinText += "<cy>3</c>";
+		}
+	}
+	return CCString::createWithFormat("You need to <cg>collect</c> %s to verify the level!", coinText.c_str())->getCString();
+}
+
 void EndLevelLayer::showLayer(bool instant)
+
 {
 	m_internalLayer->stopAllActions();
 	this->layerVisible();
@@ -232,7 +290,7 @@ void EndLevelLayer::showLayer(bool instant)
 		this->setOpacity(0);
 		this->runAction(CCFadeTo::create(1.0f, 100));
 		this->playStarEffect(0.7f);
-		this->playCoinEffect(1.2f);
+		this->playCoinEffect(PLAY_LAYER->getDidAwardStars() ? 1.2f : 0.8f);
 	}
 	else {
 		m_internalLayer->setPosition(m_endPosition);
@@ -341,6 +399,15 @@ void EndLevelLayer::coinEnterFinished(CCPoint pos)
 	CCPoint effectPos = pos + ccp(0.0f, 0.0f);
 
 	CCParticleSystemQuad* particles = CCParticleSystemQuad::create("starEffect.plist");
+	if (m_userCoins) {
+		// user coins: silver when verified, bronze when not
+		GLubyte g = m_coinsVerified ? 255 : 175;
+		GLubyte b = m_coinsVerified ? 255 : 75;
+		ccColor4F start = { 1.0f, g / 255.0f, b / 255.0f, particles->getStartColor().a };
+		particles->setStartColor(start);
+		ccColor4F end = { 1.0f, g / 255.0f, b / 255.0f, 0.0f };
+		particles->setEndColor(end);
+	}
 	particles->setAutoRemoveOnFinish(true);
 	m_internalLayer->addChild(particles, 9);
 	particles->setPosition(effectPos);
@@ -348,7 +415,12 @@ void EndLevelLayer::coinEnterFinished(CCPoint pos)
 	GameSoundManager::sharedManager()->playEffect("highscoreGet02.ogg", 1.0f, 0.0f, 1.0f);
 
 	CCCircleWave* wave = CCCircleWave::create(10.0f, 90.0f, 0.4f, false);
-	wave->setColor(ccc3(255, 255, 0));
+	if (!m_userCoins)
+		wave->setColor(ccc3(255, 255, 0));
+	else if (m_coinsVerified)
+		wave->setColor(ccc3(255, 255, 255));
+	else
+		wave->setColor(ccc3(255, 175, 75));
 	wave->setPosition(effectPos);
 	m_internalLayer->addChild(wave, 9);
 }

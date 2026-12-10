@@ -81,10 +81,10 @@ void MusicDownloadManager::encodeDataTo(DS_Dictionary* dict)
 void MusicDownloadManager::dataLoaded(DS_Dictionary* dict)
 {
 	if (!m_downloadedSongsDict) {
-		setDownloadedSongsDict(dict->getDictForKey("MDLM_001"));
+		setDownloadedSongsDict(dict->getDictForKey("MDLM_001", false));
 	} else {
 		// keep what is already loaded, add only the songs missing from it
-		CCDictionary* saved = dict->getDictForKey("MDLM_001");
+		CCDictionary* saved = dict->getDictForKey("MDLM_001", false);
 		CCArray* keys = saved->allKeys();
 		for (unsigned int i = 0; i < keys->count(); i++) {
 			char const* key = keys->stringAtIndex(i)->getCString();
@@ -518,4 +518,36 @@ void MusicDownloadManager::handleItND(CCNode* sender, void* data)
 	GJHttpResult* result = static_cast<GJHttpResult*>(data);
 	handleIt(result->getSuccess(), result->getResult(), result->getRequestTag(), result->getType());
 	result->release();
+}
+
+// 2.011 @0x3bc040
+CCArray* MusicDownloadManager::getAllSongs()
+{
+	CCArray* songs = CCArray::create();
+	CCDictElement* element;
+	CCDICT_FOREACH(m_downloadedSongsDict, element) {
+		songs->addObject(element->getObject());
+	}
+	return songs;
+}
+
+// 2.011 @0x3bc0a0: only forgets the song info, the file stays
+void MusicDownloadManager::clearSong(int songID)
+{
+	m_downloadedSongsDict->removeObjectForKey(CCString::createWithFormat("%i", songID)->getCString());
+}
+
+// 2.011 @0x3bc850: forgets the info of songs that are neither downloaded nor used by a saved/local level
+void MusicDownloadManager::clearUnusedSongs()
+{
+	CCDictionary* usedSongs = GameLevelManager::sharedState()->getAllUsedSongIDs();
+	CCArray* songs = getAllSongs();
+	for (unsigned int i = 0; i < songs->count(); i++) {
+		SongInfoObject* song = static_cast<SongInfoObject*>(songs->objectAtIndex(i));
+		if (isSongDownloaded(song->getSongID()))
+			continue;
+		if (usedSongs->objectForKey(song->getSongID()))
+			continue;
+		clearSong(song->getSongID());
+	}
 }

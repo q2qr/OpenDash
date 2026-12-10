@@ -100,6 +100,25 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/NodePoint.cpp \
                    ../../Classes/TableView.cpp \
                    ../../Classes/TableViewCell.cpp \
+                   ../../Classes/AnimatedGameObject.cpp \
+                   ../../Classes/CCMoveCNode.cpp \
+                   ../../Classes/ColorActionSprite.cpp \
+                   ../../Classes/ColorChannelSprite.cpp \
+                   ../../Classes/EffectGameObject.cpp \
+                   ../../Classes/GJBaseGameLayer.cpp \
+                   ../../Classes/GJEffectManager.cpp \
+                   ../../Classes/GJFriendRequest.cpp \
+                   ../../Classes/GJRobotSprite.cpp \
+                   ../../Classes/GJSpriteColor.cpp \
+                   ../../Classes/GJUserMessage.cpp \
+                   ../../Classes/GroupCommandObject.cpp \
+                   ../../Classes/InheritanceNode.cpp \
+                   ../../Classes/OpacityEffectAction.cpp \
+                   ../../Classes/PulseEffectAction.cpp \
+                   ../../Classes/SimpleObject.cpp \
+                   ../../Classes/SpawnTriggerAction.cpp \
+                   ../../Classes/TeleportPortalObject.cpp \
+                   ../../Classes/sha1.cpp \
                    ../../Classes/AppDelegate.cpp \
                    ../../Classes/BoomListView.cpp \
                    ../../Classes/BoomScrollLayer.cpp \
@@ -189,7 +208,6 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/PointNode.cpp \
                    ../../Classes/ScrollingLayer.cpp \
                    ../../Classes/SetGroupIDLayer.cpp \
-                   ../../Classes/SettingsColorObject.cpp \
                    ../../Classes/SongInfoObject.cpp \
                    ../../Classes/SongOptionsLayer.cpp \
                    ../../Classes/VideoOptionsLayer.cpp \

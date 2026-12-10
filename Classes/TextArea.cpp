@@ -16,10 +16,11 @@ TextArea::TextArea()
 {
 }
 
-TextArea* TextArea::create(char const* text, char const* fontFile, float scale, float width, CCPoint align, float lineSpace)
+// 2.011 @0x1f6fc0
+TextArea* TextArea::create(std::string text, char const* fontFile, float scale, float width, CCPoint align, float lineSpace, bool ignoreColorCode)
 {
 	TextArea* pRet = new TextArea();
-	if (pRet->init(text, fontFile, scale, width, align, lineSpace)) {
+	if (pRet->init(text, fontFile, scale, width, align, lineSpace, ignoreColorCode)) {
 		pRet->autorelease();
 		return pRet;
 	}
@@ -27,12 +28,8 @@ TextArea* TextArea::create(char const* text, char const* fontFile, float scale, 
 	return NULL;
 }
 
-TextArea* TextArea::create(char const* text, float width, int order, CCPoint align, char const* fontFile, float lineSpace)
-{
-	return TextArea::create(text, fontFile, 1.0f, width, align, lineSpace);
-}
-
-bool TextArea::init(char const* text, char const* fontFile, float scale, float width, CCPoint align, float lineSpace)
+// 2.011 @0x1f6e90
+bool TextArea::init(std::string text, char const* fontFile, float scale, float width, CCPoint align, float lineSpace, bool ignoreColorCode)
 {
 	if (!CCSprite::init())
 		return false;
@@ -41,7 +38,11 @@ bool TextArea::init(char const* text, char const* fontFile, float scale, float w
 	m_fontFile = fontFile;
 	m_fontScale = scale;
 	m_lineSpace = lineSpace;
-	this->setString(text);
+	// TODO(TextArea layout): the binary stores ignoreColorCode at 0x1b8 (the member setIgnoreColorCode writes);
+	// this header still has the 1.93 layout, so the flag is dropped here
+	(void)ignoreColorCode;
+	// TODO(TextArea::setString(std::string)): 2.011 calls the std::string overload here
+	this->setString(text.c_str());
 	return true;
 }
 

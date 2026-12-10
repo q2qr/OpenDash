@@ -133,13 +133,7 @@ void PlatformToolbox::reportLoadingFinished()
 
 void PlatformToolbox::logEvent(char const* event)
 {
-#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
-	JniMethodInfo t;
-	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "logEvent", "(Ljava/lang/String;)V"))
-		t.env->CallStaticVoidMethod(t.classID, t.methodID, t.env->NewStringUTF(event));
-#else
-	// Win32 port: no analytics on desktop
-#endif
+	// 2.011: empty
 }
 
 void PlatformToolbox::activateGameCenter()
@@ -296,20 +290,7 @@ bool PlatformToolbox::doesFileExist(std::string path)
 
 void PlatformToolbox::downloadAndSavePromoImage(std::string fileName, std::string gameName)
 {
-	// gameName is unused in the binary
-#if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
-	std::string url = CCString::createWithFormat("http://www.robtopgames.com/promo/%s", fileName.c_str())->getCString();
-	JniMethodInfo t;
-	if (JniHelper::getStaticMethodInfo(t, "com/customRobTop/BaseRobTopActivity", "downloadImage", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"))
-	{
-		jstring jUrl = t.env->NewStringUTF(url.c_str());
-		jstring jFileName = t.env->NewStringUTF(fileName.c_str());
-		jstring jDir = t.env->NewStringUTF("/data/data/com.robtopx.geometryjump/");
-		t.env->CallStaticVoidMethod(t.classID, t.methodID, jUrl, jFileName, jDir);
-	}
-#else
-	// Win32 port: no promo image download on desktop
-#endif
+	// 2.011: empty
 }
 
 CCSprite* PlatformToolbox::spriteFromSavedFile(std::string fileName)

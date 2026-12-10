@@ -5,7 +5,7 @@
 
 class GameObject;
 
-// size 0x2c (operator new in GameObjectCopy::create); stores an object's transform so it can be restored
+// size 0x30 (operator new in GameObjectCopy::create); stores an object's transform so it can be restored
 class GameObjectCopy : public cocos2d::CCObject {
 public:
 	virtual ~GameObjectCopy();
@@ -18,6 +18,7 @@ public:
 	float m_rotation; // 0x24
 	bool m_flipX; // 0x28
 	bool m_flipY; // 0x29
+	float m_customScale; // 0x2c
 };
 
 #endif /* defined(__GeometryDash__GameObjectCopy__) */

@@ -35,8 +35,8 @@ void KeybindingsManager::firstSetup()
 
 void KeybindingsManager::dataLoaded(DS_Dictionary* dict)
 {
-	setKeyToCommandDict(dict->getDictForKey("KBM_001"));
-	setCommandToKeyDict(dict->getDictForKey("KBM_002"));
+	setKeyToCommandDict(dict->getDictForKey("KBM_001", false));
+	setCommandToKeyDict(dict->getDictForKey("KBM_002", false));
 }
 
 void KeybindingsManager::encodeDataTo(DS_Dictionary* dict)

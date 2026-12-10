@@ -2,25 +2,23 @@
 #include "GameManager.h"
 USING_NS_CC;
 
-// 0x216e30
+// 0x3333c0
 bool EndPortalObject::init() {
-	if (!GameObject::init("edit_eLevelEndBtn_001.png"))
+	if (!GameObject::init("block001_01_001.png"))
 		return false;
 
 	// binary passes a TU-local static CCRect from .bss (header-defined const CCRectZero)
 	setTextureRect(CCRectZero);
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	m_shouldSpawn = false;
-	unk_0x1d8 = false;
 	m_isInvisible = false;
 	m_dontTransform = true;
 	m_type = Decoration;
 
-	CCParticleSystemQuad* particle = createAndAddParticle(7, "endEffectPortal.plist", 3, kCCPositionTypeGrouped);
+	CCParticleSystemQuad* particle = createAndAddParticle(7, "endEffectPortal.plist", 4, kCCPositionTypeGrouped);
 	if (particle) {
 		particle->setStartRadius(winSize.height * 0.5f);
-		unk_0x1fc = CCPoint(-15.0f, 0.0f);
+		unk_0x248 = CCPoint(-15.0f, 0.0f);
 
 		ccColor3B startColor = GameManager::sharedState()->getPlayLayer()->getPlayer()->getGlowColor1();
 		particle->setStartColor(ccc4f(startColor.r / 255.0f, startColor.g / 255.0f, startColor.b / 255.0f, 1.0f));
@@ -46,12 +44,12 @@ bool EndPortalObject::init() {
 	return true;
 }
 
-// 0x2167c0
+// 0x332f20
 void EndPortalObject::calculateSpawnXPos() {
 	m_spawnXPos = m_startPos.x - 300.0f;
 }
 
-// 0x216840
+// 0x332fa0
 void EndPortalObject::setPosition(CCPoint const& position) {
 	GameObject::setPosition(position);
 
@@ -59,10 +57,10 @@ void EndPortalObject::setPosition(CCPoint const& position) {
 		m_gradientBar->setPosition(position + CCPoint(-29.0f, 0.0f));
 
 	if (m_particleSystem)
-		m_particleSystem->setPosition(getPosition() + unk_0x1fc);
+		m_particleSystem->setPosition(getPosition() + unk_0x248);
 }
 
-// 0x216930
+// 0x333090
 void EndPortalObject::setVisible(bool visible) {
 	bool wasVisible = isVisible();
 	GameObject::setVisible(visible);
@@ -83,7 +81,7 @@ void EndPortalObject::setVisible(bool visible) {
 		m_particleSystem->update(1.0f);
 }
 
-// 0x216b20
+// 0x333280
 void EndPortalObject::triggerObject() {
 	if (GameManager::sharedState()->getPlayLayer()->getPlayer()->getIsDead())
 		return;
@@ -93,7 +91,7 @@ void EndPortalObject::triggerObject() {
 	GameManager::sharedState()->getPlayLayer()->playEndAnimationToPos(getStartPos());
 }
 
-// 0x217590
+// 0x333840
 void EndPortalObject::updateColors(ccColor3B color) {
 	if (m_particleSystem) {
 		m_particleSystem->setStartColor(ccc4f(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, 1.0f));

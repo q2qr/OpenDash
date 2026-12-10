@@ -13,14 +13,14 @@ public:
 	virtual void unknownTrailCallback(GhostTrailEffect* trail) = 0;
 };
 
-// sizeof == 0x11c (operator new in GhostTrailEffect::create @0x192910)
+// sizeof == 0x128 (operator new in GhostTrailEffect::create @0x209bc0, 2.011)
 class GhostTrailEffect : public cocos2d::CCNode {
 public:
 	// inlined into create @0x192910
 	GhostTrailEffect()
 		: m_snapshotInterval(0.0f), m_fadeTime(0.0f), m_targetScale(0.0f), m_fadeIn(false),
 		  m_scaleMod(0.0f), m_target(nullptr), m_posTarget(nullptr), m_pTarget(nullptr),
-		  m_startAlpha(0.0f), m_delegate(nullptr) {}
+		  m_startAlpha(0.0f), m_delegate(nullptr), m_usePosScale(false) {}
 	virtual ~GhostTrailEffect();
 
 	static GhostTrailEffect* create();
@@ -46,6 +46,8 @@ protected:
 	CC_SYNTHESIZE(float, m_startAlpha, StartAlpha); // 0x110
 	CC_SYNTHESIZE(GhostTrailDelegate*, m_delegate, Delegate); // 0x114
 	CC_SYNTHESIZE(cocos2d::ccColor3B, m_ghostColor, GhostColor); // 0x118
+	CC_SYNTHESIZE(cocos2d::CCPoint, m_internalOffset, InternalOffset); // 0x11c (new in 2.0)
+	CC_SYNTHESIZE(bool, m_usePosScale, UsePosScale); // 0x124 (new in 2.0; not read by trailSnapshot)
 };
 
 #endif

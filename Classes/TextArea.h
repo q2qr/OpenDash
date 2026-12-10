@@ -10,12 +10,10 @@ class TextArea : public cocos2d::CCSprite {
 public:
 	TextArea();
 
-	// 1.93: the old 5-arg overload is gone; the 20.0f it forwarded is now a default argument.
-	// `order` is ignored (1.93 forwards to the new create with scale 1.0).
-	static TextArea* create(char const* text, float width, int order, cocos2d::CCPoint align, char const* fontFile, float lineSpace = 20.0f);
-	static TextArea* create(char const* text, char const* fontFile, float scale, float width, cocos2d::CCPoint align, float lineSpace);
+	// 2.011: one create, text as std::string, plus the ignoreColorCode flag (both 1.93 overloads are gone)
+	static TextArea* create(std::string text, char const* fontFile, float scale, float width, cocos2d::CCPoint align, float lineSpace, bool ignoreColorCode);
 
-	bool init(char const* text, char const* fontFile, float scale, float width, cocos2d::CCPoint align, float lineSpace);
+	bool init(std::string text, char const* fontFile, float scale, float width, cocos2d::CCPoint align, float lineSpace, bool ignoreColorCode);
 
 	virtual void draw();
 	virtual void setOpacity(GLubyte opacity);

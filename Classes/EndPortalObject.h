@@ -19,7 +19,7 @@ public:
 
 	void updateColors(cocos2d::ccColor3B color);
 
-	cocos2d::CCSprite* m_gradientBar; // 0x2bc
+	cocos2d::CCSprite* m_gradientBar; // 0x3a4
 };
 
 #endif /* defined(__GeometryDash__EndPortalObject__) */

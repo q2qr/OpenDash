@@ -28,6 +28,15 @@ public:
     static float offsetBPMForTrack(int audio);
     static float timeForXPos(float xPos, cocos2d::CCArray* speedObjects, int startSpeed);
     static SongInfoObject* getSongObject(int audio); // 1.93
+    // 2.011
+    static float xPosForTime(float time, cocos2d::CCArray* speedObjects, int startSpeed);
+    static float distanceFromXPosForDuration(float xPos, float startTime, float duration, cocos2d::CCArray* speedObjects, int startSpeed);
+    static bool verifyLevelIntegrity(std::string levelString, int levelID);
+    static std::string base64EncodeString(std::string str);
+    static std::string base64DecodeString(std::string str);
+    static cocos2d::CCDictionary* createStarLevelDict();
+    static cocos2d::CCDictionary* createOldStarLevelDict();
+    static cocos2d::CCDictionary* createStarPackDict();
 };
 
 #endif

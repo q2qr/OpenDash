@@ -51,17 +51,12 @@ bool CCPartAnimSprite::initWithAnimDesc(char const* file, CCTexture2D* texture)
 		CCDictionary* textureDict = (CCDictionary*)usedTextures->objectForKey(CCString::createWithFormat("texture_%i", i)->getCString());
 		CCString* textureName = (CCString*)textureDict->objectForKey("texture");
 		int tag = ((CCString*)textureDict->objectForKey("tag"))->intValue();
-		bool useColorMode = textureDict->valueForKey("useColorMode")->boolValue();
 
 		CCSpritePart* part;
-		if (textureName->isEqual(CCString::create("0"))) {
+		if (textureName->isEqual(CCString::create("0")))
 			part = CCSpritePart::create(texture);
-		} else {
+		else
 			part = CCSpritePart::createWithSpriteFrameName(textureName->getCString());
-			if (useColorMode)
-				part->useColorModeWithFrame(textureName->getCString());
-		}
-		part->setUseColorMode(useColorMode);
 		part->setTag(tag);
 
 		if (textureDict->objectForKey("customID"))
@@ -140,9 +135,10 @@ CCSpriteFrame* CCPartAnimSprite::displayFrame()
 	return m_spriteFrame;
 }
 
-CCArray CCPartAnimSprite::getSpriteContainer() const
+// @0x1dcc50
+CCArray* CCPartAnimSprite::getSpriteContainer() const
 {
-	return *m_spriteParts;
+	return m_spriteParts;
 }
 
 void CCPartAnimSprite::setColor(ccColor3B color)
@@ -203,6 +199,7 @@ void CCPartAnimSprite::dirtify()
 void CCPartAnimSprite::transformSprite(frameValues values)
 {
 	CCSpritePart* part = (CCSpritePart*)m_spriteParts->objectAtIndex(values.tag);
+	part->stopAllActions();
 	part->setPosition(values.position * 1.0f);
 	part->setScaleX(values.scale.x);
 	part->setScaleY(values.scale.y);
@@ -215,4 +212,64 @@ void CCPartAnimSprite::transformSprite(frameValues values)
 		reorderChild(part, values.zValue);
 	part->setVisible(true);
 	part->setBeingUsed(true);
+}
+
+// @0x1dcfa0
+void CCPartAnimSprite::setOpacity(GLubyte opacity)
+{
+	CCSprite::setOpacity(opacity);
+	if (getChildren() && getChildren()->count()) {
+		CCObject* obj;
+		CCARRAY_FOREACH(getChildren(), obj) {
+			((CCSprite*)obj)->setOpacity(opacity);
+		}
+	}
+}
+
+// @0x1dddd0
+void CCPartAnimSprite::tweenSpriteTo(frameValues values, float duration)
+{
+	CCSpritePart* part = (CCSpritePart*)m_spriteParts->objectAtIndex(values.tag);
+	part->stopAllActions();
+	CCMoveTo* move = CCMoveTo::create(duration, values.position);
+	CCScaleTo* scale = CCScaleTo::create(duration, values.scale.x, values.scale.y);
+	CCRotateTo* rotate = CCRotateTo::create(duration, values.rotation);
+	part->runAction(move);
+	part->runAction(scale);
+	part->runAction(rotate);
+	part->setFlipX(values.flipped.x != 0.0f);
+	part->setFlipY(values.flipped.y != 0.0f);
+	if (values.usesCustomTag)
+		part->setDisplayFrame(values.texture);
+	if (part->getZOrder() != values.zValue)
+		reorderChild(part, values.zValue);
+	part->setVisible(true);
+	part->setBeingUsed(true);
+}
+
+// @0x1ddf40
+void CCPartAnimSprite::tweenToFrame(CCSpriteFrame* frame, float duration)
+{
+	if (!m_spriteFrame) {
+		setDisplayFrame(frame);
+		return;
+	}
+	// the "frame" is really a CCString holding the frame name (see setDisplayFrame)
+	std::string name = ((CCString*)frame)->getCString();
+	CCArray* descriptions = CCAnimateFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name.c_str());
+	if (descriptions) {
+		ccArray* data = descriptions->data;
+		for (int i = 0; i < (int)data->num; i++) {
+			frameValues values;
+			((SpriteDescription*)data->arr[i])->getTransformValues(&values);
+			tweenSpriteTo(values, duration);
+		}
+		if (m_spriteParts && m_spriteParts->count()) {
+			CCObject* obj;
+			CCARRAY_FOREACH(m_spriteParts, obj) {
+				((CCSpritePart*)obj)->hideInactive();
+			}
+		}
+	}
+	m_hasChanged = true;
 }

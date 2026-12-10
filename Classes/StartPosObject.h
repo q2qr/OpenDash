@@ -1,11 +1,11 @@
 #ifndef _START_POS_OBJECT_H_
 #define _START_POS_OBJECT_H_
 #include "cocos2d.h"
-#include "GameObject.h"
+#include "EffectGameObject.h"
 #include "LevelSettingsObject.h"
 
-// sizeof == 0x2e8 (operator new in StartPosObject::create @0x206d90)
-class StartPosObject : public GameObject {
+// sizeof == 0x420 (operator new in StartPosObject::create @0x32d080); derives from EffectGameObject in 2.0
+class StartPosObject : public EffectGameObject {
 public:
 	StartPosObject();
 	virtual ~StartPosObject();
@@ -14,7 +14,7 @@ public:
 
 	virtual std::string getSaveString();
 
-	CC_SYNTHESIZE_RETAIN(LevelSettingsObject*, m_settings, Settings); // 0x2e4
+	CC_SYNTHESIZE_RETAIN(LevelSettingsObject*, m_settings, Settings); // 0x41c
 };
 
 #endif // _START_POS_OBJECT_H_

@@ -129,6 +129,25 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\sha1.cpp" />
+    <ClCompile Include="..\Classes\TeleportPortalObject.cpp" />
+    <ClCompile Include="..\Classes\SpawnTriggerAction.cpp" />
+    <ClCompile Include="..\Classes\SimpleObject.cpp" />
+    <ClCompile Include="..\Classes\PulseEffectAction.cpp" />
+    <ClCompile Include="..\Classes\OpacityEffectAction.cpp" />
+    <ClCompile Include="..\Classes\InheritanceNode.cpp" />
+    <ClCompile Include="..\Classes\GroupCommandObject.cpp" />
+    <ClCompile Include="..\Classes\GJUserMessage.cpp" />
+    <ClCompile Include="..\Classes\GJSpriteColor.cpp" />
+    <ClCompile Include="..\Classes\GJRobotSprite.cpp" />
+    <ClCompile Include="..\Classes\GJFriendRequest.cpp" />
+    <ClCompile Include="..\Classes\GJEffectManager.cpp" />
+    <ClCompile Include="..\Classes\GJBaseGameLayer.cpp" />
+    <ClCompile Include="..\Classes\EffectGameObject.cpp" />
+    <ClCompile Include="..\Classes\ColorChannelSprite.cpp" />
+    <ClCompile Include="..\Classes\ColorActionSprite.cpp" />
+    <ClCompile Include="..\Classes\CCMoveCNode.cpp" />
+    <ClCompile Include="..\Classes\AnimatedGameObject.cpp" />
     <ClCompile Include="..\Classes\TableViewCell.cpp" />
     <ClCompile Include="..\Classes\TableView.cpp" />
     <ClCompile Include="..\Classes\NodePoint.cpp" />
@@ -312,13 +331,38 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="..\Classes\PointNode.cpp" />
     <ClCompile Include="..\Classes\ScrollingLayer.cpp" />
     <ClCompile Include="..\Classes\SetGroupIDLayer.cpp" />
-    <ClCompile Include="..\Classes\SettingsColorObject.cpp" />
     <ClCompile Include="..\Classes\SongInfoObject.cpp" />
     <ClCompile Include="..\Classes\SongOptionsLayer.cpp" />
     <ClCompile Include="..\Classes\VideoOptionsLayer.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\sha1.h" />
+    <ClInclude Include="..\Classes\UserListDelegate.h" />
+    <ClInclude Include="..\Classes\UserInfoDelegate.h" />
+    <ClInclude Include="..\Classes\UploadMessageDelegate.h" />
+    <ClInclude Include="..\Classes\UploadActionDelegate.h" />
+    <ClInclude Include="..\Classes\TeleportPortalObject.h" />
+    <ClInclude Include="..\Classes\SpawnTriggerAction.h" />
+    <ClInclude Include="..\Classes\SimpleObject.h" />
+    <ClInclude Include="..\Classes\PulseEffectAction.h" />
+    <ClInclude Include="..\Classes\OpacityEffectAction.h" />
+    <ClInclude Include="..\Classes\MessageListDelegate.h" />
+    <ClInclude Include="..\Classes\InheritanceNode.h" />
+    <ClInclude Include="..\Classes\GroupCommandObject.h" />
+    <ClInclude Include="..\Classes\GJUserMessage.h" />
+    <ClInclude Include="..\Classes\GJSpriteColor.h" />
+    <ClInclude Include="..\Classes\GJRobotSprite.h" />
+    <ClInclude Include="..\Classes\GJFriendRequest.h" />
+    <ClInclude Include="..\Classes\GJEffectManager.h" />
+    <ClInclude Include="..\Classes\GJBaseGameLayer.h" />
+    <ClInclude Include="..\Classes\FriendRequestDelegate.h" />
+    <ClInclude Include="..\Classes\EffectGameObject.h" />
+    <ClInclude Include="..\Classes\DownloadMessageDelegate.h" />
+    <ClInclude Include="..\Classes\ColorChannelSprite.h" />
+    <ClInclude Include="..\Classes\ColorActionSprite.h" />
+    <ClInclude Include="..\Classes\CCMoveCNode.h" />
+    <ClInclude Include="..\Classes\AnimatedGameObject.h" />
     <ClInclude Include="..\Classes\TableViewCell.h" />
     <ClInclude Include="..\Classes\TableView.h" />
     <ClInclude Include="..\Classes\NodePoint.h" />
@@ -504,7 +548,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\FMODSound.h" />
     <ClInclude Include="..\Classes\GJAccountManager.h" />
     <ClInclude Include="..\Classes\GJSongBrowser.h" />
-    <ClInclude Include="..\Classes\GameplayDelegate.h" />
     <ClInclude Include="..\Classes\HardStreak.h" />
     <ClInclude Include="..\Classes\KeybindingsLayer.h" />
     <ClInclude Include="..\Classes\KeybindingsManager.h" />
@@ -517,7 +560,6 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClInclude Include="..\Classes\PointNode.h" />
     <ClInclude Include="..\Classes\ScrollingLayer.h" />
     <ClInclude Include="..\Classes\SetGroupIDLayer.h" />
-    <ClInclude Include="..\Classes\SettingsColorObject.h" />
     <ClInclude Include="..\Classes\SongInfoObject.h" />
     <ClInclude Include="..\Classes\SongOptionsLayer.h" />
     <ClInclude Include="..\Classes\VideoOptionsLayer.h" />

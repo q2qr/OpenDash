@@ -2,9 +2,10 @@
 #define __CCSPRITEPART_H__
 
 #include "cocos2d.h"
+#include "RT_COCOS/CCSpritePlus.h"
 
-// size 0x1c4
-class CCSpritePart : public cocos2d::CCSprite {
+// size 0x1c8 (2.0: derives from CCSpritePlus; 1.93's dark/light color-mode sprites are gone)
+class CCSpritePart : public CCSpritePlus {
 public:
 	CCSpritePart();
 	virtual ~CCSpritePart();
@@ -16,15 +17,10 @@ public:
 	bool getBeingUsed();
 	void setBeingUsed(bool used);
 	void resetTextureRect();
-	void updateColorFrames(char const* frame);
-	void useColorModeWithFrame(char const* frame);
 	void updateDisplayFrame(char const* frame);
-	void updateAllColors(cocos2d::ccColor3B color, cocos2d::ccColor3B darkColor, cocos2d::ccColor3B lightColor);
 
-	bool m_beingUsed; // 0x1b7
-	cocos2d::CCSprite* m_darkSprite; // 0x1b8
-	cocos2d::CCSprite* m_lightSprite; // 0x1bc
-	CC_SYNTHESIZE(bool, m_useColorMode, UseColorMode); // 0x1c0
+	bool m_beingUsed; // 0x1c2
+	CC_SYNTHESIZE(std::string, m_activeFrame, ActiveFrame); // 0x1c4 (vtable 0x270 / 0x274)
 };
 
 #endif // __CCSPRITEPART_H__

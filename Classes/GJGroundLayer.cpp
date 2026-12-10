@@ -3,167 +3,318 @@
 #include <cmath>
 USING_NS_CC;
 
+// inlined into GJGroundLayer::create (0x367fb0)
 GJGroundLayer::GJGroundLayer()
 {
-	m_groundWidth = 0.0f;
-	m_groundSprite = NULL;
-	m_line = NULL;
+	m_groundSprite3 = nullptr;
+	m_groundSprite4 = nullptr;
+	m_groundWidth = 0;
+	m_line = nullptr;
 	m_isActive = false;
+	m_lineBlending = false;
+	m_lineID = 0;
 }
 
+// 0x3671f0
 GJGroundLayer::~GJGroundLayer()
 {
 }
 
-GJGroundLayer* GJGroundLayer::create(int gID)
+// 0x367fb0
+GJGroundLayer* GJGroundLayer::create(int groundID, int lineID)
 {
-	GJGroundLayer *pRet = new GJGroundLayer();
-	if (pRet && pRet->init(gID))
-	{
-		pRet->autorelease();
-		return pRet;
+	GJGroundLayer* ret = new GJGroundLayer();
+	if (ret->init(groundID, lineID)) {
+		ret->autorelease();
+		return ret;
 	}
-	else
-	{
-		delete pRet;
-		pRet = NULL;
-		return NULL;
-	}
+	delete ret;
+	return nullptr;
 }
 
-bool GJGroundLayer::init(int gID)
+// 0x3679c0
+bool GJGroundLayer::init(int groundID, int lineID)
 {
 	if (!CCLayer::init())
-    	return false;
+		return false;
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+	const char* texture = GameManager::sharedState()->getGTexture(groundID);
 
-	m_groundSprite = CCSprite::create(GameManager::sharedState()->getGTexture(gID));
-    
-    ccTexParams texParams = { GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT };
-    m_groundSprite->getTexture()->setTexParameters(&texParams);
-    
-    this->addChild(m_groundSprite, 2);
-	m_groundSprite->setAnchorPoint(ccp(0.0f, 1.0f));
-	m_groundSprite->setColor(ccc3(0, 102, 255));
-	ccBlendFunc gBlendFunc = { GL_ONE, GL_ZERO };
-	m_groundSprite->setBlendFunc(gBlendFunc);
+	m_lineBlending = true;
+	createLine(lineID);
 
-	CCRect gTexRect = m_groundSprite->getTextureRect();
-	m_groundWidth = gTexRect.size.width * m_groundSprite->getScale();
-	int gBalancer = ceil(winSize.width / gTexRect.size.width) + 1.0;
-	gTexRect.size.width = gBalancer * gTexRect.size.width;
-	m_groundSprite->setTextureRect(gTexRect);
-    m_groundSprite->setPosition(ccp(0.0f, 90.0f));
+	CCSprite* leftShadow = CCSprite::createWithSpriteFrameName("groundSquareShadow_001.png");
+	leftShadow->setAnchorPoint(ccp(0, 1));
+	leftShadow->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() - 1, 90));
+	addChild(leftShadow, 6);
+	leftShadow->setTag(0);
 
-	m_line = CCSprite::createWithSpriteFrameName("floorLine_001.png");
-	this->addChild(m_line, 3);
-	m_line->setPosition(ccp(winSize.width * 0.5f, 90.5f));
-	m_line->setAnchorPoint(ccp(0.5f, 1.0f));
-	ccBlendFunc lBlendFunc = { GL_SRC_ALPHA, GL_ONE };
-	m_line->setBlendFunc(lBlendFunc);
-	m_line->setTag(1);
-	m_line->setColor(ccGREEN);
-    
-    CCSprite* leftShadow = CCSprite::createWithSpriteFrameName("groundSquareShadow_001.png");
-    leftShadow->setAnchorPoint(ccp(0.0f, 1.0f));
-	leftShadow->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() - 1.0f, 90.0f));
-    this->addChild(leftShadow, 3);
-    leftShadow->setTag(0);
-    
-    CCSprite* rightShadow = CCSprite::createWithSpriteFrameName("groundSquareShadow_001.png");
-    rightShadow->setAnchorPoint(ccp(1.0f, 1.0f));
-	rightShadow->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() + 1.0f, 90.0f));
-    this->addChild(rightShadow, 3);
-    rightShadow->setFlipX(true);
-	rightShadow->setTag(0);
+	CCSprite* rightShadow = CCSprite::createWithSpriteFrameName("groundSquareShadow_001.png");
+	rightShadow->setAnchorPoint(ccp(1, 1));
+	rightShadow->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() + 1, 90));
+	addChild(rightShadow, 6);
+	rightShadow->setFlipX(true);
+	rightShadow->setTag(1);
 
-    leftShadow->setOpacity(100);
-    rightShadow->setOpacity(100);
-	
+	leftShadow->setOpacity(100);
+	rightShadow->setOpacity(100);
 	leftShadow->setScaleX(0.7f);
 	rightShadow->setScaleX(0.7f);
+	leftShadow->setBlendFunc({ GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA });
+	rightShadow->setBlendFunc({ GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA });
 
-	ccBlendFunc sBlendFunc = { GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA };
-	leftShadow->setBlendFunc(sBlendFunc);
-	rightShadow->setBlendFunc(sBlendFunc);
-    
-    m_isActive = false;
-    
-    return true;
+	m_isActive = false;
+	ccColor3B color = { 0, 102, 255 };
+
+	CCSpriteBatchNode* batch = CCSpriteBatchNode::create(texture, 29);
+	addChild(batch, 2);
+	CCSize texSize = batch->getTexture()->getContentSize();
+	m_groundWidth = texSize.width;
+	int count = (int)(ceil(winSize.width / texSize.width) + 1.0);
+	m_groundYOffset = 128 - texSize.height;
+	float groundY = 90 - m_groundYOffset;
+
+	m_groundSprite3 = CCSprite::createWithTexture(batch->getTexture(), CCRectZero);
+	m_groundSprite3->setDontDraw(true);
+	m_groundSprite3->setPosition(ccp(0, groundY));
+	m_groundSprite3->setColor(color);
+	batch->addChild(m_groundSprite3);
+	batch->setBlendFunc({ GL_ONE, GL_ZERO });
+	loadGroundSprites(count, true);
+	updateGround01Color(color);
+
+	if (groundID < 8 || groundID > 11)
+		return true;
+
+	CCSpriteBatchNode* batch2 = CCSpriteBatchNode::create(CCString::createWithFormat("groundSquare_%02d_2_001.png", groundID)->getCString(), 29);
+	addChild(batch2, 3);
+	m_groundSprite4 = CCSprite::createWithTexture(batch2->getTexture(), CCRectZero);
+	m_groundSprite4->setDontDraw(true);
+	m_groundSprite4->setPosition(ccp(0, groundY));
+	m_groundSprite4->setColor(color);
+	batch2->addChild(m_groundSprite4);
+	loadGroundSprites(count, false);
+	// 2.011 calls updateGround01Color (not 02) here
+	updateGround01Color(color);
+	return true;
 }
 
-// @0x284230 (1.8 no longer fades the children)
+// 0x3677a0
+void GJGroundLayer::createLine(int lineID)
+{
+	if (m_line) {
+		m_line->removeFromParent();
+		m_line = nullptr;
+	}
+	m_lineID = lineID;
+	float xMod = 0.5f;
+	float yOffset;
+	if (lineID > 2) {
+		m_lineID = 2;
+		yOffset = 0.2f;
+	} else {
+		m_lineID = lineID > 0 ? lineID : 1;
+		yOffset = m_lineID == 1 ? 0.5f : 0.2f;
+	}
+
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+	m_line = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("floorLine_%02d_001.png", m_lineID)->getCString());
+	addChild(m_line, 5);
+	m_line->setPosition(ccp(xMod * winSize.width, yOffset + 90));
+	m_line->setAnchorPoint(ccp(0.5f, 1));
+	m_line->setTag(2);
+	if (m_lineBlending)
+		m_line->setBlendFunc({ GL_SRC_ALPHA, GL_ONE });
+	if (m_lineID == 2)
+		m_line->setScaleX((winSize.width + 10) / m_line->getTextureRect().size.width);
+}
+
+// 0x367380
+void GJGroundLayer::loadGroundSprites(int count, bool firstLayer)
+{
+	CCSprite* parent = firstLayer ? m_groundSprite3 : m_groundSprite4;
+	if (!parent)
+		return;
+
+	CCArray* sprites = CCArray::create();
+	if (parent->getChildren())
+		sprites->addObjectsFromArray(parent->getChildren());
+	if (sprites->count() == (unsigned int)count)
+		return;
+
+	if ((unsigned int)count <= sprites->count()) {
+		int excess = sprites->count() - count;
+		if (excess <= 0)
+			return;
+		do {
+			if (!sprites->count())
+				return;
+			excess--;
+			parent->removeChild((CCNode*)sprites->lastObject(), true);
+			sprites->removeLastObject(true);
+		} while (excess);
+		return;
+	}
+
+	int i = sprites->count();
+	if (count <= i)
+		return;
+	ccColor3B color = { 166, 166, 166 };
+	do {
+		CCSprite* sprite = CCSprite::createWithTexture(parent->getTexture());
+		parent->addChild(sprite);
+		sprite->setPosition(ccp(i * sprite->getTextureRect().size.width, firstLayer ? 0 : m_groundYOffset));
+		i++;
+		sprite->setAnchorPoint(ccp(0, 1));
+		sprite->setColor(color);
+	} while (i != count);
+}
+
+// 0x367670
+void GJGroundLayer::updateGroundPos(CCPoint pos)
+{
+	m_groundSprite3->setPosition(pos);
+	if (m_groundSprite4)
+		m_groundSprite4->setPosition(pos);
+}
+
+// 0x3676c0
+void GJGroundLayer::updateGround01Color(ccColor3B color)
+{
+	CCArray* children = m_groundSprite3->getChildren();
+	for (unsigned int i = 0; i < children->count(); i++)
+		((CCSprite*)children->objectAtIndex(i))->setColor(color);
+}
+
+// 0x367730
+void GJGroundLayer::updateGround02Color(ccColor3B color)
+{
+	if (!m_groundSprite4)
+		return;
+	CCArray* children = m_groundSprite4->getChildren();
+	for (unsigned int i = 0; i < children->count(); i++)
+		((CCSprite*)children->objectAtIndex(i))->setColor(color);
+}
+
+// 0x3680c0
+void GJGroundLayer::updateGroundWidth()
+{
+	if (!getParent())
+		return;
+	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+	getPosition(); // TODO: 2.011 calls getPosition() here and ignores the result
+	float scale = getParent()->getScale();
+	float width = winSize.width / scale + 10;
+	int count = (int)(ceilf(width / m_groundWidth) + 1);
+	loadGroundSprites(count, true);
+	loadGroundSprites(count, false);
+	if (m_lineID == 2)
+		m_line->setScaleX((winSize.width + 10) / scale / m_line->getTextureRect().size.width);
+	m_line->setPosition(ccp(width * 0.5f - 5, m_line->getPosition().y));
+}
+
+// 0x368260
+void GJGroundLayer::updateLineBlend(bool additive)
+{
+	if (m_lineBlending == additive)
+		return;
+	m_lineBlending = additive;
+	if (additive)
+		m_line->setBlendFunc({ GL_SRC_ALPHA, GL_ONE });
+	else
+		m_line->setBlendFunc({ GL_ONE, GL_ONE_MINUS_SRC_ALPHA });
+}
+
+// 0x3682d0
+void GJGroundLayer::hideShadows()
+{
+	CCNode* left = getChildByTag(0);
+	CCNode* right = getChildByTag(1);
+	if (left)
+		left->setVisible(false);
+	if (right)
+		right->setVisible(false);
+}
+
+// 0x368380
+void GJGroundLayer::positionGround(float y)
+{
+	setPosition(ccp(0, y - 90));
+}
+
+// 0x3683f0
+float GJGroundLayer::getGroundY()
+{
+	return m_groundSprite3->getPosition().y + m_groundYOffset;
+}
+
+// 0x367150
 void GJGroundLayer::fadeInGround(float duration)
 {
-	this->stopActionByTag(2);
-
+	stopActionByTag(3);
 	CCAction* seq = CCSequence::create(
 		CCDelayTime::create(duration),
 		CCCallFunc::create(this, callfunc_selector(GJGroundLayer::fadeInFinished)),
-		NULL
-	);
-	seq->setTag(2);
-	this->runAction(seq);
+		nullptr);
+	seq->setTag(3);
+	runAction(seq);
 }
 
+// 0x367060
 void GJGroundLayer::fadeInFinished()
 {
 	m_isActive = true;
 }
 
-// @0x284130 (1.8: only clears the flag)
+// 0x367050
 void GJGroundLayer::fadeOutGround(float duration)
 {
 	m_isActive = false;
 }
 
-
+// 0x367070
 void GJGroundLayer::draw()
 {
-
 }
 
-// @0x284120
+// 0x367040
 void GJGroundLayer::showGround()
 {
 	m_isActive = true;
 }
 
-// @0x284ad0
+// 0x368340
 void GJGroundLayer::deactivateGround()
 {
-	this->stopAllActions();
+	stopAllActions();
 	m_isActive = false;
 }
 
 // GJFlyGroundLayer
+
+// 0x367310
 GJFlyGroundLayer::~GJFlyGroundLayer()
 {
 }
 
+// 0x368430
 GJFlyGroundLayer* GJFlyGroundLayer::create()
 {
-	GJFlyGroundLayer *pRet = new GJFlyGroundLayer();
-	if (pRet && pRet->init())
-	{
-		pRet->autorelease();
-		return pRet;
+	GJFlyGroundLayer* ret = new GJFlyGroundLayer();
+	if (ret->init()) {
+		ret->autorelease();
+		return ret;
 	}
-	else
-	{
-		delete pRet;
-		pRet = NULL;
-		return NULL;
-	}
+	delete ret;
+	return nullptr;
 }
 
-
+// 0x367080
 bool GJFlyGroundLayer::init()
 {
 	if (!CCLayer::init())
 		return false;
-
 	m_isActive = false;
 	return true;
 }

@@ -5,7 +5,7 @@
 #include "GJGameLevel.h"
 #include "LevelSettingsObject.h"
 #include "GameObject.h"
-#include "GameplayDelegate.h"
+#include "GJBaseGameLayer.h"
 
 class DrawGridLayer;
 class UndoObject;
@@ -24,7 +24,8 @@ public:
 #endif
 
 // size 0x1b8 (1.93: operator new in LevelEditorLayer::create @0x236d50)
-class LevelEditorLayer : public cocos2d::CCLayer, public LevelSettingsDelegate, public GameplayDelegate {
+// TODO(editor group): 2.011 layout not re-derived yet; the base class is GJBaseGameLayer (0x178 bytes) now
+class LevelEditorLayer : public GJBaseGameLayer, public LevelSettingsDelegate {
 public:
 	LevelEditorLayer();
 	virtual ~LevelEditorLayer();
@@ -117,7 +118,6 @@ public:
 	GameObject* m_dualModeCamera; // 0x158
 	CC_SYNTHESIZE_READONLY(EditorUI*, m_uiLayer, UILayer); // 0x15c
 	cocos2d::CCSprite* m_bgSprite; // 0x160
-	cocos2d::CCSpriteBatchNode* m_batchNode; // 0x164 (GJ_GameSheet.png, added to m_gameLayer)
 	cocos2d::CCSpriteBatchNode* m_batchNode2; // 0x168 (GJ_GameSheet02.png, added to m_gameLayer)
 	cocos2d::CCArray* m_sections; // 0x16c (array of CCArray, one per section)
 	cocos2d::CCArray* m_undoList; // 0x170
@@ -125,13 +125,9 @@ public:
 	cocos2d::CCPoint m_cameraPos; // 0x178 (follow camera position while playtesting)
 	CC_SYNTHESIZE(int, m_objectCount, ObjectCount); // 0x180
 	CC_SYNTHESIZE_READONLY(DrawGridLayer*, m_gridLayer, GridLayer); // 0x184
-	CC_SYNTHESIZE_READONLY(cocos2d::CCLayer*, m_gameLayer, GameLayer); // 0x188
 	CC_SYNTHESIZE_READONLY(GJGameLevel*, m_level, Level); // 0x18c
-	CC_SYNTHESIZE_READONLY(LevelSettingsObject*, m_levelSettings, LevelSettings); // 0x190
 	CC_SYNTHESIZE_READONLY(int, m_levelDistance, LevelDistance); // 0x194
 	CC_SYNTHESIZE_READONLY(int, m_playerState, PlayerState); // 0x198 (0 editing, 1 playtesting, 2 playtest paused)
-	CC_SYNTHESIZE_READONLY(PlayerObject*, m_player, Player); // 0x19c
-	CC_SYNTHESIZE_READONLY(PlayerObject*, m_player2, Player2); // 0x1a0 (retained)
 	CC_SYNTHESIZE_READONLY(bool, m_dualMode, DualMode); // 0x1a4
 	CC_SYNTHESIZE_READONLY(float, m_minPortalY, MinPortalY); // 0x1a8
 	CC_SYNTHESIZE_READONLY(float, m_maxPortalY, MaxPortalY); // 0x1ac

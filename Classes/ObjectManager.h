@@ -10,6 +10,7 @@ public:
 	virtual ~ObjectManager();
 
 	static ObjectManager* instance();
+	static void purgeObjectManager();
 	static cocos2d::CCDictionary* replaceAllOccurencesOfString(cocos2d::CCString* find, cocos2d::CCString* replace, cocos2d::CCDictionary* dict);
 
 	virtual bool init();

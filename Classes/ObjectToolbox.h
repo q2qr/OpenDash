@@ -10,8 +10,6 @@ public:
 	virtual ~ObjectToolbox();
 	static ObjectToolbox* sharedState();
 	virtual bool init();
-	static cocos2d::CCDictionary* stringSetupToDict(std::string str, char const* sep);
-	static std::map<std::string, std::string> stringSetupToMap(std::string str, char const* sep);
 	static char const* perspectiveBlockFrame(int key);
 	cocos2d::CCArray* allKeys();
 

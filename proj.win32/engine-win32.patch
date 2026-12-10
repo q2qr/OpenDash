@@ -313,10 +313,10 @@ index 28e574a..da813cd 100644
  #endif
  
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-index 63e23c7..4cd10c1 100644
+index 71cacca..a3ee270 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-@@ -21,10 +21,18 @@ public:
+@@ -32,10 +32,18 @@ public:
  // @0x171d50
  std::string FileOperation::getFilePath()
  {
@@ -335,7 +335,7 @@ index 63e23c7..4cd10c1 100644
  }
  
  DS_Dictionary::~DS_Dictionary() {}
-@@ -485,20 +493,23 @@ void DS_Dictionary::setArrayForKey(const char* key, CCArray* array)
+@@ -549,12 +557,13 @@ void DS_Dictionary::setArrayForKey(const char* key, CCArray* array)
  	stepOutOfSubDict();
  }
  
@@ -352,26 +352,26 @@ index 63e23c7..4cd10c1 100644
 +	s_objectDecoder = decoder;
 +}
  
--// @0x30b800
- CCObject* DS_Dictionary::decodeObjectForKey(const char* key)
- {
+ // 2.011 @0x4eb160
+ CCObject* DS_Dictionary::decodeObjectForKey(const char* key, bool steppedIn, int type)
+@@ -565,7 +574,10 @@ CCObject* DS_Dictionary::decodeObjectForKey(const char* key, bool steppedIn, int
+ 	if (type == -1)
+ 		type = getIntegerForKey("kCEK");
  	CCObject* object = NULL;
- 	if (stepIntoSubDictWithKey(key))
- 	{
--		object = ObjectDecoder::sharedDecoder()->getDecodedObject(getIntegerForKey("kCEK"), this);
-+		// 1.8 binary: object = ObjectDecoder::sharedDecoder()->getDecodedObject(getIntegerForKey("kCEK"), this);
-+		// (via the Win32 port hook: GD registers a function that does exactly that)
-+		if (s_objectDecoder)
-+			object = s_objectDecoder(getIntegerForKey("kCEK"), this);
- 		stepOutOfSubDict();
- 	}
+-	object = ObjectDecoder::sharedDecoder()->getDecodedObject(type, this);
++	// 2.011: object = ObjectDecoder::sharedDecoder()->getDecodedObject(type, this);
++	// (via the Win32 port hook: GD registers a function that does exactly that)
++	if (s_objectDecoder)
++		object = s_objectDecoder(type, this);
+ 	stepOutOfSubDict();
  	return object;
+ }
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.h b/cocos2dx/robtop/xml/DS_Dictionary.h
-index b89998f..b716022 100644
+index 9e257dd..0df819a 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.h
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.h
 @@ -9,6 +9,9 @@
- // GD 1.71: sizeof(DS_Dictionary) == 0xd4 (operator new(0xd4) in CCContentManager::addDict)
+ // GD 1.71: sizeof(DS_Dictionary) == 0xd4 (operator new(0xd4) in CCContentManager::addDict); 2.011 adds the flag at 0xd4
  class CC_DLL DS_Dictionary {
  public:
 +	// Win32 port: the engine is a DLL there and can't link to GD's ObjectDecoder (one .so on Android),
@@ -379,15 +379,15 @@ index b89998f..b716022 100644
 +	static void setObjectDecoder(cocos2d::CCObject* (*decoder)(int, DS_Dictionary*));
  	pugi::xml_document doc;					// 0x0
  	std::vector<pugi::xml_node> dictTree;	// 0xc8
- 
-@@ -21,6 +24,7 @@ public:
+ 	// 2.011: true when the loaded plist has no gjver >= 2 (old long tag names: key/dict/integer/...),
+@@ -24,6 +27,7 @@ public:
  
  public:
  	DS_Dictionary();
 +	// Win32 port: out-of-line so other DLLs don't need pugixml's (unexported) destructor; GCC inlined it
  	~DS_Dictionary();
  
- 	cocos2d::CCObject* decodeObjectForKey(const char*);
+ 	// 2.011: bool = already stepped into the sub dict, int = kCEK type (-1 reads it from the dict)
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary_Extra.h b/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
 index 0df7dec..37288ad 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary_Extra.h
@@ -405,7 +405,7 @@ index 0df7dec..37288ad 100644
  static int ndigits(const char* str)
  {
 diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
-index 5909115..5800bf3 100644
+index ea49f6a..db124f5 100644
 --- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
 +++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
 @@ -132,7 +132,9 @@ public:

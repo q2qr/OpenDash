@@ -574,7 +574,7 @@ index 76da77b..cfef825 100644
  robtop/xml/DS_Dictionary.cpp
  
 diff --git a/cocos2dx/CCDirector.cpp b/cocos2dx/CCDirector.cpp
-index b02e274..f4a809b 100644
+index b02e274..0188fe8 100644
 --- a/cocos2dx/CCDirector.cpp
 +++ b/cocos2dx/CCDirector.cpp
 @@ -52,6 +52,8 @@ THE SOFTWARE.
@@ -586,7 +586,24 @@ index b02e274..f4a809b 100644
  #include "CCAccelerometer.h"
  #include "sprite_nodes/CCAnimationCache.h"
  #include "touch_dispatcher/CCTouch.h"
-@@ -144,6 +146,18 @@ bool CCDirector::init(void)
+@@ -112,6 +114,7 @@ bool CCDirector::init(void)
+     // scenes
+     m_pRunningScene = NULL;
+     m_pNextScene = NULL;
++    m_pSceneReference = NULL; // RobTop 2.011
+ 
+     m_pNotificationNode = NULL;
+ 
+@@ -124,6 +127,8 @@ bool CCDirector::init(void)
+     // FPS
+     m_fAccumDt = 0.0f;
+     m_fFrameRate = 0.0f;
++    m_fActualDeltaTime = 0.0f; // RobTop 2.011
++    m_fDeltaTime = 0.0f;
+     m_pFPSLabel = NULL;
+     m_pSPFLabel = NULL;
+     m_pDrawsLabel = NULL;
+@@ -144,6 +149,18 @@ bool CCDirector::init(void)
  
      m_fContentScaleFactor = 1.0f;
  
@@ -605,7 +622,7 @@ index b02e274..f4a809b 100644
      // scheduler
      m_pScheduler = new CCScheduler();
      // action manager
-@@ -156,6 +170,10 @@ bool CCDirector::init(void)
+@@ -156,6 +173,10 @@ bool CCDirector::init(void)
      // KeypadDispatcher
      m_pKeypadDispatcher = new CCKeypadDispatcher();
  
@@ -616,7 +633,7 @@ index b02e274..f4a809b 100644
      // Accelerometer
      m_pAccelerometer = new CCAccelerometer();
  
-@@ -180,6 +198,8 @@ CCDirector::~CCDirector(void)
+@@ -180,6 +201,8 @@ CCDirector::~CCDirector(void)
      CC_SAFE_RELEASE(m_pActionManager);
      CC_SAFE_RELEASE(m_pTouchDispatcher);
      CC_SAFE_RELEASE(m_pKeypadDispatcher);
@@ -625,7 +642,7 @@ index b02e274..f4a809b 100644
      CC_SAFE_DELETE(m_pAccelerometer);
  
      // pop the autorelease pool
-@@ -257,6 +277,12 @@ void CCDirector::drawScene(void)
+@@ -257,6 +280,12 @@ void CCDirector::drawScene(void)
          m_pScheduler->update(m_fDeltaTime);
      }
  
@@ -638,10 +655,21 @@ index b02e274..f4a809b 100644
      glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
  
      /* to avoid flickr, nextScene MUST be here: after tick and before draw.
-@@ -324,6 +350,21 @@ void CCDirector::calculateDeltaTime(void)
-         m_fDeltaTime = MAX(0, m_fDeltaTime);
+@@ -309,6 +338,7 @@ void CCDirector::calculateDeltaTime(void)
+     {
+         CCLOG("error in gettimeofday");
+         m_fDeltaTime = 0;
++        m_fActualDeltaTime = 0; // RobTop 2.011
+         return;
      }
  
+@@ -323,6 +353,23 @@ void CCDirector::calculateDeltaTime(void)
+         m_fDeltaTime = (now.tv_sec - m_pLastUpdate->tv_sec) + (now.tv_usec - m_pLastUpdate->tv_usec) / 1000000.0f;
+         m_fDeltaTime = MAX(0, m_fDeltaTime);
+     }
++    // RobTop 2.011: kept before the smooth fix
++    m_fActualDeltaTime = m_fDeltaTime;
++
 +    // RobTop 1.93: smooth fix -- while the delta time stays within 1ms of the animation interval, use the interval
 +    if (m_bSmoothFix && m_bSmoothFixCheck)
 +    {
@@ -656,11 +684,10 @@ index b02e274..f4a809b 100644
 +        if (counter <= 0)
 +            m_fDeltaTime = (float)m_dAnimationInterval;
 +    }
-+
+ 
  #ifdef DEBUG
      // If we are debugging our code, prevent big delta time
-     if(m_fDeltaTime > 0.2f)
-@@ -338,6 +379,11 @@ float CCDirector::getDeltaTime()
+@@ -338,6 +385,11 @@ float CCDirector::getDeltaTime()
  {
  	return m_fDeltaTime;
  }
@@ -672,7 +699,7 @@ index b02e274..f4a809b 100644
  void CCDirector::setOpenGLView(CCEGLView *pobOpenGLView)
  {
      CCAssert(pobOpenGLView, "opengl view should not be null");
-@@ -455,12 +501,7 @@ void CCDirector::setProjection(ccDirectorProjection kProjection)
+@@ -455,12 +507,7 @@ void CCDirector::setProjection(ccDirectorProjection kProjection)
  
  void CCDirector::purgeCachedData(void)
  {
@@ -686,32 +713,164 @@ index b02e274..f4a809b 100644
  }
  
  float CCDirector::getZEye(void)
-@@ -616,6 +657,24 @@ void CCDirector::replaceScene(CCScene *pScene)
+@@ -605,33 +652,130 @@ void CCDirector::runWithScene(CCScene *pScene)
+     startAnimation();
+ }
+ 
+-void CCDirector::replaceScene(CCScene *pScene)
++// RobTop 2.011 (0x46f110)
++bool CCDirector::replaceScene(CCScene *pScene)
+ {
+     CCAssert(m_pRunningScene, "Use runWithScene: instead to start the director");
+     CCAssert(pScene != NULL, "the scene should not be null");
+ 
++    bool isTransition = pScene && dynamic_cast<CCTransitionScene*>(pScene);
++    // RobTop 2.011: no new transition while one is running
++    if (m_bIsTransitioning && isTransition)
++        return false;
++
+     unsigned int index = m_pobScenesStack->count();
+ 
+     m_bSendCleanupToScene = true;
++    checkSceneReference();
      m_pobScenesStack->replaceObjectAtIndex(index - 1, pScene);
  
      m_pNextScene = pScene;
 +
 +    // RobTop: transitions notify the delegate themselves in CCTransitionScene::hideOutShowIn
 +    // RobTop 1.93: and m_bIsTransitioning records which case this was
-+    if (pScene && dynamic_cast<CCTransitionScene*>(pScene))
-+    {
-+        m_bIsTransitioning = true;
-+        return;
-+    }
-+    willSwitchToScene(pScene);
-+    m_bIsTransitioning = false;
-+}
-+
++    if (!isTransition)
++        willSwitchToScene(pScene);
++    m_bIsTransitioning = isTransition;
++    return true;
+ }
+ 
+-void CCDirector::pushScene(CCScene *pScene)
 +void CCDirector::willSwitchToScene(CCScene *pScene)
 +{
 +    if (m_pSceneDelegate)
 +    {
 +        m_pSceneDelegate->willSwitchToScene(pScene);
 +    }
++}
++
++// RobTop 2.011 (0x46ef90)
++bool CCDirector::pushScene(CCScene *pScene)
+ {
+     CCAssert(pScene, "the scene should not null");
+ 
++    if (m_bIsTransitioning)
++        return false;
++
+     m_bSendCleanupToScene = false;
+ 
+     m_pobScenesStack->addObject(pScene);
+     m_pNextScene = pScene;
++
++    // RobTop 2.011: same transition bookkeeping as replaceScene
++    if (pScene && dynamic_cast<CCTransitionScene*>(pScene))
++    {
++        m_bIsTransitioning = true;
++        return true;
++    }
++    willSwitchToScene(pScene);
++    m_bIsTransitioning = false;
++    return true;
++}
++
++// RobTop 2.011 (0x46f080)
++int CCDirector::sceneCount(void)
++{
++    return m_pobScenesStack->count();
++}
++
++// RobTop 2.011 (0x46f0b0)
++void CCDirector::checkSceneReference(void)
++{
++    if (m_pSceneReference && m_pSceneReference == m_pobScenesStack->lastObject())
++    {
++        m_pSceneReference = NULL;
++    }
++}
++
++// RobTop 2.011 (0x46f250)
++int CCDirector::levelForSceneInStack(CCScene *pScene)
++{
++    int level = 0;
++    CCObject* pObj = NULL;
++    CCARRAY_FOREACH(m_pobScenesStack, pObj)
++    {
++        level++;
++        if (pObj == pScene)
++            return level;
++    }
++    return 0;
++}
++
++// RobTop 2.011 (0x46f3b0)
++void CCDirector::popToSceneInStack(CCScene *pScene)
++{
++    int level = levelForSceneInStack(pScene);
++    if (level > 0)
++        popToSceneStackLevel(level);
++}
++
++// RobTop 2.011 (0x46f430)
++bool CCDirector::popSceneWithTransition(float duration)
++{
++    if (m_bIsTransitioning)
++        return false;
++
++    checkSceneReference();
++    m_pobScenesStack->removeLastObject();
++    unsigned int c = m_pobScenesStack->count();
++
++    if (c == 0)
++    {
++        end();
++        return true;
++    }
++
++    m_bSendCleanupToScene = true;
++    m_pNextScene = (CCScene*)m_pobScenesStack->objectAtIndex(c - 1);
++    m_pNextScene = CCTransitionFade::create(duration, m_pNextScene);
++    m_bIsTransitioning = true;
++    return true;
  }
  
- void CCDirector::pushScene(CCScene *pScene)
-@@ -873,107 +932,70 @@ void CCDirector::getFPSImageData(unsigned char** datapointer, unsigned int* leng
+ void CCDirector::popScene(void)
+ {
+     CCAssert(m_pRunningScene != NULL, "running scene should not null");
+ 
++    checkSceneReference(); // RobTop 2.011
+     m_pobScenesStack->removeLastObject();
+     unsigned int c = m_pobScenesStack->count();
+ 
+@@ -679,6 +823,7 @@ void CCDirector::popToSceneStackLevel(int level)
+ 		}
+ 
+         current->cleanup();
++        checkSceneReference(); // RobTop 2.011
+         m_pobScenesStack->removeLastObject();
+ 		c--;
+ 	}
+@@ -711,6 +856,7 @@ void CCDirector::purgeDirector()
+     
+     m_pRunningScene = NULL;
+     m_pNextScene = NULL;
++    m_pSceneReference = NULL; // RobTop 2.011
+ 
+     // remove all objects, but don't release it.
+     // runWithScene might be executed after 'end'.
+@@ -817,6 +963,7 @@ void CCDirector::resume(void)
+ 
+     m_bPaused = false;
+     m_fDeltaTime = 0;
++    m_fActualDeltaTime = 0; // RobTop 2.011
+ }
+ 
+ // display the FPS using a LabelAtlas
+@@ -873,107 +1020,70 @@ void CCDirector::getFPSImageData(unsigned char** datapointer, unsigned int* leng
  
  void CCDirector::createStatsLabel()
  {
@@ -731,7 +890,8 @@ index b02e274..f4a809b 100644
          CC_SAFE_RELEASE_NULL(m_pDrawsLabel);
 -        textureCache->removeTextureForKey("cc_fps_images");
 -        CCFileUtils::sharedFileUtils()->purgeCachedEntries();
--    }
++        CCTextureCache::sharedTextureCache()->removeTextureForKey("cc_fps_images");
+     }
 -
 -    CCTexture2DPixelFormat currentFormat = CCTexture2D::defaultAlphaPixelFormat();
 -    CCTexture2D::setDefaultAlphaPixelFormat(kCCTexture2DPixelFormat_RGBA4444);
@@ -744,8 +904,7 @@ index b02e274..f4a809b 100644
 -    if (!isOK) {
 -        CCLOGERROR("%s", "Fails: init fps_images");
 -        return;
-+        CCTextureCache::sharedTextureCache()->removeTextureForKey("cc_fps_images");
-     }
+-    }
 -
 -    texture = textureCache->addUIImage(image, "cc_fps_images");
 -    CC_SAFE_RELEASE(image);
@@ -865,7 +1024,7 @@ index b02e274..f4a809b 100644
  }
  
  float CCDirector::getContentScaleFactor(void)
-@@ -1110,6 +1132,30 @@ CCKeypadDispatcher* CCDirector::getKeypadDispatcher()
+@@ -1110,6 +1220,30 @@ CCKeypadDispatcher* CCDirector::getKeypadDispatcher()
      return m_pKeypadDispatcher;
  }
  
@@ -897,7 +1056,7 @@ index b02e274..f4a809b 100644
  {
      if (m_pAccelerometer != pAccelerometer)
 diff --git a/cocos2dx/CCDirector.h b/cocos2dx/CCDirector.h
-index 61ca690..e8e5676 100644
+index 61ca690..8b48085 100644
 --- a/cocos2dx/CCDirector.h
 +++ b/cocos2dx/CCDirector.h
 @@ -62,6 +62,14 @@ typedef enum {
@@ -933,17 +1092,52 @@ index 61ca690..e8e5676 100644
  /**
  @brief Class that creates and handle the main Window and manages how
  and when to execute the Scenes.
-@@ -260,6 +277,9 @@ public:
+@@ -233,7 +250,8 @@ public:
+      * Try to avoid big stacks of pushed scenes to reduce memory allocation. 
+      * ONLY call it if there is a running scene.
       */
-     void replaceScene(CCScene *pScene);
+-    void pushScene(CCScene *pScene);
++    // RobTop 2.011: returns false (and does nothing) while a transition is running
++    bool pushScene(CCScene *pScene);
  
+     /** Pops out a scene from the queue.
+      * This scene will replace the running one.
+@@ -242,6 +260,9 @@ public:
+      */
+     void popScene(void);
+ 
++    /** RobTop 2.011: popScene through a CCTransitionFade of the given duration; false while transitioning */
++    bool popSceneWithTransition(float duration);
++
+     /** Pops out all scenes from the queue until the root scene in the queue.
+      * This scene will replace the running one.
+      * Internally it will call `popToSceneStackLevel(1)`
+@@ -255,10 +276,23 @@ public:
+      */
+  	void popToSceneStackLevel(int level);
+ 
++    /** RobTop 2.011: popToSceneStackLevel(levelForSceneInStack(pScene)) when the scene is on the stack */
++    void popToSceneInStack(CCScene *pScene);
++    /** RobTop 2.011: 1-based stack level of pScene, 0 when it isn't on the stack */
++    int levelForSceneInStack(CCScene *pScene);
++    /** RobTop 2.011: number of scenes on the stack */
++    int sceneCount(void);
++    /** RobTop 2.011: clears the scene reference when it is the top of the stack (before that scene is popped/replaced) */
++    void checkSceneReference(void);
++
+     /** Replaces the running scene with a new one. The running scene is terminated.
+      * ONLY call it if there is a running scene.
+      */
+-    void replaceScene(CCScene *pScene);
++    // RobTop 2.011: returns false when asked for a transition while one is already running
++    bool replaceScene(CCScene *pScene);
++
 +    /** RobTop: forwards to the scene delegate (called by replaceScene and CCTransitionScene::hideOutShowIn). */
 +    void willSwitchToScene(CCScene *pScene);
-+
+ 
      /** Ends the execution, releases the running scene.
       It doesn't remove the OpenGL view from its parent. You have to do it manually.
-      */
-@@ -316,7 +336,15 @@ public:
+@@ -316,7 +350,15 @@ public:
      void setDepthTest(bool bOn);
  
      virtual void mainLoop(void) = 0;
@@ -960,7 +1154,7 @@ index 61ca690..e8e5676 100644
  
      /** The size in pixels of the surface. It could be different than the screen size.
      High-res devices might have a higher surface size than the screen size.
-@@ -325,7 +353,7 @@ public:
+@@ -325,7 +367,7 @@ public:
      */
      void setContentScaleFactor(float scaleFactor);
      float getContentScaleFactor(void);
@@ -969,7 +1163,17 @@ index 61ca690..e8e5676 100644
  	/* screen scaling */
  	float getScreenScaleFactor();
  	float getScreenScaleFactorMax();
-@@ -366,6 +394,10 @@ public:
+@@ -346,6 +388,9 @@ public:
+ 	float m_fScreenRight;
+ 
+ public:
++    /* RobTop 2.011 (0x3c, first vtable slot after the pure virtuals) */
++    CC_SYNTHESIZE(CCScene*, m_pSceneReference, SceneReference);
++
+     /** CCScheduler associated with this director
+      @since v2.0
+      */
+@@ -366,6 +411,10 @@ public:
       */
      CC_PROPERTY(CCKeypadDispatcher*, m_pKeypadDispatcher, KeypadDispatcher);
  
@@ -980,10 +1184,13 @@ index 61ca690..e8e5676 100644
      /** CCAccelerometer associated with this director
       @since v2.0
       @js NA
-@@ -375,6 +407,17 @@ public:
+@@ -375,6 +424,20 @@ public:
  
      /* delta time since last tick to main loop */
  	CC_PROPERTY_READONLY(float, m_fDeltaTime, DeltaTime);
++
++    /* RobTop 2.011 (0x60): the delta time before the smooth fix */
++    CC_SYNTHESIZE(float, m_fActualDeltaTime, ActualDeltaTime);
 +
 +    /* RobTop 1.93 (vtable slots after getDeltaTime) */
 +    CC_SYNTHESIZE_READONLY(bool, m_bIsTransitioning, IsTransitioning); // set by replaceScene
@@ -998,7 +1205,7 @@ index 61ca690..e8e5676 100644
  	
  public:
      /** returns a shared instance of the director 
-@@ -459,6 +502,13 @@ protected:
+@@ -459,6 +522,13 @@ protected:
  
      /* Projection protocol delegate */
      CCDirectorDelegate *m_pProjectionDelegate;
@@ -1013,7 +1220,7 @@ index 61ca690..e8e5676 100644
      // CCEGLViewProtocol will recreate stats labels to fit visible rect
      friend class CCEGLViewProtocol;
 diff --git a/cocos2dx/actions/CCAction.cpp b/cocos2dx/actions/CCAction.cpp
-index a0e5f7b..5208858 100644
+index a0e5f7b..faae1c2 100644
 --- a/cocos2dx/actions/CCAction.cpp
 +++ b/cocos2dx/actions/CCAction.cpp
 @@ -27,6 +27,7 @@ THE SOFTWARE.
@@ -1024,6 +1231,28 @@ index a0e5f7b..5208858 100644
  #include "support/CCPointExtension.h"
  #include "CCDirector.h"
  #include "cocoa/CCZone.h"
+@@ -40,6 +41,7 @@ CCAction::CCAction()
+ :m_pOriginalTarget(NULL)
+ ,m_pTarget(NULL)
+ ,m_nTag(kCCActionTagInvalid)
++,m_fSpeedMod(1.0f) // RobTop 2.011
+ {
+ }
+ 
+diff --git a/cocos2dx/actions/CCAction.h b/cocos2dx/actions/CCAction.h
+index 08a25a2..bae6cf3 100644
+--- a/cocos2dx/actions/CCAction.h
++++ b/cocos2dx/actions/CCAction.h
+@@ -122,6 +122,9 @@ protected:
+     CCNode    *m_pTarget;
+     /** The action tag. An identifier of the action */
+     int     m_nTag;
++
++    /** RobTop 2.011 (0x24, default 1): vtable slots after step */
++    CC_SYNTHESIZE(float, m_fSpeedMod, SpeedMod);
+ };
+ 
+ /** 
 diff --git a/cocos2dx/actions/CCActionInterval.cpp b/cocos2dx/actions/CCActionInterval.cpp
 index bc8c880..fdfc228 100644
 --- a/cocos2dx/actions/CCActionInterval.cpp
@@ -1065,6 +1294,19 @@ index bc8c880..fdfc228 100644
 +        }
      }
  }
+ 
+diff --git a/cocos2dx/actions/CCActionInterval.h b/cocos2dx/actions/CCActionInterval.h
+index 5de28ed..c6b1553 100644
+--- a/cocos2dx/actions/CCActionInterval.h
++++ b/cocos2dx/actions/CCActionInterval.h
+@@ -78,6 +78,8 @@ public:
+     virtual void startWithTarget(CCNode *pTarget);
+     /** returns a reversed action */
+     virtual CCActionInterval* reverse(void);
++    /** RobTop 2.011: vtable slot after reverse */
++    virtual bool getM_bFirstTick() const { return m_bFirstTick; }
+ 
+ public:
  
 diff --git a/cocos2dx/actions/CCActionTween.cpp b/cocos2dx/actions/CCActionTween.cpp
 index 0608e79..7b761a5 100644
@@ -1193,6 +1435,19 @@ index c86ae64..c6bbb23 100644
      
      /** Get the value according to the specified integer key.
       *
+diff --git a/cocos2dx/cocoa/CCGeometry.h b/cocos2dx/cocoa/CCGeometry.h
+index 9b28209..6468a0f 100644
+--- a/cocos2dx/cocoa/CCGeometry.h
++++ b/cocos2dx/cocoa/CCGeometry.h
+@@ -211,7 +211,7 @@ public:
+     inline CCPoint normalize() const {
+         float length = getLength();
+         if(length == 0.) return CCPoint(1.f, 0);
+-        return *this / getLength();
++        return *this / length; // RobTop 2.011: the length is computed once
+     };
+ 
+     /** Linear Interpolation between two points a and b
 diff --git a/cocos2dx/cocoa/CCObject.cpp b/cocos2dx/cocoa/CCObject.cpp
 index 156a255..a1c3941 100644
 --- a/cocos2dx/cocoa/CCObject.cpp
@@ -1238,7 +1493,7 @@ index a6e0d40..08a89df 100644
  protected:
      GLuint      m_uVao;
 diff --git a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp b/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
-index 2d27ce0..7839c0d 100644
+index 2d27ce0..bcf8ddc 100644
 --- a/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
 +++ b/cocos2dx/draw_nodes/CCDrawingPrimitives.cpp
 @@ -192,6 +192,29 @@ void ccDrawPoints( const CCPoint *points, unsigned int numberOfPoints )
@@ -1271,7 +1526,18 @@ index 2d27ce0..7839c0d 100644
  
  void ccDrawLine( const CCPoint& origin, const CCPoint& destination )
  {
-@@ -378,7 +401,43 @@ void ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned in
+@@ -336,6 +359,10 @@ void ccDrawSolidPoly( const CCPoint *poli, unsigned int numberOfPoints, ccColor4
+ 
+ void ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned int segments, bool drawLineToCenter, float scaleX, float scaleY)
+ {
++    // RobTop 2.011: nothing to draw with a transparent color
++    if (s_tColor.a <= 0)
++        return;
++
+     lazy_init();
+ 
+     int additionalSegment = 1;
+@@ -378,7 +405,43 @@ void ccDrawCircle( const CCPoint& center, float radius, float angle, unsigned in
      CC_INCREMENT_GL_DRAWS(1);
  }
  
@@ -1338,6 +1604,31 @@ index cb667d3..725c866 100644
  
  /** draws a quad bezier path
   @warning This function could be pretty slow. Use it only for debugging purposes.
+diff --git a/cocos2dx/include/ccTypes.h b/cocos2dx/include/ccTypes.h
+index f5596d3..231c315 100644
+--- a/cocos2dx/include/ccTypes.h
++++ b/cocos2dx/include/ccTypes.h
+@@ -44,6 +44,20 @@ typedef struct _ccColor3B
+     GLubyte b;
+ } ccColor3B;
+ 
++// 2.011: RobTop's HSV shift (GameToolbox::transformColor). absolute* = add instead of multiply.
++typedef struct _ccHSVValue
++{
++    float h;                    // 0x0
++    float s;                    // 0x4
++    float v;                    // 0x8
++    bool absoluteSaturation;    // 0xc
++    bool absoluteBrightness;    // 0xd
++} ccHSVValue;
++
++// 2.011: every TU initializes a const {0, 1, 1, false, false} right after CCRectZero, so it lives in a
++// common header next to the type. TODO: its real name is unknown (internal linkage, no symbol).
++const ccHSVValue ccHSVValueDefault = { 0.0f, 1.0f, 1.0f, false, false };
++
+ //! helper macro that creates an ccColor3B type
+ static inline ccColor3B
+ ccc3(const GLubyte r, const GLubyte g, const GLubyte b)
 diff --git a/cocos2dx/include/cocos2d.h b/cocos2dx/include/cocos2d.h
 index 6842777..83851ab 100644
 --- a/cocos2dx/include/cocos2d.h
@@ -1982,19 +2273,129 @@ index 9d1c789..13628a6 100644
    CCAssert(((CCString*)dict->objectForKey("version"))->intValue() == 1, "Unsupported version. Upgrade cocos2d version");
      
 diff --git a/cocos2dx/label_nodes/CCLabelBMFont.cpp b/cocos2dx/label_nodes/CCLabelBMFont.cpp
-index f48898c..bf8e295 100644
+index f48898c..5cbd612 100644
 --- a/cocos2dx/label_nodes/CCLabelBMFont.cpp
 +++ b/cocos2dx/label_nodes/CCLabelBMFont.cpp
-@@ -1210,6 +1210,20 @@ float CCLabelBMFont::getLetterPosXRight( CCSprite* sp )
+@@ -460,6 +460,21 @@ CCLabelBMFont *CCLabelBMFont::create(const char *str, const char *fntFile, float
+     return NULL;
+ }
+ 
++// RobTop 2.011 (0x482cd0)
++CCLabelBMFont * CCLabelBMFont::createBatched(const char *str, const char *fntFile, CCArray *targetArray)
++{
++    CCLabelBMFont *pRet = new CCLabelBMFont();
++    pRet->setIsBatched(true);
++    pRet->setTargetArray(targetArray);
++    if (pRet->initWithString(str, fntFile, kCCLabelAutomaticWidth, kCCTextAlignmentLeft, CCPointZero))
++    {
++        pRet->autorelease();
++        return pRet;
++    }
++    CC_SAFE_DELETE(pRet);
++    return NULL;
++}
++
+ bool CCLabelBMFont::init()
+ {
+     return initWithString(NULL, NULL, kCCLabelAutomaticWidth, kCCTextAlignmentLeft, CCPointZero);
+@@ -501,6 +516,34 @@ bool CCLabelBMFont::initWithString(const char *theString, const char *fntFile, f
+         theString = "";
+     }
+ 
++    // RobTop 2.011: a batched label is a plain node; its characters use m_pBatchedTexture
++    if (m_bIsBatched)
++    {
++        if (!CCNode::init())
++            return false;
++
++        m_fWidth = width;
++        m_pAlignment = alignment;
++
++        m_cDisplayedOpacity = m_cRealOpacity = 255;
++        m_tDisplayedColor = m_tRealColor = ccWHITE;
++        m_bCascadeOpacityEnabled = true;
++        m_bCascadeColorEnabled = true;
++
++        m_obContentSize = CCSizeZero;
++
++        m_bIsOpacityModifyRGB = true;
++        m_obAnchorPoint = ccp(0.5f, 0.5f);
++
++        m_tImageOffset = imageOffset;
++
++        m_pBatchedTexture = texture;
++
++        this->setString(theString, false);
++
++        return true;
++    }
++
+     if (CCSpriteBatchNode::initWithTexture(texture, strlen(theString)))
+     {
+         m_fWidth = width;
+@@ -545,7 +588,10 @@ CCLabelBMFont::CCLabelBMFont()
+ , m_bCascadeColorEnabled(true)
+ , m_bCascadeOpacityEnabled(true)
+ , m_bIsOpacityModifyRGB(false)
++, m_bIsBatched(false) // RobTop 2.011
++, m_pTargetArray(NULL)
+ {
++    // the 2.011 binary leaves m_pBatchedTexture (0x144) to initWithString
+ 
+ }
+ 
+@@ -622,8 +668,13 @@ void CCLabelBMFont::createFontChars()
+         
+         if (charSet->find(c) == charSet->end())
+         {
+-            CCLOGWARN("cocos2d::CCLabelBMFont: Attempted to use character not defined in this bitmap: %d", c);
+-            continue;      
++            // RobTop 2.011: a lowercase letter the font lacks falls back to its uppercase
++            // (a switch 'a'..'z' -> 'A'..'Z' in the binary)
++            if ((unsigned short)(c - 'a') > 25)
++                continue;
++            c = c - 'a' + 'A';
++            if (charSet->find(c) == charSet->end())
++                continue;
+         }
+ 
+         kerningAmount = this->kerningAmountForFirst(prev, c);
+@@ -671,9 +722,20 @@ void CCLabelBMFont::createFontChars()
+ 			}
+             else
+             {
+-                fontChar = new CCSprite();
+-                fontChar->initWithTexture(m_pobTextureAtlas->getTexture(), rect);
+-                addChild(fontChar, i, i);
++                // RobTop 2.011: a CCSpriteExtra that remembers its glyph offsets (in points)
++                CCSpriteExtra* extra = new CCSpriteExtra();
++                extra->setXOffset(fontDef.xOffset / CC_CONTENT_SCALE_FACTOR() + (float)kerningAmount);
++                extra->setYOffset((m_pConfiguration->m_nCommonHeight - fontDef.rect.size.height) * 0.5f / CC_CONTENT_SCALE_FACTOR());
++                fontChar = extra;
++                if (m_bIsBatched)
++                    fontChar->initWithTexture(m_pBatchedTexture, rect);
++                else
++                    fontChar->initWithTexture(m_pobTextureAtlas->getTexture(), rect);
++                // RobTop 2.011: batched characters go to the target array instead of this label
++                if (m_bIsBatched)
++                    m_pTargetArray->addObject(fontChar);
++                else
++                    addChild(fontChar, i, i);
+                 fontChar->release();
+ 			}
+             
+@@ -1210,6 +1272,22 @@ float CCLabelBMFont::getLetterPosXRight( CCSprite* sp )
  }
  
  // LabelBMFont - FntFile
 +// RobTop 1.93 (0x35b4e0)
++// RobTop 2.011 (0x4801f0)
 +void CCLabelBMFont::limitLabelWidth(float maxWidth, float maxScale, float minScale)
 +{
++    setScale(1.0f);
 +    float width = getContentSize().width;
 +    float scale = getScale();
-+    if (width > maxWidth)
++    if (width > maxWidth && maxWidth > 0)
 +        scale = maxWidth / width;
 +    if (maxScale != 0)
 +        scale = MIN(scale, maxScale);
@@ -2007,18 +2408,69 @@ index f48898c..bf8e295 100644
  {
      if (fntFile != NULL && strcmp(fntFile, m_sFntFile.c_str()) != 0 )
 diff --git a/cocos2dx/label_nodes/CCLabelBMFont.h b/cocos2dx/label_nodes/CCLabelBMFont.h
-index b88a43c..444e53a 100644
+index b88a43c..e0cb2ae 100644
 --- a/cocos2dx/label_nodes/CCLabelBMFont.h
 +++ b/cocos2dx/label_nodes/CCLabelBMFont.h
-@@ -257,6 +257,8 @@ public:
+@@ -34,6 +34,7 @@ Use any of these editors to generate BMFonts:
+ #define __CCBITMAP_FONT_ATLAS_H__
+ 
+ #include "sprite_nodes/CCSpriteBatchNode.h"
++#include "sprite_nodes/CCSprite.h"
+ #include "support/data_support/uthash.h"
+ #include <map>
+ #include <sstream>
+@@ -189,6 +190,19 @@ http://www.angelcode.com/products/bmfont/ (Free, Windows only)
+ @since v0.8
+ */
+ 
++/** RobTop 2.011: the character sprite CCLabelBMFont::createFontChars creates (0x1c0 bytes).
++ * Stores the glyph's x offset (+ kerning) and its vertical centering offset, in points.
++ */
++class CC_DLL CCSpriteExtra : public CCSprite
++{
++public:
++    CCSpriteExtra() : m_fXOffset(0), m_fYOffset(0) {}
++    virtual ~CCSpriteExtra() {}
++
++    CC_SYNTHESIZE(float, m_fXOffset, XOffset); // 0x1b8
++    CC_SYNTHESIZE(float, m_fYOffset, YOffset); // 0x1bc
++};
++
+ class CC_DLL CCLabelBMFont : public CCSpriteBatchNode, public CCLabelProtocol, public CCRGBAProtocol
+ {
+ public:
+@@ -209,6 +223,10 @@ public:
+ 
+     /** creates a bitmap font atlas with an initial string and the FNT file */
+     static CCLabelBMFont * create(const char *str, const char *fntFile, float width, CCTextAlignment alignment, CCPoint imageOffset);
++
++    /** RobTop 2.011: a label whose character sprites go into targetArray instead of being its own children
++        (the caller batches them elsewhere) */
++    static CCLabelBMFont * createBatched(const char *str, const char *fntFile, CCArray *targetArray);
+     
+ 	static CCLabelBMFont * create(const char *str, const char *fntFile, float width, CCTextAlignment alignment);
+ 
+@@ -257,6 +275,8 @@ public:
      virtual void setCascadeColorEnabled(bool cascadeColorEnabled);
  
      void setFntFile(const char* fntFile);
-+    /** RobTop 1.93: scales the label down to maxWidth, clamped to [minScale, maxScale] (0 = no limit) */
++    /** RobTop 2.011: resets the scale to 1, then scales the label down to maxWidth (when > 0), clamped to [minScale, maxScale] (0 = no limit) */
 +    void limitLabelWidth(float maxWidth, float maxScale, float minScale);
      const char* getFntFile();
  	CCBMFontConfiguration* getConfiguration() const;
  #if CC_LABELBMFONT_DEBUG_DRAW
+@@ -304,6 +324,11 @@ protected:
+     /** conforms to CCRGBAProtocol protocol */
+     bool        m_bIsOpacityModifyRGB;
+ 
++    // RobTop 2.011 (vtable slots after setString(unsigned short*, bool))
++    CC_SYNTHESIZE(bool, m_bIsBatched, IsBatched);           // 0x13f
++    CC_SYNTHESIZE(CCArray*, m_pTargetArray, TargetArray);   // 0x140 (weak)
++protected:
++    CCTexture2D* m_pBatchedTexture;                         // 0x144: the font texture, set by initWithString when batched
+ };
+ 
+ /** Free function that parses a FNT file a place it on the cache
 diff --git a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp b/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
 index 660ece7..71fb33b 100644
 --- a/cocos2dx/layers_scenes_transitions_nodes/CCLayer.cpp
@@ -3247,10 +3699,10 @@ index 5d19156..5440ebb 100644
      <ClInclude Include="..\text_input_node\CCTextFieldTTF.h" />
 diff --git a/cocos2dx/robtop/content/CCContentManager.cpp b/cocos2dx/robtop/content/CCContentManager.cpp
 new file mode 100644
-index 0000000..7280009
+index 0000000..96b57ef
 --- /dev/null
 +++ b/cocos2dx/robtop/content/CCContentManager.cpp
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,69 @@
 +#include "CCContentManager.h"
 +#include "../xml/DS_Dictionary.h"
 +
@@ -3294,8 +3746,23 @@ index 0000000..7280009
 +
 +	DS_Dictionary* dsDict = new DS_Dictionary();
 +	dsDict->loadRootSubDictFromFile(file);
-+	dict = dsDict->getDictForKey(NULL);
++	dict = dsDict->getDictForKey(NULL, false);
 +	delete dsDict; // RobTop 1.93: deleted now (1.8 leaked it)
++	m_pDicts->setObject(dict, std::string(file));
++	return dict;
++}
++
++// 2.011 @0x4e67a0: same body as addDict, without the unused flag
++CCDictionary* CCContentManager::addDictDS(const char* file)
++{
++	CCDictionary* dict = static_cast<CCDictionary*>(m_pDicts->objectForKey(std::string(file)));
++	if (dict)
++		return dict;
++
++	DS_Dictionary* dsDict = new DS_Dictionary();
++	dsDict->loadRootSubDictFromFile(file);
++	dict = dsDict->getDictForKey(NULL, false);
++	delete dsDict;
 +	m_pDicts->setObject(dict, std::string(file));
 +	return dict;
 +}
@@ -3307,10 +3774,10 @@ index 0000000..7280009
 +}
 diff --git a/cocos2dx/robtop/content/CCContentManager.h b/cocos2dx/robtop/content/CCContentManager.h
 new file mode 100644
-index 0000000..82253a9
+index 0000000..3c39ca0
 --- /dev/null
 +++ b/cocos2dx/robtop/content/CCContentManager.h
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,23 @@
 +#ifndef __CCCONTENTMANAGER_H__
 +#define __CCCONTENTMANAGER_H__
 +
@@ -3326,6 +3793,7 @@ index 0000000..82253a9
 +	virtual ~CCContentManager();
 +	bool init();
 +	cocos2d::CCDictionary* addDict(const char* file, bool unk);
++	cocos2d::CCDictionary* addDictDS(const char* file);
 +	void clearCache();
 +
 +protected:
@@ -3335,15 +3803,16 @@ index 0000000..82253a9
 +#endif
 diff --git a/cocos2dx/robtop/lightning/CCLightning.cpp b/cocos2dx/robtop/lightning/CCLightning.cpp
 new file mode 100644
-index 0000000..e1905e7
+index 0000000..2705961
 --- /dev/null
 +++ b/cocos2dx/robtop/lightning/CCLightning.cpp
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,202 @@
 +#include "CCLightning.h"
 +#include "draw_nodes/CCDrawingPrimitives.h"
 +#include "actions/CCActionInstant.h"
 +#include "actions/CCActionInterval.h"
 +#include "CCGL.h"
++#include "shaders/ccGLStateCache.h"
 +#include <stdlib.h>
 +
 +USING_NS_CC;
@@ -3408,11 +3877,11 @@ index 0000000..e1905e7
 +{
 +}
 +
-+// 0x168550
-+CCLightning* CCLightning::lightningWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2)
++// RobTop 2.011 (0x1db730)
++CCLightning* CCLightning::lightningWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2, float fadeTime)
 +{
 +    CCLightning* pRet = new CCLightning();
-+    if (pRet && pRet->initWithStrikePoint(strikePoint, strikePoint2))
++    if (pRet && pRet->initWithStrikePoint(strikePoint, strikePoint2, fadeTime))
 +    {
 +        pRet->autorelease();
 +        return pRet;
@@ -3434,8 +3903,8 @@ index 0000000..e1905e7
 +    return NULL;
 +}
 +
-+// 0x1682e0
-+bool CCLightning::initWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2)
++// RobTop 2.011 (0x1db4b0)
++bool CCLightning::initWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2, float fadeTime)
 +{
 +    m_tStrikePoint = strikePoint;
 +    m_tStrikePoint2 = strikePoint2;
@@ -3447,7 +3916,7 @@ index 0000000..e1905e7
 +    m_lSeed = lrand48();
 +#endif
 +    m_bSplit = false;
-+    m_fFadeTime = 0.5f;
++    m_fFadeTime = fadeTime;
 +    m_nDisplacement = 160;
 +    m_nMinDisplacement = 8;
 +    m_uNumPoints = 0;
@@ -3459,10 +3928,10 @@ index 0000000..e1905e7
 +    return true;
 +}
 +
-+// 0x168440
++// RobTop 2.011 (0x1db610)
 +bool CCLightning::initWithStrikePoint(CCPoint strikePoint)
 +{
-+    return initWithStrikePoint(strikePoint, CCPointZero);
++    return initWithStrikePoint(strikePoint, CCPointZero, 0.5f);
 +}
 +
 +// 0x1681e0
@@ -3510,14 +3979,8 @@ index 0000000..e1905e7
 +    ccDrawColor4B(m_tColor.r, m_tColor.g, m_tColor.b, m_cOpacity);
 +    glLineWidth(m_fLineWidth);
 +
-+    if (m_bBlendMode)
-+    {
-+        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-+    }
-+    else if (m_cOpacity != 255)
-+    {
-+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-+    }
++    // RobTop 2.011: always additive, through the GL state cache, and never reset afterwards
++    ccGLBlendFunc(GL_SRC_ALPHA, GL_ONE);
 +
 +    CCPoint mid = drawLightning(CCPoint(0, 0), m_tStrikePoint, m_nDisplacement, m_nMinDisplacement, m_lSeed, m_pPoints, &m_uNumPoints);
 +
@@ -3527,11 +3990,6 @@ index 0000000..e1905e7
 +    }
 +
 +    ccDrawLines(m_pPoints, m_uNumPoints);
-+
-+    if (m_cOpacity != 255 || m_bBlendMode)
-+    {
-+        glBlendFunc(CC_BLEND_SRC, CC_BLEND_DST);
-+    }
 +}
 +
 +// CCRGBAProtocol (0x1677c0..0x1679d0)
@@ -3553,10 +4011,10 @@ index 0000000..e1905e7
 +NS_CC_END
 diff --git a/cocos2dx/robtop/lightning/CCLightning.h b/cocos2dx/robtop/lightning/CCLightning.h
 new file mode 100644
-index 0000000..88c4551
+index 0000000..bd081f5
 --- /dev/null
 +++ b/cocos2dx/robtop/lightning/CCLightning.h
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,73 @@
 +#ifndef __CCLIGHTNING_H__
 +#define __CCLIGHTNING_H__
 +
@@ -3574,10 +4032,11 @@ index 0000000..88c4551
 +    CCLightning();
 +    virtual ~CCLightning();
 +
-+    static CCLightning* lightningWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2);
++    // RobTop 2.011: the fade time is a parameter (the one-point versions pass 0.5)
++    static CCLightning* lightningWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2, float fadeTime);
 +    static CCLightning* lightningWithStrikePoint(CCPoint strikePoint);
 +
-+    bool initWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2);
++    bool initWithStrikePoint(CCPoint strikePoint, CCPoint strikePoint2, float fadeTime);
 +    bool initWithStrikePoint(CCPoint strikePoint);
 +
 +    void strike();
@@ -3630,7 +4089,7 @@ index 0000000..88c4551
 +
 +#endif // __CCLIGHTNING_H__
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.cpp b/cocos2dx/robtop/xml/DS_Dictionary.cpp
-index 5764c12..07fa133 100644
+index 5764c12..71cacca 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.cpp
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.cpp
 @@ -1,7 +1,10 @@
@@ -3646,11 +4105,22 @@ index 5764c12..07fa133 100644
  // fun fact: the DS stands for DigitalSynapses, which is the guy who originally made this
  using namespace std;
  using namespace cocos2d;
-@@ -9,27 +12,37 @@ using namespace pugi;
+@@ -9,27 +12,54 @@ using namespace pugi;
  
  #include "DS_Dictionary_Extra.h"
  
 -#define DS_DEBUG_MODE 0
++// 2.011: every tag name is picked by the compatible flag (0xd4); the binary writes these inline as
++// `compatible ? "key" : "k"` at each use.
++#define DS_KEY (compatible ? "key" : "k")
++#define DS_DICT (compatible ? "dict" : "d")
++#define DS_INTEGER (compatible ? "integer" : "i")
++#define DS_REAL (compatible ? "real" : "r")
++#define DS_STRING (compatible ? "string" : "s")
++#define DS_TRUE (compatible ? "true" : "t")
++#define DS_ARRAY (compatible ? "array" : "a")
+ 
+-#define COMPAT_STR(str) (m_compatible ? str : (const char[2]){str[0], 0})
 +// GD 1.71 FileOperation (cocos2d-x sample helper RobTop kept, GD-side class); only getFilePath is needed by the engine side.
 +class FileOperation
 +{
@@ -3666,8 +4136,7 @@ index 5764c12..07fa133 100644
 +	path.append(cocos2d::CCFileUtils::sharedFileUtils()->getAndroidPath());
 +	return path;
 +}
- 
--#define COMPAT_STR(str) (m_compatible ? str : (const char[2]){str[0], 0})
++
 +DS_Dictionary::~DS_Dictionary() {}
  
 -//Constructor
@@ -3689,15 +4158,22 @@ index 5764c12..07fa133 100644
 -    //Set root dictTree node
 -    dictTree.back() = doc.child("plist").child("dict");
 +	dictTree.back() = doc.child("plist").child("dict");
++	compatible = false;
  }
 -DS_Dictionary::~DS_Dictionary() {}
  
 -//Private methods
++// 2.011 @0x4e7480
++void DS_Dictionary::checkCompatibility()
++{
++	compatible = doc.child("plist").attribute("gjver").as_int(0) <= 1;
++}
++
 +// @0x3091b0
  string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
  {
  	string cleanStr = _str;
-@@ -37,6 +50,618 @@ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
+@@ -37,6 +67,620 @@ string DS_Dictionary::cleanStringWhiteSpace(const string& _str)
  	return cleanStr;
  }
  
@@ -3725,6 +4201,7 @@ index 5764c12..07fa133 100644
 +		return false;
 +
 +	dictTree.back() = doc.child("plist").child("dict");
++	checkCompatibility();
 +	return true;
 +}
 +
@@ -3740,7 +4217,7 @@ index 5764c12..07fa133 100644
 +	xml_parse_result result;
 +	if (data)
 +	{
-+		std::string str = ZipUtils::decompressString2(data, true, size);
++		std::string str = ZipUtils::decompressString2(data, true, size, 11);
 +		result = doc.load_buffer(str.c_str(), str.length(), parse_default, encoding_auto);
 +	}
 +
@@ -3750,6 +4227,7 @@ index 5764c12..07fa133 100644
 +
 +	dictTree.back() = doc.child("plist").child("dict");
 +	delete[] data;
++	checkCompatibility();
 +	return true;
 +}
 +
@@ -3766,6 +4244,7 @@ index 5764c12..07fa133 100644
 +		return false;
 +
 +	dictTree.back() = doc.child("plist").child("dict");
++	checkCompatibility();
 +	return true;
 +}
 +
@@ -3796,7 +4275,7 @@ index 5764c12..07fa133 100644
 +	backup.append(".bak", 4);
 +	rename(path.c_str(), backup.c_str());
 +
-+	std::string compressed = ZipUtils::compressString(saveRootSubDictToString(), true);
++	std::string compressed = ZipUtils::compressString(saveRootSubDictToString(), true, 11);
 +	// the binary leaves this flag uninitialized when fopen fails
 +	bool saved = false;
 +	FILE* file = fopen(path.c_str(), "wb");
@@ -3831,15 +4310,17 @@ index 5764c12..07fa133 100644
 +// @0x309af0
 +string DS_Dictionary::saveRootSubDictToString()
 +{
++	// 2.011: tags the save as the 2.0 format
++	doc.child("plist").append_attribute("gjver") = "2.0";
 +	return doc.save_string("\t", format_indent, encoding_auto);
 +}
 +
-+// @0x309b50
++// 2.011 @0x4e9060
 +bool DS_Dictionary::stepIntoSubDictWithKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("dict"))
++		if (strcmp(node.child_value(), key) == 0 && strcmp(DS_DICT, node.next_sibling().name()) == 0)
 +		{
 +			dictTree.push_back(node.next_sibling());
 +			return true;
@@ -3891,7 +4372,7 @@ index 5764c12..07fa133 100644
 +unsigned int DS_Dictionary::getIndexOfKey(const char* key)
 +{
 +	unsigned int i = 0;
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"), i++)
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY), i++)
 +	{
 +		if (strcmp(node.child_value(), key) == 0)
 +			return i;
@@ -3903,7 +4384,7 @@ index 5764c12..07fa133 100644
 +unsigned int DS_Dictionary::getIndexOfKeyWithClosestAlphaNumericalMatch(const char* key)
 +{
 +	unsigned int i = 0;
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"), i++)
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY), i++)
 +	{
 +		if (alphaNumericallyLessThan(key, node.child_value()))
 +			return i;
@@ -3915,7 +4396,7 @@ index 5764c12..07fa133 100644
 +void DS_Dictionary::removeKey(unsigned int index)
 +{
 +	unsigned int i = 0;
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"), i++)
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY), i++)
 +	{
 +		if (i == index)
 +		{
@@ -3929,7 +4410,7 @@ index 5764c12..07fa133 100644
 +// @0x30a370
 +void DS_Dictionary::removeKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
 +		if (strcmp(node.child_value(), key) == 0)
 +		{
@@ -3943,35 +4424,31 @@ index 5764c12..07fa133 100644
 +// @0x30a460
 +void DS_Dictionary::removeAllKeys()
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = dictTree.back().child("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = dictTree.back().child(DS_KEY))
 +	{
 +		dictTree.back().remove_child(node.next_sibling());
 +		dictTree.back().remove_child(node);
 +	}
 +}
 +
-+// @0x30a500
++// 2.011 @0x4e9af0
 +int DS_Dictionary::getIntegerForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("integer"))
++		if (strcmp(key, node.child_value()) == 0 && strcmp(DS_INTEGER, node.next_sibling().name()) == 0)
 +			return strtol(node.next_sibling().child_value(), NULL, 10);
 +	}
 +	return 0;
 +}
 +
-+// @0x30a630
++// 2.011 @0x4e9c30: no 'false' tag any more, a missing key or any other tag reads as false
 +bool DS_Dictionary::getBoolForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
 +		if (strcmp(node.child_value(), key) == 0)
-+		{
-+			if (node.next_sibling() == node.next_sibling("false"))
-+				return false;
-+			return node.next_sibling() == node.next_sibling("true");
-+		}
++			return strcmp(DS_TRUE, node.next_sibling().name()) == 0;
 +	}
 +	return false;
 +}
@@ -3979,9 +4456,9 @@ index 5764c12..07fa133 100644
 +// @0x30a760
 +float DS_Dictionary::getFloatForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("real"))
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling(DS_REAL))
 +			return strtod(node.next_sibling().child_value(), NULL);
 +	}
 +	return 0.0f;
@@ -3990,9 +4467,9 @@ index 5764c12..07fa133 100644
 +// @0x30a8a0
 +string DS_Dictionary::getStringForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("string"))
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling(DS_STRING))
 +			return string(node.next_sibling().child_value());
 +	}
 +	return string("");
@@ -4001,64 +4478,65 @@ index 5764c12..07fa133 100644
 +// @0x30aa00
 +CCPoint DS_Dictionary::getVec2ForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("string"))
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling(DS_STRING))
 +			return CCPointFromString(node.next_sibling().child_value());
 +	}
 +	return CCPointZero;
 +}
 +
-+// @0x30ab60
-+void DS_Dictionary::setSubDictForKey(const char* key, bool alphaNumericallySorted)
++// 2.011 @0x4ea230: no removeKey any more; stepIn pushes the new dict onto dictTree
++void DS_Dictionary::setSubDictForKey(const char* key, bool alphaNumericallySorted, bool stepIn)
 +{
-+	removeKey(key);
-+
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after("dict", keyNode);
++	xml_node dictNode = dictTree.back().insert_child_after(DS_DICT, keyNode);
++	if (stepIn)
++		dictTree.push_back(dictNode);
 +}
 +
-+// @0x30acf0
++// 2.011 @0x4ea5a0
 +void DS_Dictionary::setSubDictForKey(const char* key)
 +{
-+	setSubDictForKey(key, false);
++	setSubDictForKey(key, false, false);
 +}
 +
-+// @0x30ad30
++// 2.011 @0x4ea5e0: false is not written at all (no 'false' tag, no removeKey)
 +void DS_Dictionary::setBoolForKey(const char* key, bool value, bool alphaNumericallySorted)
 +{
-+	removeKey(key);
++	if (!value)
++		return;
 +
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after(value ? "true" : "false", keyNode);
++	dictTree.back().insert_child_after(DS_TRUE, keyNode);
 +}
 +
 +// @0x30aee0
@@ -4070,28 +4548,26 @@ index 5764c12..07fa133 100644
 +// @0x30af20
 +void DS_Dictionary::setStringForKey(const char* key, const string& value, bool alphaNumericallySorted)
 +{
-+	// the binary skips empty strings (an existing key is left untouched)
++	// 2.011 @0x4ea810: empty strings are not written; no removeKey any more
 +	if (value.empty())
 +		return;
-+
-+	removeKey(key);
 +
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(value.c_str());
++	dictTree.back().insert_child_after(DS_STRING, keyNode).append_child(node_pcdata).set_value(value.c_str());
 +}
 +
 +// @0x30b130
@@ -4109,22 +4585,22 @@ index 5764c12..07fa133 100644
 +	xml_node arrayNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	arrayNode = dictTree.back().insert_child_after("array", keyNode);
++	arrayNode = dictTree.back().insert_child_after(DS_ARRAY, keyNode);
 +
 +	for (unsigned int i = 0; i < strings.size(); i++)
-+		arrayNode.append_child("string").append_child(node_pcdata).set_value(strings[i].c_str());
++		arrayNode.append_child(DS_STRING).append_child(node_pcdata).set_value(strings[i].c_str());
 +}
 +
 +// @0x30b3c0
@@ -4133,7 +4609,7 @@ index 5764c12..07fa133 100644
 +	setStringArrayForKey(key, strings, false);
 +}
 +
-+// @0x30b400
++// 2.011 @0x4ead70
 +void DS_Dictionary::setObjectForKey(const char* key, CCObject* object)
 +{
 +	if (CCString* str = dynamic_cast<CCString*>(object))
@@ -4150,12 +4626,9 @@ index 5764c12..07fa133 100644
 +	}
 +	else if (object->canEncode())
 +	{
-+		setSubDictForKey(key);
-+		if (stepIntoSubDictWithKey(key))
-+		{
-+			object->encodeWithCoder(this);
-+			stepOutOfSubDict();
-+		}
++		setSubDictForKey(key, false, true);
++		object->encodeWithCoder(this);
++		stepOutOfSubDict();
 +	}
 +}
 +
@@ -4175,12 +4648,10 @@ index 5764c12..07fa133 100644
 +	stepOutOfSubDict();
 +}
 +
-+// @0x30b720
++// 2.011 @0x4eb090
 +void DS_Dictionary::setArrayForKey(const char* key, CCArray* array)
 +{
-+	setSubDictForKey(key);
-+	if (!stepIntoSubDictWithKey(key))
-+		return;
++	setSubDictForKey(key, false, true);
 +
 +	setBoolForKey("_isArr", true);
 +	for (unsigned int i = 0; i < array->count(); i++)
@@ -4195,71 +4666,78 @@ index 5764c12..07fa133 100644
 +	static CCObject* getDecodedObject(int key, DS_Dictionary* dict);
 +};
 +
-+// @0x30b800
-+CCObject* DS_Dictionary::decodeObjectForKey(const char* key)
++// 2.011 @0x4eb160
++CCObject* DS_Dictionary::decodeObjectForKey(const char* key, bool steppedIn, int type)
 +{
++	if (!steppedIn && !stepIntoSubDictWithKey(key))
++		return NULL;
++
++	if (type == -1)
++		type = getIntegerForKey("kCEK");
 +	CCObject* object = NULL;
-+	if (stepIntoSubDictWithKey(key))
-+	{
-+		object = ObjectDecoder::sharedDecoder()->getDecodedObject(getIntegerForKey("kCEK"), this);
-+		stepOutOfSubDict();
-+	}
++	object = ObjectDecoder::sharedDecoder()->getDecodedObject(type, this);
++	stepOutOfSubDict();
 +	return object;
 +}
 +
-+// @0x30b870
++// 2.011 @0x4eb6c0: a sub dict is stepped into inline; 'true' gives "1"; any other value is its text as a CCString
 +CCObject* DS_Dictionary::getObjectForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
 +		if (strcmp(key, node.child_value()) != 0)
 +			continue;
 +
-+		if (node.next_sibling() == node.next_sibling("integer"))
-+			return CCString::createWithFormat("%i", strtol(node.next_sibling().child_value(), NULL, 10));
-+
-+		if (node.next_sibling() == node.next_sibling("true") || node.next_sibling() == node.next_sibling("false"))
-+			return CCString::createWithFormat("%i", node.next_sibling() == node.next_sibling("true"));
-+
-+		if (node.next_sibling() == node.next_sibling("real"))
-+			return CCString::createWithFormat("%f", (float)strtod(node.next_sibling().child_value(), NULL));
-+
-+		if (node.next_sibling() == node.next_sibling("string"))
-+			return CCString::create(string(node.next_sibling().child_value()));
-+
-+		if (node.next_sibling() == node.next_sibling("dict"))
++		xml_node value = node.next_sibling();
++		if (strcmp(DS_DICT, value.name()) == 0)
 +		{
-+			if (!stepIntoSubDictWithKey(key))
-+				return NULL;
-+
++			dictTree.push_back(value);
 +			bool isArray = getBoolForKey("_isArr");
 +			int type = getIntegerForKey("kCEK");
-+			stepOutOfSubDict();
-+
 +			if (type != 0)
-+				return decodeObjectForKey(key);
++				return decodeObjectForKey(key, true, type);
 +			if (isArray)
-+				return getArrayForKey(key);
-+			return getDictForKey(key);
++				return getArrayForKey(key, true);
++			return getDictForKey(key, true);
 +		}
++		if (strcmp(DS_TRUE, value.name()) == 0)
++			return CCString::create(string("1"));
++		return CCString::create(string(value.child_value()));
 +	}
 +	return NULL;
 +}
 +
-+// @0x30be00
-+CCDictionary* DS_Dictionary::getDictForKey(const char* key)
++// 2.011 @0x4eb200: walks the key/value pairs itself instead of going through getObjectForKey
++CCDictionary* DS_Dictionary::getDictForKey(const char* key, bool steppedIn)
 +{
-+	if (key && !stepIntoSubDictWithKey(key))
++	if (key && !steppedIn && !stepIntoSubDictWithKey(key))
 +		return CCDictionary::create();
 +
 +	CCDictionary* dict = CCDictionary::create();
-+	int numKeys = getNumKeys();
-+	for (int i = 0; i < numKeys; i++)
++	for (xml_node node = dictTree.back().first_child(); node; node = node.next_sibling().next_sibling())
 +	{
-+		string k = getKey(i);
-+		CCObject* object = getObjectForKey(k.c_str());
++		xml_node value = node.next_sibling();
++		const char* k = node.child_value();
++		CCObject* object;
++		if (strcmp(DS_DICT, value.name()) == 0)
++		{
++			dictTree.push_back(value);
++			bool isArray = getBoolForKey("_isArr");
++			int type = getIntegerForKey("kCEK");
++			if (type != 0)
++				object = decodeObjectForKey(k, true, type);
++			else if (isArray)
++				object = getArrayForKey(k, true);
++			else
++				object = getDictForKey(k, true);
++		}
++		else if (strcmp(DS_TRUE, value.name()) == 0)
++			object = CCString::create(string("1"));
++		else
++			object = CCString::create(string(value.child_value()));
++
 +		if (object)
-+			dict->setObject(object, string(k.c_str()));
++			dict->setObject(object, string(k));
 +	}
 +
 +	if (key)
@@ -4267,11 +4745,11 @@ index 5764c12..07fa133 100644
 +	return dict;
 +}
 +
-+// @0x30bf60
-+CCArray* DS_Dictionary::getArrayForKey(const char* key)
++// 2.011 @0x4ebac0: a missing key now gives an empty array instead of NULL
++CCArray* DS_Dictionary::getArrayForKey(const char* key, bool steppedIn)
 +{
-+	if (!stepIntoSubDictWithKey(key))
-+		return NULL;
++	if (!steppedIn && !stepIntoSubDictWithKey(key))
++		return CCArray::create();
 +
 +	CCArray* array = CCArray::create();
 +	removeKey("_isArr");
@@ -4290,9 +4768,9 @@ index 5764c12..07fa133 100644
 +// @0x30c050
 +vector<string> DS_Dictionary::getStringArrayForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("array"))
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling(DS_ARRAY))
 +		{
 +			vector<string> strings;
 +			for (xml_node child = node.next_sibling().first_child(); child; child = child.next_sibling())
@@ -4316,7 +4794,7 @@ index 5764c12..07fa133 100644
  void DS_Dictionary::split(const string& src, const char* token, vector<string>& vect)
  {
  	int nend = 0;
-@@ -52,69 +677,353 @@ void DS_Dictionary::split(const string& src, const char* token, vector<string>&
+@@ -52,69 +696,355 @@ void DS_Dictionary::split(const string& src, const char* token, vector<string>&
  	}
  }
  
@@ -4324,13 +4802,13 @@ index 5764c12..07fa133 100644
 +bool DS_Dictionary::splitWithForm(const string& content, vector<string>& strs)
 +{
 +	bool bRet = false;
-+
+ 
+-bool DS_Dictionary::stepIntoSubDictWithKey(const char* key)
 +	do
 +	{
 +		if (content.length() == 0)
 +			break;
- 
--bool DS_Dictionary::stepIntoSubDictWithKey(const char* key)
++
 +		int nPosLeft = content.find('{');
 +		int nPosRight = content.find('}');
 +
@@ -4427,9 +4905,9 @@ index 5764c12..07fa133 100644
 +// @0x30ce50
 +CCRect DS_Dictionary::getRectForKey(const char* key)
 +{
-+	for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++	for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +	{
-+		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling("string"))
++		if (strcmp(node.child_value(), key) == 0 && node.next_sibling() == node.next_sibling(DS_STRING))
 +		{
 +			CCRect rect;
 +			if (rectFromString(string(node.next_sibling().child_value()), rect))
@@ -4485,29 +4963,32 @@ index 5764c12..07fa133 100644
 +// @0x30d7f0
 +void DS_Dictionary::setIntegerForKey(const char* key, int value, bool alphaNumericallySorted)
 +{
-+	stringstream stream;
-+	stream << value;
-+
-+	removeKey(key);
++	// 2.011 @0x4ef570: 0 is not written; no removeKey any more
++	if (value == 0)
++		return;
  
 -		if (key) {
 -			stepOutOfSubDict();
++	// 2.011 formats with fmt::MemoryWriter (same text as the stream)
++	stringstream stream;
++	stream << value;
++
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
  		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after("integer", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++	dictTree.back().insert_child_after(DS_INTEGER, keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
 +}
 +
 +// @0x30ddc0
@@ -4525,27 +5006,27 @@ index 5764c12..07fa133 100644
 +	xml_node arrayNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
  	}
 -	else {
 -		return CCDictionary::create();
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	arrayNode = dictTree.back().insert_child_after("array", keyNode);
++	arrayNode = dictTree.back().insert_child_after(DS_ARRAY, keyNode);
 +
 +	for (unsigned int i = 0; i < rects.size(); i++)
 +	{
 +		stringstream stream;
 +		stream << "{{" << rects[i].origin.x << "," << rects[i].origin.y << "},{" << rects[i].size.width << "," << rects[i].size.height << "}}";
-+		arrayNode.append_child("string").append_child(node_pcdata).set_value(stream.str().c_str());
++		arrayNode.append_child(DS_STRING).append_child(node_pcdata).set_value(stream.str().c_str());
  	}
  }
  
@@ -4568,25 +5049,25 @@ index 5764c12..07fa133 100644
 +	xml_node arrayNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	arrayNode = dictTree.back().insert_child_after("array", keyNode);
++	arrayNode = dictTree.back().insert_child_after(DS_ARRAY, keyNode);
 +
 +	for (unsigned int i = 0; i < points.size(); i++)
 +	{
 +		stringstream stream;
 +		stream << "{" << points[i].x << "," << points[i].y << "}";
-+		arrayNode.append_child("string").append_child(node_pcdata).set_value(stream.str().c_str());
++		arrayNode.append_child(DS_STRING).append_child(node_pcdata).set_value(stream.str().c_str());
 +	}
  }
  
@@ -4604,27 +5085,27 @@ index 5764c12..07fa133 100644
  {
 +	stringstream stream;
 +	stream << "{" << point.x << "," << point.y << "}";
-+
+ 
 +	removeKey(key);
 +
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++	dictTree.back().insert_child_after(DS_STRING, keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
 +}
- 
++
 +// @0x30f4a0
 +void DS_Dictionary::setVec2ForKey(const char* key, const CCPoint& point)
 +{
@@ -4637,74 +5118,73 @@ index 5764c12..07fa133 100644
  {
 +	stringstream stream;
 +	stream << "{{" << rect.origin.x << "," << rect.origin.y << "},{" << rect.size.width << "," << rect.size.height << "}}";
-+
+ 
 +	removeKey(key);
 +
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after("string", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
-+}
- 
-+// @0x30fb80
-+void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect)
-+{
-+	setRectForKey(key, rect, false);
++	dictTree.back().insert_child_after(DS_STRING, keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
  }
  
 -void DS_Dictionary::setBoolForKey(char const* key, bool value)
++// @0x30fb80
++void DS_Dictionary::setRectForKey(const char* key, const CCRect& rect)
+ {
++	setRectForKey(key, rect, false);
++}
++
 +// @0x30fbc0
 +void DS_Dictionary::setFloatForKey(const char* key, float value, bool alphaNumericallySorted)
- {
++{
++	// 2.011 @0x4ef240: no removeKey any more; formats with fmt::MemoryWriter (same text as the stream)
 +	stringstream stream;
 +	stream << value;
- 
-+	removeKey(key);
 +
 +	xml_node keyNode;
 +	if (alphaNumericallySorted)
 +	{
-+		for (xml_node node = dictTree.back().child("key"); node; node = node.next_sibling("key"))
++		for (xml_node node = dictTree.back().child(DS_KEY); node; node = node.next_sibling(DS_KEY))
 +		{
 +			if (!alphaNumericallyLessThan(node.child_value(), key))
 +			{
-+				keyNode = dictTree.back().insert_child_before("key", node);
++				keyNode = dictTree.back().insert_child_before(DS_KEY, node);
 +				goto addKey;
 +			}
 +		}
 +	}
-+	keyNode = dictTree.back().append_child("key");
++	keyNode = dictTree.back().append_child(DS_KEY);
 +addKey:
 +	keyNode.append_child(node_pcdata).set_value(key);
-+	dictTree.back().insert_child_after("real", keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
++	dictTree.back().insert_child_after(DS_REAL, keyNode).append_child(node_pcdata).set_value(stream.str().c_str());
 +}
-+
+ 
 +// @0x310190
 +void DS_Dictionary::setFloatForKey(const char* key, float value)
 +{
 +	setFloatForKey(key, value, false);
  }
 diff --git a/cocos2dx/robtop/xml/DS_Dictionary.h b/cocos2dx/robtop/xml/DS_Dictionary.h
-index fcfc16b..70c76a5 100644
+index fcfc16b..9e257dd 100644
 --- a/cocos2dx/robtop/xml/DS_Dictionary.h
 +++ b/cocos2dx/robtop/xml/DS_Dictionary.h
-@@ -6,11 +6,11 @@
+@@ -6,11 +6,14 @@
  #include <algorithm>
  #include "../../include/cocos2d.h"
  
-+// GD 1.71: sizeof(DS_Dictionary) == 0xd4 (operator new(0xd4) in CCContentManager::addDict)
++// GD 1.71: sizeof(DS_Dictionary) == 0xd4 (operator new(0xd4) in CCContentManager::addDict); 2.011 adds the flag at 0xd4
  class CC_DLL DS_Dictionary {
  public:
 -	pugi::xml_document doc;
@@ -4712,17 +5192,21 @@ index fcfc16b..70c76a5 100644
 -	bool m_compatible;
 +	pugi::xml_document doc;					// 0x0
 +	std::vector<pugi::xml_node> dictTree;	// 0xc8
++	// 2.011: true when the loaded plist has no gjver >= 2 (old long tag names: key/dict/integer/...),
++	// false for the 2.0 short names (k/d/i/r/s/t/a). Set by checkCompatibility().
++	bool compatible;						// 0xd4
  
  public:
  	std::string cleanStringWhiteSpace(const std::string&);
-@@ -23,16 +23,17 @@ public:
+@@ -23,16 +26,19 @@ public:
  	DS_Dictionary();
  	~DS_Dictionary();
  
 -	static void copyFile(const char*, const char*);
 -
--	cocos2d::CCObject* decodeObjectForKey(const char*, bool, int);
-+	cocos2d::CCObject* decodeObjectForKey(const char*);
++	// 2.011: bool = already stepped into the sub dict, int = kCEK type (-1 reads it from the dict)
+ 	cocos2d::CCObject* decodeObjectForKey(const char*, bool, int);
++	void checkCompatibility();
  
  	bool loadRootSubDictFromFile(const char* fileName);
 -	bool loadRootSubDictFromCompressedFile(const char*);
@@ -4738,14 +5222,25 @@ index fcfc16b..70c76a5 100644
  	std::string saveRootSubDictToString();
  
  	bool stepIntoSubDictWithKey(const char*);
-@@ -80,16 +81,10 @@ public:
+@@ -57,8 +63,8 @@ public:
+ 	std::vector<std::string> getStringArrayForKey(const char*);
+ 	std::vector<cocos2d::CCPoint> getVec2ArrayForKey(const char*);
+ 	std::vector<cocos2d::CCRect> getRectArrayForKey(const char*);
+-	cocos2d::CCArray* getArrayForKey(const char*);
+-	cocos2d::CCDictionary* getDictForKey(const char*);
++	cocos2d::CCArray* getArrayForKey(const char*, bool);
++	cocos2d::CCDictionary* getDictForKey(const char*, bool);
+ 	cocos2d::CCObject* getObjectForKey(const char*);
+ 
+ 	void setIntegerForKey(const char*, int);
+@@ -80,16 +86,10 @@ public:
  	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&);
  	void setRectArrayForKey(const char*, const std::vector<cocos2d::CCRect>&, bool);
  	void setArrayForKey(const char*, cocos2d::CCArray*);
 -	void setBoolMapForKey(const char*, std::map<std::string, bool>&);
  	void setSubDictForKey(const char*);
 -	void setSubDictForKey(const char*, bool, bool unk = false);
-+	void setSubDictForKey(const char*, bool);
++	void setSubDictForKey(const char*, bool, bool);
  	void setDictForKey(const char*, cocos2d::CCDictionary*);
  	void setObjectForKey(const char*, cocos2d::CCObject*);
 -
@@ -4951,7 +5446,7 @@ index 77b4dcf..67ec81f 100644
  		xml_node document_element() const;
  	};
 diff --git a/cocos2dx/sprite_nodes/CCSprite.cpp b/cocos2dx/sprite_nodes/CCSprite.cpp
-index 1fc613b..e119cdb 100644
+index 1fc613b..2ca6cc3 100644
 --- a/cocos2dx/sprite_nodes/CCSprite.cpp
 +++ b/cocos2dx/sprite_nodes/CCSprite.cpp
 @@ -193,6 +193,8 @@ bool CCSprite::initWithTexture(CCTexture2D *pTexture, const CCRect& rect, bool r
@@ -4963,7 +5458,20 @@ index 1fc613b..e119cdb 100644
          
          return true;
      }
-@@ -475,6 +477,13 @@ void CCSprite::updateTransform(void)
+@@ -365,9 +367,10 @@ void CCSprite::setVertexRect(const CCRect& rect)
+     m_obRect = rect;
+ }
+ 
+-void CCSprite::setTextureCoords(CCRect rect)
++// RobTop 2.011: takes a const&
++void CCSprite::setTextureCoords(const CCRect& rectInPoints)
+ {
+-    rect = CC_RECT_POINTS_TO_PIXELS(rect);
++    CCRect rect = CC_RECT_POINTS_TO_PIXELS(rectInPoints);
+ 
+     CCTexture2D *tex = m_pobBatchNode ? m_pobTextureAtlas->getTexture() : m_pobTexture;
+     if (! tex)
+@@ -475,6 +478,13 @@ void CCSprite::updateTransform(void)
                  m_transformToBatch = CCAffineTransformConcat( nodeToParentTransform() , ((CCSprite*)m_pParent)->m_transformToBatch );
              }
  
@@ -4977,7 +5485,7 @@ index 1fc613b..e119cdb 100644
              //
              // calculate the Quad based on the Affine Matrix
              //
-@@ -509,6 +518,7 @@ void CCSprite::updateTransform(void)
+@@ -509,6 +519,7 @@ void CCSprite::updateTransform(void)
              m_sQuad.br.vertices = vertex3( RENDER_IN_SUBPIXEL(bx), RENDER_IN_SUBPIXEL(by), m_fVertexZ );
              m_sQuad.tl.vertices = vertex3( RENDER_IN_SUBPIXEL(dx), RENDER_IN_SUBPIXEL(dy), m_fVertexZ );
              m_sQuad.tr.vertices = vertex3( RENDER_IN_SUBPIXEL(cx), RENDER_IN_SUBPIXEL(cy), m_fVertexZ );
@@ -4985,7 +5493,7 @@ index 1fc613b..e119cdb 100644
          }
  
          // MARMALADE CHANGE: ADDED CHECK FOR NULL, TO PERMIT SPRITES WITH NO BATCH NODE / TEXTURE ATLAS
-@@ -543,15 +553,16 @@ void CCSprite::updateTransform(void)
+@@ -543,15 +554,16 @@ void CCSprite::updateTransform(void)
  #endif // CC_SPRITE_DEBUG_DRAW
  }
  
@@ -5007,7 +5515,7 @@ index 1fc613b..e119cdb 100644
      CC_PROFILER_START_CATEGORY(kCCProfilerCategorySprite, "CCSprite - draw");
  
      CCAssert(!m_pobBatchNode, "If CCSprite is being rendered by CCSpriteBatchNode, CCSprite#draw SHOULD NOT be called");
-@@ -568,7 +579,7 @@ void CCSprite::draw(void)
+@@ -568,7 +580,7 @@ void CCSprite::draw(void)
      long offset = 0;
      setGLBufferData(&m_sQuad, 4 * kQuadSize, 0);
  #else
@@ -5016,31 +5524,101 @@ index 1fc613b..e119cdb 100644
  #endif // EMSCRIPTEN
  
      // vertex
+@@ -926,13 +938,56 @@ void CCSprite::updateColor(void)
+     // do nothing
+ }
+ 
++// RobTop 2.011 (0x4b75c0)
+ void CCSprite::setOpacity(GLubyte opacity)
+ {
++    GLubyte oldOpacity = _realOpacity;
++    if (oldOpacity == opacity)
++        return;
++
+     CCNodeRGBA::setOpacity(opacity);
+ 
++    // RobTop 2.011: a batched sprite turning (in)visible needs its quad rebuilt
++    if (m_pobBatchNode)
++    {
++        float old = oldOpacity;
++        if (opacity != 0 ? old == 0.0f : old > 0.0f)
++            setDirty(true);
++    }
++
+     updateColor();
+ }
+ 
++// RobTop 2.011 (0x4b5d70)
++void CCSprite::setChildColor(const ccColor3B& color)
++{
++    if (m_bHasChildren && m_pChildren)
++    {
++        CCObject* pObj = NULL;
++        CCARRAY_FOREACH(m_pChildren, pObj)
++        {
++            CCSprite* pChild = dynamic_cast<CCSprite*>(pObj);
++            if (pChild)
++                pChild->setColor(color);
++        }
++    }
++}
++
++// RobTop 2.011 (0x4b5e10)
++void CCSprite::setChildOpacity(GLubyte opacity)
++{
++    if (m_bHasChildren && m_pChildren)
++    {
++        CCObject* pObj = NULL;
++        CCARRAY_FOREACH(m_pChildren, pObj)
++        {
++            CCSprite* pChild = dynamic_cast<CCSprite*>(pObj);
++            if (pChild)
++                pChild->setOpacity(opacity);
++        }
++    }
++}
++
+ void CCSprite::setColor(const ccColor3B& color3)
+ {
+     CCNodeRGBA::setColor(color3);
 diff --git a/cocos2dx/sprite_nodes/CCSprite.h b/cocos2dx/sprite_nodes/CCSprite.h
-index 160f71b..db55d17 100644
+index 160f71b..dc12956 100644
 --- a/cocos2dx/sprite_nodes/CCSprite.h
 +++ b/cocos2dx/sprite_nodes/CCSprite.h
-@@ -322,9 +322,6 @@ public:
+@@ -321,10 +321,11 @@ public:
+      * Updates the quad according the rotation, position, scale values. 
       */
      virtual void updateTransform(void);
-     
+-    
 -	// @note RobTop Addition
 -	virtual void updateTweenAction(float, char const*);
--
+ 
++    /** RobTop 2.011: setColor / setOpacity on every CCSprite child (vtable slots before getBatchNode) */
++    virtual void setChildColor(const ccColor3B& color);
++    virtual void setChildOpacity(GLubyte opacity);
++    
      /**
       * Returns the batch node object if this sprite is rendered by CCSpriteBatchNode
       *
-@@ -511,6 +508,9 @@ protected:
+@@ -507,10 +508,16 @@ public:
+     
+ protected:
+     void updateColor(void);
+-    virtual void setTextureCoords(CCRect rect);
++    virtual void setTextureCoords(const CCRect& rect); // RobTop 2.011: const&
      virtual void updateBlendFunc(void);
      virtual void setReorderChildDirtyRecursively(void);
      virtual void setDirtyRecursively(bool bValue);
 +    // RobTop 1.93: a sprite with m_bDontDraw set is skipped by draw() and gets an empty quad in a batch node
++    // 2.011: public (GJGroundLayer calls setDontDraw from outside); access doesn't move the vtable slots (0x258/0x25c)
++public:
 +    virtual bool getDontDraw() const { return m_bDontDraw; }
 +    virtual void setDontDraw(bool value) { m_bDontDraw = value; }
++protected:
  
      //
      // Data used when the sprite is rendered using a CCSpriteSheet
-@@ -552,6 +552,9 @@ protected:
+@@ -552,6 +559,9 @@ protected:
      // image is flipped
      bool m_bFlipX;                              /// Whether the sprite is flipped horizaontally or not.
      bool m_bFlipY;                              /// Whether the sprite is flipped vertically or not.
@@ -5051,7 +5629,7 @@ index 160f71b..db55d17 100644
  
  
 diff --git a/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp b/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
-index 5b4b8fc..8083724 100644
+index 5b4b8fc..81c9c7c 100644
 --- a/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
 +++ b/cocos2dx/sprite_nodes/CCSpriteBatchNode.cpp
 @@ -116,7 +116,9 @@ bool CCSpriteBatchNode::initWithFile(const char* fileImage, unsigned int capacit
@@ -5127,6 +5705,48 @@ index 5b4b8fc..8083724 100644
  unsigned int CCSpriteBatchNode::rebuildIndexInOrder(CCSprite *pobParent, unsigned int uIndex)
  {
      CCArray *pChildren = pobParent->getChildren();
+@@ -624,28 +642,26 @@ void CCSpriteBatchNode::appendChild(CCSprite* sprite)
+     }
+ }
+ 
++// RobTop 2.011 (0x4b8ab0): swaps the sprite to the end and removes the last quad
++// instead of shifting every following sprite; the batch is resorted on the next draw
+ void CCSpriteBatchNode::removeSpriteFromAtlas(CCSprite *pobSprite)
+ {
++    unsigned int uIndex = m_pobDescendants->indexOfObject(pobSprite);
++    if (uIndex == UINT_MAX)
++        return;
++
++    unsigned int last = m_pobDescendants->count() - 1;
++    if (uIndex < last)
++        swap(uIndex, last);
++
+     // remove from TextureAtlas
+-    m_pobTextureAtlas->removeQuadAtIndex(pobSprite->getAtlasIndex());
++    m_pobTextureAtlas->removeQuadAtIndex(last);
++    m_bReorderChildDirty = true;
+ 
+     // Cleanup sprite. It might be reused (issue #569)
+     pobSprite->setBatchNode(NULL);
+ 
+-    unsigned int uIndex = m_pobDescendants->indexOfObject(pobSprite);
+-    if (uIndex != UINT_MAX)
+-    {
+-        m_pobDescendants->removeObjectAtIndex(uIndex);
+-
+-        // update all sprites beyond this one
+-        unsigned int count = m_pobDescendants->count();
+-        
+-        for(; uIndex < count; ++uIndex)
+-        {
+-            CCSprite* s = (CCSprite*)(m_pobDescendants->objectAtIndex(uIndex));
+-            s->setAtlasIndex( s->getAtlasIndex() - 1 );
+-        }
+-    }
++    m_pobDescendants->removeLastObject();
+ 
+     // remove children recursively
+     CCArray *pChildren = pobSprite->getChildren();
 diff --git a/cocos2dx/sprite_nodes/CCSpriteBatchNode.h b/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
 index 62035fa..e396bd6 100644
 --- a/cocos2dx/sprite_nodes/CCSpriteBatchNode.h
@@ -5165,7 +5785,7 @@ index 62035fa..e396bd6 100644
  
  // end of sprite_nodes group
 diff --git a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp b/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
-index de55c8f..6a91cd0 100644
+index de55c8f..84587ff 100644
 --- a/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
 +++ b/cocos2dx/sprite_nodes/CCSpriteFrameCache.cpp
 @@ -37,6 +37,7 @@ THE SOFTWARE.
@@ -5203,7 +5823,22 @@ index de55c8f..6a91cd0 100644
  
          string texturePath("");
  
-@@ -276,7 +276,7 @@ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist)
+@@ -244,12 +244,8 @@ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist)
+             texturePath = metadataDict->valueForKey("textureFileName")->getCString();
+         }
+ 
+-        if (! texturePath.empty())
+-        {
+-            // build texture path relative to plist file
+-            texturePath = CCFileUtils::sharedFileUtils()->fullPathFromRelativeFile(texturePath.c_str(), pszPlist);
+-        }
+-        else
++        // RobTop 2.011: textureFileName is used as is (no fullPathFromRelativeFile)
++        if (texturePath.empty())
+         {
+             // build texture path by replacing file extension
+             texturePath = pszPlist;
+@@ -276,7 +272,7 @@ void CCSpriteFrameCache::addSpriteFramesWithFile(const char *pszPlist)
              CCLOG("cocos2d: CCSpriteFrameCache: Couldn't load texture");
          }
  
@@ -7132,7 +7767,7 @@ index 597c388..f6b2a6a 100644
          CCComponent *pComponent = dynamic_cast<CCComponent*>(m_pComponents->objectForKey(pCom->getName()));
          
 diff --git a/cocos2dx/support/zip_support/ZipUtils.cpp b/cocos2dx/support/zip_support/ZipUtils.cpp
-index c392f0c..70cd7e9 100644
+index c392f0c..336dc45 100644
 --- a/cocos2dx/support/zip_support/ZipUtils.cpp
 +++ b/cocos2dx/support/zip_support/ZipUtils.cpp
 @@ -30,6 +30,8 @@
@@ -7144,7 +7779,7 @@ index c392f0c..70cd7e9 100644
  
  NS_CC_BEGIN
  
-@@ -229,6 +231,243 @@ int ZipUtils::ccInflateMemory(unsigned char *in, unsigned int inLength, unsigned
+@@ -229,6 +231,349 @@ int ZipUtils::ccInflateMemory(unsigned char *in, unsigned int inLength, unsigned
      return ccInflateMemoryWithHint(in, inLength, out, 256 * 1024);
  }
  
@@ -7207,8 +7842,8 @@ index c392f0c..70cd7e9 100644
 +    return length;
 +}
 +
-+// RobTop 1.93 (0x3a6580)
-+std::string ZipUtils::compressString(std::string str, bool encrypt)
++// RobTop 2.011 (0x4cc400)
++std::string ZipUtils::compressString(std::string str, bool encrypt, int key)
 +{
 +    unsigned char* deflated = NULL;
 +    int deflatedLen = ccDeflateMemory((unsigned char*)str.c_str(), str.size(), &deflated);
@@ -7236,7 +7871,7 @@ index c392f0c..70cd7e9 100644
 +        std::string out = "";
 +        for (unsigned int i = 0; i < in.size(); i++)
 +        {
-+            out += (char)(in[i] ^ 11);
++            out += (char)(in[i] ^ (char)key);
 +        }
 +        result = out;
 +    }
@@ -7250,8 +7885,114 @@ index c392f0c..70cd7e9 100644
 +    return result;
 +}
 +
-+// RobTop 1.93 (0x3a5c80)
-+std::string ZipUtils::decompressString(std::string str, bool encrypted)
++// RobTop 2.011 (0x4cadc0)
++std::string ZipUtils::base64DecodeEnc(std::string str, std::string key)
++{
++    if (str.size() == 0)
++    {
++        return str;
++    }
++
++    unsigned char* decoded = NULL;
++    int decodedLen = base64Decode((const unsigned char*)str.c_str(), str.size(), &decoded, true);
++    if (decodedLen <= 0)
++    {
++        if (decoded) { delete[] decoded; decoded = NULL; }
++        return str;
++    }
++
++    std::string decodedStr;
++    decodedStr.assign((char*)decoded, decodedLen);
++    std::string keyStr = key;
++    std::string in = decodedStr;
++    std::string out = "";
++    unsigned int keyLen = keyStr.size();
++    for (unsigned int i = 0; i < in.size(); i++)
++    {
++        out += (char)(in[i] ^ keyStr[i % keyLen]);
++    }
++
++    if (decoded) { delete[] decoded; decoded = NULL; }
++    return out;
++}
++
++// RobTop 2.011 (0x4cb080)
++std::string ZipUtils::base64EncodeEnc(std::string str, std::string key)
++{
++    if (str.size() == 0)
++    {
++        return str;
++    }
++
++    std::string keyStr = key;
++    std::string in = str;
++    std::string out = "";
++    unsigned int keyLen = keyStr.size();
++    for (unsigned int i = 0; i < in.size(); i++)
++    {
++        out += (char)(in[i] ^ keyStr[i % keyLen]);
++    }
++
++    char* encoded = NULL;
++    int encodedLen = base64Encode((const unsigned char*)out.c_str(), out.size(), &encoded, true);
++    if (encodedLen <= 0)
++    {
++        if (encoded) { delete[] encoded; encoded = NULL; }
++        return str;
++    }
++
++    std::string result;
++    result.assign(encoded, encodedLen);
++    if (encoded) { delete[] encoded; encoded = NULL; }
++    return result;
++}
++
++// RobTop 2.011 (0x4cb370)
++std::string ZipUtils::base64URLDecode(std::string str)
++{
++    if (str.size() == 0)
++    {
++        return str;
++    }
++
++    unsigned char* decoded = NULL;
++    int decodedLen = base64Decode((const unsigned char*)str.c_str(), str.size(), &decoded, true);
++    if (decodedLen <= 0)
++    {
++        if (decoded) { delete[] decoded; decoded = NULL; }
++        return "";
++    }
++
++    std::string result;
++    result.assign((char*)decoded, decodedLen);
++    if (decoded) { delete[] decoded; decoded = NULL; }
++    return result;
++}
++
++// RobTop 2.011 (0x4cb4b0)
++std::string ZipUtils::base64URLEncode(std::string str)
++{
++    if (str.size() == 0)
++    {
++        return str;
++    }
++
++    char* encoded = NULL;
++    int encodedLen = base64Encode((const unsigned char*)str.c_str(), str.size(), &encoded, true);
++    if (encodedLen <= 0)
++    {
++        if (encoded) { delete[] encoded; encoded = NULL; }
++        return "";
++    }
++
++    std::string result;
++    result.assign(encoded, encodedLen);
++    if (encoded) { delete[] encoded; encoded = NULL; }
++    return result;
++}
++
++// RobTop 2.011 (0x4cbab0)
++std::string ZipUtils::decompressString(std::string str, bool encrypted, int key)
 +{
 +    if (strlen(str.c_str()) <= 0)
 +    {
@@ -7266,7 +8007,7 @@ index c392f0c..70cd7e9 100644
 +        std::string out = "";
 +        for (unsigned int i = 0; i < in.size(); i++)
 +        {
-+            out += (char)(in[i] ^ 11);
++            out += (char)(in[i] ^ (char)key);
 +        }
 +        decodedLen = base64Decode((const unsigned char*)out.c_str(), strlen(out.c_str()), &decoded, true);
 +    }
@@ -7297,8 +8038,8 @@ index c392f0c..70cd7e9 100644
 +    return result;
 +}
 +
-+// RobTop 1.93 (0x3a5fa0)
-+std::string ZipUtils::decompressString2(unsigned char *data, bool encrypted, int size)
++// RobTop 2.011 (0x4cbe00)
++std::string ZipUtils::decompressString2(unsigned char *data, bool encrypted, int size, int key)
 +{
 +    if (!data)
 +    {
@@ -7320,7 +8061,7 @@ index c392f0c..70cd7e9 100644
 +        std::string out = "";
 +        for (unsigned int i = 0; i < in.size(); i++)
 +        {
-+            out += (char)(in[i] ^ 11);
++            out += (char)(in[i] ^ (char)key);
 +        }
 +        length = strlen(out.c_str());
 +        decodedLen = base64Decode((const unsigned char*)out.c_str(), length, &decoded, true);
@@ -7389,21 +8130,28 @@ index c392f0c..70cd7e9 100644
  {
      int len;
 diff --git a/cocos2dx/support/zip_support/ZipUtils.h b/cocos2dx/support/zip_support/ZipUtils.h
-index 1f7a91f..23f0766 100644
+index 1f7a91f..fb683bc 100644
 --- a/cocos2dx/support/zip_support/ZipUtils.h
 +++ b/cocos2dx/support/zip_support/ZipUtils.h
-@@ -146,6 +146,19 @@ namespace cocos2d
+@@ -146,6 +146,26 @@ namespace cocos2d
          */
          static void ccSetPvrEncryptionKey(unsigned int keyPart1, unsigned int keyPart2, unsigned int keyPart3, unsigned int keyPart4);
  
 +        // RobTop 1.93: gzip-deflates into a new[] buffer (256k, grown with realloc); returns the length or a zlib error
 +        static int ccDeflateMemory(unsigned char *in, unsigned int inLength, unsigned char **out);
-+        // RobTop 1.93: deflate + URL-safe base64, XOR 11 when encrypt; returns str unchanged on failure
-+        static std::string compressString(std::string str, bool encrypt);
-+        // RobTop 1.93: the reverse of compressString; returns str unchanged on failure
-+        static std::string decompressString(std::string str, bool encrypted);
-+        // RobTop 1.93: decompressString on a raw buffer (size is only used when encrypted)
-+        static std::string decompressString2(unsigned char *data, bool encrypted, int size);
++        // RobTop 2.011: deflate + URL-safe base64, XOR (char)key when encrypt; returns str unchanged on failure
++        static std::string compressString(std::string str, bool encrypt, int key);
++        // RobTop 2.011: the reverse of compressString; returns str unchanged on failure
++        static std::string decompressString(std::string str, bool encrypted, int key);
++        // RobTop 2.011: decompressString on a raw buffer (size is only used when encrypted)
++        static std::string decompressString2(unsigned char *data, bool encrypted, int size, int key);
++        // RobTop 2.011: XOR with the repeating key string, then URL-safe base64; returns str unchanged on failure
++        static std::string base64EncodeEnc(std::string str, std::string key);
++        // RobTop 2.011: the reverse of base64EncodeEnc; returns str unchanged on failure
++        static std::string base64DecodeEnc(std::string str, std::string key);
++        // RobTop 2.011: URL-safe base64; returns "" on failure (str when empty)
++        static std::string base64URLEncode(std::string str);
++        static std::string base64URLDecode(std::string str);
 +        // RobTop 1.93: two hex digits -> char
 +        static char hexToChar(const std::string& str);
 +        // RobTop 1.93: decodes %XX escapes
@@ -7601,6 +8349,19 @@ index 3d704e1..56ab5d0 100644
  
      /* Returns a Texture2D object given a file image
      * If the file image was not previously loaded, it will create a new CCTexture2D object and it will return it.
+diff --git a/cocos2dx/textures/CCTexturePVR.cpp b/cocos2dx/textures/CCTexturePVR.cpp
+index 7328242..507f1b3 100644
+--- a/cocos2dx/textures/CCTexturePVR.cpp
++++ b/cocos2dx/textures/CCTexturePVR.cpp
+@@ -546,7 +546,7 @@ bool CCTexturePVR::createGLTexture()
+         glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+         
+         glGenTextures(1, &m_uName);
+-        glBindTexture(GL_TEXTURE_2D, m_uName);
++        ccGLBindTexture2D(m_uName); // RobTop 2.011: through the GL state cache
+         
+         // Default: Anti alias.
+ 		if (m_uNumberOfMipmaps == 1)
 diff --git a/cocos2dx/tilemap_parallax_nodes/CCTMXXMLParser.cpp b/cocos2dx/tilemap_parallax_nodes/CCTMXXMLParser.cpp
 index 09986b6..95c9e59 100644
 --- a/cocos2dx/tilemap_parallax_nodes/CCTMXXMLParser.cpp
@@ -7615,7 +8376,7 @@ index 09986b6..95c9e59 100644
          {
              CCLOG("cocos2d: TiledMap: decode data error");
 diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
-index 9af2566..9bcc8d1 100644
+index 9af2566..b88753a 100644
 --- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
 +++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.cpp
 @@ -152,6 +152,10 @@ void CCTouchDispatcher::addStandardDelegate(CCTouchDelegate *pDelegate, int nPri
@@ -7633,18 +8394,18 @@ index 9af2566..9bcc8d1 100644
      std::sort(pArray->data->arr, pArray->data->arr + pArray->data->num, less);
  }
  
-+// RobTop 1.93 (0x3bd680)
-+void CCTouchDispatcher::incrementForcePrio()
++// RobTop 2.011 (0x4e36c0): the int is unused, the step is always 2
++void CCTouchDispatcher::incrementForcePrio(int)
 +{
 +    m_forcePrio = true;
-+    m_targetPrio--;
++    m_targetPrio -= 2;
 +}
 +
-+// RobTop 1.93 (0x3bd690)
-+void CCTouchDispatcher::decrementForcePrio()
++// RobTop 2.011 (0x4e36d0): the int is unused, the step is always 2
++void CCTouchDispatcher::decrementForcePrio(int)
 +{
 +    if (m_forcePrio)
-+        m_targetPrio++;
++        m_targetPrio += 2;
 +    m_forcePrio = false;
 +}
 +
@@ -7652,7 +8413,7 @@ index 9af2566..9bcc8d1 100644
  {
      CCAssert(pDelegate != NULL, "");
 diff --git a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
-index 5909115..798fedc 100644
+index 5909115..ea49f6a 100644
 --- a/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
 +++ b/cocos2dx/touch_dispatcher/CCTouchDispatcher.h
 @@ -223,6 +223,10 @@ protected:
@@ -7661,16 +8422,16 @@ index 5909115..798fedc 100644
  	CC_SYNTHESIZE(int, m_targetPrio, TargetPrio);
 +public:
 +	// RobTop 1.93: forced priority one step lower (increment) / back up (decrement)
-+	void incrementForcePrio();
-+	void decrementForcePrio();
++	void incrementForcePrio(int);
++	void decrementForcePrio(int);
  
  };
  
 diff --git a/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp b/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
-index 11b419f..eef7e23 100644
+index 11b419f..8a569c5 100644
 --- a/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
 +++ b/extensions/GUI/CCControlExtension/CCControlColourPicker.cpp
-@@ -36,76 +36,37 @@
+@@ -36,76 +36,42 @@
  
  NS_CC_EXT_BEGIN
  
@@ -7740,25 +8501,30 @@ index 11b419f..eef7e23 100644
 -        CC_SAFE_RETAIN(m_background);
          
 -        CCPoint backgroundPointZero = ccpSub(m_background->getPosition(), ccp (m_background->getContentSize().width / 2, m_background->getContentSize().height / 2));
-+        CCPoint backgroundPointZero = ccpSub(m_background->getPosition(), ccp (m_background->getContentSize().width * 0.5f, m_background->getContentSize().height * 0.5f));
++        // RobTop 2.011: the background is mirrored
++        m_background->setFlipX(true);
          
 -        // Setup panels
 -        float hueShift                = 8;
 -        float colourShift             = 28;
-+        // Setup panels (RobTop: per-axis shifts, stock used 8 and 28 on both axes)
-+        CCPoint hueShift              = ccp(14, 8);
-+        CCPoint colourShift           = ccp(33, 28);
++        CCPoint backgroundPointZero = ccpSub(m_background->getPosition(), ccp (m_background->getContentSize().width * 0.5f, m_background->getContentSize().height * 0.5f));
++        // RobTop 2.011: then nudged 1.75 to the left (after backgroundPointZero is taken)
++        m_background->setPosition(m_background->getPosition() + ccp(-1.75f, 0));
          
 -        m_huePicker = new CCControlHuePicker();
 -        m_huePicker->initWithTargetAndPos(spriteSheet, ccp(backgroundPointZero.x + hueShift, backgroundPointZero.y + hueShift));
 -        m_colourPicker = new CCControlSaturationBrightnessPicker();
 -        m_colourPicker->initWithTargetAndPos(spriteSheet, ccp(backgroundPointZero.x + colourShift, backgroundPointZero.y + colourShift));
++        // Setup panels (RobTop: per-axis shifts, stock used 8 and 28 on both axes)
++        CCPoint hueShift              = ccp(14, 8);
++        CCPoint colourShift           = ccp(33, 28);
++        
 +        m_huePicker = CCControlHuePicker::create(spriteSheet, ccp(backgroundPointZero.x + hueShift.x, backgroundPointZero.y + hueShift.y));
 +        m_colourPicker = CCControlSaturationBrightnessPicker::create(spriteSheet, ccp(backgroundPointZero.x + colourShift.x, backgroundPointZero.y + colourShift.y));
          
          // Setup events
          m_huePicker->addTargetWithActionForControlEvents(this, cccontrol_selector(CCControlColourPicker::hueSliderValueChanged), CCControlEventValueChanged);
-@@ -124,6 +85,7 @@ bool CCControlColourPicker::init()
+@@ -124,6 +90,7 @@ bool CCControlColourPicker::init()
          return false;
  }
  
@@ -7766,7 +8532,7 @@ index 11b419f..eef7e23 100644
  CCControlColourPicker* CCControlColourPicker::create()
  {
      CCControlColourPicker *pRet = new CCControlColourPicker();
-@@ -132,43 +94,54 @@ CCControlColourPicker* CCControlColourPicker::create()
+@@ -132,43 +99,54 @@ CCControlColourPicker* CCControlColourPicker::create()
      return pRet;
  }
  
@@ -7775,19 +8541,19 @@ index 11b419f..eef7e23 100644
 +{
 +    return CCControlColourPicker::create();
 +}
-+
-+// 0x254070
-+const ccColor3B& CCControlColourPicker::getColorValue() const
-+{
-+    return m_colorValue;
-+}
  
 -void CCControlColourPicker::setColor(const ccColor3B& color)
-+// 0x254640
-+void CCControlColourPicker::setColorValue(const ccColor3B& colorValue)
++// 0x254070
++const ccColor3B& CCControlColourPicker::getColorValue() const
  {
 -    // XXX fixed me if not correct
 -    CCControl::setColor(color);
++    return m_colorValue;
++}
++
++// 0x254640
++void CCControlColourPicker::setColorValue(const ccColor3B& colorValue)
++{
 +    m_colorValue = colorValue;
      
      RGBA rgba;
@@ -7836,7 +8602,7 @@ index 11b419f..eef7e23 100644
  void CCControlColourPicker::updateHueAndControlPicker()
  {
      m_huePicker->setHue(m_hsv.h);
-@@ -177,20 +150,32 @@ void CCControlColourPicker::updateHueAndControlPicker()
+@@ -177,20 +155,32 @@ void CCControlColourPicker::updateHueAndControlPicker()
  }
  
  
@@ -7871,7 +8637,7 @@ index 11b419f..eef7e23 100644
  void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCControlEvent controlEvent)
  {
      m_hsv.s=((CCControlSaturationBrightnessPicker*)sender)->getSaturation();
-@@ -199,14 +184,25 @@ void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCContro
+@@ -199,14 +189,25 @@ void CCControlColourPicker::colourSliderValueChanged(CCObject * sender, CCContro
  
       // Update the value
      RGBA rgb    = CCControlUtils::RGBfromHSV(m_hsv);

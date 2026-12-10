@@ -45,7 +45,7 @@ std::string GManager::getSaveString(){
 
 // 1.93
 std::string GManager::getCompressedSaveString(){
-	return ZipUtils::compressString(getSaveString(), false);
+	return ZipUtils::compressString(getSaveString(), false, 11);
 }
 
 // 1.93
@@ -58,7 +58,7 @@ void GManager::loadFromString(std::string str){
 
 // 1.93
 void GManager::loadFromCompressedString(std::string str){
-	loadFromString(ZipUtils::decompressString(str, false));
+	loadFromString(ZipUtils::decompressString(str, false, 11));
 }
 
 void GManager::load(){

@@ -13,9 +13,13 @@ enum class IconType {
     Ball = 2,
     UFO = 3,
     Dart = 4, // 1.93 wave ("dart" frames, SimplePlayer::updatePlayerFrame)
+    Robot = 5, // 2.0 ("robot" frames through GJRobotSprite)
     Special = 99
 };
 
+class GJRobotSprite;
+
+// sizeof == 0x1d4 (operator new in SimplePlayer::create @0x33c500, 2.011)
 class SimplePlayer : public cocos2d::CCSprite {
 public:
     SimplePlayer();
@@ -32,7 +36,9 @@ protected:
 	cocos2d::CCSprite* m_secondLayer; // 0x1bc
 	cocos2d::CCSprite* m_birdDome; // 0x1c0
 	cocos2d::CCSprite* m_outlineSprite; // 0x1c4
-    CC_SYNTHESIZE(int, m_special, Special); // 0x1c8
+	GJRobotSprite* m_robotSprite; // 0x1c8 (new in 2.0)
+    CC_SYNTHESIZE(int, m_special, Special); // 0x1cc
+	CC_SYNTHESIZE(bool, m_useGlow, UseGlow); // 0x1d0 (new in 2.0)
 };
 
 #endif

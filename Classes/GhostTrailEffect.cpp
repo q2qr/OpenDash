@@ -54,7 +54,7 @@ void GhostTrailEffect::runWithTarget(CCSprite* target, float snapshotInterval, f
 	}
 }
 
-// @0x1924a0
+// @0x209590 (2.011)
 void GhostTrailEffect::trailSnapshot(float dt)
 {
 	CCSprite* posTarget = m_posTarget ? m_posTarget : m_target;
@@ -63,12 +63,23 @@ void GhostTrailEffect::trailSnapshot(float dt)
 	if (m_target->displayFrame())
 		ghost->setDisplayFrame(m_target->displayFrame());
 	ghost->setBlendFunc(m_blendFunc);
-	ghost->setPosition(posTarget->getPosition());
+
+	CCPoint pos = posTarget->getPosition();
+	if (m_internalOffset.x != CCPointZero.x || m_internalOffset.y != CCPointZero.y)
+		pos = pos + (m_target->convertToWorldSpace(m_internalOffset) - m_target->convertToWorldSpace(CCPointZero));
+
+	float scaleX = m_target->getScaleX() * m_scaleMod;
+	float scaleY = m_target->getScaleY() * m_scaleMod;
+	if (m_posTarget && m_posTarget->getScaleY() < 0)
+		scaleY = -scaleY;
+
+	ghost->setPosition(pos);
 	ghost->setFlipX(posTarget->isFlipX());
 	ghost->setFlipY(posTarget->isFlipY());
 	ghost->setRotation(posTarget->getRotation());
 	ghost->setColor(m_ghostColor);
-	ghost->setScale(m_target->getScale() * m_scaleMod);
+	ghost->setScaleX(scaleX);
+	ghost->setScaleY(scaleY);
 
 	CCNode* parent = m_pTarget ? m_pTarget : posTarget->getParent();
 	parent->addChild(ghost, posTarget->getZOrder() - 1);
@@ -79,8 +90,11 @@ void GhostTrailEffect::trailSnapshot(float dt)
 			CCFadeTo::create(m_fadeTime, 0),
 			CCCallFunc::create(ghost, callfunc_selector(CCNode::removeMeAndCleanup)),
 			nullptr));
-		if (m_targetScale != 1.0f)
-			ghost->runAction(CCScaleTo::create(m_fadeTime, ghost->getScale() * m_targetScale * m_scaleMod));
+		if (m_targetScale != 1.0f) {
+			ghost->runAction(CCScaleTo::create(m_fadeTime,
+				ghost->getScaleX() * m_targetScale * m_scaleMod,
+				ghost->getScaleY() * m_targetScale * m_scaleMod));
+		}
 	} else {
 		ghost->setOpacity(0);
 		ghost->setScale(m_targetScale * m_scaleMod);

@@ -1,5 +1,6 @@
 #include "SongInfoObject.h"
 #include "MusicDownloadManager.h"
+#include "GameManager.h"
 #include "support/zip_support/ZipUtils.h"
 USING_NS_CC;
 
@@ -95,17 +96,24 @@ SongInfoObject* SongInfoObject::createWithCoder(DS_Dictionary* dict)
 }
 
 // 0x2e9b90
+// 2.011 @0x3bae80: a quick save leaves out the YouTube channels and the URL
 void SongInfoObject::encodeWithCoder(DS_Dictionary* dict)
 {
+	bool quickSave = GameManager::sharedState()->getQuickSave();
 	dict->setIntegerForKey("kCEK", 6);
 	dict->setIntegerForKey("1", m_songID);
 	dict->setStringForKey("2", m_songName);
 	dict->setStringForKey("4", m_artistName);
 	dict->setIntegerForKey("3", m_artistID);
 	dict->setFloatForKey("5", m_fileSize);
-	dict->setStringForKey("6", m_songYT);
-	dict->setStringForKey("7", m_artistYT);
-	dict->setStringForKey("10", m_songURL);
+	if (!quickSave)
+	{
+		if (m_songYT.length() != 0)
+			dict->setStringForKey("6", m_songYT);
+		if (m_artistYT.length() != 0)
+			dict->setStringForKey("7", m_artistYT);
+		dict->setStringForKey("10", m_songURL);
+	}
 	dict->setIntegerForKey("9", m_songPriority);
 }
 

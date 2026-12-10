@@ -85,7 +85,7 @@ void HardStreak::stopStroke()
 // @0x2e8aa0
 void HardStreak::resumeStroke()
 {
-	stopStroke();
+	unschedule(schedule_selector(HardStreak::updateStroke));
 	schedule(schedule_selector(HardStreak::updateStroke));
 }
 

@@ -9,6 +9,7 @@ USING_NS_CC;
 	ObjectToolbox::m_keys->setObject(CCString::create(filename), index);
 
 // the whole macro mess makes this function expand to around 2,800 lines in the end of it all
+// @0x369e80
 bool ObjectToolbox::init()
 {
 	if (!CCNode::init()) return false;
@@ -20,7 +21,7 @@ bool ObjectToolbox::init()
 	m_keys->retain();
 
 	CCString* key;
-	// all 644 entries, in order, from 1.93 ObjectToolbox::init @0x2babf0 (190 and 34 are registered twice; 1.93 reuses frames, e.g. 461-466 -> d_thorn_0X, perspective sets -> persp_outline_0X)
+	// all 1130 entries, in order, from 2.011 ObjectToolbox::init @0x369e80 (190 is registered twice, both d_art_02_001.png)
 #pragma region Objects
 	CREATE_OBJ("square_01_001.png", 1);
 	CREATE_OBJ("square_02_001.png", 2);
@@ -60,12 +61,10 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("edit_eeSDBtn_001.png", 28);
 	CREATE_OBJ("edit_eTintBGBtn_001.png", 29);
 	CREATE_OBJ("edit_eTintGBtn_001.png", 30);
-	CREATE_OBJ("edit_eTintLBtn_001.png", 104);
+	CREATE_OBJ("edit_eTintLBtn_001.png", 915);
 	CREATE_OBJ("edit_eTintObjBtn_001.png", 105);
 	CREATE_OBJ("edit_eStartPosBtn_001.png", 31);
 	CREATE_OBJ("edit_eStartPosBtn_001.png", 34);
-	CREATE_OBJ("edit_eBGEOn_001.png", 42);
-	CREATE_OBJ("edit_eBGEOff_001.png", 43);
 	CREATE_OBJ("edit_eGhostEBtn_001.png", 32);
 	CREATE_OBJ("edit_eGhostDBtn_001.png", 33);
 	CREATE_OBJ("bump_01_001.png", 35);
@@ -100,26 +99,26 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("square_b_06_001.png", 68);
 	CREATE_OBJ("gravbump_01_001.png", 67);
 	CREATE_OBJ("gravring_01_001.png", 84);
-	CREATE_OBJ("square_c_01_001.png", 69);
-	CREATE_OBJ("square_c_02_001.png", 70);
-	CREATE_OBJ("square_c_03_001.png", 71);
-	CREATE_OBJ("square_c_04_001.png", 72);
+	CREATE_OBJ("blockOutline_01_001.png", 69);
+	CREATE_OBJ("lightsquare_01_02_001.png", 70);
+	CREATE_OBJ("blockOutline_03_001.png", 71);
+	CREATE_OBJ("blockOutline_06_001.png", 72);
 	CREATE_OBJ("square_c_05_001.png", 73);
-	CREATE_OBJ("square_c_06_001.png", 74);
-	CREATE_OBJ("square_c_07_001.png", 75);
-	CREATE_OBJ("square_d_01_001.png", 76);
-	CREATE_OBJ("square_d_02_001.png", 77);
-	CREATE_OBJ("square_d_03_001.png", 78);
+	CREATE_OBJ("blockOutline_04_001.png", 74);
+	CREATE_OBJ("blockOutline_05_001.png", 75);
+	CREATE_OBJ("lightsquare_04_02_001.png", 76);
+	CREATE_OBJ("lightsquare_04_02_001.png", 77);
+	CREATE_OBJ("lightsquare_04_02_001.png", 78);
 	CREATE_OBJ("square_d_05_001.png", 80);
-	CREATE_OBJ("square_d_06_001.png", 81);
-	CREATE_OBJ("square_d_07_001.png", 82);
-	CREATE_OBJ("square_e_01_001.png", 90);
-	CREATE_OBJ("square_e_02_001.png", 91);
-	CREATE_OBJ("square_e_03_001.png", 92);
-	CREATE_OBJ("square_e_04_001.png", 93);
-	CREATE_OBJ("square_e_05_001.png", 94);
-	CREATE_OBJ("square_e_06_001.png", 95);
-	CREATE_OBJ("square_e_07_001.png", 96);
+	CREATE_OBJ("lightsquare_04_02_001.png", 81);
+	CREATE_OBJ("lightsquare_04_sideLine_001.png", 82);
+	CREATE_OBJ("blockOutline_01_001.png", 90);
+	CREATE_OBJ("lightsquare_01_02_001.png", 91);
+	CREATE_OBJ("blockOutline_03_001.png", 92);
+	CREATE_OBJ("blockOutline_06_001.png", 93);
+	CREATE_OBJ("lightsquare_01_05_color_001.png", 94);
+	CREATE_OBJ("blockOutline_04_001.png", 95);
+	CREATE_OBJ("blockOutline_05_001.png", 96);
 	CREATE_OBJ("d_cogwheel_01_001.png", 85);
 	CREATE_OBJ("d_cogwheel_02_001.png", 86);
 	CREATE_OBJ("d_cogwheel_03_001.png", 87);
@@ -134,11 +133,10 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("d_brick_02_001.png", 114);
 	CREATE_OBJ("d_brick_03_001.png", 115);
 	CREATE_OBJ("portal_10_front_001.png", 111);
-	CREATE_OBJ("portal_10_back_001.png", 112);
 	CREATE_OBJ("square_f_01_001.png", 116);
 	CREATE_OBJ("square_f_02_001.png", 117);
 	CREATE_OBJ("square_f_03_001.png", 118);
-	CREATE_OBJ("square_f_04_001.png", 119);
+	CREATE_OBJ("blockOutline_06_001.png", 119);
 	CREATE_OBJ("square_f_05_001.png", 120);
 	CREATE_OBJ("square_f_06_001.png", 121);
 	CREATE_OBJ("square_f_07_001.png", 122);
@@ -172,6 +170,7 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("ring_03_001.png", 141);
 	CREATE_OBJ("bump_03_001.png", 140);
 	CREATE_OBJ("secretCoin_01_001.png", 142);
+	CREATE_OBJ("secretCoin_2_01_001.png", 1329);
 	CREATE_OBJ("brick_02_001.png", 143);
 	CREATE_OBJ("invis_spike_01_001.png", 144);
 	CREATE_OBJ("invis_spike_03_001.png", 145);
@@ -200,16 +199,16 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("blade_02_001.png", 187);
 	CREATE_OBJ("blade_03_001.png", 188);
 	CREATE_OBJ("d_art_02_001.png", 190);
-	CREATE_OBJ("square_g_01_001.png", 160);
-	CREATE_OBJ("square_g_02_001.png", 161);
-	CREATE_OBJ("square_g_03_001.png", 162);
-	CREATE_OBJ("square_g_04_001.png", 163);
+	CREATE_OBJ("blockOutline_01_001.png", 160);
+	CREATE_OBJ("lightsquare_01_02_001.png", 161);
+	CREATE_OBJ("blockOutline_03_001.png", 162);
+	CREATE_OBJ("blockOutline_06_001.png", 163);
 	CREATE_OBJ("square_g_05_001.png", 164);
-	CREATE_OBJ("square_g_06_001.png", 165);
-	CREATE_OBJ("square_g_07_001.png", 166);
-	CREATE_OBJ("square_g_08_001.png", 167);
-	CREATE_OBJ("square_g_09_001.png", 168);
-	CREATE_OBJ("square_g_10_001.png", 169);
+	CREATE_OBJ("blockOutline_04_001.png", 165);
+	CREATE_OBJ("blockOutline_05_001.png", 166);
+	CREATE_OBJ("blockOutline_06_001.png", 167);
+	CREATE_OBJ("blockOutline_01_001.png", 168);
+	CREATE_OBJ("blockOutline_01_001.png", 169);
 	CREATE_OBJ("square_g_11_001.png", 193);
 	CREATE_OBJ("square_h_01_001.png", 170);
 	CREATE_OBJ("square_h_02_001.png", 171);
@@ -264,14 +263,14 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("lightsquare_01_02_001.png", 208);
 	CREATE_OBJ("lightsquare_01_03_001.png", 209);
 	CREATE_OBJ("lightsquare_01_04_001.png", 210);
-	CREATE_OBJ("lightsquare_01_05_001.png", 211);
+	CREATE_OBJ("lightsquare_01_05_color_001.png", 211);
 	CREATE_OBJ("lightsquare_01_06_001.png", 212);
 	CREATE_OBJ("lightsquare_01_07_001.png", 213);
 	CREATE_OBJ("lightsquare_02_01_001.png", 247);
 	CREATE_OBJ("lightsquare_02_02_001.png", 248);
 	CREATE_OBJ("lightsquare_02_03_001.png", 249);
 	CREATE_OBJ("lightsquare_02_04_001.png", 250);
-	CREATE_OBJ("lightsquare_02_05_001.png", 251);
+	CREATE_OBJ("lightsquare_02_05_color_001.png", 251);
 	CREATE_OBJ("lightsquare_02_06_001.png", 252);
 	CREATE_OBJ("lightsquare_02_07_001.png", 253);
 	CREATE_OBJ("lightsquare_02_08_001.png", 254);
@@ -279,20 +278,20 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("lightsquare_03_02_001.png", 256);
 	CREATE_OBJ("lightsquare_03_03_001.png", 257);
 	CREATE_OBJ("lightsquare_03_04_001.png", 258);
-	CREATE_OBJ("lightsquare_03_05_001.png", 259);
+	CREATE_OBJ("lightsquare_03_05_color_001.png", 259);
 	CREATE_OBJ("lightsquare_03_06_001.png", 260);
 	CREATE_OBJ("lightsquare_03_07_001.png", 261);
-	CREATE_OBJ("lightsquare_04_01_001.png", 263);
+	CREATE_OBJ("lightsquare_04_02_001.png", 263);
 	CREATE_OBJ("lightsquare_04_02_001.png", 264);
-	CREATE_OBJ("lightsquare_04_03_001.png", 265);
-	CREATE_OBJ("lightsquare_04_05_001.png", 266);
-	CREATE_OBJ("lightsquare_04_06_001.png", 267);
-	CREATE_OBJ("lightsquare_04_07_001.png", 268);
+	CREATE_OBJ("lightsquare_04_02_001.png", 265);
+	CREATE_OBJ("lightsquare_04_05_color_001.png", 266);
+	CREATE_OBJ("lightsquare_04_02_001.png", 267);
+	CREATE_OBJ("lightsquare_04_sideLine_001.png", 268);
 	CREATE_OBJ("lightsquare_05_01_001.png", 269);
 	CREATE_OBJ("lightsquare_05_02_001.png", 270);
 	CREATE_OBJ("lightsquare_05_03_001.png", 271);
 	CREATE_OBJ("lightsquare_05_04_001.png", 272);
-	CREATE_OBJ("lightsquare_05_05_001.png", 273);
+	CREATE_OBJ("lightsquare_05_05_color_001.png", 273);
 	CREATE_OBJ("lightsquare_05_06_001.png", 274);
 	CREATE_OBJ("lightsquare_05_07_001.png", 275);
 	CREATE_OBJ("lightsquare_05_brick02_001.png", 277);
@@ -372,6 +371,8 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("d_grass_01_001.png", 406);
 	CREATE_OBJ("d_grass_02_001.png", 407);
 	CREATE_OBJ("d_grass_03_001.png", 408);
+	CREATE_OBJ("d_grass_04_001.png", 414);
+	CREATE_OBJ("d_grass_05_001.png", 906);
 	CREATE_OBJ("d_link_b_01_001.png", 409);
 	CREATE_OBJ("d_link_b_02_001.png", 410);
 	CREATE_OBJ("d_link_b_03_001.png", 411);
@@ -427,6 +428,20 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("d_gradient_01_001.png", 503);
 	CREATE_OBJ("d_gradient_02_001.png", 504);
 	CREATE_OBJ("d_gradient_03_001.png", 505);
+	CREATE_OBJ("d_gradient_04_001.png", 1273);
+	CREATE_OBJ("d_gradient_05_001.png", 1274);
+	CREATE_OBJ("d_gradient_06_001.png", 1291);
+	CREATE_OBJ("d_gradient_b_02_001.png", 1009);
+	CREATE_OBJ("d_gradient_b_03_001.png", 1010);
+	CREATE_OBJ("d_gradient_b_04_001.png", 1271);
+	CREATE_OBJ("d_gradient_b_05_001.png", 1272);
+	CREATE_OBJ("d_gradient_b_06_001.png", 1292);
+	CREATE_OBJ("d_gradient_c_01_001.png", 1011);
+	CREATE_OBJ("d_gradient_c_02_001.png", 1012);
+	CREATE_OBJ("d_gradient_c_03_001.png", 1013);
+	CREATE_OBJ("d_gradient_c_04_001.png", 1269);
+	CREATE_OBJ("d_gradient_c_05_001.png", 1270);
+	CREATE_OBJ("d_gradient_c_06_001.png", 1293);
 	CREATE_OBJ("persp_outline_01_001.png", 506);
 	CREATE_OBJ("persp_outline_02_001.png", 507);
 	CREATE_OBJ("persp_outline_03_001.png", 508);
@@ -562,17 +577,53 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("persp_outline_07_001.png", 638);
 	CREATE_OBJ("persp_outline_08_001.png", 639);
 	CREATE_OBJ("persp_outline_09_001.png", 640);
-	CREATE_OBJ("block003_01_001.png", 641);
-	CREATE_OBJ("block003_02_001.png", 642);
-	CREATE_OBJ("block003_03_001.png", 643);
-	CREATE_OBJ("block003_04_001.png", 644);
-	CREATE_OBJ("block003_05_001.png", 645);
-	CREATE_OBJ("block003_06_001.png", 646);
-	CREATE_OBJ("block003_07_001.png", 647);
-	CREATE_OBJ("block003_08_001.png", 648);
-	CREATE_OBJ("block003_09_001.png", 649);
-	CREATE_OBJ("block003_10_001.png", 650);
-	CREATE_OBJ("block003_11_001.png", 739);
+	CREATE_OBJ("persp_outline_01_001.png", 943);
+	CREATE_OBJ("persp_outline_02_001.png", 944);
+	CREATE_OBJ("persp_outline_03_001.png", 945);
+	CREATE_OBJ("persp_outline_04_001.png", 946);
+	CREATE_OBJ("persp_outline_05_001.png", 947);
+	CREATE_OBJ("persp_outline_06_001.png", 948);
+	CREATE_OBJ("persp_outline_07_001.png", 949);
+	CREATE_OBJ("persp_outline_08_001.png", 950);
+	CREATE_OBJ("persp_outline_09_001.png", 951);
+	CREATE_OBJ("persp_outline_01_001.png", 1024);
+	CREATE_OBJ("persp_outline_02_001.png", 1025);
+	CREATE_OBJ("persp_outline_03_001.png", 1026);
+	CREATE_OBJ("persp_outline_04_001.png", 1027);
+	CREATE_OBJ("persp_outline_05_001.png", 1028);
+	CREATE_OBJ("persp_outline_06_001.png", 1029);
+	CREATE_OBJ("persp_outline_07_001.png", 1030);
+	CREATE_OBJ("persp_outline_08_001.png", 1031);
+	CREATE_OBJ("persp_outline_09_001.png", 1032);
+	CREATE_OBJ("persp_outline_01_001.png", 980);
+	CREATE_OBJ("persp_outline_02_001.png", 981);
+	CREATE_OBJ("persp_outline_03_001.png", 982);
+	CREATE_OBJ("persp_outline_04_001.png", 983);
+	CREATE_OBJ("persp_outline_05_001.png", 984);
+	CREATE_OBJ("persp_outline_06_001.png", 985);
+	CREATE_OBJ("persp_outline_07_001.png", 986);
+	CREATE_OBJ("persp_outline_08_001.png", 987);
+	CREATE_OBJ("persp_outline_09_001.png", 988);
+	CREATE_OBJ("persp_outline_01_001.png", 1063);
+	CREATE_OBJ("persp_outline_02_001.png", 1064);
+	CREATE_OBJ("persp_outline_03_001.png", 1065);
+	CREATE_OBJ("persp_outline_04_001.png", 1066);
+	CREATE_OBJ("persp_outline_05_001.png", 1067);
+	CREATE_OBJ("persp_outline_06_001.png", 1068);
+	CREATE_OBJ("persp_outline_07_001.png", 1069);
+	CREATE_OBJ("persp_outline_08_001.png", 1070);
+	CREATE_OBJ("persp_outline_09_001.png", 1071);
+	CREATE_OBJ("block003_part03_001.png", 641);
+	CREATE_OBJ("block003_part04_001.png", 642);
+	CREATE_OBJ("block003_part06_001.png", 643);
+	CREATE_OBJ("block003_part05_001.png", 644);
+	CREATE_OBJ("block003_part01_001.png", 645);
+	CREATE_OBJ("block003_part01_001.png", 646);
+	CREATE_OBJ("block003_part02_001.png", 647);
+	CREATE_OBJ("block003_part01_001.png", 648);
+	CREATE_OBJ("block003_part01_001.png", 649);
+	CREATE_OBJ("block003_part05_001.png", 650);
+	CREATE_OBJ("block003_part04_001.png", 739);
 	CREATE_OBJ("blockOutline_14_001.png", 651);
 	CREATE_OBJ("blockOutline_15_001.png", 652);
 	CREATE_OBJ("d_block04_piece01_001.png", 653);
@@ -589,6 +640,10 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("pit_07_shine_001.png", 719);
 	CREATE_OBJ("pit_07_2_001.png", 720);
 	CREATE_OBJ("pit_07_2_shine_001.png", 721);
+	CREATE_OBJ("pit_07_3_001.png", 989);
+	CREATE_OBJ("pit_07_3_shine_001.png", 990);
+	CREATE_OBJ("pit_07_4_001.png", 991);
+	CREATE_OBJ("pit_07_4_shine_001.png", 992);
 	CREATE_OBJ("d_pixelArt01_001_001.png", 668);
 	CREATE_OBJ("d_pixelArt01_002_001.png", 669);
 	CREATE_OBJ("d_pixelArt01_003_001.png", 670);
@@ -614,8 +669,8 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("triangle_c_04_001.png", 684);
 	CREATE_OBJ("triangle_d_02_001.png", 685);
 	CREATE_OBJ("triangle_d_04_001.png", 686);
-	CREATE_OBJ("triangle_e_02_001.png", 687);
-	CREATE_OBJ("triangle_e_04_001.png", 688);
+	CREATE_OBJ("lighttriangle_01_02_color_001.png", 687);
+	CREATE_OBJ("lighttriangle_01_04_color_001.png", 688);
 	CREATE_OBJ("triangle_f_02_001.png", 689);
 	CREATE_OBJ("triangle_f_04_001.png", 690);
 	CREATE_OBJ("triangle_g_02_001.png", 691);
@@ -644,10 +699,6 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("block004_slope_02_001.png", 714);
 	CREATE_OBJ("block004_slope_01b_001.png", 715);
 	CREATE_OBJ("block004_slope_02b_001.png", 716);
-	CREATE_OBJ("edit_eTintCol01Btn_001.png", 221);
-	CREATE_OBJ("edit_eTintCol02Btn_001.png", 717);
-	CREATE_OBJ("edit_eTintCol03Btn_001.png", 718);
-	CREATE_OBJ("edit_eTintCol04Btn_001.png", 743);
 	CREATE_OBJ("edit_eTint3DLBtn_001.png", 744);
 	CREATE_OBJ("d_link_b_01_color_001.png", 725);
 	CREATE_OBJ("blockOutline_14_001.png", 726);
@@ -666,11 +717,447 @@ bool ObjectToolbox::init()
 	CREATE_OBJ("blade_01_001.png", 740);
 	CREATE_OBJ("blade_02_001.png", 741);
 	CREATE_OBJ("blade_03_001.png", 742);
+	CREATE_OBJ("portal_14_front_001.png", 745);
+	CREATE_OBJ("portal_15_front_001.png", 747);
+	CREATE_OBJ("portal_16_front_001.png", 749);
+	CREATE_OBJ("block005_02_001.png", 752);
+	CREATE_OBJ("block005_03_001.png", 753);
+	CREATE_OBJ("block005_04_001.png", 754);
+	CREATE_OBJ("block005_05_001.png", 755);
+	CREATE_OBJ("block005_06_001.png", 756);
+	CREATE_OBJ("block005_07_001.png", 757);
+	CREATE_OBJ("block005_08_001.png", 758);
+	CREATE_OBJ("block005_09_001.png", 759);
+	CREATE_OBJ("block005_10_001.png", 903);
+	CREATE_OBJ("block005_11_001.png", 904);
+	CREATE_OBJ("block005_12_001.png", 905);
+	CREATE_OBJ("block005_13_001.png", 911);
+	CREATE_OBJ("block005_16_001.png", 1045);
+	CREATE_OBJ("block005_17_001.png", 1046);
+	CREATE_OBJ("block005_02b_001.png", 1294);
+	CREATE_OBJ("block005_04b_001.png", 1295);
+	CREATE_OBJ("block005_slope_01_001.png", 762);
+	CREATE_OBJ("block005_slope_02_001.png", 763);
+	CREATE_OBJ("block005_slope_03_001.png", 1033);
+	CREATE_OBJ("block005_slope_04_001.png", 1034);
+	CREATE_OBJ("block005_slope_05_001.png", 1041);
+	CREATE_OBJ("block005_slope_06_001.png", 1042);
+	CREATE_OBJ("block005_slope_square_01_001.png", 764);
+	CREATE_OBJ("block005_slope_square_02_001.png", 765);
+	CREATE_OBJ("block005_slope_square_03_001.png", 766);
+	CREATE_OBJ("block005_slope_square_04_001.png", 1035);
+	CREATE_OBJ("block005_slope_square_05_001.png", 1036);
+	CREATE_OBJ("d_spikeWave_03_001.png", 767);
+	CREATE_OBJ("pit_05_03_001.png", 768);
+	CREATE_OBJ("plank005_01_001.png", 769);
+	CREATE_OBJ("plank005_02_001.png", 770);
+	CREATE_OBJ("plank005_slope_01_001.png", 771);
+	CREATE_OBJ("plank005_slope_02_001.png", 772);
+	CREATE_OBJ("plank005_slope_square_01_001.png", 773);
+	CREATE_OBJ("plank005_slope_square_02_001.png", 774);
+	CREATE_OBJ("plank005_slope_square_03_001.png", 775);
+	CREATE_OBJ("block006_01_001.png", 1162);
+	CREATE_OBJ("block006_02_001.png", 1163);
+	CREATE_OBJ("block006_03_001.png", 1164);
+	CREATE_OBJ("block006_04_001.png", 1165);
+	CREATE_OBJ("block006_05_001.png", 1166);
+	CREATE_OBJ("block006_06_001.png", 1167);
+	CREATE_OBJ("block006_07_001.png", 1168);
+	CREATE_OBJ("block006_08_001.png", 1169);
+	CREATE_OBJ("block006_09_001.png", 1170);
+	CREATE_OBJ("block006_10_001.png", 1171);
+	CREATE_OBJ("block006_11_001.png", 1172);
+	CREATE_OBJ("block006_12_001.png", 1173);
+	CREATE_OBJ("block006_13_001.png", 1174);
+	CREATE_OBJ("block006_14_001.png", 1175);
+	CREATE_OBJ("block006_15_001.png", 1176);
+	CREATE_OBJ("block006_16_001.png", 1177);
+	CREATE_OBJ("block006_17_001.png", 1178);
+	CREATE_OBJ("block006_18_001.png", 1179);
+	CREATE_OBJ("block006_19_001.png", 1180);
+	CREATE_OBJ("block006_20_001.png", 1181);
+	CREATE_OBJ("block006_21_001.png", 1182);
+	CREATE_OBJ("block006_22_001.png", 1183);
+	CREATE_OBJ("block006_23_001.png", 1184);
+	CREATE_OBJ("block006_24_001.png", 1185);
+	CREATE_OBJ("block006_25_001.png", 1186);
+	CREATE_OBJ("block006_26_001.png", 1322);
+	CREATE_OBJ("block006_slope_01_001.png", 1187);
+	CREATE_OBJ("block006_slope_02_001.png", 1188);
+	CREATE_OBJ("block006_slope_square_01_001.png", 1189);
+	CREATE_OBJ("block006_slope_square_02_001.png", 1190);
+	CREATE_OBJ("block006_slope_square_03_001.png", 1325);
+	CREATE_OBJ("block006_slope_square_04_001.png", 1326);
+	CREATE_OBJ("block007_01_001.png", 807);
+	CREATE_OBJ("block007_01_001.png", 808);
+	CREATE_OBJ("block007_02_001.png", 809);
+	CREATE_OBJ("block007_02_001.png", 810);
+	CREATE_OBJ("block007_03_001.png", 811);
+	CREATE_OBJ("block007_03_001.png", 812);
+	CREATE_OBJ("block007_04_001.png", 813);
+	CREATE_OBJ("block007_04_001.png", 814);
+	CREATE_OBJ("block007_05_001.png", 815);
+	CREATE_OBJ("block007_05_001.png", 816);
+	CREATE_OBJ("block007_06_001.png", 817);
+	CREATE_OBJ("block007_06_001.png", 818);
+	CREATE_OBJ("block007_07_001.png", 819);
+	CREATE_OBJ("block007_07_001.png", 820);
+	CREATE_OBJ("block007_08_001.png", 821);
+	CREATE_OBJ("block007_08_001.png", 822);
+	CREATE_OBJ("block007_09_001.png", 823);
+	CREATE_OBJ("block007_09_001.png", 824);
+	CREATE_OBJ("block007_09_001.png", 825);
+	CREATE_OBJ("block007_slope_01_001.png", 826);
+	CREATE_OBJ("block007_slope_01_001.png", 827);
+	CREATE_OBJ("block007_slope_02_001.png", 828);
+	CREATE_OBJ("block007_slope_02_001.png", 829);
+	CREATE_OBJ("block007_slope_square_01_001.png", 830);
+	CREATE_OBJ("block007_slope_square_01_001.png", 831);
+	CREATE_OBJ("block007_slope_square_02_001.png", 832);
+	CREATE_OBJ("block007_slope_square_02_001.png", 833);
+	CREATE_OBJ("block007b_01_001.png", 841);
+	CREATE_OBJ("block007b_05_001.png", 842);
+	CREATE_OBJ("block007b_03_001.png", 843);
+	CREATE_OBJ("block007b_03_001.png", 844);
+	CREATE_OBJ("block007b_05_001.png", 845);
+	CREATE_OBJ("block007b_06_001.png", 846);
+	CREATE_OBJ("block007b_07_001.png", 847);
+	CREATE_OBJ("block007b_08_001.png", 848);
+	CREATE_OBJ("block008_02_001.png", 850);
+	CREATE_OBJ("block008_03_001.png", 853);
+	CREATE_OBJ("block008_04_001.png", 854);
+	CREATE_OBJ("block008_05_001.png", 855);
+	CREATE_OBJ("block008_06_001.png", 856);
+	CREATE_OBJ("block008_07_001.png", 857);
+	CREATE_OBJ("block008_08_001.png", 859);
+	CREATE_OBJ("block008_09_001.png", 861);
+	CREATE_OBJ("block008_10_001.png", 862);
+	CREATE_OBJ("block008_11_001.png", 863);
+	CREATE_OBJ("block008_topcolor_01_001.png", 1120);
+	CREATE_OBJ("block008_topcolor_29_001.png", 1122);
+	CREATE_OBJ("block008_topcolor_15_001.png", 1123);
+	CREATE_OBJ("block008_topcolor_16_001.png", 1124);
+	CREATE_OBJ("block008_topcolor_18_001.png", 1125);
+	CREATE_OBJ("block008_topcolor_24b_001.png", 1126);
+	CREATE_OBJ("block008_topcolor_24b_001.png", 1127);
+	CREATE_OBJ("block008_topcolor_02_001.png", 1241);
+	CREATE_OBJ("block008_topcolor_06_001.png", 1242);
+	CREATE_OBJ("block008_topcolor_07_001.png", 1243);
+	CREATE_OBJ("block008_topcolor_08_001.png", 1244);
+	CREATE_OBJ("block008_topcolor_10_001.png", 1245);
+	CREATE_OBJ("block008_topcolor_11_001.png", 1246);
+	CREATE_OBJ("block009_01_001.png", 867);
+	CREATE_OBJ("block009_02_001.png", 868);
+	CREATE_OBJ("block009_03_001.png", 869);
+	CREATE_OBJ("block009_04_001.png", 870);
+	CREATE_OBJ("block009_05_001.png", 871);
+	CREATE_OBJ("block009_06_001.png", 872);
+	CREATE_OBJ("block009_07_001.png", 1266);
+	CREATE_OBJ("block009_08_001.png", 1267);
+	CREATE_OBJ("block009_part_01_001.png", 873);
+	CREATE_OBJ("block009_part_02_001.png", 874);
+	CREATE_OBJ("block009b_01_001.png", 880);
+	CREATE_OBJ("block009b_02_001.png", 881);
+	CREATE_OBJ("block009b_03_001.png", 882);
+	CREATE_OBJ("block009b_04_001.png", 883);
+	CREATE_OBJ("block009b_05_001.png", 884);
+	CREATE_OBJ("block009b_06_001.png", 885);
+	CREATE_OBJ("block009b_07_001.png", 1062);
+	CREATE_OBJ("blockOutline_14_001.png", 886);
+	CREATE_OBJ("blockOutline_15_001.png", 887);
+	CREATE_OBJ("block009c_01_001.png", 890);
+	CREATE_OBJ("block009c_02_001.png", 891);
+	CREATE_OBJ("block009c_04_001.png", 893);
+	CREATE_OBJ("block009c_05_001.png", 894);
+	CREATE_OBJ("block009c_base_001.png", 1247);
+	CREATE_OBJ("block009c_base_001.png", 1277);
+	CREATE_OBJ("block009c_base_001.png", 1278);
+	CREATE_OBJ("block009c_base_001.png", 1248);
+	CREATE_OBJ("block009c_base_001.png", 1279);
+	CREATE_OBJ("block009c_base_001.png", 1249);
+	CREATE_OBJ("block009c_base_001.png", 1280);
+	CREATE_OBJ("block009c_base_001.png", 1250);
+	CREATE_OBJ("block009c_base_001.png", 1281);
+	CREATE_OBJ("block009c_10_001.png", 1251);
+	CREATE_OBJ("block009c_11_001.png", 1252);
+	CREATE_OBJ("block009c_base_001.png", 1253);
+	CREATE_OBJ("block009c_base_001.png", 1282);
+	CREATE_OBJ("block009c_base_001.png", 1254);
+	CREATE_OBJ("block009c_base_001.png", 1283);
+	CREATE_OBJ("block009c_base_001.png", 1255);
+	CREATE_OBJ("block009c_base_001.png", 1284);
+	CREATE_OBJ("block009c_base_001.png", 1285);
+	CREATE_OBJ("block009c_base_001.png", 1286);
+	CREATE_OBJ("block009c_base_001.png", 1287);
+	CREATE_OBJ("block009c_base_001.png", 1288);
+	CREATE_OBJ("block009c_base_001.png", 1289);
+	CREATE_OBJ("block009c_base_001.png", 1290);
+	CREATE_OBJ("block009c_slope_01_001.png", 895);
+	CREATE_OBJ("block009c_slope_02_001.png", 896);
+	CREATE_OBJ("block009c_slope_03_001.png", 1256);
+	CREATE_OBJ("block009c_slope_04_001.png", 1257);
+	CREATE_OBJ("block009c_slope_03_001.png", 1258);
+	CREATE_OBJ("block009c_slope_04_001.png", 1259);
+	CREATE_OBJ("edit_eTintCol01Btn_001.png", 899);
+	CREATE_OBJ("edit_eTintG2Btn_001.png", 900);
+	CREATE_OBJ("block009_slope_01_001.png", 877);
+	CREATE_OBJ("block009_slope_02_001.png", 878);
+	CREATE_OBJ("block009b_slope_01_001.png", 888);
+	CREATE_OBJ("block009b_slope_02_001.png", 889);
+	CREATE_OBJ("edit_eMoveComBtn_001.png", 901);
+	CREATE_OBJ("persp_outline_08_001.png", 902);
+	CREATE_OBJ("d_grassArt_01_001.png", 907);
+	CREATE_OBJ("d_grassArt_02_001.png", 908);
+	CREATE_OBJ("d_grassArt_03_001.png", 909);
+	CREATE_OBJ("d_grassArt_04_001.png", 910);
+	CREATE_OBJ("edit_eStartPosBtn_001.png", 914);
+	CREATE_OBJ("d_whiteBlock_01_001.png", 916);
+	CREATE_OBJ("d_whiteBlock_02_001.png", 917);
+	CREATE_OBJ("GJBeast01_01_001.png", 918);
+	CREATE_OBJ("GJBeast02_01_001.png", 1327);
+	CREATE_OBJ("GJBeast03_01_001.png", 1328);
+	CREATE_OBJ("dA_blackSludge_01_001.png", 919);
+	CREATE_OBJ("Fire_03_looped_001.png", 920);
+	CREATE_OBJ("Fire_04_looped_004.png", 921);
+	CREATE_OBJ("Fire_01_looped_001.png", 923);
+	CREATE_OBJ("Fire_02_looped_001.png", 924);
+	CREATE_OBJ("d_rainbow_01_001.png", 925);
+	CREATE_OBJ("d_rainbow_02_001.png", 926);
+	CREATE_OBJ("block010_01_001.png", 927);
+	CREATE_OBJ("block010_02_001.png", 928);
+	CREATE_OBJ("block010_03_001.png", 929);
+	CREATE_OBJ("block010_04_001.png", 930);
+	CREATE_OBJ("block010_piece_01_001.png", 931);
+	CREATE_OBJ("block010_06_001.png", 932);
+	CREATE_OBJ("block010_07_001.png", 933);
+	CREATE_OBJ("block010_08_001.png", 934);
+	CREATE_OBJ("block010_piece_01_001.png", 935);
+	CREATE_OBJ("block010_piece_01_001.png", 1229);
+	CREATE_OBJ("block010_piece_01_001.png", 1230);
+	CREATE_OBJ("block010_piece_01_001.png", 1231);
+	CREATE_OBJ("block010_piece_02_001.png", 1232);
+	CREATE_OBJ("block010_piece_02_001.png", 1233);
+	CREATE_OBJ("block010_piece_02_001.png", 1234);
+	CREATE_OBJ("block010_piece_02_001.png", 1235);
+	CREATE_OBJ("block010_piece_02_001.png", 1236);
+	CREATE_OBJ("block010_piece_02_001.png", 1237);
+	CREATE_OBJ("block010_piece_01_001.png", 1238);
+	CREATE_OBJ("block010_02_001.png", 1239);
+	CREATE_OBJ("block010_06_001.png", 1240);
+	CREATE_OBJ("d_artCloud_01_001.png", 936);
+	CREATE_OBJ("d_artCloud_02_001.png", 937);
+	CREATE_OBJ("d_artCloud_03_001.png", 938);
+	CREATE_OBJ("d_flower01_01_001.png", 939);
+	CREATE_OBJ("d_grassDetail_01_001.png", 940);
+	CREATE_OBJ("d_grassDetail_02_001.png", 941);
+	CREATE_OBJ("d_grassDetail_03_001.png", 942);
+	CREATE_OBJ("block005b_02_001.png", 952);
+	CREATE_OBJ("block005b_03_001.png", 953);
+	CREATE_OBJ("block005b_04_001.png", 954);
+	CREATE_OBJ("block005b_05_001.png", 955);
+	CREATE_OBJ("block005b_06_001.png", 956);
+	CREATE_OBJ("block005b_07_001.png", 957);
+	CREATE_OBJ("block005b_08_001.png", 958);
+	CREATE_OBJ("block005b_09_001.png", 959);
+	CREATE_OBJ("block005b_10_001.png", 974);
+	CREATE_OBJ("block005b_11_001.png", 975);
+	CREATE_OBJ("block005b_12_001.png", 976);
+	CREATE_OBJ("block005b_13_001.png", 977);
+	CREATE_OBJ("block005b_16_001.png", 1047);
+	CREATE_OBJ("block005b_17_001.png", 1048);
+	CREATE_OBJ("block005b_02b_001.png", 1296);
+	CREATE_OBJ("block005b_04b_001.png", 1297);
+	CREATE_OBJ("block005b_slope_01_001.png", 960);
+	CREATE_OBJ("block005b_slope_02_001.png", 961);
+	CREATE_OBJ("block005b_slope_03_001.png", 1037);
+	CREATE_OBJ("block005b_slope_04_001.png", 1038);
+	CREATE_OBJ("block005b_slope_05_001.png", 1043);
+	CREATE_OBJ("block005b_slope_06_001.png", 1044);
+	CREATE_OBJ("block005b_slope_square_01_001.png", 964);
+	CREATE_OBJ("block005b_slope_square_02_001.png", 965);
+	CREATE_OBJ("block005b_slope_square_03_001.png", 966);
+	CREATE_OBJ("block005b_slope_square_04_001.png", 1039);
+	CREATE_OBJ("block005b_slope_square_05_001.png", 1040);
+	CREATE_OBJ("plank005b_01_001.png", 967);
+	CREATE_OBJ("plank005b_02_001.png", 968);
+	CREATE_OBJ("plank005b_slope_01_001.png", 969);
+	CREATE_OBJ("plank005b_slope_02_001.png", 970);
+	CREATE_OBJ("plank005b_slope_square_01_001.png", 971);
+	CREATE_OBJ("plank005b_slope_square_02_001.png", 972);
+	CREATE_OBJ("plank005b_slope_square_03_001.png", 973);
+	CREATE_OBJ("block007_01_small_001.png", 1078);
+	CREATE_OBJ("plank007_01_001.png", 1079);
+	CREATE_OBJ("plank007_02_001.png", 1080);
+	CREATE_OBJ("plank007_03_001.png", 1081);
+	CREATE_OBJ("d_ringSeg_01_001.png", 997);
+	CREATE_OBJ("d_ringSeg_02_001.png", 998);
+	CREATE_OBJ("d_ringSeg_03_001.png", 999);
+	CREATE_OBJ("d_ringSeg_04_001.png", 1000);
+	CREATE_OBJ("d_link_d_01_001.png", 1001);
+	CREATE_OBJ("d_link_d_02_001.png", 1002);
+	CREATE_OBJ("d_link_d_03_001.png", 1003);
+	CREATE_OBJ("d_link_d_04_001.png", 1004);
+	CREATE_OBJ("d_link_d_05_001.png", 1005);
+	CREATE_OBJ("edit_ePulseBtn_001.png", 1006);
+	CREATE_OBJ("edit_eAlphaBtn_001.png", 1007);
+	CREATE_OBJ("edit_eSpawnBtn_001.png", 1268);
+	CREATE_OBJ("block010_slope_01_001.png", 1014);
+	CREATE_OBJ("block010_slope_02_001.png", 1015);
+	CREATE_OBJ("block010_slope_square_01_001.png", 1016);
+	CREATE_OBJ("block010_slope_square_02_001.png", 1017);
+	CREATE_OBJ("block010_slope_square_03_001.png", 1018);
+	CREATE_OBJ("d_flashRing_01_001.png", 1019);
+	CREATE_OBJ("d_flashRing_02_001.png", 1020);
+	CREATE_OBJ("d_flashRing_03_001.png", 1021);
+	CREATE_OBJ("gravJumpRing_01_001.png", 1022);
+	CREATE_OBJ("edit_eToggleBtn_001.png", 1049);
+	CREATE_OBJ("d_animWave_01_base_001.png", 1050);
+	CREATE_OBJ("d_animWave_02_base_001.png", 1051);
+	CREATE_OBJ("d_animWave_03_base_001.png", 1052);
+	CREATE_OBJ("d_animLoading_01_001.png", 1053);
+	CREATE_OBJ("d_animLoading_02_001.png", 1054);
+	CREATE_OBJ("d_pickupCircle_01_001.png", 1055);
+	CREATE_OBJ("d_pickupCircle_01_001.png", 1056);
+	CREATE_OBJ("d_pickupCircle_01_001.png", 1057);
+	CREATE_OBJ("d_spiral_01_001.png", 1058);
+	CREATE_OBJ("d_spiral_02_001.png", 1059);
+	CREATE_OBJ("d_spiral_03_001.png", 1060);
+	CREATE_OBJ("d_spiral_04_001.png", 1061);
+	CREATE_OBJ("block003_part03_001.png", 1075);
+	CREATE_OBJ("block003_part01_001.png", 1076);
+	CREATE_OBJ("block003_part01_001.png", 1077);
+	CREATE_OBJ("block003_part01_001.png", 1298);
+	CREATE_OBJ("block007_01_001.png", 1082);
+	CREATE_OBJ("block007_02_001.png", 1083);
+	CREATE_OBJ("block007_03_001.png", 1084);
+	CREATE_OBJ("block007_04_001.png", 1085);
+	CREATE_OBJ("block007_05_001.png", 1086);
+	CREATE_OBJ("block007_06_001.png", 1087);
+	CREATE_OBJ("block007_07_001.png", 1088);
+	CREATE_OBJ("block007_08_001.png", 1089);
+	CREATE_OBJ("block007_09_001.png", 1090);
+	CREATE_OBJ("block007_slope_01_001.png", 1091);
+	CREATE_OBJ("block007_slope_02_001.png", 1092);
+	CREATE_OBJ("block007_slope_square_01_001.png", 1093);
+	CREATE_OBJ("block007_slope_square_02_001.png", 1094);
+	CREATE_OBJ("block007_01_small_001.png", 1095);
+	CREATE_OBJ("plank007_01_001.png", 1096);
+	CREATE_OBJ("plank007_02_001.png", 1097);
+	CREATE_OBJ("plank007_03_001.png", 1098);
+	CREATE_OBJ("block007_bgcolor_001_001.png", 1099);
+	CREATE_OBJ("block007_bgcolor_002_001.png", 1100);
+	CREATE_OBJ("block007_bgcolor_003_001.png", 1101);
+	CREATE_OBJ("block007_bgcolor_004_001.png", 1102);
+	CREATE_OBJ("block007_bgcolor_005_001.png", 1103);
+	CREATE_OBJ("block007_bgcolor_006_001.png", 1104);
+	CREATE_OBJ("block007_bgcolor_007_001.png", 1105);
+	CREATE_OBJ("block007_bgcolor_008_001.png", 1106);
+	CREATE_OBJ("block007_bgcolor_009_001.png", 1107);
+	CREATE_OBJ("block007_slope_02_001.png", 1108);
+	CREATE_OBJ("block007_bgcolor_001_001.png", 1109);
+	CREATE_OBJ("block007_bgcolor_012_001.png", 1110);
+	CREATE_OBJ("block007_bgcolor_013_001.png", 1111);
+	CREATE_OBJ("block007b_bgcolor_01_001.png", 1112);
+	CREATE_OBJ("block007b_bgcolor_02_001.png", 1113);
+	CREATE_OBJ("block007b_bgcolor_03_001.png", 1114);
+	CREATE_OBJ("block007b_bgcolor_05_001.png", 1115);
+	CREATE_OBJ("block007b_bgcolor_06_001.png", 1116);
+	CREATE_OBJ("block007b_bgcolor_07_001.png", 1117);
+	CREATE_OBJ("block007b_bgcolor_08_001.png", 1118);
+	CREATE_OBJ("block008_topcolor_22_001.png", 1132);
+	CREATE_OBJ("block008_topcolor_23_001.png", 1133);
+	CREATE_OBJ("block008_topcolor_25_001.png", 1134);
+	CREATE_OBJ("block008_topcolor_26_001.png", 1135);
+	CREATE_OBJ("block008_topcolor_27_001.png", 1136);
+	CREATE_OBJ("block008_topcolor_28_001.png", 1137);
+	CREATE_OBJ("block008_topcolor_12_001.png", 1138);
+	CREATE_OBJ("block008_topcolor_13_001.png", 1139);
+	CREATE_OBJ("square_g_03_001.png", 1140);
+	CREATE_OBJ("square_g_04_001.png", 1141);
+	CREATE_OBJ("square_g_05_001.png", 1142);
+	CREATE_OBJ("square_g_06_001.png", 1143);
+	CREATE_OBJ("square_g_07_001.png", 1144);
+	CREATE_OBJ("square_g_08_001.png", 1145);
+	CREATE_OBJ("square_g_09_001.png", 1146);
+	CREATE_OBJ("square_g_10_001.png", 1147);
+	CREATE_OBJ("square_g_11_001.png", 1148);
+	CREATE_OBJ("square_g_12_001.png", 1149);
+	CREATE_OBJ("square_g_13_001.png", 1150);
+	CREATE_OBJ("square_g_14_001.png", 1151);
+	CREATE_OBJ("square_g_15_001.png", 1152);
+	CREATE_OBJ("square_g_16_001.png", 1153);
+	CREATE_OBJ("smallOutline_01_001.png", 1154);
+	CREATE_OBJ("smallOutline_02_001.png", 1155);
+	CREATE_OBJ("smallOutline_03_001.png", 1156);
+	CREATE_OBJ("smallOutline_04_001.png", 1157);
+	CREATE_OBJ("smallOutline_05_001.png", 1158);
+	CREATE_OBJ("block009b_08_001.png", 1159);
+	CREATE_OBJ("block009b_09_001.png", 1160);
+	CREATE_OBJ("block009b_10_001.png", 1161);
+	CREATE_OBJ("block006_color_01_001.png", 1191);
+	CREATE_OBJ("block006_color_02_001.png", 1192);
+	CREATE_OBJ("block006_color_03_001.png", 1193);
+	CREATE_OBJ("block006_color_04_001.png", 1194);
+	CREATE_OBJ("block006_color_05_001.png", 1195);
+	CREATE_OBJ("block006_color_06_001.png", 1196);
+	CREATE_OBJ("block006_color_01_001.png", 1197);
+	CREATE_OBJ("block006_slope_01_color_001.png", 1198);
+	CREATE_OBJ("block006_slope_02_color_001.png", 1199);
+	CREATE_OBJ("block006_slope_square_01_color_001.png", 1200);
+	CREATE_OBJ("block006_slope_square_02_color_001.png", 1201);
+	CREATE_OBJ("blockOutlineThick_01_001.png", 1202);
+	CREATE_OBJ("blockOutlineThick_02_001.png", 1203);
+	CREATE_OBJ("blockOutlineThick_03_001.png", 1204);
+	CREATE_OBJ("blockOutlineThick_04_001.png", 1205);
+	CREATE_OBJ("blockOutlineThick_05_001.png", 1206);
+	CREATE_OBJ("blockOutlineThick_06_001.png", 1207);
+	CREATE_OBJ("blockOutlineThick_07_001.png", 1208);
+	CREATE_OBJ("blockOutlineThick_08_001.png", 1209);
+	CREATE_OBJ("blockOutlineThick_03_001.png", 1210);
+	CREATE_OBJ("blockOutlineThickb_01_001.png", 1220);
+	CREATE_OBJ("blockOutlineThickb_02_001.png", 1221);
+	CREATE_OBJ("blockOutlineThickb_03_001.png", 1222);
+	CREATE_OBJ("blockOutlineThickb_04_001.png", 1223);
+	CREATE_OBJ("blockOutlineThickb_05_001.png", 1224);
+	CREATE_OBJ("blockOutlineThickb_06_001.png", 1225);
+	CREATE_OBJ("blockOutlineThickb_08_001.png", 1226);
+	CREATE_OBJ("blockOutlineThickb_03_001.png", 1227);
+	CREATE_OBJ("d_waveBG_001.png", 1228);
+	CREATE_OBJ("blockOutline_02_001.png", 1260);
+	CREATE_OBJ("blockOutlineOuter1_01_001.png", 1261);
+	CREATE_OBJ("blockOutlineThick_01_001.png", 1262);
+	CREATE_OBJ("blockOutlineOuter2_01_001.png", 1263);
+	CREATE_OBJ("blockOutlineThickb_01_001.png", 1264);
+	CREATE_OBJ("blockOutlineOuter3_01_001.png", 1265);
+	CREATE_OBJ("d_key01_001.png", 1275);
+	CREATE_OBJ("d_keyHole01_001.png", 1276);
+	CREATE_OBJ("block005c_02_001.png", 1299);
+	CREATE_OBJ("block005c_03_001.png", 1300);
+	CREATE_OBJ("block005c_04_001.png", 1301);
+	CREATE_OBJ("block005c_10_001.png", 1302);
+	CREATE_OBJ("block005c_11_001.png", 1303);
+	CREATE_OBJ("block005c_06_001.png", 1304);
+	CREATE_OBJ("block005c_slope_01_001.png", 1305);
+	CREATE_OBJ("block005c_slope_02_001.png", 1306);
+	CREATE_OBJ("block005c_slope_square_01_001.png", 1307);
+	CREATE_OBJ("block005c_slope_square_02_001.png", 1308);
+	CREATE_OBJ("block005c_slope_square_03_001.png", 1309);
+	CREATE_OBJ("block005c_02_001.png", 1310);
+	CREATE_OBJ("block005c_03_001.png", 1311);
+	CREATE_OBJ("block005c_04_001.png", 1312);
+	CREATE_OBJ("block005c_10_001.png", 1313);
+	CREATE_OBJ("block005c_11_001.png", 1314);
+	CREATE_OBJ("block005c_06_001.png", 1315);
+	CREATE_OBJ("block005c_slope_01_001.png", 1316);
+	CREATE_OBJ("block005c_slope_02_001.png", 1317);
+	CREATE_OBJ("block005c_slope_square_01_001.png", 1318);
+	CREATE_OBJ("block005c_slope_square_02_001.png", 1319);
+	CREATE_OBJ("block005c_slope_square_03_001.png", 1320);
 #pragma endregion Objects
 	return true;
 }
 
-// @0x2e2270 (the ctor is inlined here)
+// @0x3b2cb0 (the ctor is inlined here)
 ObjectToolbox* ObjectToolbox::sharedState()
 {
 	static ObjectToolbox* pObjectToolbox = NULL;
@@ -689,60 +1176,20 @@ ObjectToolbox::ObjectToolbox()
 	m_keys = NULL;
 }
 
-// @0x2bab30
+// @0x369dc0
 ObjectToolbox::~ObjectToolbox()
 {
 	CC_SAFE_RELEASE(m_objects);
 	CC_SAFE_RELEASE(m_keys);
 }
 
-// @0x2e2310 (the split is inlined splitToCCArray)
-CCDictionary* ObjectToolbox::stringSetupToDict(std::string str, char const* sep)
-{
-	CCDictionary* dict = CCDictionary::create();
-	CCArray* arr = splitToCCArray(str, sep);
-
-	for (unsigned int i = 0; i < arr->count(); i += 2)
-	{
-		if (arr->count() < i + 2) return NULL;
-		const char* key = static_cast<CCString*>(arr->objectAtIndex(i))->getCString();
-		dict->setObject(arr->objectAtIndex(i + 1), std::string(key));
-	}
-
-	return dict;
-}
-
-// @0x2e2980 (same split as splitToCCArray; tokens alternate key, value)
-std::map<std::string, std::string> ObjectToolbox::stringSetupToMap(std::string str, char const* sep)
-{
-	std::map<std::string, std::string> map;
-	std::string key;
-	bool isKey = true;
-	size_t length = str.size();
-	size_t start = 0;
-	size_t pos = str.find(sep, 0);
-	while (true) {
-		std::string part = str.substr(start, pos - start);
-		if (part.size() != 0 || length != start) {
-			if (isKey) key = part;
-			else map[key] = part;
-			isKey = !isKey;
-		}
-		if (pos == std::string::npos)
-			break;
-		start = pos + 1;
-		pos = str.find(sep, start);
-	}
-	return map;
-}
-
-// @0x2e2670
+// @0x3b2d50
 CCArray* ObjectToolbox::allKeys()
 {
 	return m_keys->allKeys();
 }
 
-// @0x2e28d0 (jump table over keys 515..640, 9 keys per block)
+// @0x3b3170 (compare tree, 9 keys per block)
 char const* ObjectToolbox::perspectiveBlockFrame(int key)
 {
 	switch (key) {
@@ -760,30 +1207,35 @@ char const* ObjectToolbox::perspectiveBlockFrame(int key)
 	case 614: case 615: case 616: case 617: case 618: case 619: case 620: case 621: case 622: return "persp_lblock05";
 	case 623: case 624: case 625: case 626: case 627: case 628: case 629: case 630: case 631: return "persp_block001";
 	case 632: case 633: case 634: case 635: case 636: case 637: case 638: case 639: case 640: return "persp_block002";
+	case 902: return "persp_lblock01";
+	case 943: case 944: case 945: case 946: case 947: case 948: case 949: case 950: case 951: return "persp_block005";
+	case 980: case 981: case 982: case 983: case 984: case 985: case 986: case 987: case 988: return "persp_block007";
+	case 1024: case 1025: case 1026: case 1027: case 1028: case 1029: case 1030: case 1031: case 1032: return "persp_block005b";
+	case 1063: case 1064: case 1065: case 1066: case 1067: case 1068: case 1069: case 1070: case 1071: return "persp_block009";
 	}
 	return "";
 }
 
-// @0x2e27a0
+// @0x3b2e80
 char const* ObjectToolbox::keyToFrame(char const* key)
 {
 	return intKeyToFrame(atoi(key));
 }
 
-// @0x2e2760
+// @0x3b2e40
 char const* ObjectToolbox::intKeyToFrame(int key)
 {
 	return m_keys->valueForKey(key)->getCString();
 }
 
-// @0x2e26a0
+// @0x3b2d80
 char const* ObjectToolbox::frameToKey(char const* frame)
 {
 	const char* key = m_objects->valueForKey(std::string(frame))->getCString();
 	return key ? key : frame;
 }
 
-// @0x2e27e0
+// @0x3b2ec0
 float ObjectToolbox::gridNodeSizeForKey(int key)
 {
 	switch (key) {
@@ -791,7 +1243,14 @@ float ObjectToolbox::gridNodeSizeForKey(int key)
 	case 245: case 246: case 277: case 278: case 392: case 393: case 458: case 459:
 	case 653: case 654: case 655: case 656: case 657: case 661: case 662: case 663: case 664:
 	case 723: case 724: case 735: case 736:
+	case 850: case 853: case 854: case 855: case 856: case 857: case 859: case 861: case 862: case 863:
+	case 873: case 874: case 891: case 893: case 894: case 916: case 1009: case 1010: case 1053: case 1054:
+	case 1078: case 1079: case 1080: case 1081: case 1095: case 1096: case 1097: case 1098:
+	case 1110: case 1111: case 1138: case 1139: case 1154: case 1155: case 1156: case 1157: case 1158:
+	case 1208: case 1241: case 1242: case 1243: case 1244: case 1245: case 1246: case 1271: case 1272: case 1292:
 		return 15.0f;
+	case 917:
+		return 7.5f;
 	}
 	return 30.0f;
 }

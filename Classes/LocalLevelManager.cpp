@@ -8,6 +8,7 @@ static LocalLevelManager* s_sharedLocalLevelManager = nullptr;
 
 LocalLevelManager::LocalLevelManager()
 {
+	m_loadData = nullptr;
 	m_mainLevels = nullptr;
 	m_localLevels = nullptr;
 }
@@ -17,6 +18,7 @@ LocalLevelManager::~LocalLevelManager()
 	s_sharedLocalLevelManager = nullptr;
 	CC_SAFE_RELEASE(m_localLevels);
 	CC_SAFE_RELEASE(m_mainLevels);
+	CC_SAFE_RELEASE(m_loadData);
 }
 
 LocalLevelManager* LocalLevelManager::sharedState()
@@ -33,13 +35,37 @@ bool LocalLevelManager::init()
 	m_saveFile = "CCLocalLevels.dat";
 	m_mainLevels = CCContentManager::sharedManager()->addDict("LevelData.plist", false);
 	m_mainLevels->retain();
+	m_loadData = CCContentManager::sharedManager()->addDict("LoadData.plist", false);
+	m_loadData->retain();
 	setup();
 	return true;
 }
 
 std::string LocalLevelManager::getMainLevelString(int level)
 {
-	return m_mainLevels->valueForKey(CCString::createWithFormat("%i", level)->getCString())->getCString();
+	// 2.011: LevelData.plist stores the level strings without the gzip header
+	std::string str("H4sIAAAAAAAAA");
+	str.append(m_mainLevels->valueForKey(CCString::createWithFormat("%i", level)->getCString())->getCString());
+	return str;
+}
+
+// 2.011 @0x364660
+std::string LocalLevelManager::getLoadString(int key)
+{
+	return m_loadData->valueForKey(CCString::createWithFormat("%i", key)->getCString())->getCString();
+}
+
+// 2.011 @0x3651d0
+void LocalLevelManager::moveLevelToTop(GJGameLevel* level)
+{
+	if (!level || !m_localLevels->containsObject(level))
+		return;
+
+	level->retain();
+	m_localLevels->removeObject(level, true);
+	m_localLevels->insertObject(level, 0);
+	level->release();
+	updateLevelOrder();
 }
 
 void LocalLevelManager::firstLoad()
@@ -50,7 +76,7 @@ void LocalLevelManager::firstLoad()
 // 1.93: loading on top of existing levels merges them by name and revision
 void LocalLevelManager::dataLoaded(DS_Dictionary* dict)
 {
-	CCArray* loaded = dict->getArrayForKey("LLM_01");
+	CCArray* loaded = dict->getArrayForKey("LLM_01", false);
 	if (!m_localLevels) {
 		setLocalLevels(loaded);
 	}
