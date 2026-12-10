@@ -13,10 +13,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: cocos2d-x/projects/GD
-      # compile check only: no game assets, and fmod.dll (1.9+) is a runtime file, so an empty stand-in is enough
+      # compile check only: no game assets (the post-build copy just needs a Resources folder), and fmod.dll (1.9+)
+      # is a runtime file, so empty stand-ins are enough
       - name: build
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force cocos2d-x/projects/GD/proj.win32/Debug.win32 | Out-Null
           New-Item -ItemType File -Force cocos2d-x/projects/GD/proj.win32/Debug.win32/fmod.dll | Out-Null
+          New-Item -ItemType File -Force cocos2d-x/projects/GD/Resources/.ci | Out-Null
           cocos2d-x/projects/GD/proj.win32/build.ps1
