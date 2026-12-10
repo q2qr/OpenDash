@@ -5,6 +5,7 @@
 #include "CCCircleWave.h"
 #include "GhostTrailEffect.h"
 #include "HardStreak.h"
+#include "CCAlertCircle.h"
 #include <math.h>
 USING_NS_CC;
 
@@ -20,31 +21,6 @@ static double getTime()
 float SquareDistance(float x1, float y1, float x2, float y2)
 {
 	return (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
-}
-
-// Slerp2D(float, float, float) @0x193f90 is a global function from another TU
-// (right after CCAlertCircle::create). TODO(Slerp2D): move to its own TU once that file is decompiled.
-static float Slerp2D(float a, float b, float t)
-{
-	float ca = (float)cos(a * 0.5f);
-	float sa = (float)sin(a * 0.5f);
-	float cb = (float)cos(b * 0.5f);
-	float sb = (float)sin(b * 0.5f);
-	float dot = ca * cb + sa * sb;
-	if (0.0f > dot) {
-		dot = -dot;
-		sb = -sb;
-		cb = -cb;
-	}
-	float s0 = 1.0f - t;
-	float s1 = t;
-	if (1.0f - dot > 0.0001f) {
-		float om = (float)acos(dot);
-		float so = sinf(om);
-		s0 = sinf((1.0f - t) * om) / so;
-		s1 = sinf(t * om) / so;
-	}
-	return (float)(atan2(s0 * sa + sb * s1, s0 * ca + cb * s1) * 2.0);
 }
 
 // @0x2076a0

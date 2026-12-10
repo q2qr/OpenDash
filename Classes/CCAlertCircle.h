@@ -17,4 +17,7 @@ public:
 	CC_SYNTHESIZE_READONLY(CCCircleAlert*, m_circle, Circle); // 0xe8
 };
 
+// global helper defined in CCAlertCircle.cpp, used by PlayerObject
+float Slerp2D(float a, float b, float t);
+
 #endif

@@ -4052,7 +4052,7 @@ void PlayLayer::playerWillSwitchMode(PlayerObject* player, GameObject* portal)
 		return;
 
 	PlayerObject* other = getOtherPlayer(player);
-	// TODO(0x1d390a): the binary leaves flip uninitialised for any other portal type
+	// Win32 port: the binary leaves flip uninitialised for any other portal type (0x1d390a); it starts false here
 	bool flip = false;
 	switch (portal->getType()) {
 	case CubePortal:

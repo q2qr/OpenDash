@@ -278,7 +278,7 @@ void EndLevelLayer::playStarEffect(float delay)
 	starNode->addChild(starLabel);
 	starLabel->setPosition(ccp(-2.0f, -16.0f));
 	starLabel->setScale(0.7f);
-	// TODO: the binary calls the virtual CCObject::setObjType with the raw value 4 on this label
+	// the binary calls the virtual CCObject::setObjType with the raw value 4 on this label
 	starLabel->setObjType((CCObjectType)4);
 
 	starNode->setPosition(m_starPos);

@@ -433,7 +433,7 @@ bool CCTextInputNode::onTextFieldDetachWithIME(CCTextFieldTTF* sender)
 	{
 		std::string text = sender->getString();
 		std::transform(text.begin(), text.end(), text.begin(), ::tolower);
-		// TODO: in the binary the lowered temporary is destroyed before `lower` is copied from its c_str()
+		// Win32 port: in the binary the lowered temporary is destroyed before `lower` is copied from its c_str()
 		// (looks like an inlined helper returning a dangling c_str()); the intended copy is kept here.
 		std::string lower = text.c_str();
 

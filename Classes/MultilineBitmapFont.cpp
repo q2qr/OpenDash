@@ -135,7 +135,7 @@ bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, f
 	m_characters->release();
 
 	m_textHeight = (lineCount - 1) * lineSpace;
-	// TODO: binary computes (int)(maxWidth + 0.0f); the +0.0f addend's origin is unclear
+	// as in the binary: (int)(maxWidth + 0.0f)
 	m_textWidth = (int)(maxWidth + 0.0f);
 
 	float offsetX = 0;
