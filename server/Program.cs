@@ -1,8 +1,9 @@
 // Local level server for the GD decomp (not part of the decompilation).
-// Speaks the request/response formats the 1.71-1.93 clients send and parse
+// Speaks the request/response formats the 1.71-2.011 clients send and parse
 // (see GameLevelManager.cpp, GJAccountManager.cpp, MusicDownloadManager.cpp). Run:  dotnet run --project server
 // Data lives in server/data.json next to this file, account saves in server/saves/,
 // custom songs in server/songs/<id>.mp3 (see getGJSongInfo).
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,6 +12,7 @@ const string Secret = "Wmfd2893gb7";
 const string DeleteSecret = "Wmfv2898gc9";
 const string AdminSecret = "Wmfx2878gb9";
 const string AccountSecret = "Wmfv3899gc9";
+const string ModSecret = "Wmfp3879gc3";
 const int PageSize = 10;
 
 var dataPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "data.json");
@@ -19,6 +21,7 @@ var savesDir = Path.Combine(serverDir, "saves");
 var songsDir = Path.Combine(serverDir, "songs");
 var db = Db.Load(dataPath);
 var gate = new object(); // ponytail: one global lock + full JSON rewrite per write; fine for a local server, move to SQLite if it ever gets real traffic
+var gjpOk = new Dictionary<int, string>(); // last gjp that passed the (slow) password check, per account
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -31,7 +34,11 @@ app.MapGet("/songs/{id:int}.mp3", (int id) =>
     return File.Exists(file) ? Results.File(file, "audio/mpeg") : Results.NotFound();
 });
 
-// 1.9 adds the 19 suffix to most names and moves accounts under /accounts
+// 2.0 opens this in the browser from the account pages
+app.MapGet("/database/accounts/accountManagement.php", () =>
+    Results.Content("<html><body><p>This is the local OpenDash server. Accounts are managed in server/data.json.</p></body></html>", "text/html"));
+
+// 1.9 adds the 19 suffix to most names and moves accounts under /accounts; 2.0 uses 20 and 21
 app.MapPost("/database/{name}.php", (string name, HttpRequest req) => Serve(name, req));
 app.MapPost("/database/accounts/{name}.php", (string name, HttpRequest req) => Serve(name, req));
 
@@ -39,8 +46,12 @@ app.Run();
 
 async Task<IResult> Serve(string name, HttpRequest req)
 {
-    var v19 = name.EndsWith("19");
-    if (v19) name = name[..^2];
+    var ver = 0;
+    if (name.EndsWith("19") || name.EndsWith("20") || name.EndsWith("21"))
+    {
+        ver = int.Parse(name[^2..]);
+        name = name[..^2];
+    }
     // the client never URL-encodes, so the body is split by hand and values are kept byte-for-byte
     using var reader = new StreamReader(req.Body, Encoding.Latin1);
     var body = await reader.ReadToEndAsync();
@@ -54,25 +65,49 @@ async Task<IResult> Serve(string name, HttpRequest req)
     string result;
     lock (gate)
     {
-        try { result = Handle(name, p, v19); }
+        try { result = Handle(name, p, ver); }
         catch (Exception e) { Console.WriteLine($"{name}: {e.Message}"); result = "-1"; }
     }
-    Console.WriteLine($"{name} -> {(result.Length > 80 ? result[..80] + "..." : result)}");
+    Console.WriteLine($"{name}{(ver > 0 ? ver : "")} -> {(result.Length > 80 ? result[..80] + "..." : result)}");
     return Results.Bytes(Encoding.Latin1.GetBytes(result), "text/html");
 }
 
-string Handle(string name, Dictionary<string, string> p, bool v19)
+string Handle(string name, Dictionary<string, string> p, int ver)
 {
     string S(string k) => p.TryGetValue(k, out var v) ? v : "";
     int I(string k) => int.TryParse(S(k), out var v) ? v : 0;
     bool Ok(string secret) => S("secret") == secret;
-    // 1.9 identifies by account when logged in, else by udid; neither is authenticated (the client sends no password here)
+    var v19 = ver >= 19;
+    var v20 = ver >= 20;
+
+    // 2.0 sends accountID + gjp (the password, XOR "37526" + base64) on account-bound requests; a bad gjp fails the request.
+    // 1.9 sends no gjp: there the account is identified by accountID / udid without a password, as before.
+    Account me = null;
+    if (p.ContainsKey("gjp"))
+    {
+        me = db.Accounts.FirstOrDefault(a => a.Id == I("accountID"));
+        if (me == null) return "-1";
+        if (!(gjpOk.TryGetValue(me.Id, out var good) && good == S("gjp")))
+        {
+            if (!me.Check(Db.Xor(Db.UnB64(S("gjp")), "37526"))) return "-1";
+            gjpOk[me.Id] = S("gjp");
+        }
+    }
+
     bool Owns(int userId) => db.Users.FirstOrDefault(u => u.Id == userId) is { } u
-        && (u.Udid == S("udid") || (I("accountID") > 0 && u.AccountId == I("accountID")));
+        && ((S("udid") != "" && u.Udid == S("udid")) || (I("accountID") > 0 && u.AccountId == I("accountID")));
     string UserList(IEnumerable<int> ids) => string.Join("|", ids.Distinct().Select(id => db.Users.FirstOrDefault(x => x.Id == id))
         .Where(u => u != null).Select(u => $"{u!.Id}:{u.Name}:{u.AccountId}"));
     Account Login() => db.Accounts.FirstOrDefault(a => a.Name.Equals(S("userName"), StringComparison.OrdinalIgnoreCase) && a.Check(S("password")));
     string SavePath(Account a) => Path.Combine(savesDir, $"{a.Id}.txt");
+    Account Acc(int id) => db.Accounts.FirstOrDefault(a => a.Id == id);
+    // an account that never logged in from the game has no user row yet; it shows with user ID 0
+    User UserOf(int accountId) => db.Users.FirstOrDefault(u => u.AccountId == accountId) ?? new User { AccountId = accountId, Name = Acc(accountId)?.Name ?? "" };
+    int Points(User u) => db.Levels.Count(l => l.UserId == u.Id && l.Stars > 0) + db.Levels.Count(l => l.UserId == u.Id && l.Featured > 0);
+    // keys read by GJUserScore::create
+    string Score(User u) => $"1:{u.Name}:2:{u.Id}:3:{u.Stars}:4:{u.Demons}:8:{Points(u)}:9:{u.Icon}:10:{u.Color1}:11:{u.Color2}:13:{u.Coins}:14:{u.IconType}:15:{u.Special}:16:{u.AccountId}:17:{u.UserCoins}";
+    string PageInfo(int total, int offset) => $"{total}:{offset}:{PageSize}";
+    List<int> Ids(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
 
     switch (name)
     {
@@ -87,7 +122,8 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
                 db.Levels.Add(level);
             }
             level.Name = Db.Clean(S("levelName"));
-            level.Desc = Db.Clean(S("levelDesc"));
+            // 2.0 sends the description base64'd; it is stored plain so 1.9 and 2.0 read the same text
+            level.Desc = Db.Clean(v20 ? Db.UnB64(S("levelDesc")) : S("levelDesc"));
             level.Version = I("levelVersion");
             level.Length = I("levelLength");
             level.AudioTrack = I("audioTrack");
@@ -95,11 +131,13 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             level.Auto = I("auto") != 0;
             level.Password = I("password");
             level.LevelString = S("levelString");
-            level.Replay = S("levelReplay");
+            level.Replay = S(v20 ? "levelInfo" : "levelReplay");
             level.Original = I("original");
             level.TwoPlayer = I("twoPlayer") != 0;
             level.SongId = I("songID");
             level.Objects = I("objects");
+            level.Coins = I("coins");
+            level.RequestedStars = I("requestedStars");
             level.ExtraString = S("extraString");
             level.Updated = DateTime.Now;
             db.Save();
@@ -122,7 +160,23 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
                 case 5: q = q.Where(l => l.UserId.ToString() == str).OrderByDescending(l => l.Id); break;
                 case 6: q = q.Where(l => l.Featured > 0).OrderByDescending(l => l.Featured).ThenByDescending(l => l.Id); break;
                 case 7: q = q.Where(l => l.Stars == 0 && l.Length >= 1).OrderByDescending(l => l.Id); break;
-                case 8: q = q.Where(l => l.Stars > 0).OrderByDescending(l => l.Id); break;
+                case 8:
+                case 11: q = q.Where(l => l.Stars > 0).OrderByDescending(l => l.Id); break;
+                case 10: // map pack: the pack's level IDs
+                {
+                    var ids = Ids(str);
+                    q = q.Where(l => ids.Contains(l.Id)).OrderBy(l => ids.IndexOf(l.Id));
+                    break;
+                }
+                case 12: // followed accounts
+                case 13: // friends
+                {
+                    if (I("type") == 13 && me == null) return "-1";
+                    var accounts = I("type") == 12 ? Ids(S("followed")) : me!.Friends;
+                    var users = db.Users.Where(u => u.AccountId > 0 && accounts.Contains(u.AccountId)).Select(u => u.Id).ToHashSet();
+                    q = q.Where(l => users.Contains(l.UserId)).OrderByDescending(l => l.Id);
+                    break;
+                }
                 default: q = q.OrderByDescending(l => l.Id); break;
             }
 
@@ -145,6 +199,7 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             if (I("noStar") != 0) q = q.Where(l => l.Stars == 0);
             if (I("original") != 0) q = q.Where(l => l.Original == 0);
             if (I("twoPlayer") != 0) q = q.Where(l => l.TwoPlayer);
+            if (I("coins") != 0) q = q.Where(l => l.Coins > 0 && l.CoinsVerified);
             if (v19 && p.ContainsKey("song"))
                 q = I("customSong") != 0 ? q.Where(l => l.SongId == I("song")) : q.Where(l => l.SongId == 0 && l.AudioTrack == I("song") - 1);
             if (I("featured") != 0) q = q.Where(l => l.Featured > 0);
@@ -159,7 +214,9 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             var page = all.Skip(offset).Take(PageSize).ToList();
             if (page.Count == 0) return "-1";
             var songs = v19 ? "#" + string.Join("~:~", page.Select(l => l.SongId).Where(id => id > 0).Distinct().Select(SongInfo).Where(x => x != null)) : "";
-            return string.Join("|", page.Select(l => l.Info(false))) + "#" + UserList(page.Select(l => l.UserId)) + songs + $"#{all.Count}:{offset}:{PageSize}";
+            var response = string.Join("|", page.Select(l => l.Info(false, v20))) + "#" + UserList(page.Select(l => l.UserId)) + songs + "#" + PageInfo(all.Count, offset);
+            // 2.011 (onGetOnlineLevelsCompleted): first and last digit of each level ID, its stars and coinsVerified
+            return ver >= 21 ? response + "#" + Db.ListHash(page.Select(l => (l.Id, l.Stars, l.CoinsVerified ? 1 : 0))) : response;
         }
         case "downloadGJLevel":
         {
@@ -167,7 +224,8 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             var level = db.Levels.FirstOrDefault(l => l.Id == I("levelID"));
             if (level == null) return "-1";
             if (I("inc") != 0) { level.Downloads++; db.Save(); }
-            return level.Info(true);
+            // 21 is the download (2.011 onDownloadLevelCompleted checks "<level>#<hash>"); 20 is the update check, parsed whole
+            return ver >= 21 ? level.Info(true, true) + "#" + Db.LevelHash(level.LevelString) : level.Info(true, v20);
         }
         case "updateGJLevel":
         {
@@ -187,6 +245,15 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             db.Save();
             return "1";
         }
+        case "updateGJDesc":
+        {
+            if (!Ok(Secret)) return "-1";
+            var level = db.Levels.FirstOrDefault(l => l.Id == I("levelID") && Owns(l.UserId));
+            if (level == null) return "-1";
+            level.Desc = Db.Clean(Db.UnB64(S("levelDesc")));
+            db.Save();
+            return "1";
+        }
         case "likeGJLevel":
         case "likeGJItem":
         {
@@ -199,7 +266,7 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
                 if (l == null) return "-1";
                 if (like) l.Likes++; else l.Dislikes++;
             }
-            else
+            else // 2 level comment, 3 account comment
             {
                 var c = db.Comments.FirstOrDefault(x => x.Id == id);
                 if (c == null) return "-1";
@@ -214,7 +281,7 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             if (!Ok(Secret)) return "-1";
             var l = db.Levels.FirstOrDefault(x => x.Id == I("levelID"));
             if (l == null) return "-1";
-            var rating = I("rating");
+            var rating = I(p.ContainsKey("stars") ? "stars" : "rating");
             if (name == "rateGJLevel") { l.Ratings++; l.RatingsSum += Math.Clamp(rating, 1, 5); }
             else { l.StarRatings++; l.StarRatingsSum += Math.Clamp(rating, 1, 10); }
             db.Save();
@@ -240,12 +307,35 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             db.Save();
             return "1";
         }
+        // 2.0 moderators: set "Mod": true on an account in data.json by hand.
+        // A mod's suggestion is applied directly; -2 tells the client it has no rating power.
+        case "requestUserAccess":
+            if (!Ok(Secret)) return "-1";
+            return me?.Mod == true ? "1" : "-1";
+        case "suggestGJStars":
+        {
+            if (!Ok(ModSecret)) return "-1";
+            if (me?.Mod != true) return "-2";
+            var l = db.Levels.FirstOrDefault(x => x.Id == I("levelID"));
+            if (l == null) return "-1";
+            l.Stars = Math.Clamp(I("stars"), 1, 10);
+            l.Demon = l.Stars == 10;
+            l.Auto = l.Stars == 1;
+            // difficulty face (GJGameLevel::getAverageDifficulty): 2 easy, 3 normal, 4-5 hard, 6-7 harder, 8-9 insane
+            l.Ratings = 10;
+            l.RatingsSum = (l.Stars switch { <= 2 => 1, 3 => 2, <= 5 => 3, <= 7 => 4, _ => 5 }) * 10;
+            l.Featured = I("feature") != 0 ? Math.Max(l.Featured, 1) : 0;
+            db.Save();
+            return "1";
+        }
         case "uploadGJComment":
         {
             if (!Ok(Secret)) return "-1";
             if (db.Levels.All(l => l.Id != I("levelID"))) return "-1";
             var user = db.UserFor(S("udid"), S("userName"), I("accountID"));
-            db.Comments.Add(new Comment { Id = ++db.LastCommentId, LevelId = I("levelID"), UserId = user.Id, Udid = S("udid"), Text = Db.Clean(S("comment")) });
+            // 2.0 sends the text base64'd; stored plain so 1.9 and 2.0 read the same text
+            db.Comments.Add(new Comment { Id = ++db.LastCommentId, LevelId = I("levelID"), UserId = user.Id, Udid = S("udid"),
+                Text = Db.Clean(v20 ? Db.UnB64(S("comment")) : S("comment")), Posted = DateTime.Now });
             db.Save();
             return "1";
         }
@@ -256,17 +346,45 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             var offset = I("page") * PageSize;
             var page = all.Skip(offset).Take(PageSize).ToList();
             if (page.Count == 0) return "-1";
-            int Acc(int userId) => db.Users.FirstOrDefault(x => x.Id == userId)?.AccountId ?? 0;
-            return string.Join("|", page.Select(c => $"2~{c.Text}~3~{c.UserId}~4~{c.Likes}~5~{c.Dislikes}~6~{c.Id}~7~0~8~{Acc(c.UserId)}"))
-                + "#" + UserList(page.Select(c => c.UserId)) + $"#{all.Count}:{offset}:{PageSize}";
+            int AccOf(int userId) => db.Users.FirstOrDefault(x => x.Id == userId)?.AccountId ?? 0;
+            // keys read by GJComment::create; 2.0 adds 9 (date, shown as "<date> ago") and expects the text base64'd
+            return string.Join("|", page.Select(c => $"2~{(v20 ? Db.B64(c.Text) : c.Text)}~3~{c.UserId}~4~{c.Likes}~5~{c.Dislikes}~6~{c.Id}~7~0~8~{AccOf(c.UserId)}"
+                    + (v20 ? $"~9~{Db.Ago(c.Posted)}" : "")))
+                + "#" + UserList(page.Select(c => c.UserId)) + "#" + PageInfo(all.Count, offset);
         }
         case "deleteGJComment":
         {
             if (!Ok(Secret)) return "-1";
-            var c = db.Comments.FirstOrDefault(x => x.Id == I("commentID"));
+            var c = db.Comments.FirstOrDefault(x => x.Id == I("commentID") && x.LevelId > 0);
             var level = db.Levels.FirstOrDefault(l => l.Id == I("levelID"));
             if (c == null || !(Owns(c.UserId) || (level != null && Owns(level.UserId)))) return "-1";
             db.Comments.Remove(c);
+            db.Save();
+            return "1";
+        }
+        // account comments are comments with LevelId 0 and the owner's AccountId
+        case "uploadGJAccComment":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            db.Comments.Add(new Comment { Id = ++db.LastCommentId, AccountId = me.Id, UserId = UserOf(me.Id).Id,
+                Text = Db.Clean(Db.UnB64(S("comment"))), Posted = DateTime.Now });
+            db.Save();
+            return "1";
+        }
+        case "getGJAccountComments":
+        {
+            if (!Ok(Secret)) return "-1";
+            var all = db.Comments.Where(c => c.LevelId == 0 && c.AccountId == I("accountID")).OrderByDescending(c => c.Id).ToList();
+            var offset = I("page") * PageSize;
+            var page = all.Skip(offset).Take(PageSize);
+            // "<comments>#<page info>"; an empty list is still a valid reply
+            return string.Join("|", page.Select(c => $"2~{Db.B64(c.Text)}~4~{c.Likes}~5~{c.Dislikes}~6~{c.Id}~7~0~9~{Db.Ago(c.Posted)}"))
+                + "#" + PageInfo(all.Count, offset);
+        }
+        case "deleteGJAccComment":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            if (db.Comments.RemoveAll(c => c.Id == I("commentID") && c.LevelId == 0 && c.AccountId == me.Id) == 0) return "-1";
             db.Save();
             return "1";
         }
@@ -274,9 +392,14 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
         {
             if (!Ok(Secret)) return "-1";
             var u = db.UserFor(S("udid"), S("userName"), I("accountID"));
-            u.Stars = I("stars"); u.Demons = I("demons"); u.Coins = I("coins");
+            u.Stars = I("stars"); u.Demons = I("demons"); u.Coins = I("coins"); u.UserCoins = I("userCoins");
             u.Icon = I("icon"); u.Color1 = I("color1"); u.Color2 = I("color2");
             u.IconType = I("iconType"); u.Special = I("special");
+            if (p.ContainsKey("accIcon"))
+            {
+                u.AccIcon = I("accIcon"); u.AccShip = I("accShip"); u.AccBall = I("accBall"); u.AccBird = I("accBird");
+                u.AccDart = I("accDart"); u.AccRobot = I("accRobot"); u.AccGlow = I("accGlow");
+            }
             db.Save();
             return u.Id.ToString();
         }
@@ -295,20 +418,212 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
         case "getGJCreators":
         {
             if (!Ok(Secret)) return "-1";
-            var creators = name == "getGJCreators";
-            int Points(User u) => db.Levels.Count(l => l.UserId == u.Id && l.Stars > 0) + db.Levels.Count(l => l.UserId == u.Id && l.Featured > 0);
-            var ranked = (creators ? db.Users.Where(u => Points(u) > 0).OrderByDescending(Points)
-                                   : db.Users.Where(u => u.Stars > 0).OrderByDescending(u => u.Stars))
+            var creators = name == "getGJCreators" || S("type") == "creators";
+            IEnumerable<User> users = db.Users;
+            if (S("type") == "friends")
+            {
+                if (me == null) return "-1";
+                users = users.Where(u => u.AccountId == me.Id || (u.AccountId > 0 && me.Friends.Contains(u.AccountId)));
+            }
+            var ranked = (creators ? users.Where(u => Points(u) > 0).OrderByDescending(Points)
+                                   : users.Where(u => u.Stars > 0 || S("type") == "friends").OrderByDescending(u => u.Stars))
                 .Select((u, i) => (u, rank: i + 1)).ToList();
             var shown = ranked.Take(100);
             if (!creators && S("type") == "relative")
             {
-                var me = ranked.FindIndex(r => r.u.Udid == S("udid") || (I("accountID") > 0 && r.u.AccountId == I("accountID")));
-                if (me >= 0) shown = ranked.Skip(Math.Max(0, me - 12)).Take(25);
+                var accountId = me?.Id ?? I("accountID");
+                var mine = ranked.FindIndex(r => (S("udid") != "" && r.u.Udid == S("udid")) || (accountId > 0 && r.u.AccountId == accountId));
+                if (mine >= 0) shown = ranked.Skip(Math.Max(0, mine - 12)).Take(25);
             }
-            var list = shown.Select(r =>
-                $"1:{r.u.Name}:2:{r.u.Id}:3:{r.u.Stars}:4:{r.u.Demons}:6:{r.rank}:7:{r.u.Udid}:8:{Points(r.u)}:9:{r.u.Icon}:10:{r.u.Color1}:11:{r.u.Color2}:13:{r.u.Coins}:14:{r.u.IconType}:15:{r.u.Special}:16:{r.u.AccountId}").ToList();
+            var list = shown.Select(r => Score(r.u) + $":6:{r.rank}:7:{r.u.Udid}").ToList();
             return list.Count == 0 ? "-1" : string.Join("|", list);
+        }
+        case "getGJUsers":
+        {
+            if (!Ok(Secret)) return "-1";
+            var str = S("str");
+            var all = (int.TryParse(str, out var id) ? db.Users.Where(u => u.Id == id)
+                : db.Users.Where(u => str != "" && u.Name.Contains(str, StringComparison.OrdinalIgnoreCase)).OrderByDescending(u => u.Stars)).ToList();
+            var offset = I("page") * PageSize;
+            var page = all.Skip(offset).Take(PageSize).ToList();
+            if (page.Count == 0) return "-1";
+            // the client parses the whole reply as scores, so the page info lands on the last entry's last value (17, user coins)
+            return string.Join("|", page.Select(Score)) + "#" + PageInfo(all.Count, offset);
+        }
+        case "getGJUserInfo":
+        {
+            if (!Ok(Secret)) return "-1";
+            var target = Acc(I("targetAccountID"));
+            if (target == null || (me != null && target.Blocked.Contains(me.Id))) return "-1";
+            var u = UserOf(target.Id);
+            var incoming = me == null ? null : db.FriendRequests.FirstOrDefault(r => r.From == target.Id && r.To == me.Id);
+            // GJFriendStatus: 0 none, 1 friend, 2 blocked, 3 incoming request, 4 outgoing request
+            var status = me == null || me == target ? 0
+                : me.Blocked.Contains(target.Id) ? 2
+                : me.Friends.Contains(target.Id) ? 1
+                : incoming != null ? 3
+                : db.FriendRequests.Any(r => r.From == me.Id && r.To == target.Id) ? 4 : 0;
+            var rank = u.Stars > 0 ? db.Users.Count(x => x.Stars > u.Stars) + 1 : 0;
+            // 29 marks a full user info reply (GJUserScore::create)
+            var info = Score(u) + $":18:{target.MessageSetting}:19:{target.FriendSetting}:20:{target.YouTube}:21:{u.AccIcon}:22:{u.AccShip}"
+                + $":23:{u.AccBall}:24:{u.AccBird}:25:{u.AccDart}:26:{u.AccRobot}:28:{u.AccGlow}:29:1:30:{rank}:31:{status}";
+            if (incoming != null) info += $":32:{incoming.Id}:35:{incoming.Comment}:37:{Db.Ago(incoming.Sent)}";
+            if (me == target)
+                info += $":38:{db.Messages.Count(m => m.To == me.Id && !m.Read && !m.ToDeleted)}"
+                    + $":39:{db.FriendRequests.Count(r => r.To == me.Id && !r.Read)}:40:{me.NewFriends.Count}";
+            return info;
+        }
+        case "updateGJAccSettings":
+        {
+            if (!Ok(AccountSecret) || me == null) return "-1";
+            me.MessageSetting = Math.Clamp(I("mS"), 0, 2);
+            me.FriendSetting = Math.Clamp(I("frS"), 0, 1);
+            me.YouTube = Db.Clean(S("yt"));
+            db.Save();
+            return "1";
+        }
+        // ---- friends, blocks, messages (2.0); all need a logged-in account ----
+        case "uploadFriendRequest":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var target = Acc(I("toAccountID"));
+            if (target == null || target == me || target.FriendSetting == 1 || target.Blocked.Contains(me.Id) || me.Blocked.Contains(target.Id)
+                || me.Friends.Contains(target.Id) || db.FriendRequests.Any(r => (r.From == me.Id && r.To == target.Id) || (r.From == target.Id && r.To == me.Id)))
+                return "-1";
+            db.FriendRequests.Add(new FriendRequest { Id = ++db.LastRequestId, From = me.Id, To = target.Id, Comment = Db.Clean(S("comment")), Sent = DateTime.Now });
+            db.Save();
+            return "1";
+        }
+        case "getGJFriendRequests":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var sent = I("getSent") != 0;
+            var all = db.FriendRequests.Where(r => sent ? r.From == me.Id : r.To == me.Id).OrderByDescending(r => r.Id).ToList();
+            var offset = I("page") * PageSize;
+            var page = all.Skip(offset).Take(PageSize).ToList();
+            if (page.Count == 0) return "-2";
+            // each entry is read as both a GJUserScore (the other account) and a GJFriendRequest; 41 marks it unread
+            return string.Join("|", page.Select(r => Score(UserOf(sent ? r.To : r.From))
+                    + $":32:{r.Id}:35:{r.Comment}:37:{Db.Ago(r.Sent)}:41:{(!sent && !r.Read ? 1 : 0)}"))
+                + "#" + PageInfo(all.Count, offset);
+        }
+        case "readGJFriendRequest":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var r = db.FriendRequests.FirstOrDefault(x => x.Id == I("requestID") && x.To == me.Id);
+            if (r == null) return "-1";
+            r.Read = true;
+            db.Save();
+            return "1";
+        }
+        case "deleteGJFriendRequests":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            // isSender: requests I sent to them, else requests they sent to me
+            var sender = I("isSender") != 0;
+            var others = p.ContainsKey("accounts") ? Ids(S("accounts")) : new List<int> { I("targetAccountID") };
+            db.FriendRequests.RemoveAll(r => sender ? r.From == me.Id && others.Contains(r.To) : r.To == me.Id && others.Contains(r.From));
+            db.Save();
+            return "1";
+        }
+        case "acceptGJFriendRequest":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var r = db.FriendRequests.FirstOrDefault(x => x.Id == I("requestID") && x.To == me.Id && x.From == I("targetAccountID"));
+            var other = r == null ? null : Acc(r.From);
+            if (other == null) return "-1";
+            db.FriendRequests.RemoveAll(x => (x.From == other.Id && x.To == me.Id) || (x.From == me.Id && x.To == other.Id));
+            foreach (var (a, b) in new[] { (me, other), (other, me) })
+            {
+                if (!a.Friends.Contains(b.Id)) a.Friends.Add(b.Id);
+                if (!a.NewFriends.Contains(b.Id)) a.NewFriends.Add(b.Id);
+            }
+            db.Save();
+            return "1";
+        }
+        case "removeGJFriend":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var other = Acc(I("targetAccountID"));
+            if (other == null) return "-1";
+            me.Unfriend(other);
+            db.Save();
+            return "1";
+        }
+        case "blockGJUser":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var other = Acc(I("targetAccountID"));
+            if (other == null || other == me) return "-1";
+            if (!me.Blocked.Contains(other.Id)) me.Blocked.Add(other.Id);
+            me.Unfriend(other);
+            db.FriendRequests.RemoveAll(x => (x.From == other.Id && x.To == me.Id) || (x.From == me.Id && x.To == other.Id));
+            db.Save();
+            return "1";
+        }
+        case "unblockGJUser":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            me.Blocked.Remove(I("targetAccountID"));
+            db.Save();
+            return "1";
+        }
+        case "getGJUserList":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var friends = I("type") == 0;
+            // the client drops entries without a user or account ID; 41 marks a new friend
+            var list = (friends ? me.Friends : me.Blocked).Select(UserOf).Where(u => u.Id > 0)
+                .Select(u => Score(u) + $":41:{(friends && me.NewFriends.Contains(u.AccountId) ? 1 : 0)}").ToList();
+            if (friends && me.NewFriends.Count > 0) { me.NewFriends.Clear(); db.Save(); }
+            return list.Count == 0 ? "-2" : string.Join("|", list);
+        }
+        case "uploadGJMessage":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var target = Acc(I("toAccountID"));
+            // message setting: 0 all, 1 friends only, 2 none
+            if (target == null || target == me || target.Blocked.Contains(me.Id) || me.Blocked.Contains(target.Id)
+                || target.MessageSetting == 2 || (target.MessageSetting == 1 && !target.Friends.Contains(me.Id)))
+                return "-1";
+            // subject is base64, body XOR "14251" + base64: both kept as sent and decoded by the client
+            db.Messages.Add(new Message { Id = ++db.LastMessageId, From = me.Id, To = target.Id,
+                Subject = Db.Clean(S("subject")), Body = Db.Clean(S("body")), Sent = DateTime.Now });
+            db.Save();
+            return "1";
+        }
+        case "getGJMessages":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var sent = I("getSent") != 0;
+            var all = db.Messages.Where(m => sent ? m.From == me.Id && !m.FromDeleted : m.To == me.Id && !m.ToDeleted).OrderByDescending(m => m.Id).ToList();
+            var offset = I("page") * PageSize;
+            var page = all.Skip(offset).Take(PageSize).ToList();
+            if (page.Count == 0) return "-2";
+            return string.Join("|", page.Select(m => MessageInfo(m, sent, false))) + "#" + PageInfo(all.Count, offset);
+        }
+        case "downloadGJMessage":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var m = db.Messages.FirstOrDefault(x => x.Id == I("messageID") && (x.From == me.Id || x.To == me.Id));
+            if (m == null) return "-1";
+            var sender = m.To != me.Id || (I("isSender") != 0 && m.From == me.Id);
+            if (!sender && !m.Read) { m.Read = true; db.Save(); }
+            return MessageInfo(m, sender, true);
+        }
+        case "deleteGJMessages":
+        {
+            if (!Ok(Secret) || me == null) return "-1";
+            var sender = I("isSender") != 0;
+            var ids = p.ContainsKey("messages") ? Ids(S("messages")) : new List<int> { I("messageID") };
+            foreach (var m in db.Messages.Where(m => ids.Contains(m.Id)))
+            {
+                if (sender && m.From == me.Id) m.FromDeleted = true;
+                if (!sender && m.To == me.Id) m.ToDeleted = true;
+            }
+            db.Messages.RemoveAll(m => m.FromDeleted && m.ToDeleted);
+            db.Save();
+            return "1";
         }
         case "restoreGJItems":
         {
@@ -323,8 +638,15 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             var offset = I("page") * PageSize;
             var page = db.MapPacks.Skip(offset).Take(PageSize).ToList();
             if (page.Count == 0) return "-1";
-            return string.Join("|", page.Select(m => $"1:{m.Id}:2:{m.Name}:3:{m.Levels}:4:{m.Stars}:5:{m.Coins}:6:{m.Difficulty}:7:{m.Color1}:8:{m.Color2}"))
-                + $"#{db.MapPacks.Count}:{offset}:{PageSize}";
+            var response = string.Join("|", page.Select(m => m.Info())) + "#" + PageInfo(db.MapPacks.Count, offset);
+            // 2.011 (onGetMapPacksCompleted): first and last digit of each pack ID, its stars and coins
+            return ver >= 21 ? response + "#" + Db.ListHash(page.Select(m => (m.Id, m.Stars, m.Coins))) : response;
+        }
+        case "getSaveData":
+        {
+            if (!Ok(Secret)) return "-1";
+            var stars = StarList();
+            return stars == "" ? "-1" : Db.Wrap(stars);
         }
         case "getGJSongInfo":
         {
@@ -367,12 +689,26 @@ string Handle(string name, Dictionary<string, string> p, bool v19)
             if (!Ok(AccountSecret)) return "-1";
             var a = Login();
             if (a == null) return "-2";
-            return File.Exists(SavePath(a)) ? File.ReadAllText(SavePath(a), Encoding.Latin1) : "-1";
+            if (!File.Exists(SavePath(a))) return "-1";
+            var save = File.ReadAllText(SavePath(a), Encoding.Latin1);
+            // 2.0: "gameData;levelData;gameVersion;binaryVersion;starList;mapPacks" (the client ignores the versions)
+            return v20 ? $"{save};20;29;{Db.Wrap(StarList())};{Db.Wrap(string.Join("|", db.MapPacks.Select(m => m.Info())))}" : save;
         }
     }
     Console.WriteLine($"unknown endpoint {name}");
     return "-1";
+
+    // keys read by GJUserMessage::create, seen from `me`: 2/3/6 are the other side
+    string MessageInfo(Message m, bool sender, bool withBody)
+    {
+        var other = UserOf(sender ? m.To : m.From);
+        return $"1:{m.Id}:2:{other.AccountId}:3:{other.Id}:4:{m.Subject}:5:{(withBody ? m.Body : "")}:6:{other.Name}:7:{Db.Ago(m.Sent)}"
+            + $":8:{(m.Read ? 1 : 0)}:9:{(sender ? 1 : 0)}";
+    }
 }
+
+// "<levelID>,<stars>,..." for every rated level (getSaveData, sync)
+string StarList() => string.Join(",", db.Levels.Where(l => l.Stars > 0).Select(l => $"{l.Id},{l.Stars}"));
 
 // "~|~"-separated keys read by SongInfoObject::create: 1 id, 2 name, 3 artist id, 4 artist, 5 size (MB), 10 url-encoded url.
 // Songs are the files in server/songs, named <song ID>.mp3; there is no other source.
@@ -396,6 +732,13 @@ class Account
     public string Email { get; set; } = "";
     public string Salt { get; set; } = "";
     public string Hash { get; set; } = "";
+    public bool Mod { get; set; }
+    public int MessageSetting { get; set; }
+    public int FriendSetting { get; set; }
+    public string YouTube { get; set; } = "";
+    public List<int> Friends { get; set; } = new();
+    public List<int> NewFriends { get; set; } = new(); // friends this account hasn't seen in its list yet
+    public List<int> Blocked { get; set; } = new();
 
     static string HashOf(string password, string salt) =>
         Convert.ToHexString(Rfc2898DeriveBytes.Pbkdf2(password, Convert.FromHexString(salt), 100_000, HashAlgorithmName.SHA256, 32));
@@ -406,6 +749,12 @@ class Account
     }
     public bool Check(string password) => CryptographicOperations.FixedTimeEquals(
         Encoding.ASCII.GetBytes(HashOf(password, Salt)), Encoding.ASCII.GetBytes(Hash));
+
+    public void Unfriend(Account other)
+    {
+        Friends.Remove(other.Id); NewFriends.Remove(other.Id);
+        other.Friends.Remove(Id); other.NewFriends.Remove(Id);
+    }
 }
 
 class User
@@ -417,11 +766,20 @@ class User
     public int Stars { get; set; }
     public int Demons { get; set; }
     public int Coins { get; set; }
+    public int UserCoins { get; set; }
     public int Icon { get; set; }
     public int Color1 { get; set; }
     public int Color2 { get; set; }
     public int IconType { get; set; }
     public int Special { get; set; }
+    // 2.0 profile icons, sent by logged-in players with their score
+    public int AccIcon { get; set; }
+    public int AccShip { get; set; }
+    public int AccBall { get; set; }
+    public int AccBird { get; set; }
+    public int AccDart { get; set; }
+    public int AccRobot { get; set; }
+    public int AccGlow { get; set; }
     public List<int> CompletedLevels { get; set; } = new();
 }
 
@@ -444,6 +802,9 @@ class Level
     public bool TwoPlayer { get; set; }
     public int SongId { get; set; }
     public int Objects { get; set; }
+    public int Coins { get; set; }
+    public bool CoinsVerified { get; set; } // nothing verifies coins; set by hand in data.json
+    public int RequestedStars { get; set; }
     public string ExtraString { get; set; } = "";
     public int Downloads { get; set; }
     public int Likes { get; set; }
@@ -462,23 +823,52 @@ class Level
     // same rule as GJGameLevel::getAverageDifficulty
     public int AvgDifficulty => Ratings > 4 ? (int)MathF.Round((float)RatingsSum / Ratings) : 0;
 
-    // keys read by GJGameLevel::create(CCDictionary*); dates use ',' because the client turns it back into ':'
-    public string Info(bool withData) =>
-        $"1:{Id}:2:{Name}:3:{Desc}:5:{Version}:6:{UserId}:8:{Ratings}:9:{RatingsSum}:10:{Downloads}:11:0:12:{AudioTrack}:13:{GameVersion}" +
+    // keys read by GJGameLevel::create(CCDictionary*). 1.9 dates use ',' because the client turns it back into ':';
+    // 2.0 shows them as "<date>", wants the description base64'd, the password XOR "26364" + base64, and adds 37-39
+    public string Info(bool withData, bool v20 = false) =>
+        $"1:{Id}:2:{Name}:3:{(v20 ? Db.B64(Desc) : Desc)}:5:{Version}:6:{UserId}:8:{Ratings}:9:{RatingsSum}:10:{Downloads}:11:0:12:{AudioTrack}:13:{GameVersion}" +
         $":14:{Likes}:15:{Length}:16:{Dislikes}:17:{(Demon ? 1 : 0)}:18:{Stars}:19:{Featured}:25:{(Auto ? 1 : 0)}" +
         $":30:{Original}:31:{(TwoPlayer ? 1 : 0)}:35:{SongId}" +
-        (withData ? $":4:{LevelString}:26:{Replay}:27:{Password}:28:{Uploaded:yyyy-MM-dd HH,mm}:29:{Updated:yyyy-MM-dd HH,mm}:36:{ExtraString}" : "");
+        (v20 ? $":37:{Coins}:38:{(CoinsVerified ? 1 : 0)}:39:{RequestedStars}" : "") +
+        (!withData ? "" : v20
+            ? $":4:{LevelString}:26:{Replay}:27:{(Password == 0 ? "0" : Db.B64(Db.Xor(Password.ToString(), "26364")))}:28:{Db.Ago(Uploaded)}:29:{Db.Ago(Updated)}:36:{ExtraString}"
+            : $":4:{LevelString}:26:{Replay}:27:{Password}:28:{Uploaded:yyyy-MM-dd HH,mm}:29:{Updated:yyyy-MM-dd HH,mm}:36:{ExtraString}");
 }
 
 class Comment
 {
     public int Id { get; set; }
-    public int LevelId { get; set; }
+    public int LevelId { get; set; } // 0 for account comments
+    public int AccountId { get; set; } // the profile an account comment is on
     public int UserId { get; set; }
     public string Udid { get; set; } = "";
     public string Text { get; set; } = "";
     public int Likes { get; set; }
     public int Dislikes { get; set; }
+    public DateTime Posted { get; set; }
+}
+
+class Message
+{
+    public int Id { get; set; }
+    public int From { get; set; }
+    public int To { get; set; }
+    public string Subject { get; set; } = "";
+    public string Body { get; set; } = "";
+    public DateTime Sent { get; set; }
+    public bool Read { get; set; }
+    public bool FromDeleted { get; set; }
+    public bool ToDeleted { get; set; }
+}
+
+class FriendRequest
+{
+    public int Id { get; set; }
+    public int From { get; set; }
+    public int To { get; set; }
+    public string Comment { get; set; } = ""; // base64, as sent
+    public DateTime Sent { get; set; }
+    public bool Read { get; set; }
 }
 
 // map packs have no client-side way to be created; add them to data.json by hand
@@ -492,17 +882,24 @@ class MapPack
     public int Difficulty { get; set; }
     public string Color1 { get; set; } = "255,255,255";
     public string Color2 { get; set; } = "255,255,255";
+
+    // keys read by GJMapPack::create
+    public string Info() => $"1:{Id}:2:{Name}:3:{Levels}:4:{Stars}:5:{Coins}:6:{Difficulty}:7:{Color1}:8:{Color2}";
 }
 
 class Db
 {
     public int LastLevelId { get; set; }
     public int LastCommentId { get; set; }
+    public int LastMessageId { get; set; }
+    public int LastRequestId { get; set; }
     public List<User> Users { get; set; } = new();
     public List<Level> Levels { get; set; } = new();
     public List<Comment> Comments { get; set; } = new();
     public List<MapPack> MapPacks { get; set; } = new();
     public List<Account> Accounts { get; set; } = new();
+    public List<Message> Messages { get; set; } = new();
+    public List<FriendRequest> FriendRequests { get; set; } = new();
     string path;
 
     public static Db Load(string path)
@@ -524,7 +921,7 @@ class Db
     public User UserFor(string udid, string name, int accountId = 0)
     {
         var u = accountId > 0 ? Users.FirstOrDefault(x => x.AccountId == accountId) : null;
-        u ??= Users.FirstOrDefault(x => x.Udid == udid && x.AccountId == 0);
+        if (udid != "") u ??= Users.FirstOrDefault(x => x.Udid == udid && x.AccountId == 0);
         if (u == null) Users.Add(u = new User { Id = Users.Count + 1, Udid = udid });
         if (accountId > 0) u.AccountId = accountId;
         u.Name = Clean(name);
@@ -533,4 +930,54 @@ class Db
 
     // strip the response separators so stored text can't break the format
     public static string Clean(string s) => new(s.Where(c => c != ':' && c != '|' && c != '#' && c != '~').ToArray());
+
+    // the client's base64 (ZipUtils, URL-safe alphabet with '=' padding); strings hold raw bytes as Latin1
+    public static string B64(string s) => Convert.ToBase64String(Encoding.Latin1.GetBytes(s)).Replace('+', '-').Replace('/', '_');
+    public static string UnB64(string s)
+    {
+        var t = s.Replace('-', '+').Replace('_', '/').TrimEnd('=');
+        try { return Encoding.Latin1.GetString(Convert.FromBase64String(t.PadRight(t.Length + (4 - t.Length % 4) % 4, '='))); }
+        catch (FormatException) { return s; }
+    }
+    public static string Xor(string s, string key) => new(s.Select((c, i) => (char)(c ^ key[i % key.Length])).ToArray());
+
+    const string HashSalt = "xI25fpAapCQg"; // what the 2.011 client appends before checking a response hash
+    static string Sha1(string s) => Convert.ToHexString(SHA1.HashData(Encoding.Latin1.GetBytes(s))).ToLowerInvariant();
+
+    // GameLevelManager::onDownloadLevelCompleted: 40 chars sampled evenly from the level string (all of it if shorter), salted
+    public static string LevelHash(string levelString)
+    {
+        var seed = levelString;
+        if (levelString.Length >= 40)
+        {
+            var step = (int)((float)levelString.Length / 40.0f);
+            seed = new string(Enumerable.Range(0, 40).Select(i => levelString[i * step]).ToArray());
+        }
+        return Sha1(seed + HashSalt);
+    }
+
+    // onGetOnlineLevelsCompleted / onGetMapPacksCompleted: first and last digit of each ID plus two values, salted
+    public static string ListHash(IEnumerable<(int id, int a, int b)> items) =>
+        Sha1(string.Concat(items.Select(x => { var id = x.id.ToString(); return $"{id[0]}{id[^1]}{x.a}{x.b}"; })) + HashSalt);
+
+    // "<20 chars><gzip + base64><20 chars>", read by onGetLevelSaveDataCompleted and the 2.0 sync; "0" is skipped by the client
+    public static string Wrap(string s)
+    {
+        if (s == "") return "0";
+        using var ms = new MemoryStream();
+        using (var gz = new GZipStream(ms, CompressionLevel.Optimal)) gz.Write(Encoding.Latin1.GetBytes(s));
+        var pad = new string('a', 20);
+        return pad + Convert.ToBase64String(ms.ToArray()).Replace('+', '-').Replace('/', '_') + pad;
+    }
+
+    // 2.0 shows dates as "<this> ago"
+    public static string Ago(DateTime t)
+    {
+        if (t == default) return "";
+        var s = Math.Max(0, (DateTime.Now - t).TotalSeconds);
+        var (n, unit) = s < 60 ? (s, "second") : s < 3600 ? (s / 60, "minute") : s < 86400 ? (s / 3600, "hour")
+            : s < 2592000 ? (s / 86400, "day") : s < 31536000 ? (s / 2592000, "month") : (s / 31536000, "year");
+        var i = Math.Max(1, (int)n);
+        return $"{i} {unit}{(i == 1 ? "" : "s")}";
+    }
 }
