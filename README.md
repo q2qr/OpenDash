@@ -52,7 +52,7 @@ still has a `// TODO:` in it, grey is missing. The images are generated from the
 - [x] Every changed and new class decompiled
 - [x] Builds and runs: main levels, saves and the new garage work
 - [x] Audit against the binary: every missing direct and virtual call checked
-- [ ] Full playtest: editor, wave, online
+- [x] Playtest: editor, wave, accounts, custom songs, online
 
 ## What's 1:1 and what isn't
 
@@ -110,8 +110,9 @@ leaderboards) use a small local server in `server/`. It needs the [.NET SDK](htt
 dotnet run --project server
 ```
 
-The local server listens on `http://127.0.0.1:7171` and keeps its data in `server/data.json`. Accounts and custom song
-downloads (1.9) aren't supported by it yet.
+The local server listens on `http://127.0.0.1:7171` and keeps its data in `server/data.json`. 1.9 accounts work
+too (backups go to `server/saves/`). For custom songs, put the mp3 in `server/songs/` named after its song ID (for
+example `server/songs/467339.mp3`); the game then finds and downloads it by that ID.
 
 ## Saves
 
