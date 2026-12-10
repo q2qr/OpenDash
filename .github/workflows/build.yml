@@ -1,39 +1,22 @@
-name: Build Android Binaries
+name: build
 
-on:
-  push:
-    branches:
-      - 1.7
+on: [push, pull_request]
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-
+  win32:
+    runs-on: windows-2022
     steps:
-    - name: Checkout cocos2d-x
-      uses: actions/checkout@v4
-      with:
-        repository: aloaf812/cocos2d-x
-        submodules: recursive
-
-    - name: Setup Android NDK
-      run: |
-        pwd
-        wget https://github.com/aloaf812/cocos2d-x/releases/download/packages/android-ndk-r8e-linux-x86.tar.bz2
-        tar -xjf android-ndk-r8e-linux-x86.tar.bz2
-        ls
-
-    - name: Run Build Script
-      run: |
-        cd /home/runner/work/GD/GD/projects/GD/proj.android
-        sed -i '1c\APP_ABI := x86' jni/Application.mk
-        chmod +x ./build_native.sh
-        ./build_native.sh
-      env:
-        NDK_ROOT: /home/runner/work/GD/GD/android-ndk-r8e
- 
-    - name: Upload Artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        path: |
-          /home/runner/work/GD/GD/projects/GD/proj.android/libs/x86/libcocos2dcpp.so
+      - uses: actions/checkout@v4
+        with:
+          repository: aloaf812/cocos2d-x
+          path: cocos2d-x
+      - uses: actions/checkout@v4
+        with:
+          path: cocos2d-x/projects/GD
+      # compile check only: no game assets, and fmod.dll (1.9+) is a runtime file, so an empty stand-in is enough
+      - name: build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force cocos2d-x/projects/GD/proj.win32/Debug.win32 | Out-Null
+          New-Item -ItemType File -Force cocos2d-x/projects/GD/proj.win32/Debug.win32/fmod.dll | Out-Null
+          cocos2d-x/projects/GD/proj.win32/build.ps1

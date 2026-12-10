@@ -1,0 +1,39 @@
+name: Bug or mismatch
+description: Something behaves differently from the real game, or doesn't build
+body:
+  - type: dropdown
+    id: branch
+    attributes:
+      label: Branch
+      description: Which version branch is this about?
+      options:
+        - "1.93"
+        - "1.8"
+        - "1.7 (1.71)"
+        - "1.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Differs from the real game
+        - Crash
+        - Doesn't build
+        - Online / local server
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what happened, and what the real game does instead. Function names or binary addresses help if you have them.
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Output of `git rev-parse --short HEAD`
