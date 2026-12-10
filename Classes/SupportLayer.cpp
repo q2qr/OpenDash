@@ -3,6 +3,7 @@
 #include "GameManager.h"
 #include "GameLevelManager.h"
 #include "GameToolbox.h"
+#include "AchievementManager.h"
 #include "AppDelegate.h"
 #include "PlatformToolbox.h"
 #include "FLAlertLayer.h"
@@ -21,6 +22,12 @@ SupportLayer* SupportLayer::create()
 	}
 	delete pRet;
 	return NULL;
+}
+
+SupportLayer::~SupportLayer()
+{
+	if (GameLevelManager::sharedState()->getUActionDelegate() == this)
+		GameLevelManager::sharedState()->setUActionDelegate(nullptr);
 }
 
 void SupportLayer::exitLayer()
@@ -74,6 +81,14 @@ void SupportLayer::customSetup()
 	menu->addChild(restoreBtn);
 	restoreBtn->setPosition(menu->convertToNodeSpace(ccp(winSize.width * 0.5f + 135.0f, winSize.height * 0.5f - 90.0f)));
 
+	if (GJAccountManager::sharedState()->getAccountID() > 0)
+	{
+		ButtonSprite* reqSpr = ButtonSprite::create("Req", 220, 0, 0.4f, false, "bigFont.fnt", "GJ_button_04.png", 25.0f);
+		CCMenuItemSpriteExtra* reqBtn = CCMenuItemSpriteExtra::create(reqSpr, NULL, this, menu_selector(SupportLayer::onRequestAccess));
+		menu->addChild(reqBtn);
+		reqBtn->setPosition(menu->convertToNodeSpace(ccp(winSize.width * 0.5f + 60.0f, winSize.height * 0.5f - 90.0f)));
+	}
+
 	m_internalLayer->addChild(menu, 1);
 
 	float leftX = winSize.width * 0.5f - 55.0f;
@@ -104,6 +119,17 @@ void SupportLayer::customSetup()
 	m_internalLayer->addChild(fmodLabel);
 	fmodLabel->setPosition(ccp(winSize.width * 0.5f, poweredBy->getPosition().y - 26.0f));
 
+	if (!AchievementManager::sharedState()->isAchievementEarned("geometry.ach.secret08"))
+	{
+		CCLabelBMFont* blockbite = CCLabelBMFont::create("\"blockbite\"", "chatFont.fnt");
+		addChild(blockbite, 3);
+		blockbite->setScale(0.5f);
+		blockbite->setColor(ccc3(255, 255, 255));
+		blockbite->setOpacity(0);
+		blockbite->setPosition(ccp(winSize.width - 32.0f, 8.0f));
+		blockbite->runAction(CCFadeTo::create(10.0f, 100));
+	}
+
 	m_internalLayer->addChild(logoMenu, 2);
 }
 
@@ -119,7 +145,7 @@ void SupportLayer::sendSupportMail()
 {
 	int platform = AppDelegate::get()->getIsIOS();
 	std::string body = CCString::createWithFormat("\n\nGame: %s\n\nUserID: %s\n\nAccount: %s\n\nPlatform: %i\n\nVersion: %i - %i",
-		"Geometry Dash", GM->getPlayerUDID().c_str(), GJAccountManager::sharedState()->getAccountUserName().c_str(), platform, 19, 25)->getCString();
+		"Geometry Dash", GM->getPlayerUDID().c_str(), GJAccountManager::sharedState()->getAccountUserName().c_str(), platform, 20, 29)->getCString();
 
 	PlatformToolbox::sendMail("Geometry Dash Support", body.c_str(), "support@robtopgames.com");
 }
@@ -161,4 +187,38 @@ void SupportLayer::onRobTop(CCObject* sender)
 void SupportLayer::onCocos2d(CCObject* sender)
 {
 	CCApplication::sharedApplication()->openURL("http://www.cocos2d-x.org");
+}
+
+void SupportLayer::onRequestAccess(CCObject* sender)
+{
+	if (GM->getHasRatingPower())
+	{
+		FLAlertLayer::create(NULL, "Granted", "This account has access to the rating suggestion system.", "OK", NULL, 300.0f)->show();
+		return;
+	}
+
+	GameLevelManager::sharedState()->setUActionDelegate(this);
+	if (GameLevelManager::sharedState()->requestUserAccess())
+	{
+		m_uploadPopup = UploadActionPopup::create(this, "Loading...");
+		m_uploadPopup->show();
+	}
+}
+
+void SupportLayer::uploadActionFinished(int id, int type)
+{
+	if (type == (int)GJHttpType::RequestUserAccess && m_uploadPopup)
+		m_uploadPopup->showSuccessMessage("Success! Access granted.");
+}
+
+void SupportLayer::uploadActionFailed(int id, int type)
+{
+	if (type == (int)GJHttpType::RequestUserAccess && m_uploadPopup)
+		m_uploadPopup->showFailMessage("Failed. Nothing found.");
+}
+
+void SupportLayer::onClosePopup(UploadActionPopup* popup)
+{
+	popup->closePopup();
+	m_uploadPopup = nullptr;
 }

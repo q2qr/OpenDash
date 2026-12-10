@@ -224,3 +224,9 @@ void Slider::setLiveDragging(bool liveDragging)
 {
 	m_touchLogic->setLiveDragging(liveDragging);
 }
+
+void Slider::disableTouch()
+{
+	m_touchLogic->setTouchEnabled(false);
+}
+

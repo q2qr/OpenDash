@@ -16,7 +16,7 @@ NumberInputLayer::NumberInputLayer()
 // 0x24cd50: only destroys m_numberString
 NumberInputLayer::~NumberInputLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 // 0x24ce80
@@ -44,7 +44,7 @@ bool NumberInputLayer::init()
 
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 

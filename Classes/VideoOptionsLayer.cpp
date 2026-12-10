@@ -11,7 +11,7 @@ USING_NS_CC_EXT;
 
 VideoOptionsLayer::~VideoOptionsLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CC_SAFE_RELEASE(m_resolutions);
 }
 
@@ -35,7 +35,7 @@ bool VideoOptionsLayer::init()
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
 

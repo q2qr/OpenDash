@@ -15,6 +15,7 @@ SetIDLayer::SetIDLayer()
 // 0x2e5090: nothing beyond the base destructor
 SetIDLayer::~SetIDLayer()
 {
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 // 0x2e5820
@@ -40,6 +41,7 @@ bool SetIDLayer::init(GameObject* object)
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	m_object = object;
 	setTouchEnabled(true);
 	setKeypadEnabled(true);

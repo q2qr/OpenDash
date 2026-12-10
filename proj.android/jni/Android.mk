@@ -119,6 +119,35 @@ LOCAL_SRC_FILES := hellocpp/main.cpp \
                    ../../Classes/SpawnTriggerAction.cpp \
                    ../../Classes/TeleportPortalObject.cpp \
                    ../../Classes/sha1.cpp \
+                   ../../Classes/ConfigureHSVWidget.cpp \
+                   ../../Classes/EditTriggersPopup.cpp \
+                   ../../Classes/EditorOptionsLayer.cpp \
+                   ../../Classes/FRequestProfilePage.cpp \
+                   ../../Classes/FriendRequestPopup.cpp \
+                   ../../Classes/FriendsProfilePage.cpp \
+                   ../../Classes/GJAccountSettingsLayer.cpp \
+                   ../../Classes/GJColorSetupLayer.cpp \
+                   ../../Classes/GJMessageCell.cpp \
+                   ../../Classes/GJMessagePopup.cpp \
+                   ../../Classes/GJMoveCommandLayer.cpp \
+                   ../../Classes/GJOptionsLayer.cpp \
+                   ../../Classes/GJRequestCell.cpp \
+                   ../../Classes/GJScaleControl.cpp \
+                   ../../Classes/GJSpecialColorSelect.cpp \
+                   ../../Classes/GJUserCell.cpp \
+                   ../../Classes/GJWriteMessagePopup.cpp \
+                   ../../Classes/HSVWidgetPopup.cpp \
+                   ../../Classes/InfoAlertButton.cpp \
+                   ../../Classes/MessagesProfilePage.cpp \
+                   ../../Classes/ProfilePage.cpp \
+                   ../../Classes/SecretLayer.cpp \
+                   ../../Classes/SelectFontLayer.cpp \
+                   ../../Classes/SetupObjectTogglePopup.cpp \
+                   ../../Classes/SetupOpacityPopup.cpp \
+                   ../../Classes/SetupPulsePopup.cpp \
+                   ../../Classes/SetupSpawnPopup.cpp \
+                   ../../Classes/UpdateAccountSettingsPopup.cpp \
+                   ../../Classes/UploadActionPopup.cpp \
                    ../../Classes/AppDelegate.cpp \
                    ../../Classes/BoomListView.cpp \
                    ../../Classes/BoomScrollLayer.cpp \

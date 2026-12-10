@@ -1,6 +1,18 @@
 #include "GJCommentListLayer.h"
 USING_NS_CC;
 
+// inlined into create in the binary (0x3f1a10)
+GJCommentListLayer::GJCommentListLayer()
+{
+	m_listView = nullptr;
+}
+
+// 0x3ec710
+GJCommentListLayer::~GJCommentListLayer()
+{
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
+}
+
 GJCommentListLayer* GJCommentListLayer::create(BoomListView* listView, const char* title, ccColor4B color, float width, float height)
 {
 	GJCommentListLayer* pRet = new GJCommentListLayer();
@@ -17,6 +29,8 @@ bool GJCommentListLayer::init(BoomListView* listView, const char* title, ccColor
 {
 	if (!CCLayerColor::initWithColor(color, width, height))
 		return false;
+
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	CCSprite* topBorder = CCSprite::createWithSpriteFrameName("GJ_commentTop_001.png");
 	topBorder->setFlipY(true);
@@ -42,8 +56,10 @@ bool GJCommentListLayer::init(BoomListView* listView, const char* title, ccColor
 	sideR->setScaleY(sideL->getScaleY());
 	sideR->setFlipX(true);
 
-	if (listView)
+	if (listView) {
+		m_listView = listView;
 		addChild(listView, 6);
+	}
 
 	return true;
 }

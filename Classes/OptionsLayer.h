@@ -27,6 +27,8 @@ public:
 	void onOptions(CCObject* sender);
 	void onVideo(CCObject* sender);
 	void onSupport(CCObject* sender);
+	void onSecretVault(CCObject* sender);
+
 	void onSoundtracks(CCObject* sender);
 	void onHelp(CCObject* sender);
 	void onRate(CCObject* sender);

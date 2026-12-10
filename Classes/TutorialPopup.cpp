@@ -65,7 +65,8 @@ void TutorialPopup::registerForCallback(SEL_MenuHandler callback, CCNode* target
 {
 	m_callback = callback;
 	m_hasCallback = true;
-	// the binary stores the target in FLAlertLayer's 0x194 slot (m_pParent)
+	// the binary stores the target in FLAlertLayer's m_pParent slot (2.011: 0x19c)
+
 	m_pParent = reinterpret_cast<FLAlertLayerProtocol*>(target);
 }
 

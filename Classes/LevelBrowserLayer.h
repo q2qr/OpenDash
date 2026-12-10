@@ -20,6 +20,8 @@ public:
 	static LevelBrowserLayer* create(GJSearchObject* searchObject);
 	bool init(GJSearchObject* searchObject);
 
+	virtual void onEnter();
+	virtual void onEnterTransitionDidFinish();
 	virtual void keyBackClicked();
 	virtual void keyDown(cocos2d::enumKeyCodes key);
 	virtual void loadLevelsFinished(cocos2d::CCArray* levels, char const* key);
@@ -40,19 +42,22 @@ public:
 	void onPrevPage(cocos2d::CCObject* sender);
 	void onDeleteAll(cocos2d::CCObject* sender);
 	void onInfo(cocos2d::CCObject* sender);
+	void onRefresh(cocos2d::CCObject* sender);
 
-	// 0x118: LevelManagerDelegate, 0x11c: FLAlertLayerProtocol
-	TextArea* m_noInternet; // 0x120
-	GJListLayer* m_list; // 0x124
-	CCMenuItemSpriteExtra* m_nextBtn; // 0x128
-	CCMenuItemSpriteExtra* m_prevBtn; // 0x12c
-	cocos2d::CCArray* m_levels; // 0x130
-	GJSearchObject* m_searchObject; // 0x134
-	cocos2d::CCLabelBMFont* m_countText; // 0x138
-	int m_itemCount; // 0x13c
-	int m_offset; // 0x140
-	int m_perPage; // 0x144
-	LoadingCircle* m_circle; // 0x148
+	// 0x118: LevelManagerDelegate, 0x11c: FLAlertLayerProtocol; size 0x154
+	bool m_hasEntered; // 0x120 (set at the end of onEnter)
+	TextArea* m_noInternet; // 0x124
+	GJListLayer* m_list; // 0x128
+	CCMenuItemSpriteExtra* m_nextBtn; // 0x12c
+	CCMenuItemSpriteExtra* m_prevBtn; // 0x130
+	CCMenuItemSpriteExtra* m_refreshBtn; // 0x134
+	cocos2d::CCArray* m_levels; // 0x138
+	GJSearchObject* m_searchObject; // 0x13c
+	cocos2d::CCLabelBMFont* m_countText; // 0x140
+	int m_itemCount; // 0x144
+	int m_offset; // 0x148
+	int m_perPage; // 0x14c
+	LoadingCircle* m_circle; // 0x150
 };
 
 #endif

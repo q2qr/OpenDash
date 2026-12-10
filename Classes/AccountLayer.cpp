@@ -7,6 +7,8 @@
 #include "LoadingCircle.h"
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemToggler.h"
+#include "ServerConfig.h"
+#include "ButtonSprite.h"
 USING_NS_CC;
 
 // inlined into create in the binary (0x1e8 and 0x1ec aren't zeroed there)
@@ -53,7 +55,7 @@ void AccountLayer::customSetup()
 	m_internalLayer->addChild(m_statusLabel);
 	m_statusLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 87.0f));
 
-	m_infoText = TextArea::create(" ", "bigFont.fnt", 1.0f, 1000.0f, ccp(0.5f, 1.0f), 35.0f);
+	m_infoText = TextArea::create(" ", "bigFont.fnt", 1.0f, 1000.0f, ccp(0.5f, 1.0f), 35.0f, false);
 	m_infoText->setScale(0.4f);
 	m_internalLayer->addChild(m_infoText);
 	m_infoText->setPosition(m_statusLabel->getPosition() + ccp(0.0f, -17.0f));
@@ -208,7 +210,7 @@ void AccountLayer::FLAlert_Clicked(FLAlertLayer* layer, bool btn2)
 		break;
 	case 5:
 		if (btn2)
-			CCApplication::sharedApplication()->openURL("http://www.robtopgames.com/GD/accountHelp");
+			CCApplication::sharedApplication()->openURL(GD_SERVER_URL "/accounts/accountManagement.php");
 		break;
 	}
 }
@@ -277,7 +279,7 @@ void AccountLayer::onRegister(CCObject* sender)
 void AccountLayer::onBackup(CCObject* sender)
 {
 	int timeLeft = GameLevelManager::sharedState()->getTimeLeft("bak_account", 30.0f);
-	if (timeLeft > 0) {
+	if (timeLeft >= 1 && timeLeft <= 30) {
 		FLAlertLayer::create(nullptr, "Too fast", CCString::createWithFormat("Please wait %i seconds before attempting to backup your account again.", timeLeft)->getCString(), "OK", nullptr, 300.0f)->show();
 		return;
 	}
@@ -289,7 +291,7 @@ void AccountLayer::onBackup(CCObject* sender)
 void AccountLayer::onSync(CCObject* sender)
 {
 	int timeLeft = GameLevelManager::sharedState()->getTimeLeft("sync_account", 30.0f);
-	if (timeLeft > 0) {
+	if (timeLeft >= 1 && timeLeft <= 30) {
 		FLAlertLayer::create(nullptr, "Too fast", CCString::createWithFormat("Please wait %i seconds before attempting to sync your account again.", timeLeft)->getCString(), "OK", nullptr, 300.0f)->show();
 		return;
 	}

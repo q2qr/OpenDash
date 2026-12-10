@@ -184,7 +184,8 @@ void CustomSongWidget::onMore(CCObject* sender)
 
 	std::string artistURL = "";
 	if (m_songObject->getArtistYT().length() > 1)
-		artistURL = CCString::createWithFormat("https://www.youtube.com/user/%s", m_songObject->getArtistYT().c_str())->getCString();
+		artistURL = CCString::createWithFormat("https://www.youtube.com/channel/%s"
+, m_songObject->getArtistYT().c_str())->getCString();
 
 	std::string ngURL = CCString::createWithFormat("http://%s.newgrounds.com/audio", m_songObject->getArtistName().c_str())->getCString();
 

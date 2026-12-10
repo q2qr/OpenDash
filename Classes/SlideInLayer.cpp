@@ -14,7 +14,7 @@ SlideInLayer::SlideInLayer() {
 
 SlideInLayer::~SlideInLayer() {
 	if (m_forcePrioRegistered)
-		CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+		CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 SlideInLayer* SlideInLayer::create() {
@@ -31,7 +31,7 @@ SlideInLayer* SlideInLayer::create() {
 
 bool SlideInLayer::init() {
 	m_forcePrioRegistered = true;
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 0)))
 		return false;

@@ -5,7 +5,7 @@
 #include "MultilineBitmapFont.h"
 #include <string>
 
-// size 0x1f4
+// size 0x1f8 (2.011 create)
 class TextArea : public cocos2d::CCSprite {
 public:
 	TextArea();
@@ -18,7 +18,8 @@ public:
 	virtual void draw();
 	virtual void setOpacity(GLubyte opacity);
 
-	void setString(char const* text);
+	void setString(std::string text);
+	void setIgnoreColorCode(bool ignore);
 	void hideAll();
 	void showAll();
 	void stopAllCharacterActions();
@@ -28,20 +29,21 @@ public:
 	void fadeOutAndRemove();
 	void finishFade();
 
-	MultilineBitmapFont* m_label; // 0x1b8
-	float m_width; // 0x1bc
-	int m_unk1c0; // 0x1c0, only zeroed in ctor
-	std::string m_fontFile; // 0x1c4
-	// accessors declared in vtable order (1.93: m_order and get/setOrder removed, FontScale added)
-	CC_SYNTHESIZE(float, m_lineSpace, LineSpace); // 0x1c8
-	CC_SYNTHESIZE(bool, m_onTimer, OnTimer); // 0x1cc
-	CC_SYNTHESIZE(cocos2d::CCPoint, m_align, Align); // 0x1d0
-	CC_SYNTHESIZE(bool, m_fadeInFinished, FadeInFinished); // 0x1d8
-	CC_SYNTHESIZE(float, m_fontScale, FontScale); // 0x1dc
-	CC_SYNTHESIZE_READONLY(int, m_textHeight, TextHeight); // 0x1e0
-	CC_SYNTHESIZE_READONLY(int, m_textWidth, TextWidth); // 0x1e4
-	CC_SYNTHESIZE_READONLY(float, m_sizeWidth, SizeWidth); // 0x1e8
-	CC_SYNTHESIZE_READONLY(cocos2d::CCPoint, m_textPosition, TextPosition); // 0x1ec
+	bool m_ignoreColorCode; // 0x1b8, passed to MultilineBitmapFont::createWithFont
+	MultilineBitmapFont* m_label; // 0x1bc
+	// accessors declared in vtable order (2.011)
+	CC_SYNTHESIZE(float, m_width, MaxWidth); // 0x1c0
+	int m_unk1c4; // 0x1c4, only zeroed in ctor
+	std::string m_fontFile; // 0x1c8
+	CC_SYNTHESIZE(float, m_lineSpace, LineSpace); // 0x1cc
+	CC_SYNTHESIZE(bool, m_onTimer, OnTimer); // 0x1d0
+	CC_SYNTHESIZE(cocos2d::CCPoint, m_align, Align); // 0x1d4
+	CC_SYNTHESIZE(bool, m_fadeInFinished, FadeInFinished); // 0x1dc
+	CC_SYNTHESIZE(float, m_fontScale, FontScale); // 0x1e0
+	CC_SYNTHESIZE_READONLY(int, m_textHeight, TextHeight); // 0x1e4
+	CC_SYNTHESIZE_READONLY(int, m_textWidth, TextWidth); // 0x1e8
+	CC_SYNTHESIZE_READONLY(float, m_sizeWidth, SizeWidth); // 0x1ec
+	CC_SYNTHESIZE_READONLY(cocos2d::CCPoint, m_textPosition, TextPosition); // 0x1f0
 };
 
 #endif /* defined(__GeometryDash__TextArea__) */

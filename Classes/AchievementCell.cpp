@@ -75,6 +75,15 @@ void AchievementCell::loadFromDict(CCDictionary* dict)
 					lock->setPosition(ccp(icon->getTextureRect().size.width * 0.5f, icon->getTextureRect().size.height * 0.5f));
 				}
 			}
+			else if (std::string(iconType) == "special") {
+				// 2.011: trails show their streak sprite
+				icon = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("player_special_%02d_001.png", iconID)->getCString());
+				if (!earned) {
+					CCSprite* lock = CCSprite::createWithSpriteFrameName("GJ_lockGray_001.png");
+					icon->addChild(lock);
+					lock->setPosition(ccp(icon->getTextureRect().size.width * 0.5f, icon->getTextureRect().size.height * 0.5f));
+				}
+			}
 			else if (!earned) {
 				icon = CCSprite::createWithSpriteFrameName("playerSquare_001.png");
 				CCSprite* lock = CCSprite::createWithSpriteFrameName("GJ_lock_001.png");
@@ -88,8 +97,13 @@ void AchievementCell::loadFromDict(CCDictionary* dict)
 					type = 1;
 				else if (std::string(iconType) == "ball")
 					type = 2;
+				else if (std::string(iconType) == "bird")
+					type = 3;
+				else if (std::string(iconType) == "dart")
+					type = 4;
 				else
-					type = std::string(iconType) == "bird" ? 3 : 0;
+					type = std::string(iconType) == "robot" ? 5 : 0;
+
 
 				SimplePlayer* player = SimplePlayer::create(1);
 				player->updatePlayerFrame(iconID, static_cast<IconType>(type));
@@ -136,7 +150,7 @@ void AchievementCell::loadFromDict(CCDictionary* dict)
 	else
 		description = dict->valueForKey("unachievedDescription")->getCString();
 
-	TextArea* descArea = TextArea::create(" ", 190.0f, 0, ccp(0.0f, 1.0f), "chatFont.fnt");
+	TextArea* descArea = TextArea::create(" ", "chatFont.fnt", 1.0f, 190.0f, ccp(0.0f, 1.0f), 20.0f, false);
 	textNode->addChild(descArea);
 	descArea->setAnchorPoint(ccp(0.0f, 0.5f));
 	descArea->setPosition(ccp(0.0f, 5.0f));

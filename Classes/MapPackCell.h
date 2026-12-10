@@ -16,6 +16,7 @@ public:
 	virtual void draw();
 
 	void loadFromMapPack(GJMapPack* pack);
+	void reloadCell();
 	void onClick(cocos2d::CCObject* sender);
 	void onClaimReward(cocos2d::CCObject* sender);
 	void playCompleteEffect();

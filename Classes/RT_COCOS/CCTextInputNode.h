@@ -75,7 +75,10 @@ protected:
 	CC_SYNTHESIZE_READONLY(cocos2d::CCLabelBMFont*, m_label, Label); // 0x144
 	CC_SYNTHESIZE(bool, m_profanityFilter, ProfanityFilter); // 0x148
 	CC_SYNTHESIZE(bool, m_isPassword, IsPassword); // binary 0x159, label shows one bullet per char
-	bool m_forceOffset; // binary 0x15a, set by forceOffset(): offsets via the delegate on attach instead of on keyboard show
+	// 2.011 0x15e (vtable 0x274/0x278); set by forceOffset(): offsets via the delegate on attach instead of on keyboard show
+	CC_SYNTHESIZE(bool, m_forceOffset, ForceOffset);
+
+	CC_SYNTHESIZE(bool, m_clearAtZero, ClearAtZero); // 2.011: 0x120 (vtable 0x244/0x248); clears a <= 0 value on attach
 };
 
 #endif /* defined(__GeometryDash__CCTextInputNode__) */

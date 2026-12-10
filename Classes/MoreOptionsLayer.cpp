@@ -13,7 +13,7 @@ USING_NS_CC_EXT;
 
 MoreOptionsLayer::~MoreOptionsLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CC_SAFE_RELEASE(m_variables);
 	CC_SAFE_RELEASE(m_values);
 	if (GooglePlayManager::sharedState()->getDelegate() == this)
@@ -42,7 +42,7 @@ bool MoreOptionsLayer::init()
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
 
@@ -77,11 +77,13 @@ bool MoreOptionsLayer::init()
 	addToggle("Smooth Fix", "0023", "Makes some optimizations that can reduce lag. Disable if game speed becomes inconsistent.");
 	addToggle("Disable explosion shake", "0014", NULL);
 	addToggle("Flip pause button", "0015", NULL);
+	addToggle("Show Percentage", "0040", "Show the current percentage next to the progress bar.");
+	addToggle("Increase max levels", "0042", "Increases the maximum saved levels from 20 to 100");
 	addToggle("Increased Max Undo/Redo", "0013", "Increases undo limit in the level editor from 200 to 1000.");
 	addToggle("Flip 2-Player Controls", "0010", "Flip which side controls which player during 2-player dual mode.");
 	addToggle("Always Limit Controls", "0011", "Player 1 controls are limited to one side even when dual mode is inactive.");
 	addToggle("No song limit", "0018", "Custom songs are no longer auto-removed to save space.");
-	addToggle("Small editor step", "0035", "Smallest editor move command uses 1 instead of 2");
+
 	addToggle("Higher audio quality", "0022", "Switches samplerate from 24000 to 44100");
 
 	CCArray* lastPage = objectsForPage(m_maxPage);
@@ -174,7 +176,7 @@ void MoreOptionsLayer::addToggle(const char* name, const char* gameVariable, con
 	CCLayer* layer = layerForPage(page);
 
 	CCMenuItemToggler* toggler = GameToolbox::createToggleButton(name, menu_selector(MoreOptionsLayer::onToggle), enabled, m_buttonMenu,
-		pos, this, layer, 0.8f, 0.5f, 130.0f, CCPoint(8.0f, 0.0f), "bigFont.fnt", false);
+		pos, this, layer, 0.8f, 0.5f, 130.0f, CCPoint(8.0f, 0.0f), "bigFont.fnt", false, 0);
 	toggler->setTag(tag);
 	toggler->setSizeMult(1.0f);
 

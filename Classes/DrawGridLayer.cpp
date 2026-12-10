@@ -5,6 +5,7 @@
 #include "EditorUI.h"
 #include "PlayerObject.h"
 #include "NodePoint.h"
+#include "EffectGameObject.h"
 #include "SpeedObject.h"
 #include "LevelTools.h"
 #include "FMODAudioEngine.h"
@@ -44,35 +45,63 @@ static int xPosCompare(void const* a, void const* b)
 	return (int)(xA - xB);
 }
 
-// inlined into DrawGridLayer::create (0x1d0310)
+// 0x294f40 (global `xPosCompare2(void const*, void const*)` in the binary; qsort comparator for the
+// SpeedObjects in sortSpeedObjects)
+static int xPosCompare2(void const* a, void const* b)
+{
+	SpeedObject* objA = *(SpeedObject**)a;
+	SpeedObject* objB = *(SpeedObject**)b;
+	return (int)(objA->getXPos() - objB->getXPos());
+}
+
+// 0x294db0 (global `xComp2(void const*, void const*)` in the binary, shared with LevelEditorLayer.cpp; qsort
+// comparator of m_effectObjects in draw: spawn x position, then effect order)
+static int xComp2(void const* a, void const* b)
+{
+	EffectGameObject* objA = *(EffectGameObject**)a;
+	EffectGameObject* objB = *(EffectGameObject**)b;
+	int posA = (int)objA->getSpawnXPos();
+	int posB = (int)objB->getSpawnXPos();
+	if (posA == posB) {
+		posA += objA->getEffectOrder();
+		posB += objB->getEffectOrder();
+	}
+	return posA - posB;
+}
+
+// inlined into DrawGridLayer::create (0x29f9f0); 0x150 and 0x158 are left to init
 DrawGridLayer::DrawGridLayer()
 {
+	m_playbackX = 0.0f;
+	m_effectSortDirty = false;
 	m_gameLayer = NULL;
 	m_timeMarkers = NULL;
 	m_effectObjects = NULL;
 	m_guideObjects = NULL;
 	m_speedObjects = NULL;
 	m_playerPoints = NULL;
-	m_player2Points = NULL;
-	m_playbackX = 0.0f;
-	m_guidelineSpacing = 0.0f;
 	m_bpmSpacing = 0.0;
+	m_guidelineSpacing = 0.0f;
 	m_timeNeedsUpdate = false;
 	m_activeGridNodeSize = 30.0f;
 }
 
-// 0x223cf0
+// 0x296cc0
 DrawGridLayer::~DrawGridLayer()
 {
 	CC_SAFE_RELEASE(m_timeMarkers);
 	CC_SAFE_RELEASE(m_effectObjects);
 	CC_SAFE_RELEASE(m_guideObjects);
 	CC_SAFE_RELEASE(m_speedObjects);
+	CC_SAFE_RELEASE(m_speedObjectsData);
 	CC_SAFE_RELEASE(m_playerPoints);
 	CC_SAFE_RELEASE(m_player2Points);
+	CC_SAFE_DELETE_ARRAY(m_gridLinePoints);
+	CC_SAFE_DELETE_ARRAY(m_markerPoints09);
+	CC_SAFE_DELETE_ARRAY(m_markerPoints10);
 }
 
-// 0x229050
+// 0x29f9f0
 DrawGridLayer* DrawGridLayer::create(CCNode* gameLayer, LevelEditorLayer* editorLayer)
 {
 	DrawGridLayer* pRet = new DrawGridLayer();
@@ -89,7 +118,7 @@ DrawGridLayer* DrawGridLayer::create(CCNode* gameLayer, LevelEditorLayer* editor
 	}
 }
 
-// 0x228f60
+// 0x29f730
 bool DrawGridLayer::init(CCNode* gameLayer, LevelEditorLayer* editorLayer)
 {
 	if (!CCLayer::init())
@@ -105,6 +134,8 @@ bool DrawGridLayer::init(CCNode* gameLayer, LevelEditorLayer* editorLayer)
 	m_guideObjects->retain();
 	m_speedObjects = CCArray::create();
 	m_speedObjects->retain();
+	m_speedObjectsData = CCArray::create();
+	m_speedObjectsData->retain();
 	m_playerPoints = CCArray::create();
 	m_playerPoints->retain();
 	m_player2Points = CCArray::create();
@@ -116,81 +147,123 @@ bool DrawGridLayer::init(CCNode* gameLayer, LevelEditorLayer* editorLayer)
 	m_fasterGuidelineSpacing = 468.00015f; // 0x43ea0005
 	m_guidelineSpacing = 311.5801f; // 0x439bca41
 
+	m_gridLinePoints = new CCPoint[400];
+	memset(m_gridLinePoints, 0, sizeof(CCPoint) * 400);
+	m_markerPoints09 = new CCPoint[100];
+	memset(m_markerPoints09, 0, sizeof(CCPoint) * 100);
+	m_markerPoints10 = new CCPoint[100];
+	memset(m_markerPoints10, 0, sizeof(CCPoint) * 100);
+
 	scheduleUpdate();
 	return true;
 }
 
-// 0x2291a0
-void DrawGridLayer::addToEffects(GameObject* obj)
+// 0x29fb40
+void DrawGridLayer::addToEffects(EffectGameObject* obj)
 {
-	if (!m_effectObjects->containsObject(obj))
+	if (!m_effectObjects->containsObject(obj)) {
 		m_effectObjects->addObject(obj);
+		m_effectSortDirty = true;
+	}
 }
 
-// 0x229200
-void DrawGridLayer::removeFromEffects(GameObject* obj)
+// 0x29fbb0
+void DrawGridLayer::removeFromEffects(EffectGameObject* obj)
 {
 	m_effectObjects->removeObject(obj, true);
+	m_effectSortDirty = true;
 }
 
-// 0x229240
+// 0x29fc00
 void DrawGridLayer::addToGuides(GameObject* obj)
 {
 	if (!m_guideObjects->containsObject(obj))
 		m_guideObjects->addObject(obj);
 }
 
-// 0x2292a0
+// 0x29fc60
 void DrawGridLayer::removeFromGuides(GameObject* obj)
 {
 	m_guideObjects->removeObject(obj, true);
 }
 
-// 0x2292e0
+// 0x29fca0
 void DrawGridLayer::addToSpeedObjects(GameObject* obj)
 {
-	if (!m_speedObjects->containsObject(obj))
-	{
-		m_speedObjects->addObject(obj);
-		m_timeNeedsUpdate = true;
-	}
+	if (m_speedObjects->containsObject(obj))
+		return;
+	m_speedObjects->addObject(obj);
+	m_timeNeedsUpdate = true;
+	// speed portals 200..203 -> speed mods {1, 0, 2, 3} (table in .rodata)
+	static const int speedForKey[4] = { 1, 0, 2, 3 };
+	int speed = 0;
+	unsigned int idx = obj->getObjectKey() - 200;
+	if (idx <= 3)
+		speed = speedForKey[idx];
+	float x = obj->getRealPosition().x;
+	m_speedObjectsData->addObject(SpeedObject::create(speed, x - obj->getObjectRect().size.width * 0.5f));
 }
 
-// 0x2296b0
+// 0x2a05f0
 void DrawGridLayer::removeFromSpeedObjects(GameObject* obj)
 {
-	if (m_speedObjects->containsObject(obj))
-	{
-		m_speedObjects->removeObject(obj, true);
-		m_timeNeedsUpdate = true;
+	if (!m_speedObjects->containsObject(obj))
+		return;
+	m_speedObjects->removeObject(obj, true);
+	m_timeNeedsUpdate = true;
+	for (unsigned int i = 0; i < m_speedObjectsData->count(); i++) {
+		SpeedObject* speedObj = (SpeedObject*)m_speedObjectsData->objectAtIndex(i);
+		if (speedObj->m_source == obj) {
+			speedObj->setSource(NULL);
+			m_speedObjectsData->removeObjectAtIndex(i, true);
+			return;
+		}
 	}
 }
 
-// 0x22a0b0
+// 0x2a15c0
 void DrawGridLayer::sortSpeedObjects()
 {
-	if (m_speedObjects->count() != 0)
+	if (m_speedObjects->count() != 0) {
 		qsort(m_speedObjects->data->arr, m_speedObjects->data->num, sizeof(CCObject*), xPosCompare);
+		qsort(m_speedObjectsData->data->arr, m_speedObjectsData->data->num, sizeof(CCObject*), xPosCompare2);
+	}
 }
 
-// 0x22a170
+// 0x2a16b0
 CCPoint DrawGridLayer::getPortalMinMax(GameObject* obj)
 {
 	float height = 320.0f;
-	if (obj->getType() == unk17) // key 47
+	if (obj->getType() == unkKey47) // ball portal
 		height = 260.0f;
 	float bottom = floorf((obj->getPosition().y - height * 0.5f + 10.0f) / 30.0f) * 30.0f;
 	bottom = MAX(bottom, 90.0f);
 	return CCPoint(bottom, bottom + height - 20.0f);
 }
 
-// 0x22a270
+// 0x2a17b0
 float DrawGridLayer::xPosForTime(float time)
 {
+	float spacing = m_normalGuidelineSpacing;
+	if (m_levelEditorLayer->getLevelSettings()) {
+		switch (m_levelEditorLayer->getLevelSettings()->getStartSpeed()) {
+		case 2:
+			spacing = m_fastGuidelineSpacing;
+			break;
+		case 3:
+			spacing = m_fasterGuidelineSpacing;
+			break;
+		case 1:
+			spacing = m_slowGuidelineSpacing;
+			break;
+		default:
+			spacing = m_normalGuidelineSpacing;
+			break;
+		}
+	}
 	if (m_speedObjects->count() == 0)
-		return time * m_guidelineSpacing;
+		return time * spacing;
 
-	float spacing = m_guidelineSpacing;
 	float lastObjX = 0.0f;
 	float xPos = 0.0f;
 	float lastTime = 0.0f;
@@ -217,7 +290,7 @@ float DrawGridLayer::xPosForTime(float time)
 	return (time - lastTime) * spacing + xPos;
 }
 
-// 0x236070
+// 0x2b1ff0
 void DrawGridLayer::loadTimeMarkers(std::string str)
 {
 	m_guidelineString = str;
@@ -255,13 +328,13 @@ void DrawGridLayer::loadTimeMarkers(std::string str)
 		if (value == 0.0f)
 			value = 0.8f;
 		if (value >= 0.8f) {
-			m_timeMarkers->addObject(CCString::createWithFormat("%.03f", xPosForTime(time - songOffset)));
-			m_timeMarkers->addObject(CCString::createWithFormat("%.03f", value));
+			m_timeMarkers->addObject(CCString::createWithFormat("%.02f", xPosForTime(time - songOffset)));
+			m_timeMarkers->addObject(CCString::createWithFormat("%.02f", value));
 		}
 	}
 }
 
-// 0x2363a0
+// 0x2b2320
 void DrawGridLayer::updateTimeMarkers()
 {
 	m_timeNeedsUpdate = false;
@@ -269,7 +342,7 @@ void DrawGridLayer::updateTimeMarkers()
 	loadTimeMarkers(m_guidelineString);
 }
 
-// 0x2237a0
+// 0x296620
 void DrawGridLayer::update(float dt)
 {
 	if (!m_levelEditorLayer->getUILayer()->getMusicGuideActive())
@@ -283,35 +356,19 @@ void DrawGridLayer::update(float dt)
 	m_lastMusicTime = time;
 }
 
-// 0x22c220
+// 0x2a3600
 float DrawGridLayer::timeForXPos(float xPos)
 {
-	CCArray* speedObjects = CCArray::create();
-	for (unsigned int i = 0; i < m_speedObjects->count(); i++)
-	{
-		GameObject* obj = (GameObject*)m_speedObjects->objectAtIndex(i);
-		int speed;
-		switch (obj->getObjectKey())
-		{
-		case 200: speed = 1; break;
-		case 201: speed = 0; break;
-		case 202: speed = 2; break;
-		case 203: speed = 3; break;
-		default: speed = 0; break;
-		}
-		float objX = obj->getRealPosition().x;
-		speedObjects->addObject(SpeedObject::create(speed, objX - obj->getObjectRect().size.width * 0.5f));
-	}
-	return LevelTools::timeForXPos(xPos, speedObjects, m_levelEditorLayer->getLevelSettings()->getStartSpeed());
+	return LevelTools::timeForXPos(xPos, m_speedObjectsData, m_levelEditorLayer->getLevelSettings()->getStartSpeed());
 }
 
-// 0x22cbe0
+// 0x2a88b0
 void DrawGridLayer::addPlayerPoint(CCPoint point)
 {
 	m_playerPoints->addObject(NodePoint::create(point));
 }
 
-// 0x22cb30
+// 0x2a8800
 void DrawGridLayer::addPlayer2Point(CCPoint point, bool newSegment)
 {
 	NodePoint* nodePoint = NodePoint::create(point);
@@ -328,20 +385,35 @@ void DrawGridLayer::addPlayer2Point(CCPoint point, bool newSegment)
 	segment->addObject(nodePoint);
 }
 
-// 0x22a120
+// 0x2a1660
 void DrawGridLayer::clearPlayerPoints()
 {
 	m_playerPoints->removeAllObjects();
 	m_player2Points->removeAllObjects();
 }
 
-// 0x22a460
+// 0x2a1a20
 void DrawGridLayer::draw()
 {
+	bool showGrid = GameManager::sharedState()->getGameVariable("0038");
+	bool drawEffectLines = false;
+	if (GameManager::sharedState()->getGameVariable("0043") && m_levelEditorLayer->getPlayerState() != 1) {
+		drawEffectLines = true;
+		if (m_effectSortDirty) {
+			m_effectSortDirty = false;
+			if (m_effectObjects && m_effectObjects->count() != 0)
+				qsort(m_effectObjects->data->arr, m_effectObjects->data->num, sizeof(CCObject*), xComp2);
+		}
+	}
+
+	ccGLBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 	ccDrawColor4B(0, 0, 0, 150);
 	glLineWidth(1.0f);
+	int lineCount = 0;
 
-	CCPoint pos = m_gameLayer->getPosition(); // read but never used in 1.71
+	bool hideGroundLine = GameManager::sharedState()->getGameVariable("0037");
+
+	CCPoint pos = m_gameLayer->getPosition(); // read but never used
 	CC_UNUSED_PARAM(pos);
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
@@ -350,67 +422,134 @@ void DrawGridLayer::draw()
 	float minY = m_gameLayer->convertToNodeSpace(ccp(0, 0)).y;
 	float maxY = minY + winSize.height / m_gameLayer->getScale();
 
-	// vertical grid lines, x 300..60000 (the two edges highlighted); 1.93: spacing is m_activeGridNodeSize
+	// vertical grid lines, x 0..90000: the two edges drawn white right away, the rest batched into m_gridLinePoints
 	int i = (int)floor(minX / m_activeGridNodeSize);
 	float x = 0.0f;
 	while (x < maxX) {
 		x = i * m_activeGridNodeSize;
-		if (x >= 300.0f && x <= 60000.0f) {
-			if (x == 300.0f || x == 60000.0f)
+		if (x >= 0.0f && x <= 90000.0f) {
+			if (x == 0.0f || x == 90000.0f) {
 				ccDrawColor4B(255, 255, 255, 150);
-			ccDrawLine(ccp(x, MAX(minY, 90.0f)), ccp(x, MIN(maxY, 1590.0f)));
-			if (x == 300.0f || x == 60000.0f)
-				ccDrawColor4B(0, 0, 0, 150);
+				ccDrawLine(ccp(x, MAX(minY, -90.0f)), ccp(x, MIN(maxY, 1890.0f)));
+			}
+			else if (showGrid && lineCount <= 397) {
+				m_gridLinePoints[lineCount] = ccp(x, MAX(minY, -90.0f));
+				m_gridLinePoints[lineCount + 1] = ccp(x, MIN(maxY, 1890.0f));
+				lineCount += 2;
+			}
 		}
 		i++;
 	}
 
-	// horizontal grid lines, y 90..1590 (ground line and top edge highlighted)
+	// horizontal grid lines, y -90..1890 (the ground line and the top edge white, the ground line skipped with "0037")
 	int j = (int)floor(minY / m_activeGridNodeSize);
 	float y = 0.0f;
 	while (y < maxY) {
 		y = j * m_activeGridNodeSize;
-		if (y >= 90.0f && y <= 1590.0f) {
-			if (y == 90.0f || y == 1590.0f)
-				ccDrawColor4B(255, 255, 255, 150);
-			ccDrawLine(ccp(MAX(minX, 300.0f), y), ccp(MIN(maxX, 60000.0f), y));
-			if (y == 90.0f || y == 1590.0f)
-				ccDrawColor4B(0, 0, 0, 150);
+		if (y >= -90.0f && y <= 1890.0f) {
+			if (y == 90.0f || y == 1890.0f) {
+				if (!hideGroundLine || y != 90.0f) {
+					ccDrawColor4B(255, 255, 255, 150);
+					glLineWidth(2.0f);
+					ccDrawLine(ccp(MAX(minX, 0.0f), y), ccp(MIN(maxX, 90000.0f), y));
+				}
+			}
+			else if (showGrid && lineCount <= 397) {
+				m_gridLinePoints[lineCount] = ccp(MAX(minX, 0.0f), y);
+				m_gridLinePoints[lineCount + 1] = ccp(MIN(maxX, 90000.0f), y);
+				lineCount += 2;
+			}
 		}
 		j++;
 	}
 
-	// song (time) markers
-	if (GameManager::sharedState()->getShowSongMarkers() && m_timeMarkers) {
-		ccDrawColor4B(0, 255, 0, 100);
-		for (unsigned int k = 0; k < m_timeMarkers->count(); k += 2) {
-			float markerX = ((CCString*)m_timeMarkers->objectAtIndex(k))->floatValue();
-			if (markerX >= 300.0f) {
-				float value = ((CCString*)m_timeMarkers->objectAtIndex(k + 1))->floatValue();
-				if (value == 0.8f)
-					ccDrawColor4B(255, 127, 0, 255);
-				else if (value == 0.9f)
-					ccDrawColor4B(255, 255, 0, 255);
-				else if (value == 1.0f)
-					ccDrawColor4B(127, 255, 0, 255);
-
-				if (markerX >= minX && markerX <= maxX)
-					ccDrawLine(ccp(markerX, MAX(minY, 90.0f)), ccp(markerX, MIN(maxY, 1590.0f)));
-
-				if (markerX > maxX)
-					break;
-			}
-		}
+	if (showGrid && lineCount != 0) {
+		ccDrawColor4B(0, 0, 0, 150);
+		glLineWidth(1.0f);
+		ccDrawLines(m_gridLinePoints, lineCount);
 	}
 
-	// effect (trigger) lines
+	// song (time) markers, batched per marker value: 0.9 -> m_markerPoints09, 1.0 -> m_markerPoints10,
+	// anything else -> m_gridLinePoints (the grid is drawn already)
+	if (GameManager::sharedState()->getShowSongMarkers() && m_timeMarkers) {
+		int otherCount = 0;
+		int count09 = 0;
+		int count10 = 0;
+		for (unsigned int k = 0; k < m_timeMarkers->count(); k += 2) {
+			float markerX = ((CCString*)m_timeMarkers->objectAtIndex(k))->floatValue();
+			if (markerX < 0.0f)
+				continue;
+			if (markerX >= minX && markerX <= maxX) {
+				float value = ((CCString*)m_timeMarkers->objectAtIndex(k + 1))->floatValue();
+				if (value == 0.9f) {
+					if (count09 <= 97) {
+						m_markerPoints09[count09] = ccp(markerX, MAX(minY, -90.0f));
+						m_markerPoints09[count09 + 1] = ccp(markerX, MIN(maxY, 1890.0f));
+						count09 += 2;
+					}
+				}
+				else if (value == 1.0f) {
+					if (count10 <= 97) {
+						m_markerPoints10[count10] = ccp(markerX, MAX(minY, -90.0f));
+						m_markerPoints10[count10 + 1] = ccp(markerX, MIN(maxY, 1890.0f));
+						count10 += 2;
+					}
+				}
+				else if (otherCount <= 397) {
+					m_gridLinePoints[otherCount] = ccp(markerX, MAX(minY, -90.0f));
+					m_gridLinePoints[otherCount + 1] = ccp(markerX, MIN(maxY, 1890.0f));
+					otherCount += 2;
+				}
+			}
+			if (markerX > maxX)
+				break;
+		}
+
+		if (otherCount != 0) {
+			ccDrawColor4B(255, 127, 0, 255);
+			glLineWidth(1.0f);
+			ccDrawLines(m_gridLinePoints, otherCount);
+		}
+		if (count09 != 0) {
+			ccDrawColor4B(255, 255, 0, 255);
+			glLineWidth(1.0f);
+			ccDrawLines(m_markerPoints09, count09);
+		}
+		if (count10 != 0) {
+			ccDrawColor4B(127, 255, 0, 255);
+			glLineWidth(1.0f);
+			ccDrawLines(m_markerPoints10, count10);
+		}
+	}
 	glLineWidth(1.0f);
-	ccDrawColor4B(0, 255, 255, 150);
-	for (unsigned int k = 0; k < m_effectObjects->count(); k++) {
-		GameObject* obj = (GameObject*)m_effectObjects->objectAtIndex(k);
-		float objX = obj->getPosition().x;
-		if (objX >= minX && objX <= maxX)
-			ccDrawLine(ccp(objX, MAX(minY, 90.0f)), ccp(objX, MIN(maxY, 1590.0f)));
+
+	// effect (trigger) lines ("0043"): one line per x, skipping touch- and spawn-triggered ones
+	if (drawEffectLines) {
+		ccDrawColor4B(0, 255, 255, 150);
+		int effectCount = 0;
+		float lastX = -1.0f;
+		CCObject* obj;
+		CCARRAY_FOREACH(m_effectObjects, obj) {
+			EffectGameObject* effect = (EffectGameObject*)obj;
+			float objX = effect->getPosition().x;
+			if (objX >= minX && objX <= maxX) {
+				if (!effect->getTouchTriggered() && !effect->getSpawnedByTrigger() && objX > lastX) {
+					lastX = objX;
+					if (effectCount <= 397) {
+						m_gridLinePoints[effectCount] = ccp(objX, MAX(minY, -90.0f));
+						m_gridLinePoints[effectCount + 1] = ccp(objX, MIN(maxY, 1890.0f));
+						effectCount += 2;
+					}
+				}
+			}
+			else if (objX > maxX) {
+				break;
+			}
+		}
+		if (effectCount != 0) {
+			ccDrawColor4B(0, 255, 255, 150);
+			ccDrawLines(m_gridLinePoints, effectCount);
+		}
 	}
 
 	// portal guide lines (bottom and top of the portal's play area); hidden while playtesting, kept while paused
@@ -419,10 +558,10 @@ void DrawGridLayer::draw()
 		ccDrawColor4B(0, 255, 255, 255);
 		for (unsigned int k = 0; k < m_guideObjects->count(); k++) {
 			CCPoint minMax = getPortalMinMax((GameObject*)m_guideObjects->objectAtIndex(k));
-			if (minMax.x >= 90.0f && minMax.x <= 1590.0f)
-				ccDrawLine(ccp(MAX(minX, 300.0f), minMax.x), ccp(MIN(maxX, 60000.0f), minMax.x));
-			if (minMax.y >= 90.0f && minMax.y <= 1590.0f)
-				ccDrawLine(ccp(MAX(minX, 300.0f), minMax.y), ccp(MIN(maxX, 60000.0f), minMax.y));
+			if (minMax.x >= -90.0f && minMax.x <= 1890.0f)
+				ccDrawLine(ccp(MAX(minX, 0.0f), minMax.x), ccp(MIN(maxX, 90000.0f), minMax.x));
+			if (minMax.y >= -90.0f && minMax.y <= 1890.0f)
+				ccDrawLine(ccp(MAX(minX, 0.0f), minMax.y), ccp(MIN(maxX, 90000.0f), minMax.y));
 		}
 	}
 
@@ -439,33 +578,76 @@ void DrawGridLayer::draw()
 			m_lastMusicTime = -1.0f;
 		}
 		if (m_playbackX >= minX && m_playbackX <= maxX)
-			ccDrawLine(ccp(m_playbackX, MAX(minY, 90.0f)), ccp(m_playbackX, MIN(maxY, 1590.0f)));
+			ccDrawLine(ccp(m_playbackX, MAX(minY, -90.0f)), ccp(m_playbackX, MIN(maxY, 1890.0f)));
 	}
 	else {
 		m_playbackX = 0.0f;
 	}
 
-	// playtest paths
+	// playtest paths: only the points from just left of the screen up to the first one past its right edge
 	if (m_playerPoints->count() != 0) {
 		glLineWidth(2.0f);
 		ccDrawColor4B(50, 255, 50, 255);
-		CCPoint* points = new CCPoint[m_playerPoints->count()];
-		for (unsigned int k = 0; k < m_playerPoints->count(); k++)
-			points[k] = ((NodePoint*)m_playerPoints->objectAtIndex(k))->getPoint();
-		ccDrawPoly(points, m_playerPoints->count(), false);
-		delete[] points;
+
+		int first = -1;
+		int count = 0;
+		int index = 0;
+		CCObject* pointObj;
+		CCARRAY_FOREACH(m_playerPoints, pointObj) {
+			NodePoint* point = (NodePoint*)pointObj;
+			if (point->getPoint().x > minX - 30.0f) {
+				if (first == -1)
+					first = index;
+				count++;
+				if (point->getPoint().x > maxX)
+					break;
+			}
+			index++;
+		}
+		if (count != 0) {
+			CCPoint* points = new CCPoint[count];
+			for (int n = first; n < first + count; n++)
+				points[n - first] = ((NodePoint*)m_playerPoints->objectAtIndex(n))->getPoint();
+			ccDrawPoly(points, count, false);
+			CC_SAFE_DELETE_ARRAY(points);
+		}
 
 		if (m_player2Points->count() != 0) {
 			ccDrawColor4B(50, 255, 255, 255);
 			for (unsigned int k = 0; k < m_player2Points->count(); k++) {
 				CCArray* segment = (CCArray*)m_player2Points->objectAtIndex(k);
-				CCPoint* points2 = new CCPoint[segment->count()];
-				for (unsigned int n = 0; n < segment->count(); n++)
-					points2[n] = ((NodePoint*)segment->objectAtIndex(n))->getPoint();
-				ccDrawPoly(points2, segment->count(), false);
-				delete[] points2;
+				int first2 = -1;
+				int count2 = 0;
+				int index2 = 0;
+				CCObject* pointObj2;
+				CCARRAY_FOREACH(segment, pointObj2) {
+					NodePoint* point = (NodePoint*)pointObj2;
+					if (point->getPoint().x > minX - 30.0f) {
+						if (first2 == -1)
+							first2 = index2;
+						count2++;
+						if (point->getPoint().x > maxX)
+							break;
+					}
+					index2++;
+				}
+				if (count2 != 0) {
+					CCPoint* points2 = new CCPoint[count2];
+					for (int n = first2; n < first2 + count2; n++)
+						points2[n - first2] = ((NodePoint*)segment->objectAtIndex(n))->getPoint();
+					ccDrawPoly(points2, count2, false);
+					CC_SAFE_DELETE_ARRAY(points2);
+				}
 			}
 		}
+	}
+
+	// center line of the screen ("0036"), not while playtesting
+	if (m_levelEditorLayer->getPlayerState() != 1 && GameManager::sharedState()->getGameVariable("0036")) {
+		CCPoint center = m_levelEditorLayer->getGameLayer()->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
+		ccDrawColor4B(50, 50, 50, 50);
+		glLineWidth(2.0f);
+		ccDrawLine(ccp(center.x, MAX(minY, -90.0f)), ccp(center.x, MIN(maxY, 1890.0f)));
 	}
 
 	// floor/ceiling of the current flying/ball/dual section while playtesting
@@ -478,8 +660,8 @@ void DrawGridLayer::draw()
 			glLineWidth(2.0f);
 			ccDrawColor4B(255, 175, 50, 255);
 			if (minPortalY != 90.0f)
-				ccDrawLine(ccp(MAX(minX, 300.0f), minPortalY), ccp(MIN(maxX, 60000.0f), minPortalY));
-			ccDrawLine(ccp(MAX(minX, 300.0f), maxPortalY), ccp(MIN(maxX, 60000.0f), maxPortalY));
+				ccDrawLine(ccp(MAX(minX, 0.0f), minPortalY), ccp(MIN(maxX, 90000.0f), minPortalY));
+			ccDrawLine(ccp(MAX(minX, 0.0f), maxPortalY), ccp(MIN(maxX, 90000.0f), maxPortalY));
 		}
 	}
 	glLineWidth(1.0f);

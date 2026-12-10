@@ -13,6 +13,8 @@ public:
 	static GaragePage* create(IconType type, GJGarageLayer* garage, cocos2d::SEL_MenuHandler selector);
 	bool init(IconType type, GJGarageLayer* garage, cocos2d::SEL_MenuHandler selector);
 	void onSelect(cocos2d::CCObject* sender);
+	void onGlow(cocos2d::CCObject* sender);
+
 	void updateSelect(cocos2d::CCNode* node);
 	virtual void listButtonBarSwitchedPage(ListButtonBar* bar, int page);
 

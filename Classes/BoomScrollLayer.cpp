@@ -25,6 +25,7 @@ BoomScrollLayer::BoomScrollLayer()
 	m_touchSpeedMid = 0.0f;
 	m_delegate = nullptr;
 	m_movingToPage = false;
+	m_onlyShowOnePage = false;
 	m_minimumTouchLengthToSlide = 0.0f;
 	m_minimumTouchLengthToChangePage = 0.0f;
 	m_marginOffset = 0.0f;
@@ -460,8 +461,9 @@ void BoomScrollLayer::repositionPagesLooped()
 	}
 
 	cur->setVisible(true);
-	prev->setVisible(true);
-	next->setVisible(true);
+	prev->setVisible(!m_onlyShowOnePage);
+	next->setVisible(!m_onlyShowOnePage);
+
 }
 
 void BoomScrollLayer::setPagesIndicatorPosition(CCPoint position)

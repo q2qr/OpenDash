@@ -2320,12 +2320,8 @@ void GameLevelManager::onDeleteCommentCompleted(std::string response, std::strin
 	int id = typeFromCommentKey(key) == 1 ? GJAccountManager::sharedState()->getAccountID() : levelIDFromCommentKey(key);
 	int commentID = pageFromCommentKey(key);
 
-	// TODO(CommentUploadDelegate): 2.011 calls m_commentUpDelegate->commentDeleteFailed(id, commentID) here
-	// (third virtual of CommentUploadDelegate, missing from its header)
-	if (response == "-1" && m_commentUpDelegate) {
-		(void)id;
-		(void)commentID;
-	}
+	if (response == "-1" && m_commentUpDelegate)
+		m_commentUpDelegate->commentDeleteFailed(id, commentID);
 }
 
 // ---- leaderboards / user ----
@@ -2601,8 +2597,7 @@ void GameLevelManager::onGetGJUserInfoCompleted(std::string response, std::strin
 		GJUserScore* score = GJUserScore::create(dict);
 		if (score) {
 			storeUserInfo(score);
-			// TODO(GJUserScore.h): friend status 3 has no GJFriendStatus name yet (an incoming request)
-			if (score->getFriendStatus() == (GJFriendStatus)3) {
+			if (score->getFriendStatus() == GJFriendStatus::IncomingRequest) {
 				GJFriendRequest* request = GJFriendRequest::create(dict);
 				request->setFromAccountID(accountID);
 				storeFriendRequest(request);
@@ -2618,8 +2613,6 @@ void GameLevelManager::onGetGJUserInfoCompleted(std::string response, std::strin
 }
 
 // ---- friend requests (2.011) ----
-// TODO(GJUserScore.h): the friend statuses are written as numbers (1 friend, 2 blocked, 3 incoming request,
-// 4 outgoing request, names ours) until GJFriendStatus gets them
 
 void GameLevelManager::getFriendRequests(bool sent, int page, int total)
 {
@@ -2645,19 +2638,19 @@ void GameLevelManager::onGetFriendRequestsCompleted(std::string response, std::s
 
 	if (response == "-1") {
 		if (m_fRequestDelegate)
-			m_fRequestDelegate->loadFRequestsFailed(key, (GJErrorCode)-1);
+			m_fRequestDelegate->loadFRequestsFailed(key, GJErrorCode::GenericError);
 		return;
 	}
 	if (atoi(response.c_str()) < 0) {
 		if (m_fRequestDelegate)
-			m_fRequestDelegate->loadFRequestsFailed(key, (GJErrorCode)-2);
+			m_fRequestDelegate->loadFRequestsFailed(key, GJErrorCode::NotFound);
 		return;
 	}
 
 	CCArray* parts = splitToCCArray(response, "#");
 	if (parts->count() <= 1) {
 		if (m_fRequestDelegate)
-			m_fRequestDelegate->loadFRequestsFailed(key, (GJErrorCode)-1);
+			m_fRequestDelegate->loadFRequestsFailed(key, GJErrorCode::GenericError);
 		return;
 	}
 	std::string requests = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();
@@ -2676,7 +2669,7 @@ void GameLevelManager::onGetFriendRequestsCompleted(std::string response, std::s
 		GJFriendRequest* request = GJFriendRequest::create(dict);
 		if (!request)
 			continue;
-		score->setFriendStatus((GJFriendStatus)(sent ? 4 : 3));
+		score->setFriendStatus(sent ? GJFriendStatus::OutgoingRequest : GJFriendStatus::IncomingRequest);
 		request->setIsRead(!score->getIsNewRelation());
 		request->setFromAccountID(score->getAccountID());
 		result->addObject(score);
@@ -2719,7 +2712,7 @@ void GameLevelManager::onUploadFriendRequestCompleted(std::string response, std:
 
 	GJUserScore* score = userInfoForAccountID(accountID);
 	if (score) {
-		score->setFriendStatus((GJFriendStatus)4);
+		score->setFriendStatus(GJFriendStatus::OutgoingRequest);
 		if (m_userDelegate)
 			m_userDelegate->userInfoChanged(score);
 	}
@@ -2757,9 +2750,9 @@ bool GameLevelManager::deleteFriendRequests(int accountID, CCArray* users, bool 
 	return true;
 }
 
-void GameLevelManager::deleteSentFriendRequest(int accountID)
+bool GameLevelManager::deleteSentFriendRequest(int accountID)
 {
-	deleteFriendRequests(accountID, nullptr, true);
+	return deleteFriendRequests(accountID, nullptr, true);
 }
 
 void GameLevelManager::onDeleteFriendRequestCompleted(std::string response, std::string tag)
@@ -2776,7 +2769,7 @@ void GameLevelManager::onDeleteFriendRequestCompleted(std::string response, std:
 
 	GJUserScore* score = userInfoForAccountID(accountID);
 	if (score) {
-		score->setFriendStatus((GJFriendStatus)0);
+		score->setFriendStatus(GJFriendStatus::None);
 		if (m_userDelegate)
 			m_userDelegate->userInfoChanged(score);
 	}
@@ -2818,7 +2811,7 @@ void GameLevelManager::onAcceptFriendRequestCompleted(std::string response, std:
 
 	GJUserScore* score = userInfoForAccountID(accountID);
 	if (score) {
-		score->setFriendStatus((GJFriendStatus)1);
+		score->setFriendStatus(GJFriendStatus::Friend);
 		if (m_userDelegate)
 			m_userDelegate->userInfoChanged(score);
 	}
@@ -2881,7 +2874,7 @@ void GameLevelManager::onRemoveFriendCompleted(std::string response, std::string
 		m_uActionDelegate->uploadActionFinished(accountID, 33);
 	GJUserScore* score = userInfoForAccountID(accountID);
 	if (score) {
-		score->setFriendStatus((GJFriendStatus)0);
+		score->setFriendStatus(GJFriendStatus::None);
 		if (m_userDelegate)
 			m_userDelegate->userInfoChanged(score);
 	}
@@ -2917,7 +2910,7 @@ void GameLevelManager::onBlockUserCompleted(std::string response, std::string ta
 
 	GJUserScore* score = userInfoForAccountID(accountID);
 	if (score) {
-		score->setFriendStatus((GJFriendStatus)2);
+		score->setFriendStatus(GJFriendStatus::Blocked);
 		if (m_userDelegate)
 			m_userDelegate->userInfoChanged(score);
 	}
@@ -2983,12 +2976,12 @@ void GameLevelManager::onGetUserListCompleted(std::string response, std::string 
 
 	if (response == "-1") {
 		if (m_ulDelegate)
-			m_ulDelegate->getUserListFailed(type, (GJErrorCode)-1);
+			m_ulDelegate->getUserListFailed(type, GJErrorCode::GenericError);
 		return;
 	}
 	if (atoi(response.c_str()) < 0) {
 		if (m_ulDelegate)
-			m_ulDelegate->getUserListFailed(type, (GJErrorCode)-2);
+			m_ulDelegate->getUserListFailed(type, GJErrorCode::NotFound);
 		return;
 	}
 
@@ -2998,7 +2991,7 @@ void GameLevelManager::onGetUserListCompleted(std::string response, std::string 
 		std::string userString = static_cast<CCString*>(userStrings->objectAtIndex(i))->getCString();
 		GJUserScore* score = GJUserScore::create(responseToDict(userString, false));
 		// the binary sets the status before checking for null
-		score->setFriendStatus((GJFriendStatus)(type == UserListType::Blocked ? 2 : 1));
+		score->setFriendStatus(type == UserListType::Blocked ? GJFriendStatus::Blocked : GJFriendStatus::Friend);
 		if (!score || score->getAccountID() <= 0 || score->getUserID() <= 0)
 			continue;
 		result->addObject(score);
@@ -3007,7 +3000,7 @@ void GameLevelManager::onGetUserListCompleted(std::string response, std::string 
 
 	if (result->count() == 0) {
 		if (m_ulDelegate)
-			m_ulDelegate->getUserListFailed(type, (GJErrorCode)-1);
+			m_ulDelegate->getUserListFailed(type, GJErrorCode::GenericError);
 		return;
 	}
 	m_storedLevels->setObject(result, key);
@@ -3040,19 +3033,19 @@ void GameLevelManager::onGetUserMessagesCompleted(std::string response, std::str
 
 	if (response == "-1") {
 		if (m_mListDelegate)
-			m_mListDelegate->loadMessagesFailed(key, (GJErrorCode)-1);
+			m_mListDelegate->loadMessagesFailed(key, GJErrorCode::GenericError);
 		return;
 	}
 	if (atoi(response.c_str()) < 0) {
 		if (m_mListDelegate)
-			m_mListDelegate->loadMessagesFailed(key, (GJErrorCode)-2);
+			m_mListDelegate->loadMessagesFailed(key, GJErrorCode::NotFound);
 		return;
 	}
 
 	CCArray* parts = splitToCCArray(response, "#");
 	if (parts->count() <= 1) {
 		if (m_mListDelegate)
-			m_mListDelegate->loadMessagesFailed(key, (GJErrorCode)-1);
+			m_mListDelegate->loadMessagesFailed(key, GJErrorCode::GenericError);
 		return;
 	}
 	std::string messages = static_cast<CCString*>(parts->objectAtIndex(0))->getCString();

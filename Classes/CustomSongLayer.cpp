@@ -6,6 +6,7 @@
 #include "LevelSettingsObject.h"
 #include "GJGameLevel.h"
 #include "GameSoundManager.h"
+#include "GameManager.h"
 #include "ButtonSprite.h"
 #include "CreateGuidelinesLayer.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
@@ -24,7 +25,7 @@ CustomSongLayer::CustomSongLayer()
 CustomSongLayer::~CustomSongLayer()
 {
 	CC_SAFE_RELEASE(m_levelSettings);
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 }
 
@@ -43,7 +44,7 @@ CustomSongLayer* CustomSongLayer::create(LevelSettingsObject* levelSettings)
 // 0x2ef3b0
 bool CustomSongLayer::init(LevelSettingsObject* levelSettings)
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
 
@@ -108,10 +109,15 @@ bool CustomSongLayer::init(LevelSettingsObject* levelSettings)
 	m_buttonMenu->addChild(linesBtn);
 	linesBtn->setPosition(m_buttonMenu->convertToNodeSpace(CCPoint(winSize.width * 0.5f - 220 + 24, winSize.height * 0.5f - 145 + 24 + 2)));
 
-	CCMenuItemSpriteExtra* ngBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("Go to Newgrounds.com", 220, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 25.0f), nullptr, this, menu_selector(CustomSongLayer::onNewgrounds));
+	CCMenuItemSpriteExtra* ngBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("Newgrounds.com", 220, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 25.0f), nullptr, this, menu_selector(CustomSongLayer::onNewgrounds));
 	m_buttonMenu->addChild(ngBtn);
 	ngBtn->setSizeMult(1.1f);
-	ngBtn->setPosition(m_buttonMenu->convertToNodeSpace(CCPoint(winSize.width * 0.5f, winSize.height * 0.5f + 24)));
+	ngBtn->setPosition(m_buttonMenu->convertToNodeSpace(CCPoint(winSize.width * 0.5f - 75, winSize.height * 0.5f + 24)));
+
+	CCMenuItemSpriteExtra* guidelinesBtn = CCMenuItemSpriteExtra::create(ButtonSprite::create("Guidelines", 220, 0, 0.6f, false, "bigFont.fnt", "GJ_button_05.png", 25.0f), nullptr, this, menu_selector(CustomSongLayer::onGuidelines));
+	m_buttonMenu->addChild(guidelinesBtn);
+	guidelinesBtn->setSizeMult(1.1f);
+	guidelinesBtn->setPosition(m_buttonMenu->convertToNodeSpace(CCPoint(winSize.width * 0.5f + 100, winSize.height * 0.5f + 24)));
 
 	CCSprite* optionsSprite = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");
 	optionsSprite->setScale(0.8f);
@@ -195,9 +201,24 @@ void CustomSongLayer::textInputReturn(CCTextInputNode* input)
 	m_internalLayer->runAction(CCMoveTo::create(0.2f, CCPoint(0, 0)));
 }
 
-// 0x2ef2c0
+// 0x3c1eb0
+void CustomSongLayer::showNewgroundsMessage()
+{
+	FLAlertLayer::create(nullptr, "Newgrounds Info",
+		"There are thousands of great custom songs for you to choose from Newgrounds. Please do not upload music you did not create. You are only allowed to use songs from artists that have been scouted on Newgrounds. For more information, please check the <cy>Audio Guidelines</c>.",
+		"OK", nullptr, 380.0f)->show();
+}
+
+// 0x3c1f80; the first search shows the Newgrounds message instead
 void CustomSongLayer::onSearch(CCObject* sender)
 {
+	if (!GameManager::sharedState()->getGameVariable("0051"))
+	{
+		GameManager::sharedState()->setGameVariable("0051", true);
+		showNewgroundsMessage();
+		return;
+	}
+
 	GameSoundManager::sharedManager()->stopBackgroundMusic();
 	m_songIDInput->onClickTrackNode(false);
 	m_songWidget->updateSongObject(SongInfoObject::create(atoi(m_songIDInput->getString().c_str())));
@@ -232,6 +253,12 @@ void CustomSongLayer::onSongBrowser(CCObject* sender)
 	CCScene* scene = CCDirector::sharedDirector()->getRunningScene();
 	scene->addChild(browser, scene->getHighestChildZ() + 1);
 	browser->showLayer(false);
+}
+
+// 0x3c0280
+void CustomSongLayer::onGuidelines(CCObject* sender)
+{
+	CCApplication::sharedApplication()->openURL("http://www.newgrounds.com/wiki/help-information/terms-of-use/audio-guidelines");
 }
 
 // 0x2eee00

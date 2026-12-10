@@ -25,6 +25,10 @@ public:
 	void onClose(cocos2d::CCObject* sender);
 	void onBack(cocos2d::CCObject* sender);
 	void onSearch(cocos2d::CCObject* sender);
+	void onSearchUser(cocos2d::CCObject* sender);
+	void onLatestStars(cocos2d::CCObject* sender);
+	void onFollowed(cocos2d::CCObject* sender);
+	void onFriends(cocos2d::CCObject* sender);
 	void onMoreOptions(cocos2d::CCObject* sender);
 	void onStarAward(cocos2d::CCObject* sender);
 	void onMostRecent(cocos2d::CCObject* sender);
@@ -47,11 +51,11 @@ public:
 	std::string getLevelLenKey();
 	GJSearchObject* getSearchObject(SearchType type, std::string string);
 
-	CCTextInputNode* m_searchInput; // 0x114
-	cocos2d::CCSprite* m_starSprite; // 0x118
-	cocos2d::CCArray* m_difficultySprites; // 0x11c
-	cocos2d::CCArray* m_lengthLabels; // 0x120
-	cocos2d::CCDictionary* m_filterDict; // 0x124
+	CCTextInputNode* m_searchInput; // 0x120
+	cocos2d::CCSprite* m_starSprite; // 0x124
+	cocos2d::CCArray* m_difficultySprites; // 0x128
+	cocos2d::CCArray* m_lengthLabels; // 0x12c
+	cocos2d::CCDictionary* m_filterDict; // 0x130
 };
 
 #endif

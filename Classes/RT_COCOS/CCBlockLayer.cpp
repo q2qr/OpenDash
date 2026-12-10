@@ -15,7 +15,7 @@ CCBlockLayer* CCBlockLayer::create() {
 
 CCBlockLayer::~CCBlockLayer() {
 	if (m_forcePrioRegistered)
-		CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+		CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 bool CCBlockLayer::init() {
@@ -23,7 +23,7 @@ bool CCBlockLayer::init() {
 		return false;
 
 	m_forcePrioRegistered = true;
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	this->setTouchEnabled(true);
 	this->setKeypadEnabled(true);

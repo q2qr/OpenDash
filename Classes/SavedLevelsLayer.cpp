@@ -87,7 +87,7 @@ void SavedLevelsLayer::setupLevelBrowser()
 
 	if (levels->count() == 0)
 	{
-		TextArea* text = TextArea::create(" ", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+		TextArea* text = TextArea::create(" ", "bigFont.fnt", 1.0f, 600.0f, ccp(0.5f, 1.0f), 20.0f, false);
 		text->setLineSpace(40.0f);
 		text->setString("You have not <cg>downloaded</c> any <cl>levels</c> yet!");
 		text->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 10.0f));

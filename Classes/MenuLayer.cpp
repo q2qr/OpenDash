@@ -22,10 +22,13 @@
 #include "VideoOptionsLayer.h"
 #include "EveryplayToolbox.h"
 #include "PromoInterstitial.h"
+#include "GJAccountManager.h"
+#include "ProfilePage.h"
 USING_NS_CC;
 
 CCScene* MenuLayer::scene(bool openOptions){
     CCScene *scene = CCScene::create();
+    scene->setObjType(CCObjectType::MenuLayer); // 2.011
     AppDelegate::get()->setScenePointer(scene);
 
     MenuLayer* layer = MenuLayer::node();
@@ -179,7 +182,39 @@ void MenuLayer::willClose()
 
 MenuLayer::~MenuLayer()
 {
+	GameManager::sharedState()->setMenulayer(NULL); // 2.011
 	willClose();
+}
+
+// 2.011 @0x2157b0
+void MenuLayer::updateUserProfileButton()
+{
+	bool loggedIn = GJAccountManager::sharedState()->getAccountID() > 0;
+	m_profileButton->setVisible(loggedIn);
+	m_profileLabel->setVisible(loggedIn);
+	if (m_viewProfileInfo)
+		m_viewProfileInfo->setVisible(loggedIn);
+	if (loggedIn) {
+		m_profileLabel->setString(GJAccountManager::sharedState()->getAccountUserName().c_str());
+		m_profileLabel->limitLabelWidth(70.0f, 0.7f, 0.0f);
+	}
+}
+
+// 2.011 @0x215420
+void MenuLayer::onMyProfile(CCObject* sender)
+{
+	if (GJAccountManager::sharedState()->getAccountID() <= 0)
+		return;
+	GameManager::sharedState()->setGameVariable("0048", true);
+	ProfilePage::create(GJAccountManager::sharedState()->getAccountID(), true)->show();
+}
+
+// 2.011 @0x215500
+void MenuLayer::onNewgrounds(CCObject* sender)
+{
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Newgrounds", "Visit Newgrounds to find awesome music?", "Cancel", "Open", 300.0f);
+	alert->setTag(3);
+	alert->show();
 }
 
 bool MenuLayer::init() {
@@ -244,32 +279,51 @@ bool MenuLayer::init() {
     CCMenu* bottomMenu = CCMenu::create();
     this->addChild(bottomMenu);
 
+	// 2.011: the bottom buttons shrink when the Everyplay button is added too
+	bool everyplay = EveryplayToolbox::isEveryplaySupported();
+	float bottomScale = 1.0f;
+	float bottomPadding = 5.0f;
+	if (everyplay) {
+		bottomScale = 0.82f;
+		bottomPadding = 3.0f;
+	}
+
 	// the binary always adds the Google Play button here (no platform check)
 	GooglePlayManager::sharedState()->setDelegate(this);
 	m_platformSpr = CCSprite::createWithSpriteFrameName("GJ_gpBtn_001.png");
+	m_platformSpr->setScale(bottomScale);
 	CCMenuItemSpriteExtra* gplusExtra = CCMenuItemSpriteExtra::create(m_platformSpr, NULL, this, menu_selector(MenuLayer::onGooglePlayGames));
 	bottomMenu->addChild(gplusExtra);
 	this->googlePlaySignedIn();
 
     CCSprite* achievementsButton = CCSprite::createWithSpriteFrameName("GJ_achBtn_001.png");
+    achievementsButton->setScale(bottomScale);
     CCMenuItemSpriteExtra* achievementsExtra = CCMenuItemSpriteExtra::create(achievementsButton, NULL, this, menu_selector(MenuLayer::onAchievements));
     bottomMenu->addChild(achievementsExtra);
 
     CCSprite* optionsButton = CCSprite::createWithSpriteFrameName("GJ_optionsBtn_001.png");
+    optionsButton->setScale(bottomScale);
     CCMenuItemSpriteExtra* optionsExtra = CCMenuItemSpriteExtra::create(optionsButton, NULL, this, menu_selector(MenuLayer::onOptions));
     bottomMenu->addChild(optionsExtra);
 
     CCSprite* statsButton = CCSprite::createWithSpriteFrameName("GJ_statsBtn_001.png");
+    statsButton->setScale(bottomScale);
     CCMenuItemSpriteExtra* statsExtra = CCMenuItemSpriteExtra::create(statsButton, NULL, this, menu_selector(MenuLayer::onStats));
     bottomMenu->addChild(statsExtra);
 
-	if (EveryplayToolbox::isEveryplaySupported()) {
+	if (everyplay) {
 		CCSprite* everyplayButton = CCSprite::createWithSpriteFrameName("GJ_everyplayBtn_001.png");
+		everyplayButton->setScale(bottomScale);
 		bottomMenu->addChild(CCMenuItemSpriteExtra::create(everyplayButton, NULL, this, menu_selector(MenuLayer::onEveryplay)));
 	}
 
+	// 2.011
+	CCSprite* ngButton = CCSprite::createWithSpriteFrameName("GJ_ngBtn_001.png");
+	ngButton->setScale(bottomScale);
+	bottomMenu->addChild(CCMenuItemSpriteExtra::create(ngButton, NULL, this, menu_selector(MenuLayer::onNewgrounds)));
+
 	bottomMenu->setPosition(ccp(winSize.width * 0.5f, buttonMenuY));
-    bottomMenu->alignItemsHorizontallyWithPadding(5.0f);
+    bottomMenu->alignItemsHorizontallyWithPadding(bottomPadding);
 
 	float robtopLogoPos = CCDirector::sharedDirector()->getScreenBottom() + 30.0f;
 
@@ -305,6 +359,7 @@ bool MenuLayer::init() {
     youtubeExtra->setPosition(twitterExtra->getPosition() + ccp(30.0f, 0.0f));
 
     CCSprite* moreGamesButton = CCSprite::createWithSpriteFrameName("GJ_moreGamesBtn_001.png");
+    moreGamesButton->setScale(0.9f); // 2.011
 	CCMenuItemSpriteExtra* moreGamesExtra = CCMenuItemSpriteExtra::create(moreGamesButton, NULL, this, menu_selector(MenuLayer::onMoreGames));
 
     CCMenu* extraMenu = CCMenu::create(moreGamesExtra, NULL);
@@ -341,9 +396,11 @@ bool MenuLayer::init() {
 		downBtn->setScale(0.5f);
 
 		if (!GameManager::sharedState()->getGameVariable("0028")) {
+			// 2.011: moved up when the profile button is shown
+			float profileOffset = GJAccountManager::sharedState()->getAccountID() > 0 ? 15.0f : 0.0f;
 			CCSprite* thumbBtn = CCSprite::createWithSpriteFrameName("controllerBtn_LThumb_001.png");
 			this->addChild(thumbBtn);
-			thumbBtn->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 25.0f, winSize.height * 0.5f + 15.0f + 10.0f));
+			thumbBtn->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() + 25.0f, winSize.height * 0.5f + 15.0f + 10.0f + profileOffset));
 
 			CCSprite* aBtn = CCSprite::createWithSpriteFrameName("controllerBtn_A_001.png");
 			this->addChild(aBtn);
@@ -362,6 +419,26 @@ bool MenuLayer::init() {
 			clickLabel->setPosition(aBtn->getPosition() + ccp(16.0f, 1.0f));
 		}
 	}
+
+	// 2.011: account profile button
+	CCPoint profilePos = ccp(45.0f, 105.0f);
+	m_profileButton = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png"), NULL, this, menu_selector(MenuLayer::onMyProfile));
+	mainMenu->addChild(m_profileButton, 2);
+	m_profileButton->setPosition(mainMenu->convertToNodeSpace(profilePos));
+
+	m_profileLabel = CCLabelBMFont::create(" ", "goldFont.fnt");
+	this->addChild(m_profileLabel, 2);
+	m_profileLabel->setPosition(profilePos + ccp(2.0f, 36.0f));
+	m_profileLabel->limitLabelWidth(70.0f, 0.7f, 0.0f);
+
+	if (!GameManager::sharedState()->getGameVariable("0048") && GameManager::sharedState()->getClickedGarage()) {
+		m_viewProfileInfo = CCSprite::createWithSpriteFrameName("GJ_viewProfileTxt_001.png");
+		this->addChild(m_viewProfileInfo, 2);
+		m_viewProfileInfo->setPosition(profilePos + ccp(76.0f, -1.0f));
+	}
+
+	this->updateUserProfileButton();
+	GameManager::sharedState()->setMenulayer(this);
     return true;
 }
 
@@ -421,6 +498,9 @@ void MenuLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 		CCApplication::sharedApplication()->openURL(url.c_str());
 		break;
 	}
+	case 3: // 2.011
+		CCApplication::sharedApplication()->openURL("http://www.newgrounds.com/audio");
+		break;
 	}
 }
 

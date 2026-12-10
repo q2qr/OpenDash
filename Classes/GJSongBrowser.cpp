@@ -20,7 +20,7 @@ GJSongBrowser::GJSongBrowser()
 // 0x1cbbf0
 GJSongBrowser::~GJSongBrowser()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CC_SAFE_RELEASE(m_songs);
 }
 
@@ -49,7 +49,7 @@ bool GJSongBrowser::init(LevelSettingsObject* levelSettings)
 // 0x1cb6f0
 void GJSongBrowser::customSetup()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	CCMenu* menu = CCMenu::create();
@@ -168,5 +168,7 @@ void GJSongBrowser::FLAlert_Clicked(FLAlertLayer* layer, bool button2)
 	CCArray* songs = MusicDownloadManager::sharedState()->getDownloadedSongs();
 	for (unsigned int i = 0; i < songs->count(); i++)
 		MusicDownloadManager::sharedState()->deleteSong(static_cast<SongInfoObject*>(songs->objectAtIndex(i))->getSongID());
+	MusicDownloadManager::sharedState()->clearUnusedSongs(); // 2.011
 	exitLayer(nullptr);
+
 }

@@ -17,7 +17,7 @@ GJDropDownLayer::GJDropDownLayer() {
 
 // 1.93: gives back the touch priority init took
 GJDropDownLayer::~GJDropDownLayer() {
-    CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+    CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 void GJDropDownLayer::customSetup() {}
@@ -134,7 +134,7 @@ bool GJDropDownLayer::init(const char* title) {
 }
 
 bool GJDropDownLayer::init(const char* title, float height) {
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 125)))
         return false;

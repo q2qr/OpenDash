@@ -116,6 +116,7 @@ CCTextInputNode::CCTextInputNode()
 	m_profanityFilter = false;
 	m_isPassword = false;
 	m_forceOffset = false;
+	m_clearAtZero = false;
 }
 
 CCTextInputNode::~CCTextInputNode()
@@ -401,6 +402,9 @@ bool CCTextInputNode::onTextFieldAttachWithIME(CCTextFieldTTF* sender)
 		m_blinkLabel->setVisible(true);
 	m_selected = true;
 	PlatformToolbox::setKeyboardState(true);
+
+	if (m_clearAtZero && strtod(m_textField->getString(), nullptr) <= 0.0)
+		setString("");
 
 	if (m_label)
 	{

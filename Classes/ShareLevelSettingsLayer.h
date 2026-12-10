@@ -9,9 +9,10 @@ class GJGameLevel;
 class CCMenuItemToggler;
 class CCMenuItemSpriteExtra;
 
-// 1.93: size 0x1d4
+// 2.011: size 0x1e0 (operator new in ShareLevelSettingsLayer::create @0x2f3c50). vptr: NumberInputDelegate 0x1c8
 class ShareLevelSettingsLayer : public FLAlertLayer, public NumberInputDelegate {
 public:
+	virtual ~ShareLevelSettingsLayer();
 	static ShareLevelSettingsLayer* create(GJGameLevel* level);
 	bool init(GJGameLevel* level);
 
@@ -24,11 +25,11 @@ public:
 	void onEditPassword(cocos2d::CCObject* sender);
 	void updateSettingsState();
 
-	cocos2d::CCLabelBMFont* m_passwordLabel; // 0x1c0
-	GJGameLevel* m_level; // 0x1c4 (not retained)
-	CCMenuItemToggler* m_passwordToggler; // 0x1c8
-	cocos2d::CCLabelBMFont* m_passwordTitle; // 0x1cc
-	CCMenuItemSpriteExtra* m_editPasswordBtn; // 0x1d0
+	cocos2d::CCLabelBMFont* m_passwordLabel; // 0x1cc
+	GJGameLevel* m_level; // 0x1d0 (not retained)
+	CCMenuItemToggler* m_passwordToggler; // 0x1d4
+	cocos2d::CCLabelBMFont* m_passwordTitle; // 0x1d8
+	CCMenuItemSpriteExtra* m_editPasswordBtn; // 0x1dc
 };
 
 #endif

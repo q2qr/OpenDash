@@ -19,6 +19,12 @@ enum BoomListType {
 	kBoomListTypeScore = 11,
 	kBoomListTypeMapPack = 12,
 	kBoomListTypeCustomSong = 13,
+	// 2.011 (CustomListView::getListCell / loadCell / setupList switch tables)
+	kBoomListTypeUser = 2, // GJUserCell: friends, sent friend requests
+	kBoomListTypeAccountComment = 14, // CommentCell on a ProfilePage
+	kBoomListTypeBlockedUser = 15, // GJUserCell: blocked users
+	kBoomListTypeFriendRequest = 16, // GJRequestCell
+	kBoomListTypeMessage = 17, // GJMessageCell
 };
 
 class BoomListView : public cocos2d::CCLayer, public TableViewDelegate, public TableViewDataSource {

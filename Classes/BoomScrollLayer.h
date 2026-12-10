@@ -97,6 +97,8 @@ public:
 
 	CC_SYNTHESIZE(BoomScrollLayerDelegate*, m_delegate, Delegate); // 0x178
 	CC_SYNTHESIZE_READONLY(bool, m_movingToPage, MovingToPage); // 0x17c
+	CC_SYNTHESIZE(bool, m_onlyShowOnePage, OnlyShowOnePage); // 2.011 0x17d: repositionPagesLooped hides the neighbour pages
+
 
 	CC_SYNTHESIZE(float, m_minimumTouchLengthToSlide, MinimumTouchLengthToSlide); // 0x180
 	CC_SYNTHESIZE(float, m_minimumTouchLengthToChangePage, MinimumTouchLengthToChangePage); // 0x184

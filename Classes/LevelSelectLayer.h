@@ -5,6 +5,8 @@
 #include "BoomScrollLayer.h"
 
 // size 0x13c
+class GJGroundLayer;
+
 class LevelSelectLayer : public cocos2d::CCLayer, public BoomScrollLayerDelegate, public DynamicScrollDelegate
 {
 public:
@@ -29,7 +31,7 @@ public:
 	// BoomScrollLayerDelegate vtable at 0x118, DynamicScrollDelegate vtable at 0x11c
 	float m_windowWidth; // 0x120
 	cocos2d::CCSprite* m_background; // 0x124
-	cocos2d::CCSprite* m_ground; // 0x128
+	GJGroundLayer* m_ground; // 0x128 (2.011: GJGroundLayer)
     BoomScrollLayer* m_scrollLayer; // 0x12c
 	int unk_0x130; // 0x130 (only zeroed in the constructor)
 	int m_scrolledPage; // 0x134 (unwrapped page index set by scrollLayerMoved)

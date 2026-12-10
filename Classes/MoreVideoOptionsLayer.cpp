@@ -9,7 +9,7 @@ USING_NS_CC_EXT;
 
 MoreVideoOptionsLayer::~MoreVideoOptionsLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CC_SAFE_RELEASE(m_variables);
 	CC_SAFE_RELEASE(m_values);
 }
@@ -34,7 +34,7 @@ bool MoreVideoOptionsLayer::init()
 	if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
 
@@ -100,7 +100,7 @@ void MoreVideoOptionsLayer::addToggle(const char* name, const char* gameVariable
 	CCLayer* layer = layerForPage(page);
 
 	CCMenuItemToggler* toggler = GameToolbox::createToggleButton(name, menu_selector(MoreVideoOptionsLayer::onToggle), enabled, m_buttonMenu,
-		pos, this, layer, 0.8f, 0.5f, 110.0f, CCPoint(8.0f, 0.0f), "bigFont.fnt", false);
+		pos, this, layer, 0.8f, 0.5f, 110.0f, CCPoint(8.0f, 0.0f), "bigFont.fnt", false, 0);
 	toggler->setTag(tag);
 	toggler->setSizeMult(1.0f);
 

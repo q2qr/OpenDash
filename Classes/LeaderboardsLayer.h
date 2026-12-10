@@ -16,10 +16,10 @@ enum class LeaderboardState {
 	Top = 1, // "leaderboard_top"
 	Global = 2, // "leaderboard_global"
 	Creator = 3, // "leaderboard_creator"
-	Week = 4 // "leaderboard_week"
+	Friends = 4 // "leaderboard_friends" (1.93: week)
 };
 
-// size 0x138
+// size 0x148 (2.011)
 class LeaderboardsLayer : public cocos2d::CCLayer, public LeaderboardManagerDelegate {
 public:
 	LeaderboardsLayer();
@@ -38,6 +38,7 @@ public:
 	void setupTabs();
 	void setupLevelBrowser(cocos2d::CCArray* scores);
 	void toggleTabButtons();
+	void refreshTabs();
 	void selectLeaderboard(LeaderboardState state);
 
 	void onBack(cocos2d::CCObject* sender);
@@ -47,16 +48,17 @@ public:
 	void onGlobal(cocos2d::CCObject* sender);
 	void onCreators(cocos2d::CCObject* sender);
 
-	GJListLayer* m_list; // 0x110
-	cocos2d::CCArray* m_scores; // 0x114
-	LeaderboardState m_state; // 0x118
-	CCMenuItemToggler* m_topTab; // 0x11c
-	CCMenuItemToggler* m_globalTab; // 0x120
-	CCMenuItemToggler* m_creatorsTab; // 0x124
-	CCMenuItemToggler* m_weekTab; // 0x128
-	CCMenuItemSpriteExtra* m_infoButton; // 0x12c
-	LoadingCircle* m_loadingCircle; // 0x130
-	TextArea* m_noInternet; // 0x134
+	GJListLayer* m_list; // 0x11c
+	cocos2d::CCArray* m_scores; // 0x120
+	LeaderboardState m_state; // 0x124
+	CCMenuItemToggler* m_topTab; // 0x128
+	CCMenuItemToggler* m_globalTab; // 0x12c
+	CCMenuItemToggler* m_creatorsTab; // 0x130
+	CCMenuItemToggler* m_friendsTab; // 0x134
+	CCMenuItemSpriteExtra* m_infoButton; // 0x138
+	LoadingCircle* m_loadingCircle; // 0x13c
+	TextArea* m_noInternet; // 0x140
+	cocos2d::CCArray* m_tabMenus; // 0x144, retained by setupTabs (never released)
 };
 
 #endif

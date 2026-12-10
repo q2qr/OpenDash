@@ -45,6 +45,9 @@ public:
 	void onBallIcon(cocos2d::CCObject* sender);
 	void onBirdIcon(cocos2d::CCObject* sender);
 	void onSpecialIcon(cocos2d::CCObject* sender);
+	void onDartIcon(cocos2d::CCObject* sender);
+	void onRobotIcon(cocos2d::CCObject* sender);
+	void toggleGlow();
 	void onPlayerColor1(cocos2d::CCObject* sender);
 	void onPlayerColor2(cocos2d::CCObject* sender);
 
@@ -53,6 +56,8 @@ public:
 	bool checkBall(int id);
 	bool checkBird(int id);
 	bool checkSpecial(int id);
+	bool checkDart(int id);
+	bool checkRobot(int id);
 	bool checkColor(int col, bool first);
 
 	void showUnlockPopup(int id, UnlockType type);
@@ -84,9 +89,12 @@ public:
 	CCMenuItemToggler* m_shipTab; // 0x160
 	CCMenuItemToggler* m_ballTab; // 0x164
 	CCMenuItemToggler* m_birdTab; // 0x168
-	CCMenuItemToggler* m_specialTab; // 0x16c
+	CCMenuItemToggler* m_dartTab; // 0x16c (2.011)
+	CCMenuItemToggler* m_robotTab; // 0x170 (2.011)
+	CCMenuItemToggler* m_specialTab; // 0x174
 
-	CC_SYNTHESIZE(cocos2d::CCSprite*, m_rateSprite, RateSprite); // 0x170
-	CC_SYNTHESIZE_READONLY(bool, m_doSelect, DoSelect); // 0x174
+	CC_SYNTHESIZE(cocos2d::CCSprite*, m_rateSprite, RateSprite); // 0x178
+	CC_SYNTHESIZE_READONLY(bool, m_doSelect, DoSelect); // 0x17c
+
 };
 #endif

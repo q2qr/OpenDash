@@ -20,10 +20,12 @@ public:
 	void closeTutorial(cocos2d::CCObject* sender);
 	void animateMenu();
 
-	std::string m_fileName; // 0x1a4
-	bool m_hasCallback; // 0x1a8
-	cocos2d::SEL_MenuHandler m_callback; // 0x1ac
-	CCMenuItemSpriteExtra* m_nextBtn; // 0x1b4
+	// 2.011 offsets (size 0x1dc)
+	std::string m_fileName; // 0x1c8
+	bool m_hasCallback; // 0x1cc
+	cocos2d::SEL_MenuHandler m_callback; // 0x1d0
+	CCMenuItemSpriteExtra* m_nextBtn; // 0x1d8
+
 };
 
 #endif

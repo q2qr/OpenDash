@@ -26,15 +26,15 @@ MoreSearchLayer* MoreSearchLayer::create()
 
 MoreSearchLayer::~MoreSearchLayer()
 {
-	m_normalSongNodes->release();
-	m_customSongNodes->release();
-	m_songNodes->release();
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CC_SAFE_RELEASE(m_normalSongNodes);
+	CC_SAFE_RELEASE(m_customSongNodes);
+	CC_SAFE_RELEASE(m_songNodes);
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 bool MoreSearchLayer::init()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
@@ -72,12 +72,16 @@ bool MoreSearchLayer::init()
 	m_internalLayer->addChild(title, 20);
 	title->setPosition(CCPoint(winSize.width * 0.5f, winSize.height * 0.5f + 145.0f - 20.0f));
 
-	createToggleButton("Uncompleted", menu_selector(MoreSearchLayer::onUncompleted), !GameLevelManager::sharedState()->getBoolForKey("uncompleted_filter"), m_buttonMenu, CCPoint(winSize.width * 0.5f - 140.0f, winSize.height * 0.5f + 70.0f));
-	createToggleButton("Featured", menu_selector(MoreSearchLayer::onFeatured), !GameLevelManager::sharedState()->getBoolForKey("featured_filter"), m_buttonMenu, CCPoint(winSize.width * 0.5f + 60.0f, winSize.height * 0.5f + 70.0f));
-	createToggleButton("Original", menu_selector(MoreSearchLayer::onOriginal), !GameLevelManager::sharedState()->getBoolForKey("original_filter"), m_buttonMenu, CCPoint(winSize.width * 0.5f - 140.0f, winSize.height * 0.5f + 20.0f));
-	createToggleButton("2-Player", menu_selector(MoreSearchLayer::onTwoPlayer), !GameLevelManager::sharedState()->getBoolForKey("twoP_filter"), m_buttonMenu, CCPoint(winSize.width * 0.5f + 60.0f, winSize.height * 0.5f + 20.0f));
-	createToggleButton("Song", menu_selector(MoreSearchLayer::onSongFilter), !GameLevelManager::sharedState()->getBoolForKey("enable_songFilter"), m_buttonMenu, CCPoint(winSize.width * 0.5f - 140.0f, winSize.height * 0.5f - 30.0f));
-	createToggleButton("No Star", menu_selector(MoreSearchLayer::onNoStar), !GameLevelManager::sharedState()->getBoolForKey("nostar_filter"), m_buttonMenu, CCPoint(winSize.width * 0.5f + 60.0f, winSize.height * 0.5f - 30.0f));
+	float leftX = winSize.width * 0.5f - 140.0f;
+	float rightX = winSize.width * 0.5f + 60.0f;
+	float topY = winSize.height * 0.5f + 75.0f;
+	createToggleButton("Uncompleted", menu_selector(MoreSearchLayer::onUncompleted), !GameLevelManager::sharedState()->getBoolForKey("uncompleted_filter"), m_buttonMenu, CCPoint(leftX, topY));
+	createToggleButton("Featured", menu_selector(MoreSearchLayer::onFeatured), !GameLevelManager::sharedState()->getBoolForKey("featured_filter"), m_buttonMenu, CCPoint(rightX, topY));
+	createToggleButton("Original", menu_selector(MoreSearchLayer::onOriginal), !GameLevelManager::sharedState()->getBoolForKey("original_filter"), m_buttonMenu, CCPoint(leftX, topY - 45.0f));
+	createToggleButton("2-Player", menu_selector(MoreSearchLayer::onTwoPlayer), !GameLevelManager::sharedState()->getBoolForKey("twoP_filter"), m_buttonMenu, CCPoint(rightX, topY - 45.0f));
+	createToggleButton("Song", menu_selector(MoreSearchLayer::onSongFilter), !GameLevelManager::sharedState()->getBoolForKey("enable_songFilter"), m_buttonMenu, CCPoint(leftX, topY - 90.0f));
+	createToggleButton("No Star", menu_selector(MoreSearchLayer::onNoStar), !GameLevelManager::sharedState()->getBoolForKey("nostar_filter"), m_buttonMenu, CCPoint(rightX, topY - 90.0f));
+	createToggleButton("Coins", menu_selector(MoreSearchLayer::onCoins), !GameLevelManager::sharedState()->getBoolForKey("coin_filter"), m_buttonMenu, CCPoint(leftX, topY - 135.0f));
 
 	CCLabelBMFont* selectLabel = CCLabelBMFont::create("Select Song:", "goldFont.fnt");
 	m_internalLayer->addChild(selectLabel);
@@ -248,6 +252,21 @@ void MoreSearchLayer::onNoStar(CCObject* sender)
 	GameLevelManager::sharedState()->setBoolForKey(!GameLevelManager::sharedState()->getBoolForKey("nostar_filter"), "nostar_filter");
 }
 
+void MoreSearchLayer::onCoins(CCObject* sender)
+{
+	GameLevelManager::sharedState()->setBoolForKey(!GameLevelManager::sharedState()->getBoolForKey("coin_filter"), "coin_filter");
+}
+
+void MoreSearchLayer::onFollowed(CCObject* sender)
+{
+	GameLevelManager::sharedState()->setBoolForKey(!GameLevelManager::sharedState()->getBoolForKey("follow_filter"), "follow_filter");
+}
+
+void MoreSearchLayer::onFriends(CCObject* sender)
+{
+	GameLevelManager::sharedState()->setBoolForKey(!GameLevelManager::sharedState()->getBoolForKey("friend_filter"), "friend_filter");
+}
+
 void MoreSearchLayer::onSongFilter(CCObject* sender)
 {
 	// init calls this with nullptr to only refresh the nodes
@@ -299,7 +318,7 @@ void MoreSearchLayer::toggleSongNodes(bool custom, bool hideAll)
 
 void MoreSearchLayer::selectSong(int song)
 {
-	song = MIN(song, 18);
+	song = MIN(song, 20);
 	GameLevelManager::sharedState()->setIntForKey(song > 0 ? song : 1, "song_filter");
 	updateAudioLabel();
 }
@@ -314,7 +333,7 @@ void MoreSearchLayer::audioPrevious(CCObject* sender)
 void MoreSearchLayer::audioNext(CCObject* sender)
 {
 	int song = GameLevelManager::sharedState()->getIntForKey("song_filter");
-	if (song != 18)
+	if (song != 20)
 		selectSong(song + 1);
 }
 
@@ -328,5 +347,6 @@ void MoreSearchLayer::updateAudioLabel()
 		index = id - 1;
 	}
 	m_audioLabel->setString(CCString::createWithFormat("%02d: %s", id, LevelTools::getAudioTitle(index).c_str())->getCString());
-	m_audioLabel->setScale(MIN(0.8f, 200.0f / m_audioLabel->getContentSize().width));
+	if (200.0f / m_audioLabel->getContentSize().width < 0.8f)
+		m_audioLabel->setScale(200.0f / m_audioLabel->getContentSize().width);
 }

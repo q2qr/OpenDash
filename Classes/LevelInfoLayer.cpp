@@ -18,6 +18,9 @@
 #include "LevelTools.h"
 #include "PlatformToolbox.h"
 #include "MusicDownloadManager.h"
+#include "GJAccountManager.h"
+#include "support/zip_support/ZipUtils.h"
+#include "ProfilePage.h"
 USING_NS_CC;
 
 // inlined into create in the binary
@@ -26,14 +29,16 @@ LevelInfoLayer::LevelInfoLayer()
 	m_isBusy = false;
 	m_playMenu = nullptr;
 	m_level = nullptr;
+	m_coinSprites = nullptr;
 	m_rateBtn = nullptr;
 	m_likeBtn = nullptr;
 	m_starRateBtn = nullptr;
-	unk_0x14c = nullptr;
+	unk_0x150 = nullptr;
 	m_lengthLabel = nullptr;
 	m_downloadsLabel = nullptr;
 	m_likesLabel = nullptr;
-	unk_0x15c = nullptr;
+	m_cloneBtn = nullptr;
+	unk_0x164 = nullptr;
 	m_likesIcon = nullptr;
 	m_levelType = 0;
 	m_isUpdating = false;
@@ -48,6 +53,7 @@ LevelInfoLayer::~LevelInfoLayer()
 {
 	CC_SAFE_RELEASE(m_level);
 	CC_SAFE_RELEASE(m_loadingCircle);
+	CC_SAFE_RELEASE(m_coinSprites);
 
 	GameLevelManager* glm = GameLevelManager::sharedState();
 	if (glm->getDlDelegate() && glm->getDlDelegate() == this)
@@ -87,6 +93,9 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 
 	m_level = level;
 	m_level->retain();
+	m_coinSprites = CCArray::create(); // user coin sprites, rebuilt in updateLabelValues
+
+	m_coinSprites->retain();
 	m_level->setIsHidden(false);
 	m_levelType = (int)level->getLevelType();
 	GameManager::sharedState()->setLastLevelID(m_level->getLevelID());
@@ -102,6 +111,12 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	setKeyboardEnabled(true);
 
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
+
+	m_playMenu = CCMenu::create();
+	addChild(m_playMenu, 3);
+
+	CCMenu* sideMenu = CCMenu::create();
+	addChild(sideMenu, 2);
 
 	CCSprite* bg = CCSprite::create("GJ_gradientBG.png");
 	bg->setAnchorPoint(ccp(0, 0));
@@ -127,29 +142,41 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	nameLabel->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenTop() - 17.0f));
 	nameLabel->limitLabelWidth(300.0f, 0.8f, 0.0f);
 
-	int accountID = GameLevelManager::sharedState()->accountIDForID(m_level->getUserID());
-	CCLabelBMFont* creatorLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", m_level->getUserName().c_str())->getCString(), "goldFont.fnt");
-	addChild(creatorLabel, 20);
-	creatorLabel->setPosition(ccp(winSize.width * 0.5f, nameLabel->getPosition().y - 25.0f));
+	int accountID = m_level->getAccountID();
 	if (accountID == 0)
-		creatorLabel->setColor(ccc3(90, 255, 255));
+		accountID = GameLevelManager::sharedState()->accountIDForUserID(m_level->getUserID());
+	CCLabelBMFont* creatorLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", m_level->getUserName().c_str())->getCString(), "goldFont.fnt");
+	CCPoint creatorPos = ccp(winSize.width * 0.5f, nameLabel->getPosition().y - 26.0f);
 	creatorLabel->limitLabelWidth(300.0f, 0.8f, 0.0f);
+	CCMenuItemSpriteExtra* creatorBtn = CCMenuItemSpriteExtra::create(creatorLabel, nullptr, this, menu_selector(LevelInfoLayer::onViewProfile));
+	sideMenu->addChild(creatorBtn);
+	creatorBtn->setPosition(sideMenu->convertToNodeSpace(creatorPos));
+	if (accountID == 0)
+	{
+		creatorLabel->setColor(ccc3(90, 255, 255));
+		creatorBtn->setEnabled(false);
+	}
 
-	if (m_level->getOriginalLevel() != 0)
+	if (level->getOriginalLevel() != 0)
 	{
 		CCSprite* collabIcon = CCSprite::createWithSpriteFrameName("collaborationIcon_001.png");
 		collabIcon->setAnchorPoint(ccp(0.0f, 0.5f));
 		addChild(collabIcon);
-		collabIcon->setPosition(ccp(creatorLabel->getPosition().x + creatorLabel->getContentSize().width * creatorLabel->getScale() * 0.5f + 6.0f, creatorLabel->getPosition().y - 1.0f));
+		collabIcon->setPosition(ccp(creatorPos.x + creatorLabel->getContentSize().width * creatorLabel->getScale() * 0.5f + 6.0f, creatorPos.y - 1.0f));
+	}
+	else if (accountID > 0 && !GameManager::sharedState()->getGameVariable("0047"))
+	{
+		CCSprite* viewProfileTxt = CCSprite::createWithSpriteFrameName("GJ_viewProfileTxt_001.png");
+		addChild(viewProfileTxt, 2);
+		viewProfileTxt->setPosition(creatorPos + ccp(creatorLabel->getContentSize().width * 0.5f * creatorLabel->getScale() + 48.0f, -1.0f));
 	}
 
-	m_playMenu = CCMenu::create();
-	addChild(m_playMenu);
 	CCSprite* playSprite = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
 	CCMenuItemSpriteExtra* playBtn = CCMenuItemSpriteExtra::create(playSprite, nullptr, this, menu_selector(LevelInfoLayer::onPlay));
 	m_playMenu->addChild(playBtn);
-	m_playMenu->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 51.0f));
-	m_loadingCircle->getCircle()->setPosition(m_playMenu->getPosition());
+	CCPoint playPos = ccp(winSize.width * 0.5f, winSize.height * 0.5f + 51.0f);
+	playBtn->setPosition(m_playMenu->convertToNodeSpace(playPos));
+	m_loadingCircle->getCircle()->setPosition(playPos);
 
 	if (m_level->getLevelType() == GJLevelType::SearchResult)
 	{
@@ -174,9 +201,6 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	setupLevelInfo();
 	setupProgressBars();
 
-	CCMenu* sideMenu = CCMenu::create();
-	addChild(sideMenu, 2);
-
 	CCMenuItemSpriteExtra* deleteBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_deleteBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::confirmDelete));
 	sideMenu->addChild(deleteBtn);
 	deleteBtn->setPosition(sideMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenRight() - 30.0f, CCDirector::sharedDirector()->getScreenTop() - 30.0f)));
@@ -190,14 +214,6 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 	infoBtn->setPosition(updateBtn->getPosition() + ccp(0, -50));
 	CCPoint lastPos = infoBtn->getPosition();
 
-	if (m_level->getStars() == 0)
-	{
-		m_rateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_rateDiffBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onRate));
-		sideMenu->addChild(m_rateBtn);
-		m_rateBtn->setPosition(lastPos + ccp(0, -50));
-		lastPos = m_rateBtn->getPosition();
-	}
-
 	m_likeBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_like2Btn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onLike));
 	sideMenu->addChild(m_likeBtn);
 	m_likeBtn->setPosition(lastPos + ccp(0, -50));
@@ -208,12 +224,25 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 		m_starRateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_starBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onRateStars));
 		sideMenu->addChild(m_starRateBtn);
 		m_starRateBtn->setPosition(lastPos + ccp(0, -50));
+		lastPos = m_starRateBtn->getPosition();
+	}
+
+	if (GameManager::sharedState()->getHasRatingPower())
+	{
+		CCSprite* modStarSprite = CCSprite::createWithSpriteFrameName("GJ_starBtn_001.png");
+		modStarSprite->setColor(ccc3(255, 255, 0));
+		CCMenuItemSpriteExtra* modStarBtn = CCMenuItemSpriteExtra::create(modStarSprite, nullptr, this, menu_selector(LevelInfoLayer::onRateStarsMod));
+		sideMenu->addChild(modStarBtn);
+		modStarBtn->setPosition(lastPos + ccp(0, -50));
 	}
 
 	updateSideButtons();
 
 	lastPos = sideMenu->convertToNodeSpace(ccp(CCDirector::sharedDirector()->getScreenLeft() + 30.0f, winSize.height * 0.5f + 50.0f + 25.0f));
-	if (GameManager::sharedState()->getPlayerUserID() == m_level->getUserID())
+	bool isOwner = GameManager::sharedState()->getPlayerUserID() == m_level->getUserID();
+	if (!isOwner && GJAccountManager::sharedState()->getAccountID() != 0)
+		isOwner = GJAccountManager::sharedState()->getAccountID() == m_level->getAccountID();
+	if (isOwner)
 	{
 		CCMenuItemSpriteExtra* ownerDeleteBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_deleteServerBtn_001.png"), nullptr, this, menu_selector(LevelInfoLayer::confirmOwnerDelete));
 		sideMenu->addChild(ownerDeleteBtn);
@@ -225,13 +254,14 @@ bool LevelInfoLayer::init(GJGameLevel* level)
 		cloneBtn->setPosition(lastPos + ccp(0, -50));
 		lastPos = cloneBtn->getPosition();
 	}
-	else if (level->getPassword() != 0)
+	else
 	{
 		const char* frame = level->getPassword() == 1 ? "GJ_duplicateBtn_001.png" : "GJ_duplicateLockedBtn_001.png";
-		CCMenuItemSpriteExtra* cloneBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName(frame), nullptr, this, menu_selector(LevelInfoLayer::tryCloneLevel));
-		sideMenu->addChild(cloneBtn);
-		cloneBtn->setPosition(lastPos + ccp(0, -50));
-		lastPos = cloneBtn->getPosition();
+		m_cloneBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName(frame), nullptr, this, menu_selector(LevelInfoLayer::tryCloneLevel));
+		sideMenu->addChild(m_cloneBtn);
+		m_cloneBtn->setPosition(lastPos + ccp(0, -50));
+		lastPos = m_cloneBtn->getPosition();
+		m_cloneBtn->setVisible(m_level->getPassword() != 0);
 	}
 
 	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"), nullptr, this, menu_selector(LevelInfoLayer::onBack));
@@ -358,8 +388,16 @@ void LevelInfoLayer::updateLabelValues()
 	const char* likesFrame = likes < 0 ? "GJ_dislikesIcon_001.png" : "GJ_likesIcon_001.png";
 	m_likesIcon->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(likesFrame));
 
-	if (GameManager::sharedState()->getPlayerUserID() == m_level->getUserID() && likes > 99)
-		GameManager::sharedState()->reportAchievementWithID("geometry.ach.creator01", 100, false);
+	if (GameManager::sharedState()->getPlayerUserID() == m_level->getUserID()) {
+		// 2.011: creator03 at 50 likes, creator02 for a rated level
+		if (likes > 49) {
+			GameManager::sharedState()->reportAchievementWithID("geometry.ach.creator03", 100, false);
+			if (likes > 99)
+				GameManager::sharedState()->reportAchievementWithID("geometry.ach.creator01", 100, false);
+		}
+		if (m_level->getStars() > 0)
+			GameManager::sharedState()->reportAchievementWithID("geometry.ach.creator02", 100, false);
+	}
 
 	m_lengthLabel->limitLabelWidth(70.0f, 0.5f, 0.0f);
 	m_downloadsLabel->limitLabelWidth(70.0f, 0.5f, 0.0f);
@@ -389,7 +427,50 @@ void LevelInfoLayer::updateLabelValues()
 	}
 
 	m_featuredSprite->setVisible(m_level->getFeatured() > 0);
+
+	// 2.011: user coins under the difficulty face
+	for (unsigned int i = 0; i < m_coinSprites->count(); i++)
+		((CCNode*)m_coinSprites->objectAtIndex(i))->removeFromParent();
+	m_coinSprites->removeAllObjects();
+
+	if (m_level->getCoins() <= 0)
+		return;
+
+	float y = m_level->getStars() > 0 ? -45.5f : -31.5f;
+	int verified = m_level->getCoinsVerified();
+	for (int i = 0; i < m_level->getCoins(); i++) {
+		if (i == 3)
+			return;
+
+		float x;
+		if (i == 1)
+			x = m_level->getCoins() == 2 ? 5.0f : 0.0f;
+		else if (i == 2)
+			x = 10.0f;
+		else if (i == 0)
+			x = m_level->getCoins() == 2 ? -5.0f : (m_level->getCoins() > 2 ? -10.0f : 0.0f);
+		else
+			x = 0.0f;
+
+		std::string key = m_level->getCoinKey(i + 1);
+		bool collected = GameStatsManager::sharedState()->hasUserCoin(key.c_str())
+			|| GameStatsManager::sharedState()->hasPendingUserCoin(key.c_str());
+
+		CCSprite* coin = CCSprite::createWithSpriteFrameName("usercoin_small01_001.png");
+		addChild(coin);
+		coin->setPosition(m_difficultySprite->getPosition() + CCPoint(x, y));
+		m_coinSprites->addObject(coin);
+
+		if (verified) {
+			if (!collected)
+				coin->setColor(ccc3(165, 165, 165));
+		}
+		else {
+			coin->setColor(collected ? ccc3(255, 175, 75) : ccc3(165, 113, 48));
+		}
+	}
 }
+
 
 void LevelInfoLayer::setupProgressBars()
 {
@@ -455,17 +536,17 @@ void LevelInfoLayer::setupProgressBars()
 void LevelInfoLayer::updateSideButtons()
 {
 	int levelID = m_level->getLevelID();
-	if (GameLevelManager::sharedState()->hasLikedLevel(levelID) || GameLevelManager::sharedState()->hasLikedItem(LikeItemType::Level, levelID))
+	if (GameLevelManager::sharedState()->hasLikedLevel(levelID) || GameLevelManager::sharedState()->hasLikedItemFullCheck(LikeItemType::Level, m_level->getLevelID(), 0))
 	{
 		m_likeBtn->setEnabled(false);
 		static_cast<CCSprite*>(m_likeBtn->getNormalImage())->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_like2Btn2_001.png"));
 	}
-	if (GameLevelManager::sharedState()->hasRatedLevel(levelID))
+	if (m_rateBtn && GameLevelManager::sharedState()->hasRatedLevel(m_level->getLevelID()))
 	{
 		m_rateBtn->setEnabled(false);
 		static_cast<CCSprite*>(m_rateBtn->getNormalImage())->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_rateDiffBtn2_001.png"));
 	}
-	if (GameLevelManager::sharedState()->hasRatedLevelStars(levelID))
+	if (m_starRateBtn && GameLevelManager::sharedState()->hasRatedLevelStars(m_level->getLevelID()))
 	{
 		m_starRateBtn->setEnabled(false);
 		static_cast<CCSprite*>(m_starRateBtn->getNormalImage())->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_starBtn2_001.png"));
@@ -529,6 +610,8 @@ void LevelInfoLayer::levelDownloadFinished(GJGameLevel* level)
 	m_level->retain();
 	m_playMenu->setVisible(true);
 	updateLabelValues();
+	if (m_cloneBtn)
+		m_cloneBtn->setVisible(m_level->getPassword() != 0);
 }
 
 void LevelInfoLayer::levelDownloadFailed(int levelID)
@@ -572,7 +655,10 @@ void LevelInfoLayer::levelUpdateFinished(GJGameLevel* level, UpdateResponse resp
 
 void LevelInfoLayer::levelUpdateFailed(int levelID)
 {
-	FLAlertLayer::create(nullptr, "Error", "Level update failed, please try again later.", "OK", nullptr, 300.0f)->show();
+	FLAlertLayer* alert = FLAlertLayer::create(nullptr, "Error", "Level update failed, please try again later.", "OK", nullptr, 300.0f);
+	alert->setTargetScene(AppDelegate::get()->getScenePointer());
+	alert->show();
+	m_loadingCircle->setVisible(false);
 }
 
 void LevelInfoLayer::levelDeleteFinished(int levelID)
@@ -657,16 +743,16 @@ void LevelInfoLayer::onPlayReplay(CCObject* sender)
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
 	GameManager::sharedState()->getPlayLayer()->setPlaybackMode(true);
-	GameManager::sharedState()->getPlayLayer()->setupReplay(m_level->getRecordString());
+	if (m_level->getGameVersion() > 19)
+		GameManager::sharedState()->getPlayLayer()->setupReplay(ZipUtils::decompressString(m_level->getRecordString(), false, 11));
+	else
+		GameManager::sharedState()->getPlayLayer()->setupReplay(m_level->getRecordString());
 }
 
 void LevelInfoLayer::onBack(CCObject* sender)
 {
 	setKeypadEnabled(false);
-	GameManager* gm = GameManager::sharedState();
-	if (gm->getLastScene() != LastGameScene::unk7)
-		gm->setLastScene(gm->getReturnToSearch() ? LastGameScene::unk7 : LastGameScene::unk0);
-	GameManager::sharedState()->returnToLastScene(m_level);
+	GameManager::sharedState()->safePopScene();
 }
 
 void LevelInfoLayer::keyBackClicked()
@@ -705,7 +791,7 @@ void LevelInfoLayer::onLevelInfo(CCObject* sender)
 
 void LevelInfoLayer::onLike(CCObject* sender)
 {
-	LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Level, m_level->getLevelID()); // 0x1ef1c1
+	LikeItemLayer* layer = LikeItemLayer::create(LikeItemType::Level, m_level->getLevelID(), 0);
 	layer->setDelegate(this); // 0x1ef1d1
 	layer->show();
 }
@@ -733,8 +819,8 @@ void LevelInfoLayer::onRateStars(CCObject* sender)
 {
 	if (GameManager::sharedState()->getShowedRateStarDialog())
 	{
-		RateStarsLayer* layer = RateStarsLayer::create(m_level->getLevelID()); // 0x1ef6bd
-		layer->setDelegate(this); // 0x1ef6cd
+		RateStarsLayer* layer = RateStarsLayer::create(m_level->getLevelID(), false);
+		layer->setDelegate(this);
 		layer->show();
 	}
 	else
@@ -745,6 +831,20 @@ void LevelInfoLayer::onRateStars(CCObject* sender)
 			"OK", nullptr, 300.0f);
 		alert->setTag(8);
 		alert->show();
+	}
+}
+
+void LevelInfoLayer::onRateStarsMod(CCObject* sender)
+{
+	RateStarsLayer::create(m_level->getLevelID(), true)->show();
+}
+
+void LevelInfoLayer::onViewProfile(CCObject* sender)
+{
+	if (m_level->getAccountID() > 0)
+	{
+		GameManager::sharedState()->setGameVariable("0047", true);
+		ProfilePage::create(m_level->getAccountID(), false)->show();
 	}
 }
 

@@ -6,6 +6,7 @@
 #include "ButtonSprite.h"
 #include "FLAlertLayer.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
+#include "ProfilePage.h"
 USING_NS_CC;
 
 LevelCell::LevelCell(const char* identifier, float width, float height) : TableViewCell(identifier, width, height)
@@ -49,12 +50,15 @@ void LevelCell::loadCustomLevelCell()
 
 	CCSprite* diffIcon = CCSprite::createWithSpriteFrameName(frame);
 	diffIcon->setPosition(ccp(26.0f, m_height * 0.5f));
-	addChild(diffIcon, 2);
+	m_mainLayer->addChild(diffIcon, 2);
+
+	if (m_level->getStars() > 0 && m_level->getCoins() > 0)
+		diffIcon->setPosition(diffIcon->getPosition() + ccp(0.0f, 14.0f));
+	else if (m_level->getStars() > 0 || m_level->getCoins() > 0)
+		diffIcon->setPosition(diffIcon->getPosition() + ccp(0.0f, 5.0f));
 
 	if (m_level->getStars() > 0)
 	{
-		diffIcon->setPosition(diffIcon->getPosition() + ccp(0.0f, 5.0f));
-
 		CCSprite* star = CCSprite::createWithSpriteFrameName("star_small01_001.png");
 		m_mainLayer->addChild(star);
 		star->setPosition(diffIcon->getPosition() + ccp(8.0f, -30.0f));
@@ -67,6 +71,49 @@ void LevelCell::loadCustomLevelCell()
 
 		if (GameStatsManager::sharedState()->hasCompletedStarLevel(m_level))
 			starLabel->setColor(ccc3(255, 255, 50));
+	}
+
+	if (m_level->getCoins() > 0)
+	{
+		float coinY = -31.5f;
+		if (m_level->getStars() > 0)
+			coinY = -45.5f;
+		int coinsVerified = m_level->getCoinsVerified();
+
+		for (int i = 0; i < m_level->getCoins(); i++)
+		{
+			if (i == 3)
+				break;
+
+			float coinX;
+			if (i == 1)
+			{
+				if (m_level->getCoins() == 2)
+					coinX = -5.0f;
+				else if (m_level->getCoins() > 2)
+					coinX = -10.0f;
+				else
+					coinX = 0.0f;
+			}
+			else if (i == 2)
+				coinX = 10.0f;
+			else if (i == 0)
+				coinX = m_level->getCoins() == 2 ? 5.0f : 0.0f;
+			else
+				coinX = 0.0f;
+
+			std::string coinKey = m_level->getCoinKey(i + 1);
+			bool collected = GameStatsManager::sharedState()->hasUserCoin(coinKey.c_str()) || GameStatsManager::sharedState()->hasPendingUserCoin(coinKey.c_str());
+
+			CCSprite* coin = CCSprite::createWithSpriteFrameName("usercoin_small01_001.png");
+			m_mainLayer->addChild(coin);
+			coin->setPosition(diffIcon->getPosition() + ccp(coinX, coinY));
+
+			if (!coinsVerified)
+				coin->setColor(collected ? ccc3(255, 175, 75) : ccc3(165, 113, 48));
+			else if (!collected)
+				coin->setColor(ccc3(165, 165, 165));
+		}
 	}
 
 	if (m_level->getFeatured() > 0)
@@ -103,12 +150,12 @@ void LevelCell::loadCustomLevelCell()
 		btnTexture = "GJ_button_01.png";
 		btnText = "View";
 	}
-	else if (m_level->getGameVersion() > 19)
+	else if (m_level->getGameVersion() > 20)
 	{
 		btnTexture = "GJ_button_04.png";
 		btnText = "NA";
 	}
-	else if (savedLevel && savedLevel->getLevelVersion() < m_level->getLevelVersion())
+	else if (savedLevel && !savedLevel->getIsHidden() && savedLevel->getLevelVersion() < m_level->getLevelVersion())
 	{
 		btnTexture = "GJ_button_03.png";
 		btnText = "Update";
@@ -123,25 +170,29 @@ void LevelCell::loadCustomLevelCell()
 	CCMenuItemSpriteExtra* viewBtn = CCMenuItemSpriteExtra::create(btnSprite, nullptr, this, menu_selector(LevelCell::onClick));
 	viewBtn->setSizeMult(1.5f);
 	CCMenu* menu = CCMenu::create(viewBtn, nullptr);
-	m_mainLayer->addChild(menu);
+	m_mainLayer->addChild(menu, 3);
 	menu->setPosition(ccp(m_width - btnSprite->getContentSize().width * 0.5f - 9.0f, m_height * 0.5f));
 
-	int accountID = GameLevelManager::sharedState()->accountIDForID(m_level->getUserID());
+	int accountID = m_level->getAccountID();
+	if (accountID <= 0)
+		accountID = GameLevelManager::sharedState()->accountIDForUserID(m_level->getUserID());
+
 	CCLabelBMFont* authorLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", m_level->getUserName().c_str())->getCString(), "goldFont.fnt");
-	m_mainLayer->addChild(authorLabel);
-	authorLabel->setAnchorPoint(ccp(0.0f, 0.5f));
-	authorLabel->setScale(1.0f);
-	authorLabel->setPosition(nameLabel->getPosition() + ccp(2.0f, -22.0f));
+	authorLabel->limitLabelWidth(140.0f, 0.7f, 0.0f);
+	CCPoint authorPos = nameLabel->getPosition() + ccp(authorLabel->getContentSize().width * 0.5f * authorLabel->getScale() + 2.0f, -22.0f);
+	CCMenuItemSpriteExtra* authorBtn = CCMenuItemSpriteExtra::create(authorLabel, nullptr, this, menu_selector(LevelCell::onViewProfile));
+	menu->addChild(authorBtn);
+	authorBtn->setPosition(menu->convertToNodeSpace(authorPos));
 	if (!accountID)
+	{
 		authorLabel->setColor(ccc3(90, 255, 255));
-	if (authorLabel->getContentSize().width > 140.0f)
-		authorLabel->setScale(140.0f / authorLabel->getContentSize().width);
-	authorLabel->setScale(authorLabel->getScale() > 0.7f ? 0.7f : authorLabel->getScale());
+		authorBtn->setEnabled(false);
+	}
 
 	CCLabelBMFont* songLabel = CCLabelBMFont::create(m_level->getSongName().c_str(), "bigFont.fnt");
 	m_mainLayer->addChild(songLabel);
 	songLabel->setAnchorPoint(ccp(0.0f, 0.5f));
-	songLabel->setPosition(ccp(authorLabel->getPosition().x, m_height * 0.5f - 12.0f));
+	songLabel->setPosition(ccp(nameLabel->getPosition().x + 2.0f, m_height * 0.5f - 12.0f));
 	songLabel->limitLabelWidth(200.0f, 0.45f, 0.0f);
 	if (m_level->getSongID() > 0)
 		songLabel->setColor(ccc3(255, 130, 255));
@@ -213,7 +264,7 @@ void LevelCell::loadCustomLevelCell()
 		CCSprite* collabIcon = CCSprite::createWithSpriteFrameName("collaborationIcon_001.png");
 		collabIcon->setAnchorPoint(ccp(0.0f, 0.5f));
 		m_mainLayer->addChild(collabIcon);
-		collabIcon->setPosition(ccp(authorLabel->getPosition().x + authorLabel->getContentSize().width * authorLabel->getScale() + 6.0f, authorLabel->getPosition().y - 1.0f));
+		collabIcon->setPosition(ccp(authorPos.x + authorLabel->getContentSize().width * 0.5f * authorLabel->getScale() + 6.0f, authorPos.y - 1.0f));
 	}
 }
 
@@ -289,13 +340,21 @@ void LevelCell::loadLocalLevelCell()
 
 void LevelCell::onClick(CCObject* sender)
 {
-	if (m_level->getGameVersion() > 19)
+	if (m_level->getGameVersion() > 20)
 	{
 		FLAlertLayer::create(nullptr, "Unavailable", "Please update your application to download this level.", "Close", nullptr)->show();
 		return;
 	}
 	GameLevelManager::sharedState()->gotoLevelPage(m_level);
 }
+
+// 2.011
+void LevelCell::onViewProfile(CCObject* sender)
+{
+	if (m_level->getAccountID() > 0)
+		ProfilePage::create(m_level->getAccountID(), false)->show();
+}
+
 
 void LevelCell::updateBGColor(int index)
 {

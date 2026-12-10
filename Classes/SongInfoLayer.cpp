@@ -8,7 +8,7 @@ USING_NS_CC_EXT;
 
 SongInfoLayer::~SongInfoLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 // 1.93: built-in soundtrack
@@ -40,7 +40,7 @@ bool SongInfoLayer::init(std::string songName, std::string artistName, std::stri
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	m_downloadURL = downloadURL;
 	m_ngURL = ngURL;

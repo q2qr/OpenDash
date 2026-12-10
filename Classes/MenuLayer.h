@@ -5,6 +5,8 @@
 #include "FLAlertLayer.h"
 #include "GooglePlayManager.h"
 
+class CCMenuItemSpriteExtra;
+
 class MenuLayer: public cocos2d::CCLayer, public FLAlertLayerProtocol, public GooglePlayDelegate {
 public:
     static cocos2d::CCScene* scene(bool openOptions);
@@ -30,6 +32,9 @@ public:
     void onGameCenter(cocos2d::CCObject* sender);
 	void onFullVersion(cocos2d::CCObject* sender);
 	void onEveryplay(cocos2d::CCObject* sender);
+	void onMyProfile(cocos2d::CCObject* sender);
+	void onNewgrounds(cocos2d::CCObject* sender);
+	void updateUserProfileButton();
 
     void showGCQuestion();
     void willClose();
@@ -46,8 +51,11 @@ public:
 	virtual void googlePlaySignedIn();
 	virtual void FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked);
 
-	// FLAlertLayerProtocol vtable at 0x118, GooglePlayDelegate vtable at 0x11c (1.93)
-	cocos2d::CCSprite* m_platformSpr = NULL; // 0x120 in 1.93 (zeroed by the inlined ctor in scene(bool))
+	// FLAlertLayerProtocol vtable at 0x118, GooglePlayDelegate vtable at 0x11c (2.011, size 0x130)
+	cocos2d::CCSprite* m_platformSpr = NULL; // 0x120 (zeroed by the inlined ctor in scene(bool))
+	cocos2d::CCSprite* m_viewProfileInfo = NULL; // 0x124, "GJ_viewProfileTxt_001.png" hint
+	cocos2d::CCLabelBMFont* m_profileLabel = NULL; // 0x128, account user name
+	CCMenuItemSpriteExtra* m_profileButton = NULL; // 0x12c
 };
 
 #endif

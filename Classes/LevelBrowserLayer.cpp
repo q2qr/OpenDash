@@ -16,12 +16,15 @@
 #include "EditLevelLayer.h"
 #include "LevelSearchLayer.h"
 #include "LeaderboardsLayer.h"
+#include "MusicDownloadManager.h"
 USING_NS_CC;
 
 // inlined into create in the binary (0x1fb9d0)
 LevelBrowserLayer::LevelBrowserLayer()
 {
+	m_hasEntered = false;
 	m_noInternet = nullptr;
+	m_refreshBtn = nullptr;
 	m_list = nullptr;
 	m_nextBtn = nullptr;
 	m_prevBtn = nullptr;
@@ -69,6 +72,7 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 	if (!CCLayer::init())
 		return false;
 
+	setSearchObject(searchObject);
 	GameLevelManager::sharedState()->setLastSearchType(searchObject->getType());
 	setKeypadEnabled(true);
 	setKeyboardEnabled(true);
@@ -137,13 +141,11 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 	m_countText->setAnchorPoint(ccp(1.0f, 1.0f));
 	m_countText->setScale(0.6f);
 
-	m_noInternet = TextArea::create("No <cg>Internet</c> connection!", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+	m_noInternet = TextArea::create("No <cg>Internet</c> connection!", "bigFont.fnt", 1.0f, 600.0f, ccp(0.5f, 1.0f), 20.0f, false);
 	m_noInternet->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 10.0f));
 	m_noInternet->setScale(0.6f);
 	addChild(m_noInternet, 2);
 	m_noInternet->setVisible(false);
-
-	loadPage(searchObject);
 
 	bool addInfo = true;
 	if (m_searchObject && m_searchObject->getType() == SearchType::MyLevels)
@@ -178,6 +180,19 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 		float offset = deleteSpr->getTextureRect().size.width * 0.5f + 4.0f;
 		deleteMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - offset, CCDirector::sharedDirector()->getScreenBottom() + offset));
 	}
+	else if (m_searchObject && m_searchObject->getType() != SearchType::MapPack
+		&& m_searchObject->getType() != (SearchType)10 && m_searchObject->getType() != (SearchType)14)
+	{
+		CCMenu* refreshMenu = CCMenu::create();
+		addChild(refreshMenu, 2);
+
+		CCSprite* refreshSpr = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
+		m_refreshBtn = CCMenuItemSpriteExtra::create(refreshSpr, nullptr, this, menu_selector(LevelBrowserLayer::onRefresh));
+		refreshMenu->addChild(m_refreshBtn);
+		m_refreshBtn->setVisible(false);
+		float offset = refreshSpr->getTextureRect().size.width * 0.5f + 4.0f;
+		refreshMenu->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() - offset, CCDirector::sharedDirector()->getScreenBottom() + offset));
+	}
 
 	if (addInfo)
 	{
@@ -195,7 +210,43 @@ bool LevelBrowserLayer::init(GJSearchObject* searchObject)
 		GameToolbox::addRThumbScrollButton(this);
 	}
 
+	loadPage(searchObject);
+
 	return true;
+}
+
+void LevelBrowserLayer::onEnter()
+{
+	CCLayer::onEnter();
+	if (m_hasEntered && m_searchObject)
+	{
+		SearchType type = m_searchObject->getType();
+		if (type == SearchType::MapPack)
+		{
+			// TODO: 2.011 calls CustomListView::reloadAll() (0x258cb0) on m_list->getListView() when it is set;
+			// reloadAll is not ported yet.
+		}
+		else if (type != SearchType::MyLevels)
+		{
+			loadPage(m_searchObject);
+		}
+	}
+	m_hasEntered = true;
+}
+
+void LevelBrowserLayer::onEnterTransitionDidFinish()
+{
+	CCLayer::onEnterTransitionDidFinish();
+}
+
+void LevelBrowserLayer::onRefresh(CCObject* sender)
+{
+	if (!m_searchObject)
+		return;
+	GameLevelManager::sharedState()->resetTimerForKey(m_searchObject->getKey());
+	loadPage(m_searchObject);
+	if (m_refreshBtn)
+		m_refreshBtn->setVisible(false);
 }
 
 void LevelBrowserLayer::setSearchObject(GJSearchObject* searchObject)
@@ -219,6 +270,8 @@ void LevelBrowserLayer::loadPage(GJSearchObject* searchObject)
 	setSearchObject(searchObject);
 	std::string key = m_searchObject->getKey();
 	m_circle->setVisible(true);
+	if (m_refreshBtn)
+		m_refreshBtn->setVisible(false);
 	m_prevBtn->setVisible(m_searchObject->getPage() > 0);
 
 	SearchType type = m_searchObject->getType();
@@ -252,13 +305,13 @@ void LevelBrowserLayer::loadPage(GJSearchObject* searchObject)
 			TextArea* text;
 			if (type == SearchType::SavedLevels)
 			{
-				text = TextArea::create(" ", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+				text = TextArea::create(" ", "bigFont.fnt", 1.0f, 600.0f, ccp(0.5f, 1.0f), 20.0f, false);
 				text->setLineSpace(40.0f);
 				text->setString("You have not <cg>downloaded</c> any <cl>levels</c> yet!");
 			}
 			else
 			{
-				text = TextArea::create("Tap <cg>New</c> to create a <cl>level</c>!", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+				text = TextArea::create("Tap <cg>New</c> to create a <cl>level</c>!", "bigFont.fnt", 1.0f, 600.0f, ccp(0.5f, 1.0f), 20.0f, false);
 			}
 			text->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 10.0f));
 			text->setScale(0.6f);
@@ -283,7 +336,9 @@ void LevelBrowserLayer::loadPage(GJSearchObject* searchObject)
 		{
 			setupLevelBrowser(nullptr);
 			GameLevelManager::sharedState()->setDelegate(this);
-			if (type == SearchType::MapPack)
+			if (type == (SearchType)14)
+				GameLevelManager::sharedState()->getUsers(searchObject);
+			else if (type == SearchType::MapPack)
 				GameLevelManager::sharedState()->getMapPacks(searchObject);
 			else
 				GameLevelManager::sharedState()->getOnlineLevels(searchObject);
@@ -307,7 +362,8 @@ void LevelBrowserLayer::setupLevelBrowser(CCArray* levels)
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	BoomListType listType = m_searchObject->getType() == SearchType::MapPack ? kBoomListTypeMapPack
-		: (m_searchObject->getType() == SearchType::MyLevels ? kBoomListTypeLocalLevel : kBoomListTypeLevel);
+		: (m_searchObject->getType() == SearchType::MyLevels ? kBoomListTypeLocalLevel
+		: (m_searchObject->getType() == (SearchType)14 ? kBoomListTypeScore : kBoomListTypeLevel));
 	CustomListView* listView = nullptr;
 	if (levels)
 		listView = CustomListView::create(levels, 220.0f, 356.0f, 0, listType);
@@ -318,6 +374,8 @@ void LevelBrowserLayer::setupLevelBrowser(CCArray* levels)
 		title = "Online Levels";
 	else if (m_searchObject->getType() == SearchType::SavedLevels)
 		title = "Saved Levels";
+	else if (m_searchObject->getType() == (SearchType)14)
+		title = "Find Users";
 	else if (m_searchObject->getType() == SearchType::MyLevels)
 		title = "My Levels";
 	else if (m_searchObject->getType() == SearchType::MapPack)
@@ -333,9 +391,9 @@ void LevelBrowserLayer::setupLevelBrowser(CCArray* levels)
 			found = true;
 		}
 		if (!found && m_searchObject->getType() == (SearchType)5
-			&& std::string("-") != GameLevelManager::sharedState()->userNameForID(atoi(m_searchObject->getString().c_str())))
+			&& std::string("-") != GameLevelManager::sharedState()->userNameForUserID(atoi(m_searchObject->getString().c_str())))
 		{
-			title = CCString::createWithFormat("%ss Levels", GameLevelManager::sharedState()->userNameForID(atoi(m_searchObject->getString().c_str())).c_str())->getCString();
+			title = CCString::createWithFormat("%ss Levels", GameLevelManager::sharedState()->userNameForUserID(atoi(m_searchObject->getString().c_str())).c_str())->getCString();
 			found = true;
 		}
 		if (!found)
@@ -371,6 +429,8 @@ void LevelBrowserLayer::loadLevelsFinished(CCArray* levels, char const* key)
 	setupLevelBrowser(m_levels);
 	m_circle->setVisible(false);
 	m_noInternet->setVisible(false);
+	if (m_refreshBtn)
+		m_refreshBtn->setVisible(true);
 }
 
 void LevelBrowserLayer::loadLevelsFailed(char const* key)
@@ -380,6 +440,8 @@ void LevelBrowserLayer::loadLevelsFailed(char const* key)
 	m_circle->setVisible(false);
 	if (!PlatformToolbox::isNetworkAvailable())
 		m_noInternet->setVisible(true);
+	if (m_refreshBtn)
+		m_refreshBtn->setVisible(true);
 }
 
 void LevelBrowserLayer::setupPageInfo(std::string pageInfo, char const* key)
@@ -429,39 +491,7 @@ void LevelBrowserLayer::onMyOnlineLevels(CCObject* sender)
 void LevelBrowserLayer::onBack(CCObject* sender)
 {
 	setKeypadEnabled(false);
-
-	GameManager* gm = GameManager::sharedState();
-	CCScene* scene;
-	if (gm->getLastScene() == LastGameScene::SearchScene
-		|| (m_searchObject && (m_searchObject->getType() == SearchType::MyLevels
-			|| m_searchObject->getType() == SearchType::SavedLevels
-			|| m_searchObject->getType() == SearchType::Featured
-			|| m_searchObject->getType() == SearchType::MapPack)))
-	{
-		scene = CreatorLayer::scene();
-	}
-	else if (gm->getLastScene() == LastGameScene::CreatorsScores || gm->getLastScene2() == LastGameScene::CreatorsScores)
-	{
-		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LeaderboardsLayer::scene(LeaderboardState::Creator)));
-		gm->setLastScene2(LastGameScene::unk0);
-		return;
-	}
-	else if (gm->getLastScene2() == LastGameScene::PreviousSearch)
-	{
-		gm->setLastScene2(LastGameScene::unk0);
-		std::string key = GameLevelManager::sharedState()->getLastSearchKey2();
-		scene = GameLevelManager::sharedState()->getSearchScene(key.c_str());
-	}
-	else if (gm->getLastScene2() == LastGameScene::EditorLevels)
-	{
-		gm->setLastScene2(LastGameScene::unk0);
-		scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
-	}
-	else
-	{
-		scene = LevelSearchLayer::scene();
-	}
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	GameManager::sharedState()->safePopScene();
 }
 
 void LevelBrowserLayer::keyBackClicked()
@@ -513,8 +543,9 @@ void LevelBrowserLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked
 	for (unsigned int i = 0; i < levels->count(); i++)
 		GameLevelManager::sharedState()->deleteLevel((GJGameLevel*)levels->objectAtIndex(i));
 
+	MusicDownloadManager::sharedState()->clearUnusedSongs();
 	setKeypadEnabled(false);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(GJSearchObject::create(SearchType::SavedLevels))));
+	GameManager::sharedState()->safePopScene();
 }
 
 void LevelBrowserLayer::onNextPage(CCObject* sender)

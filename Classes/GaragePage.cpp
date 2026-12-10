@@ -3,6 +3,8 @@
 #include "GameToolbox.h"
 #include "BoomScrollLayer.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
+#include "RT_COCOS/CCMenuItemToggler.h"
+#include "GJRobotSprite.h"
 USING_NS_CC;
 
 // inlined into create in the binary
@@ -60,34 +62,46 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 		prefix = "player";
 		selectedID = GM->getPlayerFrame();
 		unlockType = (int)UnlockType::Cube;
-		count = 48;
+		count = 64;
 		break;
 	case IconType::Ship:
 		prefix = "ship";
 		selectedID = GM->getPlayerShip();
 		unlockType = (int)UnlockType::Ship;
-		count = 18;
+		count = 25;
 		break;
 	case IconType::Ball:
 		prefix = "player_ball";
 		selectedID = GM->getPlayerBall();
 		unlockType = (int)UnlockType::Ball;
-		count = 10;
+		count = 18;
 		break;
 	case IconType::UFO:
 		prefix = "bird";
 		selectedID = GM->getPlayerBird();
 		unlockType = (int)UnlockType::Bird;
-		count = 10;
+		count = 18;
+		break;
+	case IconType::Dart:
+		prefix = "dart";
+		selectedID = GM->getPlayerDart();
+		unlockType = (int)UnlockType::Dart;
+		count = 13;
+		break;
+	case IconType::Robot:
+		prefix = "robot";
+		selectedID = GM->getPlayerRobot();
+		unlockType = (int)UnlockType::Robot;
+		count = 6;
 		break;
 	case IconType::Special:
 		prefix = "player_special";
 		selectedID = GM->getPlayerStreak();
 		unlockType = (int)UnlockType::Special;
-		count = 2;
+		count = 4;
 		break;
 	default:
-		// no default case in the binary (IconType::Dart included): these stay uninitialised there, zeroed here
+		// no default case in the binary: these stay uninitialised there, zeroed here
 		selectedID = 0;
 		unlockType = 0;
 		count = 0;
@@ -100,6 +114,15 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 	for (int i = 1; i <= count; i++) {
 		CCSprite* iconSprite;
 		if (GM->isIconUnlocked(i, type)) {
+			if (unlockType == (int)UnlockType::Robot) {
+				// 2.011: robots are multi-part, drawn with a GJRobotSprite
+				GJRobotSprite* robot = GJRobotSprite::create();
+				robot->updateFrame(i);
+				robot->updateColor01(ccc3(175, 175, 175));
+				robot->updateColor02(ccc3(255, 255, 255));
+				iconSprite = robot;
+			}
+			else {
 			iconSprite = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("%s_%02d_001.png", prefix.c_str(), i)->getCString());
 			const char* secondFrame = CCString::createWithFormat("%s_%02d_2_001.png", prefix.c_str(), i)->getCString();
 			if (unlockType != (int)UnlockType::Special) {
@@ -108,6 +131,7 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 				secondSprite->setPosition(iconSprite->convertToNodeSpace(CCPointZero));
 				iconSprite->setColor(ccc3(175, 175, 175));
 				secondSprite->setColor(ccc3(255, 255, 255));
+			}
 			}
 
 			float scale = square->getContentSize().width * 0.85f / iconSprite->getContentSize().width;
@@ -151,6 +175,29 @@ bool GaragePage::init(IconType type, GJGarageLayer* garage, SEL_MenuHandler sele
 	bar->m_scrollLayer->setDotScale(0.5f);
 	bar->m_scrollLayer->setShowPagesIndicator(false);
 
+	// 2.011: glow toggle on the trail page once special 2 is unlocked
+	if (type == IconType::Special && GM->isIconUnlocked(2, IconType::Special)) {
+		CCMenu* menu = CCMenu::create();
+		addChild(menu, 1);
+
+		CCPoint pos(winSize.width * 0.5f - 165.0f, winSize.height * 0.5f - 65.0f);
+		CCSprite* onSpr = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+		CCSprite* offSpr = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+		onSpr->setScale(0.7f);
+		offSpr->setScale(0.7f);
+		CCMenuItemToggler* toggler = CCMenuItemToggler::create(onSpr, offSpr, this, menu_selector(GaragePage::onGlow));
+		toggler->toggle(!GM->getPlayerGlow());
+		menu->addChild(toggler);
+		toggler->setPosition(menu->convertToNodeSpace(pos));
+		toggler->setSizeMult(1.5f);
+
+		CCLabelBMFont* label = CCLabelBMFont::create("Glow", "bigFont.fnt");
+		addChild(label, 2);
+		label->setAnchorPoint(ccp(0.0f, 0.5f));
+		label->setScale(0.5f);
+		label->setPosition(pos + ccp(20.0f, 0.0f));
+	}
+
 	return true;
 }
 
@@ -172,6 +219,8 @@ void GaragePage::listButtonBarSwitchedPage(ListButtonBar* bar, int page)
 	case IconType::Ship: selectedID = GM->getPlayerShip(); break;
 	case IconType::Ball: selectedID = GM->getPlayerBall(); break;
 	case IconType::UFO: selectedID = GM->getPlayerBird(); break;
+	case IconType::Dart: selectedID = GM->getPlayerDart(); break;
+	case IconType::Robot: selectedID = GM->getPlayerRobot(); break;
 	case IconType::Special: selectedID = GM->getPlayerStreak(); break;
 	default: selectedID = 0; break;
 	}
@@ -184,7 +233,13 @@ void GaragePage::listButtonBarSwitchedPage(ListButtonBar* bar, int page)
 	updateSelect(m_selectedItem);
 }
 
+void GaragePage::onGlow(CCObject* sender)
+{
+	m_garage->toggleGlow();
+}
+
 void GaragePage::onSelect(CCObject* sender)
+
 {
 	(m_garage->*m_handler)(sender);
 

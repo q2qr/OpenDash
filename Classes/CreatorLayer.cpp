@@ -111,49 +111,50 @@ void CreatorLayer::keyBackClicked()
 
 void CreatorLayer::onBack(CCObject* sender)
 {
-	setKeypadEnabled(false);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene(false)));
+	// 2.011: keypad is only disabled when the transition starts
+	if (CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, MenuLayer::scene(false))))
+		setKeypadEnabled(false);
 }
 
+// 2.011: pushScene, keypad stays enabled
 void CreatorLayer::onMyLevels(CCObject* sender)
 {
-	setKeypadEnabled(false);
 	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MyLevels));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, scene));
 }
 
+// 2.011: pushScene, keypad stays enabled
 void CreatorLayer::onSavedLevels(CCObject* sender)
 {
-	setKeypadEnabled(false);
 	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::SavedLevels));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, scene));
 }
 
+// 2.011: pushScene, keypad stays enabled
 void CreatorLayer::onLeaderboards(CCObject* sender)
 {
-	setKeypadEnabled(false);
 	CCScene* scene = LeaderboardsLayer::scene((LeaderboardState)GameLevelManager::sharedState()->getLastLeaderboard());
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, scene));
 }
 
+// 2.011: pushScene, keypad stays enabled
 void CreatorLayer::onFeaturedLevels(CCObject* sender)
 {
-	setKeypadEnabled(false);
 	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::Featured));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, scene));
 	GameManager::sharedState()->setLastScene(LastGameScene::SearchScene);
 }
 
+// 2.011: pushScene, keypad stays enabled
 void CreatorLayer::onMapPacks(CCObject* sender)
 {
-	setKeypadEnabled(false);
 	CCScene* scene = LevelBrowserLayer::scene(GJSearchObject::create(SearchType::MapPack));
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, scene));
+	CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, scene));
 	GameManager::sharedState()->setLastScene(LastGameScene::SearchScene);
 }
 
+// 2.011: pushScene, keypad stays enabled
 void CreatorLayer::onOnlineLevels(CCObject* sender)
 {
-	setKeypadEnabled(false);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelSearchLayer::scene()));
+	CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, LevelSearchLayer::scene()));
 }

@@ -40,6 +40,9 @@ const char* StatsCell::getTitleFromKey(const char* key)
 		return "Collected Stars:";
 	if (std::string(key) == "8")
 		return "Collected Secret Coins:";
+	if (std::string(key) == "12")
+		return "Collected User Coins:";
+
 	if (std::string(key) == "7")
 		return "Completed Map Packs:";
 	if (std::string(key) == "9")

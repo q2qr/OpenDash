@@ -9,6 +9,12 @@ USING_NS_CC_EXT;
 // The level's password value: 0 = no copy, 1 = free copy, -1 = password wanted but not entered yet,
 // otherwise 10000 + the entered 4-digit password.
 
+// 0x2f0370
+ShareLevelSettingsLayer::~ShareLevelSettingsLayer()
+{
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
+}
+
 // 0x269700 (members 0x1a8-0x1b8 are not initialised by create; init sets them)
 ShareLevelSettingsLayer* ShareLevelSettingsLayer::create(GJGameLevel* level)
 {
@@ -32,6 +38,7 @@ bool ShareLevelSettingsLayer::init(GJGameLevel* level)
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	m_level = level;
 	setTouchEnabled(true);
 	setKeypadEnabled(true);

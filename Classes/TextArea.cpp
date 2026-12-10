@@ -3,9 +3,10 @@
 USING_NS_CC;
 
 TextArea::TextArea()
-	: m_label(NULL)
+	: m_ignoreColorCode(false)
+	, m_label(NULL)
 	, m_width(0.0f)
-	, m_unk1c0(0)
+	, m_unk1c4(0)
 	, m_lineSpace(0.0f)
 	, m_onTimer(false)
 	, m_fadeInFinished(false)
@@ -38,12 +39,17 @@ bool TextArea::init(std::string text, char const* fontFile, float scale, float w
 	m_fontFile = fontFile;
 	m_fontScale = scale;
 	m_lineSpace = lineSpace;
-	// TODO(TextArea layout): the binary stores ignoreColorCode at 0x1b8 (the member setIgnoreColorCode writes);
-	// this header still has the 1.93 layout, so the flag is dropped here
-	(void)ignoreColorCode;
-	// TODO(TextArea::setString(std::string)): 2.011 calls the std::string overload here
-	this->setString(text.c_str());
+	m_ignoreColorCode = ignoreColorCode;
+	this->setString(text);
 	return true;
+}
+
+// 2.011 @0x1f6950
+void TextArea::setIgnoreColorCode(bool ignore)
+{
+	m_ignoreColorCode = ignore;
+	if (m_label)
+		m_label->setIgnoreColorCode(ignore);
 }
 
 void TextArea::draw()
@@ -56,9 +62,10 @@ void TextArea::setOpacity(GLubyte opacity)
 	m_label->setOpacity(opacity);
 }
 
-void TextArea::setString(char const* text)
+// 2.011 @0x1f6a90
+void TextArea::setString(std::string text)
 {
-	if (std::string(text) == std::string("") || !text)
+	if (std::string(text) == std::string("") || text.length() == 0)
 		text = " ";
 
 	if (m_label) {
@@ -68,16 +75,7 @@ void TextArea::setString(char const* text)
 		m_label = NULL;
 	}
 
-	std::string from = "\n";
-	std::string to = "\n";
-	std::string str = text;
-	size_t pos = 0;
-	while ((pos = str.find(from, pos)) != std::string::npos) {
-		str.replace(pos, from.length(), to);
-		pos += to.length();
-	}
-
-	m_label = MultilineBitmapFont::createWithFont(m_fontFile.c_str(), str, m_fontScale, m_width, m_align, (int)m_lineSpace);
+	m_label = MultilineBitmapFont::createWithFont(m_fontFile.c_str(), text, m_fontScale, m_width, m_align, (int)m_lineSpace, m_ignoreColorCode);
 	m_textWidth = m_label->getTextWidth();
 	m_textHeight = m_label->getTextHeight();
 	m_textPosition = m_label->getTextPos();
@@ -85,7 +83,7 @@ void TextArea::setString(char const* text)
 
 	this->setTextureRect(CCRect(0.0f, 0.0f, (float)m_textWidth, (float)m_textHeight));
 	this->addChild(m_label, 1);
-	// @0x17ec51: the binary builds CCPoint(roundf(w*align.x), roundf(h)*align.y) but never uses it;
+	// @0x1f6d2c: the binary builds CCPoint(roundf(w*align.x), roundf(h)*align.y) but never uses it;
 	// the label is placed at m_textPosition (MultilineBitmapFont::getTextPos = (x, textHeight)).
 	m_label->setPosition(m_textPosition);
 }

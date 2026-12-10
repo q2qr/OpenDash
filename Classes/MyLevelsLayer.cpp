@@ -81,7 +81,7 @@ void MyLevelsLayer::setupLevelBrowser()
 
 	if (levels->count() == 0)
 	{
-		TextArea* text = TextArea::create("Tap <cg>New</c> to create a <cl>level</c>!", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+		TextArea* text = TextArea::create("Tap <cg>New</c> to create a <cl>level</c>!", "bigFont.fnt", 1.0f, 600.0f, ccp(0.5f, 1.0f), 20.0f, false);
 		text->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 10.0f));
 		text->setScale(0.6f);
 		addChild(text);

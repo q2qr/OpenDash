@@ -15,7 +15,7 @@ public:
 };
 
 // 1.93: "Custom Song Selection" popup (enter a newgrounds song ID).
-// Object size 0x1d8 (create). FLAlertLayerProtocol at 0x1bc, TextInputDelegate at 0x1c0, GJDropDownLayerDelegate at 0x1c4.
+// 2.011: object size 0x1e4 (create). FLAlertLayerProtocol at 0x1c8, TextInputDelegate at 0x1cc, GJDropDownLayerDelegate at 0x1d0.
 class CustomSongLayer : public FLAlertLayer, public FLAlertLayerProtocol, public TextInputDelegate, public GJDropDownLayerDelegate {
 public:
 	CustomSongLayer();
@@ -42,11 +42,13 @@ public:
 	void onSearch(cocos2d::CCObject* sender);
 	void onSongBrowser(cocos2d::CCObject* sender);
 	void onCreateLines(cocos2d::CCObject* sender);
+	void onGuidelines(cocos2d::CCObject* sender);
+	void showNewgroundsMessage();
 
-	LevelSettingsObject* m_levelSettings; // 0x1c8 (retained)
-	CCTextInputNode* m_songIDInput; // 0x1cc
-	CustomSongWidget* m_songWidget; // 0x1d0
-	CC_SYNTHESIZE(CustomSongLayerDelegate*, m_delegate, Delegate); // 0x1d4
+	LevelSettingsObject* m_levelSettings; // 0x1d4 (retained)
+	CCTextInputNode* m_songIDInput; // 0x1d8
+	CustomSongWidget* m_songWidget; // 0x1dc
+	CC_SYNTHESIZE(CustomSongLayerDelegate*, m_delegate, Delegate); // 0x1e0
 };
 
 #endif

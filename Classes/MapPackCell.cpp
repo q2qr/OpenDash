@@ -175,7 +175,12 @@ void MapPackCell::onClick(CCObject* sender)
 	GameManager::sharedState()->setLastScene2(LastGameScene::PreviousSearch);
 	// SearchType 10 has no name in GJSearchObject.h yet (geode: MapPackOnClick)
 	GJSearchObject* search = GJSearchObject::create((SearchType)10, m_mapPack->getPackLevels());
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(search)));
+	CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(search)));
+}
+
+void MapPackCell::reloadCell()
+{
+	loadFromMapPack(m_mapPack);
 }
 
 void MapPackCell::onClaimReward(CCObject* sender)

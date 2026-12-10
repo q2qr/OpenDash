@@ -12,11 +12,12 @@
 #include "ButtonSprite.h"
 #include "RT_COCOS/CCMenuItemSpriteExtra.h"
 #include "ShareCommentLayer.h"
+#include "ProfilePage.h"
 #include "cocos-ext.h"
 USING_NS_CC;
 USING_NS_CC_EXT;
 
-// inlined into create in the binary (0x1d4 / 0x1d8 aren't zeroed there)
+// inlined into create in the binary (0x361fe0; 0x1f8 / 0x1fc aren't zeroed there)
 InfoLayer::InfoLayer()
 {
 	m_level = nullptr;
@@ -36,7 +37,7 @@ InfoLayer::InfoLayer()
 
 InfoLayer::~InfoLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CC_SAFE_RELEASE(m_level);
 	if (GameLevelManager::sharedState()->getCommentDelegate() && GameLevelManager::sharedState()->getCommentDelegate() == this)
 		GameLevelManager::sharedState()->setCommentDelegate(nullptr);
@@ -62,7 +63,7 @@ InfoLayer* InfoLayer::create(GJGameLevel* level)
 
 bool InfoLayer::init(GJGameLevel* level)
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
@@ -85,23 +86,27 @@ bool InfoLayer::init(GJGameLevel* level)
 	m_internalLayer->addChild(bg, -1);
 	bg->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
 
+	m_buttonMenu = CCMenu::create();
+	m_internalLayer->addChild(m_buttonMenu, 10);
+
 	CCLabelBMFont* nameLabel = CCLabelBMFont::create(m_level->getLevelName().c_str(), "bigFont.fnt");
 	m_internalLayer->addChild(nameLabel, 20);
 	nameLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 145.0f - 20.0f));
 	if (nameLabel->getContentSize().width > 300.0f)
 		nameLabel->setScale(300.0f / nameLabel->getContentSize().width);
 
-	int accountID = GameLevelManager::sharedState()->accountIDForID(m_level->getUserID());
+	int accountID = m_level->getAccountID();
+	if (!accountID)
+		accountID = GameLevelManager::sharedState()->accountIDForUserID(m_level->getUserID());
 	CCLabelBMFont* userLabel = CCLabelBMFont::create(CCString::createWithFormat("By %s", level->getUserName().c_str())->getCString(), "goldFont.fnt");
-	m_internalLayer->addChild(userLabel, 20);
-	userLabel->setPosition(ccp(winSize.width * 0.5f, nameLabel->getPosition().y - 26.0f));
-	if (accountID) {
-		if (userLabel->getContentSize().width > 300.0f)
-			userLabel->setScale(300.0f / userLabel->getContentSize().width);
-		userLabel->setScale(MIN(userLabel->getScale(), 0.8f));
-	}
-	else {
+	CCPoint userPos = ccp(winSize.width * 0.5f, nameLabel->getPosition().y - 26.0f);
+	userLabel->limitLabelWidth(300.0f, 0.8f, 0.0f);
+	CCMenuItemSpriteExtra* userBtn = CCMenuItemSpriteExtra::create(userLabel, nullptr, this, menu_selector(InfoLayer::onMore));
+	m_buttonMenu->addChild(userBtn);
+	userBtn->setPosition(m_buttonMenu->convertToNodeSpace(userPos));
+	if (!accountID) {
 		userLabel->setColor(ccc3(90, 255, 255));
+		userBtn->setEnabled(false);
 	}
 
 	CCPoint descPos = ccp(winSize.width * 0.5f, winSize.height * 0.5f + 52.0f);
@@ -112,8 +117,9 @@ bool InfoLayer::init(GJGameLevel* level)
 	descBg->setColor(ccc3(130, 64, 33));
 
 	std::string desc = "(No description provided)";
-	if (m_level->getLevelDesc() != std::string(""))
-		desc.assign(level->getLevelDesc().c_str());
+	std::string levelDesc = level->getUnpackedLevelDescription();
+	if (levelDesc != std::string(""))
+		desc.assign(levelDesc.c_str());
 
 	// strip the 0xA0 bytes out of the description
 	std::string from = "\xa0";
@@ -126,14 +132,14 @@ bool InfoLayer::init(GJGameLevel* level)
 
 	float descScale = 0.7f;
 	int descLength = (int)desc.size();
-	if (desc.size() <= 120) {
-		if (descLength > 69)
-			descScale = descScale + (120 - descLength) / 50.0f * 0.3f;
+	if (desc.size() <= 140) {
+		if (descLength > 70)
+			descScale = descScale + (140 - descLength) / 140.0f * 0.3f;
 		else
 			descScale = 1.0f;
 	}
 
-	TextArea* descText = TextArea::create(desc.c_str(), 310.0f / descScale, 0, ccp(0.5f, 0.5f), "chatFont.fnt");
+	TextArea* descText = TextArea::create(desc, "chatFont.fnt", 1.0f, 295.0f / descScale, ccp(0.5f, 0.5f), 20.0f, true);
 	m_internalLayer->addChild(descText);
 	descText->setPosition(descPos + ccp(0.0f, 1.0f));
 	descText->setScale(descScale);
@@ -142,31 +148,17 @@ bool InfoLayer::init(GJGameLevel* level)
 	setupLevelInfo();
 
 	CCMenuItemSpriteExtra* closeBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png"), nullptr, this, menu_selector(InfoLayer::onClose));
+	m_buttonMenu->addChild(closeBtn);
 	closeBtn->setSizeMult(2.0f);
-	m_buttonMenu = CCMenu::create(closeBtn, nullptr);
-	m_buttonMenu->setPosition(ccp(winSize.width * 0.5f - 220.0f + 10.0f, winSize.height * 0.5f + 145.0f - 10.0f));
-	m_internalLayer->addChild(m_buttonMenu, 10);
-
-	ButtonSprite* moreSpr = ButtonSprite::create("More", 220, 0, 0.6f, false, "bigFont.fnt", "GJ_button_01.png", 25.0f);
-	CCMenuItemSpriteExtra* moreBtn = CCMenuItemSpriteExtra::create(moreSpr, nullptr, this, menu_selector(InfoLayer::onMore));
-	m_buttonMenu->addChild(moreBtn);
-	moreBtn->setSizeMult(2.0f);
-	float userWidth = userLabel->getContentSize().width;
-	moreBtn->setPosition(m_buttonMenu->convertToNodeSpace(userLabel->getPosition() + ccp(userWidth * 0.5f * userLabel->getScaleX() + 36.0f, -2.0f)));
-	moreBtn->setScale(0.8f);
-	moreBtn->setOriginalScale(0.8f);
+	closeBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(winSize.width * 0.5f - 220.0f + 10.0f, winSize.height * 0.5f + 145.0f - 10.0f)));
 
 	if (m_level->getOriginalLevel() != 0) {
 		ButtonSprite* originalSpr = ButtonSprite::create("Original", 220, 0, 0.45f, false, "bigFont.fnt", "GJ_button_01.png", 25.0f);
+		originalSpr->setScale(0.8f);
 		CCMenuItemSpriteExtra* originalBtn = CCMenuItemSpriteExtra::create(originalSpr, nullptr, this, menu_selector(InfoLayer::onOriginal));
 		m_buttonMenu->addChild(originalBtn);
-		moreBtn->setSizeMult(1.2f);
 		originalBtn->setSizeMult(1.2f);
-		userLabel->setPosition(userLabel->getPosition() + ccp(-70.0f, 0.0f));
-		moreBtn->setPosition(moreBtn->getPosition() + ccp(-70.0f, 0.0f));
-		originalBtn->setPosition(moreBtn->getPosition() + ccp(70.0f, 0.0f));
-		originalBtn->setScale(0.8f);
-		originalBtn->setOriginalScale(0.8f);
+		originalBtn->setPosition(userBtn->getPosition() + ccp(0.5f * userLabel->getContentSize().width * userLabel->getScale() + 70.0f, 0.0f));
 	}
 
 	CCMenuItemSpriteExtra* commentBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_chatBtn_001.png"), nullptr, this, menu_selector(InfoLayer::onComment));
@@ -265,7 +257,7 @@ void InfoLayer::setupLevelInfo()
 
 CCMenuItemSpriteExtra* InfoLayer::getSpriteButton(char const* frameName, SEL_MenuHandler selector, CCMenu* menu, float scale)
 {
-	// the binary calls the 7 argument ButtonSprite::create(CCSprite*, int, int, float, float, bool, char const*)
+	// TODO(ButtonSprite::create(CCSprite*, int, int, float, float, bool, char const*, bool)): needed here; 2.011 calls the 8 argument version with a trailing false
 	ButtonSprite* spr = ButtonSprite::create(CCSprite::createWithSpriteFrameName(frameName), 32, 0, 32.0f, 1.0f, true, "GJ_button_01.png");
 	CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(spr, nullptr, this, selector);
 	btn->setScale(scale);
@@ -278,7 +270,6 @@ CCMenuItemSpriteExtra* InfoLayer::getSpriteButton(char const* frameName, SEL_Men
 void InfoLayer::onClose(CCObject* sender)
 {
 	setKeypadEnabled(false);
-	CCDirector::sharedDirector()->getTouchDispatcher()->setForcePrio(false);
 	removeFromParentAndCleanup(true);
 }
 
@@ -314,10 +305,8 @@ void InfoLayer::registerWithTouchDispatcher()
 
 void InfoLayer::onMore(CCObject* sender)
 {
-	// SearchType 5 (the level's author's levels) has no name in GJSearchObject.h
-	GJSearchObject* search = GJSearchObject::create((SearchType)5, CCString::createWithFormat("%i", m_level->getUserID())->getCString());
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelBrowserLayer::scene(search)));
-	m_buttonMenu->setEnabled(false);
+	if (m_level->getAccountID() > 0)
+		ProfilePage::create(m_level->getAccountID(), false)->show();
 }
 
 void InfoLayer::onComment(CCObject* sender)
@@ -336,7 +325,7 @@ void InfoLayer::onComment(CCObject* sender)
 		FLAlertLayer::create(nullptr, "Too fast", CCString::createWithFormat("Please wait %i seconds before posting a new comment!", timeLeft)->getCString(), "OK", nullptr, 300.0f)->show();
 		return;
 	}
-	ShareCommentLayer::create(m_level)->show(); // 0x22fc39
+	ShareCommentLayer::create("Add Comment", 100, CommentType::Level, m_level->getLevelID())->show();
 }
 
 void InfoLayer::onLevelInfo(CCObject* sender)
@@ -523,8 +512,8 @@ void InfoLayer::commentUploadFinished(int levelID)
 
 void InfoLayer::commentUploadFailed(int levelID)
 {
-	// the binary only calls m_level->getLevelID() and discards the result
-	m_level->getLevelID();
+	if (m_level->getLevelID() == levelID)
+		FLAlertLayer::create(nullptr, "Failed", "Comment upload failed. Please try again later.", "OK", nullptr)->show();
 }
 
 void InfoLayer::onPrevPage(CCObject* sender)

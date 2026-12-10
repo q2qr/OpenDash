@@ -14,6 +14,12 @@ GJListLayer* GJListLayer::create(BoomListView* listView, const char* title, ccCo
 
 GJListLayer::GJListLayer()
 {
+	m_listView = nullptr;
+}
+
+GJListLayer::~GJListLayer()
+{
+	CC_SAFE_RELEASE(m_listView);
 }
 
 bool GJListLayer::init(BoomListView* listView, const char* title, ccColor4B color, float width, float height)
@@ -51,6 +57,8 @@ bool GJListLayer::init(BoomListView* listView, const char* title, ccColor4B colo
 	}
 
 	if (listView) {
+		m_listView = listView;
+		listView->retain();
 		addChild(listView, 6);
 		listView->setTag(9);
 	}

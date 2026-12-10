@@ -52,9 +52,10 @@ enum class CommentType {
 	Account = 1
 };
 
-// 2.011: passed to the social delegates' *Failed callbacks; the binary uses -1 (request failed / bad
-// response) and -2 (negative response code). TODO: names unknown
+// 2.011: passed to the social delegates' *Failed callbacks; names ours, values from 2.011
 enum class GJErrorCode {
+	GenericError = -1, // request failed / bad response
+	NotFound = -2 // negative response code: the pages show "Nothing found"
 };
 
 class GameLevelManager : public cocos2d::CCNode {
@@ -247,7 +248,7 @@ public:
 	void getFriendRequests(bool sent, int page, int total);
 	bool uploadFriendRequest(int accountID, std::string comment);
 	bool deleteFriendRequests(int accountID, cocos2d::CCArray* users, bool isSender);
-	void deleteSentFriendRequest(int accountID);
+	bool deleteSentFriendRequest(int accountID);
 	bool acceptFriendRequest(int accountID, int requestID);
 	void readFriendRequest(int requestID);
 	bool removeFriend(int accountID);

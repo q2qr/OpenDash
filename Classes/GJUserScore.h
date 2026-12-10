@@ -8,9 +8,13 @@ enum class GJScoreType {
 	Creator = 1
 };
 
-// 2.011: GJUserScore::friendStatus. TODO: value names unknown (create(CCDictionary*) stores key "31" as-is)
+// 2.011: GJUserScore::friendStatus (create(CCDictionary*) stores key "31" as-is); names ours, values from 2.011
 enum class GJFriendStatus {
-	None = 0
+	None = 0,
+	Friend = 1,
+	Blocked = 2,
+	IncomingRequest = 3,
+	OutgoingRequest = 4
 };
 
 // size 0x170 (2.011)

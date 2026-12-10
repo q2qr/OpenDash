@@ -9,20 +9,21 @@ LikeItemLayer::LikeItemLayer()
 {
 	m_itemType = LikeItemType::Unknown;
 	m_itemID = 0;
+	m_accountID = 0;
 	m_delegate = nullptr;
 }
 
 // 0x234a80
 LikeItemLayer::~LikeItemLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 // 0x2350c0
-LikeItemLayer* LikeItemLayer::create(LikeItemType type, int itemID)
+LikeItemLayer* LikeItemLayer::create(LikeItemType type, int itemID, int accountID)
 {
 	LikeItemLayer* pRet = new LikeItemLayer();
-	if (pRet && pRet->init(type, itemID))
+	if (pRet && pRet->init(type, itemID, accountID))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -36,15 +37,16 @@ LikeItemLayer* LikeItemLayer::create(LikeItemType type, int itemID)
 }
 
 // 0x234b40
-bool LikeItemLayer::init(LikeItemType type, int itemID)
+bool LikeItemLayer::init(LikeItemType type, int itemID, int accountID)
 {
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	m_itemType = type;
 	m_itemID = itemID;
+	m_accountID = accountID;
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
 
@@ -117,7 +119,7 @@ void LikeItemLayer::onDislike(CCObject* sender)
 // 0x2351f0
 void LikeItemLayer::triggerLike(bool like)
 {
-	GameLevelManager::sharedState()->likeItem(m_itemType, m_itemID, like);
+	GameLevelManager::sharedState()->likeItem(m_itemType, m_itemID, like, m_accountID);
 	if (m_delegate)
 		m_delegate->likedItem(m_itemType, m_itemID, like);
 	onClose(nullptr);

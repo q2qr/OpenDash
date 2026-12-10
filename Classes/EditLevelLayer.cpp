@@ -26,12 +26,18 @@ EditLevelLayer::EditLevelLayer()
 	m_textInputs = nullptr;
 	m_isBusy = false;
 	m_levelType = 0;
+	m_uploadPopup = nullptr;
 }
 
+// 0x2eb640
 EditLevelLayer::~EditLevelLayer()
 {
 	CC_SAFE_RELEASE(m_textInputs);
 	CC_SAFE_RELEASE(m_level);
+	if (m_uploadPopup)
+		m_uploadPopup->setDelegate(nullptr);
+	if (GameLevelManager::sharedState()->getUActionDelegate() == this)
+		GameLevelManager::sharedState()->setUActionDelegate(nullptr);
 }
 
 EditLevelLayer* EditLevelLayer::create(GJGameLevel* level)
@@ -146,18 +152,19 @@ bool EditLevelLayer::init(GJGameLevel* level)
 	descInput->setDelegate(this);
 	descInput->setTag(2);
 	descInput->setPosition(descPos);
-	descInput->setAllowedChars(" abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-!?");
-	descInput->setCharLimit(120);
+	descInput->setAllowedChars(" abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-!?:;)(/\\\"'`*=+-_%[]<>|@&^#{}%$~");
+	descInput->setCharLimit(140);
 	m_textInputs->addObject(descInput);
 	descInput->getTextField()->setVisible(false);
+	descInput->setScale(0.9f);
 
-	m_descText = TextArea::create("", 325.0f, 0, ccp(0.5f, 0.5f), "chatFont.fnt");
+	m_descText = TextArea::create("", "chatFont.fnt", 1.0f, 315.0f, ccp(0.5f, 0.5f), 20.0f, false);
 	addChild(m_descText);
 	m_descText->setPosition(descPos);
 	updateDescText("");
 
-	if (m_level->getLevelDesc() != "")
-		descInput->setString(level->getLevelDesc());
+	if (m_level->getUnpackedLevelDescription() != "")
+		descInput->setString(level->getUnpackedLevelDescription());
 
 	// edit / play / share
 	m_buttonMenu = CCMenu::create();
@@ -174,6 +181,13 @@ bool EditLevelLayer::init(GJGameLevel* level)
 	m_buttonMenu->setPosition(ccp(m_buttonMenu->getPosition().x, winSize.height * 0.5f - 25.0f));
 
 	setupLevelInfo();
+
+	if (m_level->getLevelVersion() > 1)
+	{
+		CCMenuItemSpriteExtra* updateBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png"), nullptr, this, menu_selector(EditLevelLayer::onUpdateDescription));
+		m_buttonMenu->addChild(updateBtn);
+		updateBtn->setPosition(m_buttonMenu->convertToNodeSpace(ccp(30.0f, descPos.y)));
+	}
 
 	// side buttons
 	CCMenu* sideMenu = CCMenu::create();
@@ -194,6 +208,10 @@ bool EditLevelLayer::init(GJGameLevel* level)
 	CCMenuItemSpriteExtra* cloneBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_duplicateBtn_001.png"), nullptr, this, menu_selector(EditLevelLayer::confirmClone));
 	sideMenu->addChild(cloneBtn);
 	cloneBtn->setPosition(helpBtn->getPosition() + ccp(0, -60));
+
+	CCMenuItemSpriteExtra* moveToTopBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_orderUpBtn_001.png"), nullptr, this, menu_selector(EditLevelLayer::confirmMoveToTop));
+	sideMenu->addChild(moveToTopBtn);
+	moveToTopBtn->setPosition(cloneBtn->getPosition() + ccp(0, -60));
 
 	CCMenuItemSpriteExtra* backBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"), nullptr, this, menu_selector(EditLevelLayer::onBack));
 	backBtn->setSizeMult(2.0f);
@@ -246,14 +264,41 @@ void EditLevelLayer::setupLevelInfo()
 	songNode->addChild(songLabel);
 	songLabel->setScale(100.0f / songLabel->getContentSize().width > 0.5f ? 0.5f : 100.0f / songLabel->getContentSize().width);
 
-	const char* status;
+	std::string status;
 	if (m_level->getIsUploaded())
 		status = "Uploaded";
+	else if (m_level->getIsVerified())
+		status = "Verified";
 	else
-		status = m_level->getIsVerified() ? "Verified" : "Unverified";
-	CCLabelBMFont* statusLabel = CCLabelBMFont::create(status, "bigFont.fnt");
+	{
+		status = "Unverified";
+		if (m_level->getCoins() > 0)
+		{
+			status = "Unverified\nReq. Coins: ";
+			bool first = true;
+			if (!m_level->getCoin1Verified())
+			{
+				status.append("1");
+				first = false;
+			}
+			if (m_level->getCoins() > 1 && !m_level->getCoin2Verified())
+			{
+				if (!first)
+					status.append(", ");
+				status.append("2");
+				first = false;
+			}
+			if (m_level->getCoins() > 2 && !m_level->getCoin3Verified())
+			{
+				if (!first)
+					status.append(", ");
+				status.append("3");
+			}
+		}
+	}
+	CCLabelBMFont* statusLabel = CCLabelBMFont::create(status.c_str(), "bigFont.fnt");
 	infoNode->addChild(statusLabel);
-	statusLabel->setScale(100.0f / statusLabel->getContentSize().width > 0.5f ? 0.5f : 100.0f / statusLabel->getContentSize().width);
+	statusLabel->limitLabelWidth(100.0f, 0.5f, 0.0f);
 
 	infoIcon->setPosition(infoIcon->getPosition() + ccp(0, 2));
 
@@ -355,7 +400,7 @@ void EditLevelLayer::textInputClosed(CCTextInputNode* input)
 	case 2:
 	{
 		std::string str = input->getString();
-		m_level->setLevelDesc(str);
+		m_level->setLevelDesc(LevelTools::base64EncodeString(str));
 		updateDescText(str.c_str());
 		break;
 	}
@@ -368,34 +413,30 @@ void EditLevelLayer::textInputClosed(CCTextInputNode* input)
 	}
 }
 
+// 0x2ef6e0 (2.011: no editor guide prompt any more)
 void EditLevelLayer::onEdit(CCObject* sender)
 {
-	if (GameManager::sharedState()->getShowedEditorGuide())
-	{
-		if (m_isBusy)
-			return;
-		setKeypadEnabled(false);
-		m_isBusy = true;
-		GameManager::sharedState()->setLastScene(LastGameScene::unk3);
-		verifyLevelName();
-		GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
-		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelEditorLayer::scene(m_level)));
-	}
-	else
-	{
-		GameManager::sharedState()->setShowedEditorGuide(true);
-		FLAlertLayer* alert = FLAlertLayer::create(this, "Editor Guide",
-			"It is recommended that you view the editor quick start guide before creating a level. Open the editor guide now?",
-			"NO", "YES", 300.0f);
-		alert->setTag(5);
-		alert->show();
-	}
-}
-
-void EditLevelLayer::onPlay(CCObject* sender)
-{
+	if (CCDirector::sharedDirector()->getIsTransitioning())
+		return;
 	if (m_isBusy)
 		return;
+	closeTextInputs();
+	setKeypadEnabled(false);
+	m_isBusy = true;
+	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
+	verifyLevelName();
+	GameSoundManager::sharedManager()->playBackgroundMusic(m_level->getAudioFileName(), false, true);
+	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, LevelEditorLayer::scene(m_level)));
+}
+
+// 0x2ef830
+void EditLevelLayer::onPlay(CCObject* sender)
+{
+	if (CCDirector::sharedDirector()->getIsTransitioning())
+		return;
+	if (m_isBusy)
+		return;
+	closeTextInputs();
 	setKeypadEnabled(false);
 	m_isBusy = true;
 	GameSoundManager::sharedManager()->stopBackgroundMusic();
@@ -425,8 +466,10 @@ void EditLevelLayer::keyDown(enumKeyCodes key)
 		CCLayer::keyDown(key);
 }
 
+// 0x2ef030
 void EditLevelLayer::onTest(CCObject* sender)
 {
+	closeTextInputs();
 	GameManager::sharedState()->setLastScene(LastGameScene::unk3);
 	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(m_level)));
 }
@@ -453,6 +496,7 @@ void EditLevelLayer::onShare(CCObject* sender)
 	}
 	else
 	{
+		closeTextInputs();
 		ShareLevelLayer::create(m_level)->show();
 	}
 }
@@ -577,6 +621,10 @@ void EditLevelLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 	{
 		onClone();
 	}
+	else if (layer->getTag() == 8 && button2Clicked)
+	{
+		onMoveToTop();
+	}
 	else if (layer->getTag() == 5)
 	{
 		if (button2Clicked)
@@ -588,8 +636,76 @@ void EditLevelLayer::FLAlert_Clicked(FLAlertLayer* layer, bool button2Clicked)
 			onEdit(nullptr);
 		}
 	}
+	else if (layer->getTag() == 9 && button2Clicked)
+	{
+		closeTextInputs();
+		GameLevelManager::sharedState()->setUActionDelegate(this);
+		if (GameLevelManager::sharedState()->updateDescription(m_level->getLevelID(), m_level->getLevelDesc()))
+		{
+			if (m_uploadPopup)
+			{
+				m_uploadPopup->setDelegate(nullptr);
+				m_uploadPopup = nullptr;
+			}
+			m_uploadPopup = UploadActionPopup::create(this, "Updating description...");
+			m_uploadPopup->show();
+		}
+	}
 	else if (layer->getTag() == 6 && button2Clicked)
 	{
 		GameManager::sharedState()->openEditorGuide();
 	}
+}
+
+// 0x2eaef0
+void EditLevelLayer::confirmMoveToTop(CCObject* sender)
+{
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Move to Top", "Move this level to the top of the created levels list?", "NO", "YES", 300.0f);
+	alert->setTag(8);
+	alert->show();
+}
+
+// 0x2ef0a0
+void EditLevelLayer::onMoveToTop()
+{
+	LocalLevelManager::sharedState()->moveLevelToTop(m_level);
+}
+
+// 0x2eb270
+void EditLevelLayer::onUpdateDescription(CCObject* sender)
+{
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Update Level Desc", "Do you want to <cg>update</c> the level <cl>description</c>?", "Cancel", "Update", 380.0f);
+	alert->setTag(9);
+	alert->show();
+}
+
+// 0x2eb810
+void EditLevelLayer::uploadActionFinished(int id, int type)
+{
+	if (!m_level || m_level->getLevelID() != id)
+		return;
+	if (!m_uploadPopup)
+		return;
+	m_uploadPopup->showSuccessMessage(std::string("Description updated!"));
+	m_uploadPopup->setDelegate(nullptr);
+	m_uploadPopup = nullptr;
+}
+
+// 0x2eb980
+void EditLevelLayer::uploadActionFailed(int id, int type)
+{
+	if (!m_level || m_level->getLevelID() != id)
+		return;
+	if (!m_uploadPopup)
+		return;
+	m_uploadPopup->showFailMessage("Failed. Please try again later.");
+	m_uploadPopup->setDelegate(nullptr);
+	m_uploadPopup = nullptr;
+}
+
+// 0x2eae40
+void EditLevelLayer::onClosePopup(UploadActionPopup* popup)
+{
+	popup->closePopup();
+	m_uploadPopup = nullptr;
 }

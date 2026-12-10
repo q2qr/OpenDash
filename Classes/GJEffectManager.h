@@ -22,6 +22,7 @@ public:
 // (ColorAction / ColorActionSprite, indices 0..1100), pulse, alpha (opacity), move (GroupCommandObject),
 // toggle and spawn triggers on group IDs. GJBaseGameLayer owns one.
 class GJEffectManager : public cocos2d::CCNode {
+	friend class LevelEditorLayer; // resetUnusedColorChannels walks m_colorActions (0xec) directly
 public:
 	GJEffectManager();
 	virtual ~GJEffectManager();

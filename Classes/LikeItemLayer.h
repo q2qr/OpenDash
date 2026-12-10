@@ -5,13 +5,13 @@
 #include "FLAlertLayer.h"
 #include "LikeItemDelegate.h"
 
-// size 0x1b0
+// size 0x1d8 (2.011)
 class LikeItemLayer : public FLAlertLayer {
 public:
 	LikeItemLayer();
 	virtual ~LikeItemLayer();
-	static LikeItemLayer* create(LikeItemType type, int itemID);
-	bool init(LikeItemType type, int itemID);
+	static LikeItemLayer* create(LikeItemType type, int itemID, int accountID);
+	bool init(LikeItemType type, int itemID, int accountID);
 
 	virtual void keyBackClicked();
 
@@ -20,9 +20,10 @@ public:
 	void onDislike(cocos2d::CCObject* sender);
 	void triggerLike(bool like);
 
-	LikeItemType m_itemType; // 0x1a4
-	int m_itemID; // 0x1a8
-	CC_SYNTHESIZE(LikeItemDelegate*, m_delegate, Delegate); // 0x1ac
+	LikeItemType m_itemType; // 0x1c8
+	int m_itemID; // 0x1cc
+	int m_accountID; // 0x1d0, passed to likeItem
+	CC_SYNTHESIZE(LikeItemDelegate*, m_delegate, Delegate); // 0x1d4
 };
 
 #endif

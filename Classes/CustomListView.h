@@ -13,6 +13,8 @@ public:
 	virtual void setupList();
 	virtual TableViewCell* getListCell(const char* identifier);
 	virtual void loadCell(TableViewCell* cell, int index);
+
+	void reloadAll();
 };
 
 #endif /* __CUSTOM_LIST_VIEW_H__ */

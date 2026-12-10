@@ -23,10 +23,11 @@ LeaderboardsLayer::LeaderboardsLayer()
 	m_topTab = NULL;
 	m_globalTab = NULL;
 	m_creatorsTab = NULL;
-	m_weekTab = NULL;
+	m_friendsTab = NULL;
 	m_infoButton = NULL;
 	m_loadingCircle = NULL;
 	m_noInternet = NULL;
+	m_tabMenus = NULL;
 }
 
 LeaderboardsLayer::~LeaderboardsLayer()
@@ -70,7 +71,7 @@ bool LeaderboardsLayer::init(LeaderboardState state)
 	if (!GameManager::sharedState()->getPlayerScoreValid())
 	{
 		GameLevelManager::sharedState()->resetTimerForKey("leaderboard_top");
-		GameLevelManager::sharedState()->resetTimerForKey("leaderboard_week");
+		GameLevelManager::sharedState()->resetTimerForKey("leaderboard_friends");
 		GameLevelManager::sharedState()->resetTimerForKey("leaderboard_global");
 	}
 
@@ -102,7 +103,8 @@ bool LeaderboardsLayer::init(LeaderboardState state)
 	m_loadingCircle->show();
 	m_loadingCircle->setVisible(false);
 
-	m_noInternet = TextArea::create("No <cg>Internet</c> connection!", 600.0f, 0, ccp(0.5f, 1.0f), "bigFont.fnt");
+	m_noInternet = TextArea::create("No <cg>Internet</c> connection!", "bigFont.fnt", 1.0f, 600.0f, ccp(0.5f, 1.0f), 20.0f, false);
+	m_noInternet->setLineSpace(30.0f);
 	m_noInternet->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 10.0f));
 	m_noInternet->setScale(0.6f);
 	addChild(m_noInternet, 2);
@@ -132,10 +134,14 @@ bool LeaderboardsLayer::init(LeaderboardState state)
 
 void LeaderboardsLayer::setupTabs()
 {
+	m_tabMenus = CCArray::create();
+	m_tabMenus->retain();
+
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	CCMenu* topMenu = CCMenu::create();
 	addChild(topMenu, 2);
+	m_tabMenus->addObject(topMenu);
 	CCSprite* topMenuOn = CCSprite::createWithSpriteFrameName("top_tab_on_001.png");
 	m_topTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("top_tab_off_001.png"), topMenuOn, this, menu_selector(LeaderboardsLayer::onTop));
 	m_topTab->toggle(true);
@@ -145,19 +151,21 @@ void LeaderboardsLayer::setupTabs()
 	m_topTab->setSizeMult(1.2f);
 	topMenu->addChild(m_topTab);
 
-	CCMenu* weekMenu = CCMenu::create();
-	addChild(weekMenu, 2);
-	CCSprite* weekMenuOn = CCSprite::createWithSpriteFrameName("week_tab_on_001.png");
-	m_weekTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("week_tab_off_001.png"), weekMenuOn, this, menu_selector(LeaderboardsLayer::onWeek));
-	m_weekTab->toggle(true);
-	m_weekTab->getNormalButton()->setShouldAnimate(false);
-	m_weekTab->getNormalButton()->setDarkenClick(true);
-	m_weekTab->getSelectedButton()->setShouldAnimate(false);
-	m_weekTab->setSizeMult(1.2f);
-	weekMenu->addChild(m_weekTab);
+	CCMenu* friendsMenu = CCMenu::create();
+	addChild(friendsMenu, 2);
+	m_tabMenus->addObject(friendsMenu);
+	CCSprite* friendsMenuOn = CCSprite::createWithSpriteFrameName("friends_tab_on_001.png");
+	m_friendsTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("friends_tab_off_001.png"), friendsMenuOn, this, menu_selector(LeaderboardsLayer::onWeek));
+	m_friendsTab->toggle(true);
+	m_friendsTab->getNormalButton()->setShouldAnimate(false);
+	m_friendsTab->getNormalButton()->setDarkenClick(true);
+	m_friendsTab->getSelectedButton()->setShouldAnimate(false);
+	m_friendsTab->setSizeMult(1.2f);
+	friendsMenu->addChild(m_friendsTab);
 
 	CCMenu* globalMenu = CCMenu::create();
 	addChild(globalMenu, -1);
+	m_tabMenus->addObject(globalMenu);
 	CCSprite* globalMenuOn = CCSprite::createWithSpriteFrameName("global_tab_on_001.png");
 	m_globalTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("global_tab_off_001.png"), globalMenuOn, this, menu_selector(LeaderboardsLayer::onGlobal));
 	m_globalTab->toggle(true);
@@ -169,6 +177,7 @@ void LeaderboardsLayer::setupTabs()
 
 	CCMenu* creatorsMenu = CCMenu::create();
 	addChild(creatorsMenu, -1);
+	m_tabMenus->addObject(creatorsMenu);
 	CCSprite* creatorsMenuOn = CCSprite::createWithSpriteFrameName("creators_tab_on_001.png");
 	m_creatorsTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("creators_tab_off_001.png"), creatorsMenuOn, this, menu_selector(LeaderboardsLayer::onCreators));
 	m_creatorsTab->toggle(true);
@@ -180,7 +189,7 @@ void LeaderboardsLayer::setupTabs()
 
 	float y = winSize.height * 0.5f + 110.0f + 13.0f + 10.0f;
 	topMenu->setPosition(ccp(winSize.width * 0.5f - 142.5f, y));
-	weekMenu->setPosition(ccp(winSize.width * 0.5f - 47.5f, y));
+	friendsMenu->setPosition(ccp(winSize.width * 0.5f - 47.5f, y));
 	globalMenu->setPosition(ccp(winSize.width * 0.5f + 47.5f, y));
 	creatorsMenu->setPosition(ccp(winSize.width * 0.5f + 142.5f, y));
 }
@@ -202,26 +211,39 @@ void LeaderboardsLayer::setupLevelBrowser(CCArray* scores)
 	m_list = GJListLayer::create(listView, NULL, ccc4(191, 114, 62, 255), 356.0f, 220.0f);
 	addChild(m_list);
 	m_list->setPosition(ccp((winSize.width - 356.0f) * 0.5f, (winSize.height - 220.0f) * 0.5f - 10.0f + 5.0f));
+	refreshTabs();
+}
+
+// 0x3b3d70: re-registers the tab menus one priority above the current target priority
+void LeaderboardsLayer::refreshTabs()
+{
+	for (unsigned int i = 0; i < m_tabMenus->count(); i++) {
+		CCMenu* menu = static_cast<CCMenu*>(m_tabMenus->objectAtIndex(i));
+		menu->setTouchEnabled(false);
+		menu->setTouchPriority(CCDirector::sharedDirector()->getTouchDispatcher()->getTargetPrio() - 1);
+		menu->setTouchEnabled(true);
+	}
 }
 
 void LeaderboardsLayer::toggleTabButtons()
 {
 	m_topTab->toggle(m_state == LeaderboardState::Top);
-	m_weekTab->toggle(m_state == LeaderboardState::Week);
+	m_friendsTab->toggle(m_state == LeaderboardState::Friends);
 	m_globalTab->toggle(m_state == LeaderboardState::Global);
 	m_creatorsTab->toggle(m_state == LeaderboardState::Creator);
 
 	m_topTab->setEnabled(m_state != LeaderboardState::Top);
-	m_weekTab->setEnabled(m_state != LeaderboardState::Week);
+	m_friendsTab->setEnabled(m_state != LeaderboardState::Friends);
 	m_globalTab->setEnabled(m_state != LeaderboardState::Global);
 	m_creatorsTab->setEnabled(m_state != LeaderboardState::Creator);
 
 	m_topTab->getParent()->getParent()->reorderChild(m_topTab->getParent(), m_state == LeaderboardState::Top ? 2 : -1);
-	m_weekTab->getParent()->getParent()->reorderChild(m_weekTab->getParent(), m_state == LeaderboardState::Week ? 2 : -1);
+	m_friendsTab->getParent()->getParent()->reorderChild(m_friendsTab->getParent(), m_state == LeaderboardState::Friends ? 2 : -1);
 	m_globalTab->getParent()->getParent()->reorderChild(m_globalTab->getParent(), m_state == LeaderboardState::Global ? 2 : -1);
 	m_creatorsTab->getParent()->getParent()->reorderChild(m_creatorsTab->getParent(), m_state == LeaderboardState::Creator ? 2 : -1);
 
 	m_infoButton->setVisible(m_state == LeaderboardState::Creator);
+	refreshTabs();
 }
 
 void LeaderboardsLayer::selectLeaderboard(LeaderboardState state)
@@ -246,8 +268,8 @@ void LeaderboardsLayer::selectLeaderboard(LeaderboardState state)
 	const char* key;
 	if (state == LeaderboardState::Creator)
 		key = "leaderboard_creator";
-	else if (state == LeaderboardState::Week)
-		key = "leaderboard_week";
+	else if (state == LeaderboardState::Friends)
+		key = "leaderboard_friends";
 	else if (state == LeaderboardState::Global)
 		key = "leaderboard_global";
 	else
@@ -270,7 +292,7 @@ bool LeaderboardsLayer::isCorrect(char const* key)
 {
 	if (m_state == LeaderboardState::Top && std::string("leaderboard_top") == std::string(key))
 		return true;
-	if (m_state == LeaderboardState::Week && std::string("leaderboard_week") == std::string(key))
+	if (m_state == LeaderboardState::Friends && std::string("leaderboard_friends") == std::string(key))
 		return true;
 	if (m_state == LeaderboardState::Global && std::string("leaderboard_global") == std::string(key))
 		return true;
@@ -299,8 +321,13 @@ void LeaderboardsLayer::loadLeaderboardFailed(char const* key)
 		return;
 
 	m_loadingCircle->setVisible(false);
-	if (!PlatformToolbox::isNetworkAvailable())
+	if (!PlatformToolbox::isNetworkAvailable()) {
+		m_noInternet->setString("No <cg>Internet</c> connection!");
 		m_noInternet->setVisible(true);
+	} else if (std::string(key) == std::string("leaderboard_friends")) {
+		m_noInternet->setString("Create an <cg>account</c> to\ncompare scores\nwith <cl>friends</c>!");
+		m_noInternet->setVisible(true);
+	}
 }
 
 void LeaderboardsLayer::updateUserScoreFinished()
@@ -328,8 +355,8 @@ void LeaderboardsLayer::onTop(CCObject* sender)
 
 void LeaderboardsLayer::onWeek(CCObject* sender)
 {
-	if (m_state != LeaderboardState::Week)
-		selectLeaderboard(LeaderboardState::Week);
+	if (m_state != LeaderboardState::Friends)
+		selectLeaderboard(LeaderboardState::Friends);
 }
 
 void LeaderboardsLayer::onGlobal(CCObject* sender)
@@ -354,7 +381,7 @@ void LeaderboardsLayer::onInfo(CCObject* sender)
 void LeaderboardsLayer::onBack(CCObject* sender)
 {
 	setKeypadEnabled(false);
-	CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, CreatorLayer::scene()));
+	GameManager::sharedState()->safePopScene();
 }
 
 void LeaderboardsLayer::keyBackClicked()

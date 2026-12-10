@@ -23,7 +23,7 @@ CreateGuidelinesLayer::CreateGuidelinesLayer()
 // 0x1cc900
 CreateGuidelinesLayer::~CreateGuidelinesLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CC_SAFE_RELEASE(m_settingsObject);
 	CC_SAFE_RELEASE(m_idleItems);
 	CC_SAFE_RELEASE(m_recordingItems);
@@ -47,7 +47,7 @@ bool CreateGuidelinesLayer::init(LevelSettingsObject* settings)
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	m_settingsObject = settings;
 	CC_SAFE_RETAIN(settings);
 	setTouchEnabled(true);
@@ -90,7 +90,7 @@ bool CreateGuidelinesLayer::init(LevelSettingsObject* settings)
 
 	TextArea* idleText = TextArea::create("- Create guidelines for custom songs.\n- Each tap will be shown as a line in the editor.\n"
 		"- Multiple recordings will be merged into one.\n- Use the clear button to reset the guidelines.",
-		"goldFont.fnt", 1.0f, 9999.0f, ccp(0, 1), 28.0f);
+		"goldFont.fnt", 1.0f, 9999.0f, ccp(0, 1), 28.0f, false);
 	idleText->setScale(0.5f);
 	idleText->setAnchorPoint(ccp(0, 1));
 	m_internalLayer->addChild(idleText);
@@ -98,7 +98,7 @@ bool CreateGuidelinesLayer::init(LevelSettingsObject* settings)
 	m_idleItems->addObject(idleText);
 
 	TextArea* recordingText = TextArea::create("- Tap on the screen to create markers.\n- Tap on the stop button to finish.",
-		"goldFont.fnt", 1.0f, 9999.0f, ccp(0, 1), 28.0f);
+		"goldFont.fnt", 1.0f, 9999.0f, ccp(0, 1), 28.0f, false);
 	recordingText->setScale(0.5f);
 	recordingText->setAnchorPoint(ccp(0, 1));
 	m_internalLayer->addChild(recordingText);

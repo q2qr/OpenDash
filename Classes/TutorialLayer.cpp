@@ -1,5 +1,7 @@
 #include "TutorialLayer.h"
 #include "TextArea.h"
+#include "AppDelegate.h"
+
 #include "ButtonSprite.h"
 USING_NS_CC;
 
@@ -110,8 +112,12 @@ void TutorialLayer::loadPage(int page)
 
 	CCSprite* image = CCSprite::create(CCString::createWithFormat("tutorial_%02d.png", page)->getCString());
 	image->setAnchorPoint(ccp(0.0f, 0.0f));
+	// 2.011 (AppDelegate vtable 0x5c)
+	if (AppDelegate::get()->getEnableFPSTricks())
+		image->setScale(2.0f);
 	m_pageLayer->addChild(image);
 	image->setPosition(ccp(winSize.width * 0.5f - 210.0f + 10.0f, winSize.height * 0.5f - 130.0f + 10.0f));
+
 
 	std::string text = "";
 	float offsetY = 0.0f;
@@ -148,7 +154,7 @@ void TutorialLayer::loadPage(int page)
 		break;
 	}
 
-	TextArea* textArea = TextArea::create(text.c_str(), 400.0f / scale, 0, ccp(0.5f, 1.0f), "bigFont.fnt", lineHeight);
+	TextArea* textArea = TextArea::create(text, "bigFont.fnt", 1.0f, 400.0f / scale, ccp(0.5f, 1.0f), lineHeight, false);
 	textArea->setScale(scale);
 	m_pageLayer->addChild(textArea);
 	textArea->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 130.0f - 75.0f + offsetY));

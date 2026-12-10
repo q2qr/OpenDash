@@ -6,11 +6,10 @@ ButtonPage::~ButtonPage()
 {
 }
 
-// 0x212c40
-ButtonPage* ButtonPage::create(CCArray* buttons, CCPoint pos)
+ButtonPage* ButtonPage::create(CCArray* buttons, CCPoint pos, int perRow, float buttonSize)
 {
 	ButtonPage* ret = new ButtonPage();
-	if (ret->init(buttons, pos)) {
+	if (ret->init(buttons, pos, perRow, buttonSize)) {
 		ret->autorelease();
 		return ret;
 	}
@@ -18,8 +17,7 @@ ButtonPage* ButtonPage::create(CCArray* buttons, CCPoint pos)
 	return NULL;
 }
 
-// 0x212aa0
-bool ButtonPage::init(CCArray* buttons, CCPoint pos)
+bool ButtonPage::init(CCArray* buttons, CCPoint pos, int perRow, float buttonSize)
 {
 	if (!CCLayer::init())
 		return false;
@@ -27,15 +25,19 @@ bool ButtonPage::init(CCArray* buttons, CCPoint pos)
 	CCMenu* menu = CCMenu::create();
 	this->addChild(menu);
 
-	float startY = pos.y - 18.0f;
-	float startX = pos.x - 108.0f - 10.0f;
+	float halfSize = buttonSize * 0.5f;
+	float startY = pos.y - halfSize;
+	float startX = pos.x - perRow * 0.5f * buttonSize - (perRow - 1) * 0.5f * 4.0f;
 
-	for (int i = 0; i < buttons->count(); i++) {
-		int row = floor(i / 6.0f);
+	for (unsigned int i = 0; i < buttons->count(); i++) {
+		int row = floor(i / (float)perRow);
+		int col = (int)i % perRow;
 		CCNode* btn = (CCNode*)buttons->objectAtIndex(i);
 		menu->addChild(btn);
-		btn->setPosition(menu->convertToNodeSpace(ccp(startX + 18.0f + (i % 6) * 40, startY - row * 40)));
+		float step = buttonSize + 4.0f;
+		btn->setPosition(menu->convertToNodeSpace(ccp(halfSize + startX + col * step, startY - row * step)));
 	}
+
 
 	return true;
 }

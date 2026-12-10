@@ -8,7 +8,7 @@
 
 class GJComment;
 
-// size 0x164
+// size 0x174 (2.011)
 class CommentCell : public TableViewCell, public LikeItemDelegate, public FLAlertLayerProtocol {
 public:
 	CommentCell(const char* identifier, float width, float height);
@@ -29,12 +29,13 @@ public:
 	void onUnhide(cocos2d::CCObject* sender);
 	void onConfirmDelete(cocos2d::CCObject* sender);
 	void onDelete();
-	void onConfirmMore(cocos2d::CCObject* sender);
-	void onMore();
+	void onUndelete();
+	void onViewProfile(cocos2d::CCObject* sender);
 
-	cocos2d::CCSprite* m_likeSprite; // 0x158
-	cocos2d::CCLabelBMFont* m_likeLabel; // 0x15c
-	GJComment* m_comment; // 0x160
+	cocos2d::CCSprite* m_likeSprite; // 0x164
+	cocos2d::CCLabelBMFont* m_likeLabel; // 0x168
+	GJComment* m_comment; // 0x16c
+	bool m_accountComment; // 0x170, levelID == 0 && accountID > 0 (set in loadFromComment)
 };
 
 #endif /* __COMMENT_CELL_H__ */

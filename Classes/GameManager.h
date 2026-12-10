@@ -27,7 +27,9 @@ enum class UnlockType {
     Ship = 4,
     Ball = 5,
     Bird = 6,
-    Special = 7 // GJGarageLayer::checkSpecial / GaragePage (streaks)
+    Dart = 7, // 2.011: GJGarageLayer::checkDart
+    Robot = 8, // 2.011: GJGarageLayer::checkRobot
+    Special = 9 // 2.011: GJGarageLayer::checkSpecial / GaragePage (streaks)
 };
 
 // i'll figure these values out when i can

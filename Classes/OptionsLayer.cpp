@@ -11,6 +11,8 @@
 #include "GameManager.h"
 #include "ButtonSprite.h"
 #include "Slider.h"
+#include "GameStatsManager.h"
+#include "SecretLayer.h"
 USING_NS_CC;
 
 // 0x2a0680: only chains to GJDropDownLayer
@@ -133,6 +135,25 @@ void OptionsLayer::customSetup()
 	// onRecordReplays / tryEnableRecord flip it themselves
 	m_recordToggle->setDontToggle(true);
 
+	// 2.011: the vault lock, opens at 10 user coins
+	bool vaultUnlocked = GameStatsManager::sharedState()->getStat("12") > 9;
+	CCSprite* lockSprite = CCSprite::createWithSpriteFrameName(vaultUnlocked ? "GJ_lock_001.png" : "GJ_lockGray_001.png");
+	CCMenuItemSpriteExtra* vaultBtn = CCMenuItemSpriteExtra::create(lockSprite, NULL, this, menu_selector(OptionsLayer::onSecretVault));
+	toggleMenu->addChild(vaultBtn);
+	vaultBtn->setPosition(toggleMenu->convertToNodeSpace(ccp(winSize.width - 20.0f, winSize.height - 18.0f)));
+	if (!vaultUnlocked) {
+		CCPoint pos(lockSprite->getContentSize().width * 0.5f, lockSprite->getContentSize().height * 0.5f - 21.0f);
+		CCSprite* coinIcon = CCSprite::createWithSpriteFrameName("GJ_coinsIcon2_001.png");
+		lockSprite->addChild(coinIcon);
+		coinIcon->setPosition(pos + ccp(7.5f, 0.0f));
+		coinIcon->setScale(0.5f);
+		CCLabelBMFont* countLabel = CCLabelBMFont::create("10", "bigFont.fnt");
+		lockSprite->addChild(countLabel);
+		countLabel->setPosition(pos + ccp(-7.5f, 0.0f));
+		countLabel->setScale(0.4f);
+	}
+	vaultBtn->setSizeMult(1.5f);
+
 	CCLabelBMFont* musicLabel = CCLabelBMFont::create("Music", "bigFont.fnt");
 	m_internalLayer->addChild(musicLabel);
 	musicLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f - 34.0f));
@@ -205,7 +226,33 @@ void OptionsLayer::onVideo(CCObject* sender)
 	VideoOptionsLayer::create()->show();
 }
 
+// 2.011
+void OptionsLayer::onSecretVault(CCObject* sender)
+{
+	if (GameStatsManager::sharedState()->getStat("12") > 9) {
+		CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, SecretLayer::scene()));
+		return;
+	}
+
+	std::string text = "zzz";
+	switch ((unsigned int)(int)roundf(CCRANDOM_0_1() * 10.0f)) {
+	case 0: text = "Go away!"; break;
+	case 1: text = "No!"; break;
+	case 2: text = "It's a secret..."; break;
+	case 3: text = "Stop it!"; break;
+	case 4: text = "Not allowed!"; break;
+	case 5: text = "Why u click?"; break;
+	case 6: text = "Nothing to see here..."; break;
+	case 7: text = "Don't touch!"; break;
+	case 8: text = "Just, stop."; break;
+	case 9: text = "No one seems to be home."; break;
+	case 10: text = "zzzZZZ..."; break;
+	}
+	FLAlertLayer::create(NULL, "The Guard", text, "OK", NULL)->show();
+}
+
 void OptionsLayer::onSupport(CCObject* sender)
+
 {
 	m_layerToOpen = 2;
 	this->exitLayer();

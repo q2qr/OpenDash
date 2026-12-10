@@ -3,6 +3,8 @@
 #include "AccountLoginLayer.h"
 #include "TextArea.h"
 #include "ButtonSprite.h"
+#include "ServerConfig.h"
+#include "ButtonSprite.h"
 USING_NS_CC;
 
 // inlined into create in the binary (only 0x1d4 is zeroed there)
@@ -37,7 +39,7 @@ void AccountHelpLayer::customSetup()
 	m_internalLayer->addChild(m_statusLabel);
 	m_statusLabel->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f + 90.0f));
 
-	m_infoText = TextArea::create(" ", "bigFont.fnt", 1.0f, 1000.0f, ccp(0.5f, 1.0f), 35.0f);
+	m_infoText = TextArea::create(" ", "bigFont.fnt", 1.0f, 1000.0f, ccp(0.5f, 1.0f), 35.0f, false);
 	m_infoText->setScale(0.4f);
 	m_internalLayer->addChild(m_infoText);
 	m_infoText->setPosition(m_statusLabel->getPosition() + ccp(0.0f, -18.0f));
@@ -100,6 +102,7 @@ void AccountHelpLayer::verifyUnlink()
 {
 	FLAlertLayer* alert = FLAlertLayer::create(this, "Warning", "This will <cr>delete</c> ALL <cl>save data</c>.\nDo you want to continue?\n<cy>(You cannot undo this action)</c>", "Cancel", "DELETE", 300.0f);
 	alert->setTag(4);
+	alert->getBtn2()->updateBGImage("GJ_button_06.png");
 	alert->show();
 }
 
@@ -137,7 +140,7 @@ void AccountHelpLayer::FLAlert_Clicked(FLAlertLayer* layer, bool btn2)
 		break;
 	case 5:
 		if (btn2)
-			CCApplication::sharedApplication()->openURL("http://www.robtopgames.com/GD/accountManagement");
+			CCApplication::sharedApplication()->openURL(GD_SERVER_URL "/accounts/accountManagement.php");
 		break;
 	}
 }
@@ -160,6 +163,7 @@ void AccountHelpLayer::onUnlink(CCObject* sender)
 		CCString::createWithFormat("Do you really want to <cg>unlink</c> from the account <cl>%s</c>?\n<cy>Unlinking will delete all save data on this device.</c>",
 			GJAccountManager::sharedState()->getAccountUserName().c_str())->getCString(),
 		"Cancel", "Unlink", 300.0f);
+	alert->getBtn2()->updateBGImage("GJ_button_05.png");
 	alert->setTag(3);
 	alert->show();
 }

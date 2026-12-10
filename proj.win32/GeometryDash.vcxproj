@@ -129,6 +129,35 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     </PreLinkEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="..\Classes\UploadActionPopup.cpp" />
+    <ClCompile Include="..\Classes\UpdateAccountSettingsPopup.cpp" />
+    <ClCompile Include="..\Classes\SetupSpawnPopup.cpp" />
+    <ClCompile Include="..\Classes\SetupPulsePopup.cpp" />
+    <ClCompile Include="..\Classes\SetupOpacityPopup.cpp" />
+    <ClCompile Include="..\Classes\SetupObjectTogglePopup.cpp" />
+    <ClCompile Include="..\Classes\SelectFontLayer.cpp" />
+    <ClCompile Include="..\Classes\SecretLayer.cpp" />
+    <ClCompile Include="..\Classes\ProfilePage.cpp" />
+    <ClCompile Include="..\Classes\MessagesProfilePage.cpp" />
+    <ClCompile Include="..\Classes\InfoAlertButton.cpp" />
+    <ClCompile Include="..\Classes\HSVWidgetPopup.cpp" />
+    <ClCompile Include="..\Classes\GJWriteMessagePopup.cpp" />
+    <ClCompile Include="..\Classes\GJUserCell.cpp" />
+    <ClCompile Include="..\Classes\GJSpecialColorSelect.cpp" />
+    <ClCompile Include="..\Classes\GJScaleControl.cpp" />
+    <ClCompile Include="..\Classes\GJRequestCell.cpp" />
+    <ClCompile Include="..\Classes\GJOptionsLayer.cpp" />
+    <ClCompile Include="..\Classes\GJMoveCommandLayer.cpp" />
+    <ClCompile Include="..\Classes\GJMessagePopup.cpp" />
+    <ClCompile Include="..\Classes\GJMessageCell.cpp" />
+    <ClCompile Include="..\Classes\GJColorSetupLayer.cpp" />
+    <ClCompile Include="..\Classes\GJAccountSettingsLayer.cpp" />
+    <ClCompile Include="..\Classes\FriendsProfilePage.cpp" />
+    <ClCompile Include="..\Classes\FriendRequestPopup.cpp" />
+    <ClCompile Include="..\Classes\FRequestProfilePage.cpp" />
+    <ClCompile Include="..\Classes\EditorOptionsLayer.cpp" />
+    <ClCompile Include="..\Classes\EditTriggersPopup.cpp" />
+    <ClCompile Include="..\Classes\ConfigureHSVWidget.cpp" />
     <ClCompile Include="..\Classes\sha1.cpp" />
     <ClCompile Include="..\Classes\TeleportPortalObject.cpp" />
     <ClCompile Include="..\Classes\SpawnTriggerAction.cpp" />
@@ -337,6 +366,35 @@ xcopy /Y /Q "$(ProjectDir)..\..\..\external\libwebsockets\win32\lib\*.*" "$(OutD
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\Classes\UploadActionPopup.h" />
+    <ClInclude Include="..\Classes\UpdateAccountSettingsPopup.h" />
+    <ClInclude Include="..\Classes\SetupSpawnPopup.h" />
+    <ClInclude Include="..\Classes\SetupPulsePopup.h" />
+    <ClInclude Include="..\Classes\SetupOpacityPopup.h" />
+    <ClInclude Include="..\Classes\SetupObjectTogglePopup.h" />
+    <ClInclude Include="..\Classes\SelectFontLayer.h" />
+    <ClInclude Include="..\Classes\SecretLayer.h" />
+    <ClInclude Include="..\Classes\ProfilePage.h" />
+    <ClInclude Include="..\Classes\MessagesProfilePage.h" />
+    <ClInclude Include="..\Classes\InfoAlertButton.h" />
+    <ClInclude Include="..\Classes\HSVWidgetPopup.h" />
+    <ClInclude Include="..\Classes\GJWriteMessagePopup.h" />
+    <ClInclude Include="..\Classes\GJUserCell.h" />
+    <ClInclude Include="..\Classes\GJSpecialColorSelect.h" />
+    <ClInclude Include="..\Classes\GJScaleControl.h" />
+    <ClInclude Include="..\Classes\GJRequestCell.h" />
+    <ClInclude Include="..\Classes\GJOptionsLayer.h" />
+    <ClInclude Include="..\Classes\GJMoveCommandLayer.h" />
+    <ClInclude Include="..\Classes\GJMessagePopup.h" />
+    <ClInclude Include="..\Classes\GJMessageCell.h" />
+    <ClInclude Include="..\Classes\GJColorSetupLayer.h" />
+    <ClInclude Include="..\Classes\GJAccountSettingsLayer.h" />
+    <ClInclude Include="..\Classes\FriendsProfilePage.h" />
+    <ClInclude Include="..\Classes\FriendRequestPopup.h" />
+    <ClInclude Include="..\Classes\FRequestProfilePage.h" />
+    <ClInclude Include="..\Classes\EditorOptionsLayer.h" />
+    <ClInclude Include="..\Classes\EditTriggersPopup.h" />
+    <ClInclude Include="..\Classes\ConfigureHSVWidget.h" />
     <ClInclude Include="..\Classes\sha1.h" />
     <ClInclude Include="..\Classes\UserListDelegate.h" />
     <ClInclude Include="..\Classes\UserInfoDelegate.h" />

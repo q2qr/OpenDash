@@ -19,38 +19,54 @@
 #include "MusicDownloadManager.h"
 #include "SetGroupIDLayer.h"
 #include "CustomizeObjectLayer.h"
+#include "SetupOpacityPopup.h"
+#include "SetupSpawnPopup.h"
+#include "SetupPulsePopup.h"
+#include "SetupObjectTogglePopup.h"
+#include "GJMoveCommandLayer.h"
+#include "EditTriggersPopup.h"
+#include "EffectGameObject.h"
+#include "GJSpriteColor.h"
+#include "GJSpecialColorSelect.h"
+#include "TeleportPortalObject.h"
 USING_NS_CC;
 
-// ctor inlined in EditorUI::create @0x24c0b0 (0x14c/0x17c/0x184/0x230-0x250 are CCPoint-constructed; 0x1cc, 0x1d4, 0x1d8 and
-// 0x1e0-0x214 are not initialized there)
+// ctor inlined in EditorUI::create @0x2d3f60 (0x164/0x198/0x1a4/0x25c-0x27c are CCPoint-constructed; 0x134, 0x15c, 0x1a0, 0x1c8,
+// 0x1d8-0x1e4, 0x1f4, 0x1fc, 0x200, 0x208-0x23c, 0x248 and 0x250 are not initialized there)
 EditorUI::EditorUI()
-	: m_gridSize(30.0f), m_player1TouchID(-1), m_player2TouchID(-1), m_musicGuideActive(false), m_storedUndoObject(NULL),
-	m_spaceHeld(false), m_clickedOnTouch(false), m_rotationTouchID(-1), m_touchID(-1), m_rotationControl(NULL),
-	m_selectionChanged(false), m_buttonBar(NULL), m_editButtonBar(NULL), m_positionSlider(NULL), m_toolbarTop(0),
+	: m_customTabBar(NULL), m_errorAlertShown(false), m_gridSize(30.0f), m_player1TouchID(-1), m_player2TouchID(-1),
+	m_musicGuideActive(false), m_storedUndoObject(NULL), m_spaceHeld(false), m_clickedOnTouch(false), m_rotateSnapActive(false),
+	m_rotationTouchID(-1), m_scaleTouchID(-1), m_touchID(-1), m_rotationControl(NULL), m_selectionChanged(false),
+	m_scaleControl(NULL), m_editButtonDict(NULL), m_buttonBar(NULL), m_editButtonBar(NULL), m_positionSlider(NULL), m_toolbarTop(0),
 	m_editAreaBottom(0), m_toolbarHeight(0), m_swipeEnabled(false), m_swipeSelecting(false), m_freeMoveEnabled(false),
 	m_dragging(false), m_justSelected(false), m_updateTimeMarkers(false),
-	m_selectedObjects(NULL), m_deleteMenu(NULL), m_deleteModeBtn(NULL), m_buildModeBtn(NULL), m_editModeBtn(NULL),
-	m_swipeBtn(NULL), m_deselectBtn(NULL), m_snapBtn(NULL), m_rotateBtn(NULL), m_undoBtn(NULL), m_redoBtn(NULL),
-	m_editObjectBtn(NULL), m_duplicateBtn(NULL), m_guideToggle(NULL), unk_0x218(0), unk_0x21c(0),
+	m_selectedObjects(NULL), m_deleteMenu(NULL), m_customItemButtons(NULL), m_deleteModeBtn(NULL), m_buildModeBtn(NULL),
+	m_editModeBtn(NULL), m_swipeBtn(NULL), m_deselectBtn(NULL), m_snapBtn(NULL), m_rotateBtn(NULL), m_undoBtn(NULL), m_redoBtn(NULL),
+	m_editObjectBtn(NULL), m_duplicateBtn(NULL), m_guideToggle(NULL), unk_0x240(0), unk_0x244(0),
 	m_createButtonArray(NULL), m_editMode(kEditModeNone), m_editorLayer(NULL),
 	m_selectedObject(NULL), m_dragObject(NULL), m_isScrolling(false), m_isDragging(false), m_percentLabel(NULL),
 	m_selectedTab(0), m_selectIndex(1)
 {
 }
 
-// 0x23a780
+// 0x2b7230
 EditorUI::~EditorUI()
 {
 	MusicDownloadManager::sharedState()->removeMusicDownloadDelegate(this);
 	CC_SAFE_RELEASE(m_selectedObjects);
 	CC_SAFE_RELEASE(m_createButtonArray);
+	CC_SAFE_RELEASE(m_customObjectButtons);
 	CC_SAFE_RELEASE(m_createButtonBars);
 	CC_SAFE_RELEASE(m_tabsArray);
 	CC_SAFE_RELEASE(m_editButtonDict);
 	CC_SAFE_RELEASE(m_rotationControl);
+	CC_SAFE_RELEASE(m_scaleControl);
+	CC_SAFE_RELEASE(m_snapPositions);
+	CC_SAFE_RELEASE(m_uiItems);
+	CC_SAFE_RELEASE(m_customItemButtons);
 }
 
-// 0x24c0b0
+// 0x2d3f60
 EditorUI* EditorUI::create(LevelEditorLayer* editorLayer)
 {
 	EditorUI* ret = new EditorUI();
@@ -62,7 +78,7 @@ EditorUI* EditorUI::create(LevelEditorLayer* editorLayer)
 	return NULL;
 }
 
-// 0x24a3e0
+// 0x2d1d80
 bool EditorUI::init(LevelEditorLayer* editorLayer)
 {
 	if (!CCLayer::init())
@@ -77,15 +93,26 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 	CCDirector* director = CCDirector::sharedDirector();
 	CCSize winSize = director->getWinSize();
 
-	m_positionSlider = Slider::create(this, menu_selector(EditorUI::sliderChanged), "sliderBar.png", "slidergroove_02.png", "GJ_moveBtn.png", "GJ_moveSBtn.png", 1.0f);
+	m_uiItems = CCArray::create();
+	m_uiItems->retain();
+
+	m_positionSlider = Slider::create(this, menu_selector(EditorUI::sliderChanged), "sliderBar.png", "slidergroove_02.png", "GJ_moveBtn.png", "GJ_moveSBtn.png", 0.9f);
 	m_positionSlider->setBarVisibility(false);
 	this->addChild(m_positionSlider, 2);
-	m_positionSlider->setPosition(ccp(winSize.width * 0.5f, director->getScreenTop() - 20.0f));
+	m_positionSlider->setPosition(ccp(winSize.width * 0.5f + 30.0f, director->getScreenTop() - 20.0f));
+	m_uiItems->addObject(m_positionSlider);
 
 	m_rotationControl = GJRotationControl::create();
 	m_rotationControl->retain();
 	m_editorLayer->getGameLayer()->addChild(m_rotationControl, 10);
 	m_rotationControl->setDelegate(this);
+	this->deactivateRotationControl();
+
+	m_scaleControl = GJScaleControl::create();
+	m_scaleControl->retain();
+	m_editorLayer->getGameLayer()->addChild(m_scaleControl, 10);
+	m_scaleControl->setDelegate(this);
+	this->deactivateScaleControl();
 
 	CCSprite* barBG = CCSprite::create("edit_barBG_001.png");
 	barBG->setScaleX((winSize.width + 2.0f) / barBG->getTextureRect().size.width);
@@ -95,9 +122,12 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 	m_toolbarHeight = barBG->getTextureRect().size.height;
 	m_editAreaBottom = barBG->getPosition().y + barBG->getTextureRect().size.height + 20.0f;
 	this->addChild(barBG, 1);
+	m_uiItems->addObject(barBG);
 
 	m_selectedObjects = CCArray::create();
 	m_selectedObjects->retain();
+	m_snapPositions = CCArray::create();
+	m_snapPositions->retain();
 
 	float screenBottom = director->getScreenBottom();
 	m_editMode = kEditModeNone;
@@ -121,6 +151,7 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 	CCSprite* leftLine = CCSprite::createWithSpriteFrameName(vLineFrame);
 	this->addChild(leftLine, 2);
 	leftLine->setPosition(ccp(director->getScreenLeft() + 85.0f, director->getScreenBottom() + barBG->getTextureRect().size.height * 0.5f));
+	m_uiItems->addObject(leftLine);
 
 	m_swipeBtn = getSpriteButton("edit_swipeBtn_001.png", menu_selector(EditorUI::toggleSwipe), modeMenu, 1.0f);
 	m_freeMoveBtn = getSpriteButton("edit_freeMoveBtn_001.png", menu_selector(EditorUI::toggleFreeMove), modeMenu, 1.0f, 1, ccp(0.0f, -1.0f));
@@ -135,6 +166,7 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 	CCSprite* rightLine = CCSprite::createWithSpriteFrameName(vLineFrame);
 	this->addChild(rightLine, 2);
 	rightLine->setPosition(ccp(director->getScreenRight() - 96.0f, director->getScreenBottom() + barBG->getTextureRect().size.height * 0.5f));
+	m_uiItems->addObject(rightLine);
 
 	m_undoBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_undoBtn_001.png"), NULL, this, menu_selector(EditorUI::undoLastAction));
 	modeMenu->addChild(m_undoBtn);
@@ -143,6 +175,12 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 	m_redoBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_redoBtn_001.png"), NULL, this, menu_selector(EditorUI::redoLastAction));
 	modeMenu->addChild(m_redoBtn);
 	m_redoBtn->setPosition(m_undoBtn->getPosition() + ccp(50.0f, 0.0f));
+
+	CCSprite* trashSprite = CCSprite::createWithSpriteFrameName("GJ_trashBtn_001.png");
+	trashSprite->setScale(0.9f);
+	m_trashBtn = CCMenuItemSpriteExtra::create(trashSprite, NULL, this, menu_selector(EditorUI::onDeleteSelected));
+	modeMenu->addChild(m_trashBtn);
+	m_trashBtn->setPosition(m_redoBtn->getPosition() + ccp(55.0f, 0.0f));
 
 	m_playbackBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_playMusicBtn_001.png"), NULL, this, menu_selector(EditorUI::onPlayback));
 	modeMenu->addChild(m_playbackBtn);
@@ -182,8 +220,8 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 
 	this->toggleMode(m_buildModeBtn);
 
-	m_editorLayer->getGameLayer()->setPosition(ccp(director->getScreenLeft() + 300.0f, m_editAreaBottom + 30.0f));
-	this->constrainGameLayerPosition(9.0f, -0.5f);
+	m_editorLayer->getGameLayer()->setPosition(ccp(director->getScreenLeft() + 0.0f, m_editAreaBottom + 30.0f));
+	this->constrainGameLayerPosition(-1.0f, -0.5f);
 	this->updateSlider();
 
 	CCMenuItemSpriteExtra* settingsBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png"), NULL, this, menu_selector(EditorUI::onSettings));
@@ -263,10 +301,18 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 	m_groupIDLabel = CCLabelBMFont::create("All", "bigFont.fnt");
 	this->addChild(m_groupIDLabel);
 	m_groupIDLabel->setScale(0.6f);
+	m_uiItems->addObject(m_groupIDLabel);
 	m_groupIDLabel->setPosition(topMenu->convertToWorldSpace(m_groupUpBtn->getPosition()) + ccp(-29.0f, 1.0f));
 	this->updateGroupIDLabel();
 
+	m_objectInfoLabel = CCLabelBMFont::create(" ", "chatFont.fnt");
+	m_objectInfoLabel->setScale(0.6f);
+	m_objectInfoLabel->setAnchorPoint(ccp(0.0f, 1.0f));
+	this->addChild(m_objectInfoLabel);
+	m_objectInfoLabel->setPosition(ccp(52.0f, winSize.height - 50.0f));
+
 	m_rotationTouchID = -1;
+	m_scaleTouchID = -1;
 	m_touchID = -1;
 	// the toggles below flip the stored value back, so these keep the saved state
 	m_swipeEnabled = !GameManager::sharedState()->getGameVariable("0003");
@@ -279,14 +325,20 @@ bool EditorUI::init(LevelEditorLayer* editorLayer)
 	this->toggleEnableRotate(NULL);
 
 	MusicDownloadManager::sharedState()->addMusicDownloadDelegate(this);
+	this->toggleObjectInfoLabel();
+
+	m_uiItems->addObjectsFromArray(modeMenu->getChildren());
+	m_uiItems->addObjectsFromArray(topMenu->getChildren());
+	m_uiItems->removeObject(pauseBtn);
+	m_uiItems->removeObject(m_playtestBtn);
+	m_uiItems->removeObject(m_playtestStopBtn);
+	m_uiItems->removeObject(m_guideToggle);
 	return true;
 }
 
-// 0x24e510 (Windows virtual key codes; 0x3e9-0x3f0 are controller buttons)
+// 0x2d4eb0 (Windows virtual key codes; 0x3e9-0x3f0 are controller buttons)
 void EditorUI::keyDown(enumKeyCodes key)
 {
-	bool smallMove = GameManager::sharedState()->getGameVariable("0035");
-
 	if (m_editorLayer->getPlayerState() == 1 && (key == 0x3e9 || key == 0x20 || key == KEY_Controller_B)) {
 		m_editorLayer->pushButton(1, true);
 		return;
@@ -329,7 +381,6 @@ void EditorUI::keyDown(enumKeyCodes key)
 		break;
 	}
 
-	// moveForCommand cases 13..16 move one unit (gv "0035")
 	switch ((int)key) {
 	case 0x31: // 1
 		this->toggleMode(m_buildModeBtn);
@@ -370,16 +421,16 @@ void EditorUI::keyDown(enumKeyCodes key)
 		this->transformObjectCall(kbd->getAltKeyPressed() ? kEditCommandFlipY : kEditCommandRotateCW);
 		break;
 	case 0x41: // A
-		this->moveObjectCall(kbd->getShiftKeyPressed() ? (smallMove ? (EditCommand)13 : kEditCommandLeft) : kEditCommandLeft2);
+		this->moveObjectCall(kbd->getShiftKeyPressed() ? kEditCommandLeft : kEditCommandLeft2);
 		break;
 	case 0x44: // D
-		this->moveObjectCall(kbd->getShiftKeyPressed() ? (smallMove ? (EditCommand)14 : kEditCommandRight) : kEditCommandRight2);
+		this->moveObjectCall(kbd->getShiftKeyPressed() ? kEditCommandRight : kEditCommandRight2);
 		break;
 	case 0x57: // W
-		this->moveObjectCall(kbd->getShiftKeyPressed() ? (smallMove ? (EditCommand)15 : kEditCommandUp) : kEditCommandUp2);
+		this->moveObjectCall(kbd->getShiftKeyPressed() ? kEditCommandUp : kEditCommandUp2);
 		break;
 	case 0x53: // S
-		this->moveObjectCall(kbd->getShiftKeyPressed() ? (smallMove ? (EditCommand)16 : kEditCommandDown) : kEditCommandDown2);
+		this->moveObjectCall(kbd->getShiftKeyPressed() ? kEditCommandDown : kEditCommandDown2);
 		break;
 	case 0x52: // R
 		this->toggleEnableRotate(NULL);
@@ -431,16 +482,9 @@ void EditorUI::keyUp(enumKeyCodes key)
 		m_spaceHeld = false;
 }
 
-// 0x23f600
+// 0x2be270
 void EditorUI::scrollWheel(float y, float x)
 {
-	if (CCDirector::sharedDirector()->getKeyboardDispatcher()->getShiftKeyPressed()) {
-		if (y > 0.0f || x > 0.0f)
-			this->zoomGameLayer(true);
-		else
-			this->zoomGameLayer(false);
-		return;
-	}
 	this->moveGamelayer(ccp(x, y));
 	this->updateSlider();
 }
@@ -487,7 +531,7 @@ void EditorUI::playerTouchEnded(CCTouch* touch, CCEvent* event)
 	}
 }
 
-// 0x24c490
+// 0x2cf660
 void EditorUI::onPlaytest(CCObject* sender)
 {
 	if (m_editorLayer->getPlayerState() != 1)
@@ -501,6 +545,7 @@ void EditorUI::onPlaytest(CCObject* sender)
 	else if (m_editorLayer->getPlayerState() == 0)
 		m_editorLayer->onPlaytest();
 
+	this->showUI(m_editorLayer->getPlayerState() != 1);
 	CCSprite* sprite = (CCSprite*)m_playtestBtn->getNormalImage();
 	if (m_editorLayer->getPlayerState() == 1)
 		sprite->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName("GJ_pauseEditorBtn_001.png"));
@@ -510,16 +555,18 @@ void EditorUI::onPlaytest(CCObject* sender)
 	this->updatePlaybackBtn();
 }
 
-// 0x23cc60
+// 0x2bab00
 void EditorUI::onStopPlaytest(CCObject* sender)
 {
+	this->showUI(true);
 	m_editorLayer->onStopPlaytest();
 	this->playtestStopped();
 }
 
-// 0x23cb70
+// 0x2baa00
 void EditorUI::playtestStopped()
 {
+	this->showUI(true);
 	m_player1TouchID = -1;
 	m_player2TouchID = -1;
 	CCSprite* sprite = (CCSprite*)m_playtestBtn->getNormalImage();
@@ -531,7 +578,7 @@ void EditorUI::playtestStopped()
 	this->updatePlaybackBtn();
 }
 
-// 0x23c930
+// 0x2ba7a0
 void EditorUI::onPlayback(CCObject* sender)
 {
 	if (m_editorLayer->getPlayerState() != 0)
@@ -539,8 +586,9 @@ void EditorUI::onPlayback(CCObject* sender)
 	if (!FMODAudioEngine::sharedEngine()->isBackgroundMusicPlaying()) {
 		GameSoundManager::sharedManager()->playBackgroundMusic(m_editorLayer->getLevel()->getAudioFileName(), false, false);
 		CCPoint pos = m_editorLayer->getGameLayer()->convertToNodeSpace(CCPointZero);
-		float x = !(pos.x - 270.0f < 50.0f) ? pos.x : 0.0f;
+		float x = !(pos.x + 30.0f < 50.0f) ? pos.x : 0.0f;
 		float offset = m_editorLayer->getLevelSettings()->getSongOffset();
+		m_editorLayer->getGridLayer()->timeForXPos(x); // TODO: the binary calls it twice and drops the first result
 		float time = m_editorLayer->getGridLayer()->timeForXPos(x) + offset;
 		FMODAudioEngine::sharedEngine()->setBackgroundMusicTime(time);
 	}
@@ -596,22 +644,25 @@ void EditorUI::deselectObject()
 	m_selectionChanged = true;
 }
 
-// 0x23da50
+// 0x2bc4b0
 void EditorUI::deselectObject(GameObject* obj)
 {
 	if (m_selectedObject && m_selectedObject->getM_ID() == obj->getM_ID()) {
 		this->deselectObject();
 		m_selectionChanged = true;
-		return;
 	}
-	obj->deselectObject();
-	if (m_selectedObjects->containsObject(obj)) {
-		m_selectionChanged = true;
-		m_selectedObjects->removeObject(obj, true);
+	else {
+		obj->deselectObject();
+		if (m_selectedObjects->containsObject(obj)) {
+			m_selectionChanged = true;
+			m_selectedObjects->removeObject(obj, true);
+		}
 	}
+	if (m_selectionChanged)
+		this->updateObjectInfoLabel();
 }
 
-// 0x24c400
+// 0x2cf5c0
 void EditorUI::deselectAll()
 {
 	this->deselectObject();
@@ -620,6 +671,8 @@ void EditorUI::deselectAll()
 	m_selectedObjects->removeAllObjects();
 	this->updateButtons();
 	this->deactivateRotationControl();
+	this->deactivateScaleControl();
+	this->updateObjectInfoLabel();
 }
 
 // 0x24c5f0
@@ -630,7 +683,7 @@ void EditorUI::onDeselectAll(CCObject* sender)
 	this->deselectAll();
 }
 
-// 0x24c660
+// 0x2cfa00
 void EditorUI::selectObject(GameObject* obj)
 {
 	m_justSelected = true;
@@ -639,9 +692,10 @@ void EditorUI::selectObject(GameObject* obj)
 	obj->selectObject(ccGREEN);
 	m_selectedObject->setEditorSelectIdx(m_selectIndex);
 	m_selectionChanged = true;
+	this->updateObjectInfoLabel();
 }
 
-// 0x24c6f0
+// 0x2d5590
 void EditorUI::selectObjects(CCArray* objects)
 {
 	if (!objects || objects->count() == 0)
@@ -664,12 +718,14 @@ void EditorUI::selectObjects(CCArray* objects)
 
 	if (objects->count() == 1 && m_selectedObjects->count() == 1)
 		this->selectObject((GameObject*)objects->objectAtIndex(0));
+	this->updateObjectInfoLabel();
+	this->updateScaleControl();
 }
 
-// 0x24c850
+// 0x2d5710
 void EditorUI::selectObjectsInRect(CCRect rect)
 {
-	CCArray* objects = m_editorLayer->objectsInRect(rect);
+	CCArray* objects = m_editorLayer->objectsInRect(rect, false);
 	if (objects->count() == 0)
 		return;
 
@@ -683,13 +739,17 @@ void EditorUI::selectObjectsInRect(CCRect rect)
 	this->selectObjects(objects);
 }
 
-// 0x23c640
+// 0x2ba2f0 (teleport exits (749) are left out)
 CCArray* EditorUI::getSelectedObjects()
 {
-	if (m_selectedObject)
+	if (m_selectedObject && m_selectedObject->getObjectKey() != 749)
 		return CCArray::createWithObject(m_selectedObject);
 	CCArray* objects = CCArray::create();
-	objects->addObjectsFromArray(m_selectedObjects);
+	for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+		GameObject* obj = (GameObject*)m_selectedObjects->objectAtIndex(i);
+		if (obj->getObjectKey() != 749)
+			objects->addObject(obj);
+	}
 	return objects;
 }
 
@@ -702,9 +762,11 @@ void EditorUI::changeSelectedObjects(CCArray* objects)
 	m_selectionChanged = true;
 }
 
-// 0x23c6b0
+// 0x2ba3b0
 void EditorUI::createUndoSelectObject(bool redo)
 {
+	if (this->getSelectedObjects()->count() == 0)
+		return;
 	UndoObject* undo = UndoObject::createWithArray(this->getSelectedObjects(), kUndoCommandSelect);
 	undo->setIsLinked(redo);
 	m_editorLayer->addToUndoList(undo, false);
@@ -727,7 +789,7 @@ GameObject* EditorUI::getCycledObject(CCArray* objects, bool unk)
 	return result;
 }
 
-// 0x2496a0
+// 0x2d0ad0
 void EditorUI::deleteObject(GameObject* obj, bool noUndo)
 {
 	if (!obj)
@@ -736,6 +798,7 @@ void EditorUI::deleteObject(GameObject* obj, bool noUndo)
 	this->deselectObject(obj);
 	m_editorLayer->removeObject(obj, noUndo);
 	this->deactivateRotationControl();
+	this->deactivateScaleControl();
 }
 
 // 0x241ae0
@@ -745,7 +808,7 @@ bool EditorUI::shouldSnap(GameObject* obj)
 	return rotation % 90 == 0;
 }
 
-// 0x23fae0
+// 0x2bea50
 void EditorUI::activateRotationControl(CCObject* sender)
 {
 	if (m_selectedObjects->count() == 0 && !m_selectedObject)
@@ -758,22 +821,70 @@ void EditorUI::activateRotationControl(CCObject* sender)
 		m_rotationControl->setPosition(m_selectedObject->getPosition());
 	}
 	else {
-		m_pivotPoint = this->getGroupCenter(m_selectedObjects);
+		m_pivotPoint = this->getGroupCenter(m_selectedObjects, false);
 		m_rotationControl->setPosition(m_pivotPoint);
 	}
 	m_rotationControl->setScale(1.0f / m_editorLayer->getGameLayer()->getScale());
 	m_rotationControl->setVisible(true);
 }
 
-// 0x249610
+// 0x2cea50
 void EditorUI::deactivateRotationControl()
 {
 	m_rotationTouchID = -1;
 	if (m_rotationControl->isVisible()) {
 		m_rotationControl->setVisible(false);
 		m_rotationControl->finishTouch();
-		m_pivotPoint = CCPointZero;
 	}
+}
+
+// 0x2d48d0
+void EditorUI::activateScaleControl(CCObject* sender)
+{
+	if (m_selectedObjects->count() == 0 && !m_selectedObject)
+		return;
+	if (m_scaleControl->isVisible()) {
+		this->deactivateScaleControl();
+		return;
+	}
+	if (m_scaleControl->isVisible() && !m_selectionChanged)
+		return;
+
+	if (m_editButtonDict) {
+		CCMenuItemSpriteExtra* btn = (CCMenuItemSpriteExtra*)m_editButtonDict->objectForKey(CCString::createWithFormat("%i", 25)->getCString());
+		if (btn)
+			((ButtonSprite*)btn->getNormalImage())->setColor(ccc3(166, 166, 166));
+	}
+	m_selectionChanged = false;
+	if (m_selectedObjects->count() == 0)
+		m_pivotPoint = m_selectedObject->getPosition();
+	else
+		m_pivotPoint = this->getGroupCenter(m_selectedObjects, false);
+	m_scaleControl->setPosition(m_pivotPoint + ccp(0.0f, 40.0f));
+	m_scaleControl->setScale(1.0f / m_editorLayer->getGameLayer()->getScale());
+	m_scaleControl->setVisible(true);
+	this->updateScaleControl();
+}
+
+// 0x2cf470
+void EditorUI::deactivateScaleControl()
+{
+	if (m_scaleControl->isVisible()) {
+		m_scaleControl->setVisible(false);
+		m_scaleControl->finishTouch();
+	}
+	if (m_editButtonDict) {
+		CCMenuItemSpriteExtra* btn = (CCMenuItemSpriteExtra*)m_editButtonDict->objectForKey(CCString::createWithFormat("%i", 25)->getCString());
+		if (btn)
+			((ButtonSprite*)btn->getNormalImage())->setColor(ccc3(255, 255, 255));
+	}
+}
+
+// 0x2d4870
+void EditorUI::updateScaleControl()
+{
+	if (m_scaleControl->isVisible())
+		m_scaleControl->loadValues(m_selectedObject, m_selectedObjects);
 }
 
 // 0x239d60
@@ -793,6 +904,33 @@ void EditorUI::angleChangeEnded()
 	this->tryUpdateTimeMarkers();
 }
 
+
+// 0x2b6700
+void EditorUI::scaleChangeBegin()
+{
+	UndoObject* undo;
+	if (m_selectedObjects->count() == 0)
+		undo = UndoObject::create(m_selectedObject, kUndoCommandTransform);
+	else
+		undo = UndoObject::createWithTransformObjects(m_selectedObjects, kUndoCommandTransform);
+	m_editorLayer->addToUndoList(undo, false);
+}
+
+// 0x2bb590
+void EditorUI::scaleChangeEnded()
+{
+	this->tryUpdateTimeMarkers();
+}
+
+// 0x2bee50
+void EditorUI::scaleChanged(float scale)
+{
+	if (m_selectedObject)
+		m_selectedObject->updateCustomScale(scale);
+	else if (m_selectedObjects->count() != 0)
+		this->scaleObjects(m_selectedObjects, scale, m_pivotPoint);
+}
+
 // 0x23ffb0
 void EditorUI::angleChanged(float angle)
 {
@@ -804,7 +942,7 @@ void EditorUI::angleChanged(float angle)
 	}
 }
 
-// 0x2498d0
+// 0x2ceac0
 void EditorUI::toggleSpecialEditButtons()
 {
 	bool canRotate = false;
@@ -822,8 +960,14 @@ void EditorUI::toggleSpecialEditButtons()
 		}
 	}
 
-	((CCNode*)m_editButtonDict->objectForKey(CCString::createWithFormat("%i", 21)->getCString()))->setVisible(canRotate);
-	((CCNode*)m_editButtonDict->objectForKey(CCString::createWithFormat("%i", 22)->getCString()))->setVisible(m_selectedObject ? canRotate : false);
+	int keys[] = { 23, 24, 21, 22 };
+	for (int i = 0; i < 4; i++) {
+		CCMenuItemSpriteExtra* btn = (CCMenuItemSpriteExtra*)m_editButtonDict->objectForKey(CCString::createWithFormat("%i", keys[i])->getCString());
+		if (btn) {
+			((ButtonSprite*)btn->getNormalImage())->setColor(canRotate ? ccc3(255, 255, 255) : ccc3(166, 166, 166));
+			btn->setEnabled(canRotate);
+		}
+	}
 
 	if (canRotate) {
 		if (GameManager::sharedState()->getGameVariable("0007"))
@@ -887,7 +1031,7 @@ void EditorUI::toggleFreeMove(CCObject* sender)
 	GameManager::sharedState()->setGameVariable("0004", m_freeMoveEnabled);
 }
 
-// 0x249b00
+// 0x2cece0
 void EditorUI::updateButtons()
 {
 	this->toggleEditObjectButton();
@@ -917,6 +1061,18 @@ void EditorUI::updateButtons()
 	else {
 		m_undoBtn->setColor(ccc3(166, 166, 166));
 		m_undoBtn->setOpacity(175);
+	}
+
+	m_deleteSelectedBtn->setEnabled(hasSelection);
+	((ButtonSprite*)m_deleteSelectedBtn->getNormalImage())->setColor(hasSelection ? ccc3(255, 255, 255) : ccc3(166, 166, 166));
+	m_trashBtn->setShouldAnimate(hasSelection);
+	if (hasSelection) {
+		m_trashBtn->setColor(ccWHITE);
+		m_trashBtn->setOpacity(255);
+	}
+	else {
+		m_trashBtn->setColor(ccc3(166, 166, 166));
+		m_trashBtn->setOpacity(175);
 	}
 
 	bool canRedo = m_editorLayer->hasAction(false);
@@ -956,15 +1112,16 @@ void EditorUI::toggleEditObjectButton()
 	}
 }
 
-// 0x23d6f0
+// 0x2bb9b0
 bool EditorUI::editButtonUsable()
 {
 	if (m_selectedObject) {
-		int key = m_selectedObject->getObjectKey();
-		if ((key >= 29 && key <= 31) || key == 104 || key == 105 || key == 142 || key == 221
-			|| key == 717 || key == 718 || key == 743 || key == 744)
+		switch (m_selectedObject->getObjectKey()) {
+		case 29: case 30: case 31: case 105: case 142: case 221: case 717: case 718: case 743: case 744:
+		case 899: case 900: case 901: case 915: case 1006: case 1007: case 1049: case 1268:
 			return true;
-		// 1.93: anything whose colour can be customized opens CustomizeObjectLayer
+		}
+		// anything whose colour can be customized opens CustomizeObjectLayer
 		if (m_selectedObject && m_selectedObject->canChangeCustomColor())
 			return true;
 	}
@@ -972,7 +1129,44 @@ bool EditorUI::editButtonUsable()
 		if (((GameObject*)m_selectedObjects->objectAtIndex(i))->canChangeCustomColor())
 			return true;
 	}
-	return false;
+	if (m_selectedObjects->count() == 0)
+		return false;
+
+	// a multi-selection of one kind of trigger is edited together
+	int sameKeys[] = { 901, 1006, 1007, 1268, 1049 };
+	for (int k = 0; k < 5; k++) {
+		bool all = true;
+		for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+			if (((GameObject*)m_selectedObjects->objectAtIndex(i))->getObjectKey() != sameKeys[k]) {
+				all = false;
+				break;
+			}
+		}
+		if (all)
+			return true;
+	}
+
+	// color triggers (any mix of them)
+	bool allColor = true;
+	for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+		switch (((GameObject*)m_selectedObjects->objectAtIndex(i))->getObjectKey()) {
+		case 29: case 30: case 105: case 744: case 899: case 900: case 915:
+			break;
+		default:
+			allColor = false;
+			break;
+		}
+		if (!allColor)
+			break;
+	}
+	if (allColor)
+		return true;
+
+	for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+		if (!((GameObject*)m_selectedObjects->objectAtIndex(i))->isSpawnableTrigger())
+			return false;
+	}
+	return true;
 }
 
 // 0x23db10
@@ -1007,58 +1201,67 @@ void EditorUI::toggleDuplicateButton()
 	}
 }
 
-// 0x23ec20
+// 0x2bdb60
 void EditorUI::moveObject(GameObject* obj, CCPoint offset)
 {
 	obj->setPosition(this->getLimitedPosition(obj->getPosition() + offset));
+	obj->updateStartValues();
 	m_editorLayer->reorderObjectSection(obj);
 
 	int key = obj->getObjectKey();
-	if (key >= 200 && key <= 203)
+	if (key >= 200 && key <= 203) {
 		m_updateTimeMarkers = true;
+	} else if (key == 747) {
+		// teleport portal: its linked exit portal is re-sectioned too
+		if (((TeleportPortalObject*)obj)->getTargetPortal())
+			m_editorLayer->reorderObjectSection(((TeleportPortalObject*)obj)->getTargetPortal());
+	} else {
+		m_editorLayer->objectMoved(obj);
+	}
 }
 
-// 0x23e8a0
+// 0x2bd800
 CCPoint EditorUI::moveForCommand(EditCommand command)
 {
-	// 1.93: the 2nd/3rd steps follow the active grid size (m_gridSize, 30 by default)
-	int grid = (int)m_gridSize;
-	int bigGrid = (int)(m_gridSize * 5.0f);
+	// the 2nd/3rd steps follow the active grid size (m_gridSize, 30 by default)
+	float grid = m_gridSize;
+	float bigGrid = m_gridSize * 5.0f;
 	CCPoint offset;
 	switch (command) {
 	case kEditCommandLeft: offset = ccp(-2.0f, 0.0f); break;
 	case kEditCommandRight: offset = ccp(2.0f, 0.0f); break;
 	case kEditCommandUp: offset = ccp(0.0f, 2.0f); break;
 	case kEditCommandDown: offset = ccp(0.0f, -2.0f); break;
-	case kEditCommandLeft2: offset = ccp((float)-grid, 0.0f); break;
-	case kEditCommandRight2: offset = ccp((float)grid, 0.0f); break;
-	case kEditCommandUp2: offset = ccp(0.0f, (float)grid); break;
-	case kEditCommandDown2: offset = ccp(0.0f, (float)-grid); break;
-	case kEditCommandLeft3: offset = ccp((float)-bigGrid, 0.0f); break;
-	case kEditCommandRight3: offset = ccp((float)bigGrid, 0.0f); break;
-	case kEditCommandUp3: offset = ccp(0.0f, (float)bigGrid); break;
-	case kEditCommandDown3: offset = ccp(0.0f, (float)-bigGrid); break;
-	// 13..16: keyDown shift+A/D/W/S with gv "0035"
-	case 13: offset = ccp(-1.0f, 0.0f); break;
-	case 14: offset = ccp(1.0f, 0.0f); break;
-	case 15: offset = ccp(0.0f, 1.0f); break;
-	case 16: offset = ccp(0.0f, -1.0f); break;
+	case kEditCommandLeft2: offset = ccp(-grid, 0.0f); break;
+	case kEditCommandRight2: offset = ccp(grid, 0.0f); break;
+	case kEditCommandUp2: offset = ccp(0.0f, grid); break;
+	case kEditCommandDown2: offset = ccp(0.0f, -grid); break;
+	case kEditCommandLeft3: offset = ccp(-bigGrid, 0.0f); break;
+	case kEditCommandRight3: offset = ccp(bigGrid, 0.0f); break;
+	case kEditCommandUp3: offset = ccp(0.0f, bigGrid); break;
+	case kEditCommandDown3: offset = ccp(0.0f, -bigGrid); break;
+	case kEditCommandSmallLeft: offset = ccp(-0.5f, 0.0f); break;
+	case kEditCommandSmallRight: offset = ccp(0.5f, 0.0f); break;
+	case kEditCommandSmallUp: offset = ccp(0.0f, 0.5f); break;
+	case kEditCommandSmallDown: offset = ccp(0.0f, -0.5f); break;
 	default: break;
 	}
 	return offset;
 }
 
-// 0x23eb60
+// 0x2bdaa0
 float EditorUI::rotationforCommand(EditCommand command)
 {
 	switch (command) {
 	case kEditCommandRotateCW: return 90.0f;
 	case kEditCommandRotateCCW: return -90.0f;
+	case kEditCommandRotate45R: return 45.0f;
+	case kEditCommandRotate45L: return -45.0f;
 	default: return 0.0f;
 	}
 }
 
-// 0x249de0
+// 0x2d4ba0
 void EditorUI::moveObjectCall(EditCommand command)
 {
 	if (!m_selectedObject && m_selectedObjects->count() == 0)
@@ -1079,6 +1282,7 @@ void EditorUI::moveObjectCall(EditCommand command)
 		m_selectionChanged = true;
 		this->activateRotationControl(NULL);
 	}
+	this->updateScaleControl();
 	this->tryUpdateTimeMarkers();
 	this->updateButtons();
 }
@@ -1089,7 +1293,7 @@ void EditorUI::moveObjectCall(CCObject* sender)
 	this->moveObjectCall((EditCommand)((CCNode*)sender)->getTag());
 }
 
-// 0x240ff0
+// 0x2c0d00
 void EditorUI::transformObject(GameObject* obj, EditCommand command, bool noOffset)
 {
 	bool skipOffset;
@@ -1132,6 +1336,8 @@ void EditorUI::transformObject(GameObject* obj, EditCommand command, bool noOffs
 		break;
 	case kEditCommandRotateCW:
 	case kEditCommandRotateCCW:
+	case kEditCommandRotate45R:
+	case kEditCommandRotate45L:
 		obj->setRotation(obj->getRotation() + this->rotationforCommand(command));
 		if (fabsf(obj->getRotation()) == 360.0f)
 			obj->setRotation(0.0f);
@@ -1152,9 +1358,11 @@ void EditorUI::transformObject(GameObject* obj, EditCommand command, bool noOffs
 		obj->setRotation((float)((int)obj->getRotation() % 360));
 	if (!skipOffset)
 		this->applyOffset(obj);
+	if (m_rotateSnapActive)
+		this->moveObject(obj, CCPointZero);
 }
 
-// 0x2417a0
+// 0x2c14d0
 void EditorUI::transformObjectCall(EditCommand command)
 {
 	if (!m_selectedObject && m_selectedObjects->count() == 0)
@@ -1174,11 +1382,11 @@ void EditorUI::transformObjectCall(EditCommand command)
 		else
 			this->flipObjectsY(m_selectedObjects);
 	}
-	else if (m_selectedObjects->count() != 0 && (command == kEditCommandRotateCW || command == kEditCommandRotateCCW)) {
+	else if (m_selectedObjects->count() != 0 && command >= kEditCommandRotateCW && command <= kEditCommandRotate45L) {
 		this->rotateObjects(m_selectedObjects, this->rotationforCommand(command), CCPointZero);
 	}
 	else if (m_selectedObjects->count() != 0 && command == kEditCommandRotateSnap) {
-		// 1.93: the whole selection snaps to the slope found near the first object that has one
+		// the whole selection snaps to the slope found near the first object that has one
 		float rotation = -1.0f;
 		for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
 			rotation = m_editorLayer->rotationForSlopeNearObject((GameObject*)m_selectedObjects->objectAtIndex(i));
@@ -1189,7 +1397,11 @@ void EditorUI::transformObjectCall(EditCommand command)
 			this->rotateObjects(m_selectedObjects, rotation, CCPointZero);
 	}
 	else if (m_selectedObjects->count() == 0) {
+		if (this->isSpecialSnapObject(m_selectedObject->getObjectKey())
+			&& ((command >= kEditCommandRotateCW && command <= kEditCommandRotate45L) || command == kEditCommandRotateSnap))
+			m_rotateSnapActive = true;
 		this->transformObject(m_selectedObject, command, false);
+		m_rotateSnapActive = false;
 	}
 	else {
 		for (unsigned int i = 0; i < m_selectedObjects->count(); i++)
@@ -1198,45 +1410,77 @@ void EditorUI::transformObjectCall(EditCommand command)
 	this->tryUpdateTimeMarkers();
 }
 
-// 0x2417a0
+// 0x2c17e0
 void EditorUI::transformObjectCall(CCObject* sender)
 {
 	this->transformObjectCall((EditCommand)((CCNode*)sender)->getTag());
 }
 
-// 0x23f860
-CCPoint EditorUI::getGroupCenter(CCArray* objects)
+// 0x2be7a0
+CCPoint EditorUI::getGroupCenter(CCArray* objects, bool ignoreGroupParent)
 {
 	if (objects->count() == 1) {
 		GameObject* obj = (GameObject*)objects->objectAtIndex(0);
-		obj->setStartPos(obj->getPosition());
+		obj->updateStartPos();
 		return obj->getPosition();
 	}
 
 	float maxX = 0.0f, minX = 0.0f, maxY = 0.0f, minY = 0.0f;
+	GameObject* groupParent = NULL;
+	bool skipParent = ignoreGroupParent;
 	for (unsigned int i = 0; i < objects->count(); i++) {
 		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
-		obj->setStartPos(obj->getPosition());
+		obj->updateStartPos();
 		CCRect rect = obj->getObjectRect(1.0f, 1.0f);
 		float rMaxX = rect.getMaxX();
 		float rMinX = rect.getMinX();
 		float rMaxY = rect.getMaxY();
 		float rMinY = rect.getMinY();
 		maxX = rMaxX > maxX ? rMaxX : maxX;
-		if (minX > rMinX || minX == 0.0f)
+		if (minX > rMinX || minX == -9999.0f)
 			minX = rMinX;
 		maxY = rMaxY > maxY ? rMaxY : maxY;
-		if (minY > rMinY || minY == 0.0f)
+		if (minY > rMinY || minY == -9999.0f)
 			minY = rMinY;
+		if (obj->getIsGroupParent()) {
+			// a second group parent means there is no single parent to center on
+			if (!groupParent)
+				groupParent = obj;
+			else
+				skipParent = true;
+		}
 	}
+	if (groupParent && !skipParent)
+		return groupParent->getRealPosition();
 	return CCPoint(minX + (maxX - minX) * 0.5f, minY + (maxY - minY) * 0.5f);
 }
 
-// 0x23fc50
+// 0x2bebd0
+void EditorUI::scaleObjects(CCArray* objects, float scale, CCPoint pivot)
+{
+	for (unsigned int i = 0; i < objects->count(); i++) {
+		float newScale = ((GameObject*)objects->objectAtIndex(i))->getEditorCustomScale() * scale;
+		if (newScale < 0.5f || newScale > 2.0f)
+			return;
+	}
+	if (pivot.equals(CCPointZero))
+		pivot = this->getGroupCenter(objects, false);
+
+	for (unsigned int i = 0; i < objects->count(); i++) {
+		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+		CCPoint offset = obj->getPosition() - pivot;
+		offset = offset * (obj->getEditorCustomScale() / obj->getCustomScale());
+		CCPoint target = pivot + offset * scale;
+		obj->updateCustomScale(obj->getEditorCustomScale() * scale);
+		this->moveObject(obj, target - obj->getPosition());
+	}
+}
+
+// 0x2beed0
 void EditorUI::rotateObjects(CCArray* objects, float angle, CCPoint pivot)
 {
 	if (pivot.equals(CCPointZero))
-		pivot = this->getGroupCenter(objects);
+		pivot = this->getGroupCenter(objects, false);
 
 	float negAngle = -angle;
 	for (unsigned int i = 0; i < objects->count(); i++) {
@@ -1254,13 +1498,13 @@ void EditorUI::rotateObjects(CCArray* objects, float angle, CCPoint pivot)
 	}
 }
 
-// 0x2415b0
+// 0x2c1300
 void EditorUI::flipObjectsX(CCArray* objects)
 {
-	float maxX = 0.0f, minX = 0.0f;
+	float maxX = -9999.0f, minX = -9999.0f;
 	for (unsigned int i = 0; i < objects->count(); i++) {
 		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
-		obj->setStartPos(obj->getPosition());
+		obj->updateStartPos();
 		CCRect rect = obj->getObjectRect(1.0f, 1.0f);
 		float rMaxX = rect.getMaxX();
 		float rMinX = rect.getMinX();
@@ -1272,18 +1516,17 @@ void EditorUI::flipObjectsX(CCArray* objects)
 	for (unsigned int i = 0; i < objects->count(); i++) {
 		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
 		float x = maxX - (obj->getPosition().x - minX);
-		obj->setPosition(ccp(x, obj->getPosition().y));
-		m_editorLayer->reorderObjectSection(obj);
+		this->moveObject(obj, ccp(x, obj->getPosition().y) - obj->getPosition());
 	}
 }
 
-// 0x2413c0
+// 0x2c1130
 void EditorUI::flipObjectsY(CCArray* objects)
 {
-	float maxY = 0.0f, minY = 0.0f;
+	float maxY = -9999.0f, minY = -9999.0f;
 	for (unsigned int i = 0; i < objects->count(); i++) {
 		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
-		obj->setStartPos(obj->getPosition());
+		obj->updateStartPos();
 		CCRect rect = obj->getObjectRect(1.0f, 1.0f);
 		float rMaxY = rect.getMaxY();
 		float rMinY = rect.getMinY();
@@ -1295,8 +1538,7 @@ void EditorUI::flipObjectsY(CCArray* objects)
 	for (unsigned int i = 0; i < objects->count(); i++) {
 		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
 		float y = maxY - (obj->getPosition().y - minY);
-		obj->setPosition(ccp(obj->getPosition().x, y));
-		m_editorLayer->reorderObjectSection(obj);
+		this->moveObject(obj, ccp(obj->getPosition().x, y) - obj->getPosition());
 	}
 }
 
@@ -1329,7 +1571,7 @@ CCPoint EditorUI::positionWithoutOffset(GameObject* obj)
 	return obj->getPosition() - offset;
 }
 
-// 0x240e00 (object keys whose offset flips toward the grid cell; jump table for 234..733)
+// 0x2c07a0 (object keys whose offset flips toward the grid cell; a compare tree in 2.011)
 bool EditorUI::isSpecialSnapObject(int key)
 {
 	switch (key) {
@@ -1338,7 +1580,9 @@ bool EditorUI::isSpecialSnapObject(int key)
 	case 484: case 493: case 652: case 655: case 656: case 662: case 663: case 664: case 666: case 674:
 	case 682: case 684: case 686: case 688: case 690: case 692: case 694: case 696: case 698: case 700:
 	case 702: case 704: case 706: case 708: case 710: case 712: case 714: case 716: case 727: case 729:
-	case 731: case 733:
+	case 731: case 733: case 828: case 829: case 873: case 878: case 889: case 891: case 1015: case 1054:
+	case 1079: case 1080: case 1081: case 1092: case 1096: case 1097: case 1098: case 1108: case 1111: case 1188:
+	case 1199:
 		return true;
 	default:
 		return false;
@@ -1382,7 +1626,7 @@ void EditorUI::findSnapObject(CCPoint pos, float range)
 	this->findSnapObject(hits, range);
 }
 
-// 0x241b20 (sets m_dragObject to the object closest to its grid position)
+// 0x2c1860 (sets m_dragObject to the object closest to its grid position)
 void EditorUI::findSnapObject(CCArray* objects, float range)
 {
 	if (!objects || objects->count() == 0) {
@@ -1402,7 +1646,7 @@ void EditorUI::findSnapObject(CCArray* objects, float range)
 	bool noRange = 0.0f >= range;
 	for (unsigned int i = 0; i < objects->count(); i++) {
 		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
-		obj->setStartPos(obj->getPosition());
+		obj->updateStartPos();
 		CCPoint pos = this->applySpecialOffset(this->positionWithoutOffset(obj), obj, CCPointZero);
 		CCPoint snapped = this->getGridSnappedPos(pos);
 		float dx = fabsf(snapped.x - pos.x);
@@ -1420,11 +1664,14 @@ void EditorUI::findSnapObject(CCArray* objects, float range)
 	}
 }
 
-// 0x2405f0 (jump table for keys 9..735)
+// 0x2bf890 (jump table for keys 9..1328)
 CCPoint EditorUI::offsetForKey(int key)
 {
 	switch (key) {
 	case 9:
+	case 408:
+	case 1046:
+	case 1048:
 		return ccp(0.0f, -12.5f);
 	case 15:
 		return ccp(0.0f, 6.0f);
@@ -1435,10 +1682,9 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 17:
 	case 21:
 	case 178:
+	case 406:
 	case 446:
 	case 447:
-	case 667:
-	case 719:
 		return ccp(0.0f, -8.0f);
 	case 18:
 	case 19:
@@ -1448,6 +1694,9 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 20:
 	case 49:
 	case 114:
+	case 1050:
+	case 1051:
+	case 1052:
 		return ccp(0.0f, -2.0f);
 	case 35:
 	case 140:
@@ -1456,6 +1705,9 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 198:
 	case 205:
 	case 217:
+	case 414:
+	case 421:
+	case 422:
 		return ccp(0.0f, -9.0f);
 	case 40:
 	case 128:
@@ -1474,6 +1726,7 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 243:
 	case 244:
 	case 368:
+	case 407:
 		return ccp(0.0f, -11.0f);
 	case 62:
 	case 65:
@@ -1490,10 +1743,12 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 179:
 	case 199:
 	case 218:
+	case 939:
 		return ccp(0.0f, -6.0f);
 	case 106:
 		return ccp(0.0f, 17.5f);
 	case 107:
+	case 1328:
 		return ccp(0.0f, 3.0f);
 	case 110:
 	case 113:
@@ -1507,6 +1762,7 @@ CCPoint EditorUI::offsetForKey(int key)
 		return ccp(0.0f, 0.5f);
 	case 126:
 	case 464:
+	case 906:
 		return ccp(0.0f, -5.5f);
 	case 127:
 	case 465:
@@ -1545,6 +1801,16 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 664:
 	case 723:
 	case 735:
+	case 873:
+	case 891:
+	case 1054:
+	case 1079:
+	case 1080:
+	case 1081:
+	case 1096:
+	case 1097:
+	case 1098:
+	case 1111:
 		return ccp(7.5f, 0.0f);
 	case 291:
 	case 295:
@@ -1590,6 +1856,27 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 729:
 	case 731:
 	case 733:
+	case 763:
+	case 828:
+	case 829:
+	case 878:
+	case 887:
+	case 889:
+	case 896:
+	case 961:
+	case 1015:
+	case 1034:
+	case 1038:
+	case 1042:
+	case 1044:
+	case 1092:
+	case 1108:
+	case 1188:
+	case 1199:
+	case 1257:
+	case 1259:
+	case 1306:
+	case 1317:
 		return ccp(15.0f, 0.0f);
 	case 365:
 		return ccp(0.0f, -14.0f);
@@ -1602,6 +1889,11 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 458:
 	case 459:
 		return ccp(0.0f, -2.25f);
+	case 419:
+	case 420:
+	case 1292:
+	case 1327:
+		return ccp(0.0f, -2.5f);
 	case 450:
 		return ccp(0.0f, 15.0f);
 	case 468:
@@ -1609,6 +1901,8 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 475:
 		return ccp(0.0f, -14.25f);
 	case 504:
+	case 1273:
+	case 1274:
 		return ccp(5.0f, -5.0f);
 	case 506:
 	case 507:
@@ -1640,6 +1934,16 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 624:
 	case 632:
 	case 633:
+	case 919:
+	case 942:
+	case 943:
+	case 944:
+	case 980:
+	case 981:
+	case 1024:
+	case 1025:
+	case 1063:
+	case 1064:
 		return ccp(0.0f, -10.0f);
 	case 508:
 	case 512:
@@ -1671,6 +1975,14 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 629:
 	case 634:
 	case 638:
+	case 945:
+	case 949:
+	case 982:
+	case 986:
+	case 1026:
+	case 1030:
+	case 1065:
+	case 1069:
 		return ccp(-7.5f, -10.0f);
 	case 509:
 	case 510:
@@ -1717,6 +2029,18 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 635:
 	case 636:
 	case 637:
+	case 946:
+	case 947:
+	case 948:
+	case 983:
+	case 984:
+	case 985:
+	case 1027:
+	case 1028:
+	case 1029:
+	case 1066:
+	case 1067:
+	case 1068:
 		return ccp(-10.0f, -10.0f);
 	case 513:
 	case 522:
@@ -1733,6 +2057,11 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 621:
 	case 630:
 	case 639:
+	case 902:
+	case 950:
+	case 987:
+	case 1031:
+	case 1070:
 		return ccp(10.0f, 5.0f);
 	case 514:
 	case 523:
@@ -1749,24 +2078,75 @@ CCPoint EditorUI::offsetForKey(int key)
 	case 622:
 	case 631:
 	case 640:
+	case 951:
+	case 988:
+	case 1032:
+	case 1071:
 		return ccp(-5.0f, 5.0f);
+	case 667:
 	case 668:
+	case 719:
+	case 908:
+	case 909:
+	case 941:
 		return ccp(0.0f, -7.5f);
 	case 670:
 		return ccp(11.25f, -11.25f);
 	case 720:
 	case 721:
-		return ccp(-11.75f, -11.75f);
+		return ccp(-11.5f, -11.5f);
+	case 767:
+		return ccp(-7.5f, -2.5f);
+	case 907:
+		return ccp(0.0f, -4.5f);
+	case 910:
+		return ccp(0.0f, -9.5f);
+	case 920:
+	case 921:
+	case 1262:
+		return ccp(0.0f, 16.5f);
+	case 923:
+		return ccp(0.0f, 11.5f);
+	case 924:
+		return ccp(0.0f, 5.5f);
+	case 991:
+	case 992:
+		return ccp(11.5f, -11.5f);
+	case 1009:
+	case 1271:
+	case 1272:
+		return ccp(2.5f, -2.5f);
+	case 1154:
+		return ccp(0.0f, 6.75f);
+	case 1202:
+		return ccp(0.0f, 13.5f);
+	case 1220:
+		return ccp(0.0f, 12.0f);
+	case 1260:
+		return ccp(0.0f, 15.75f);
+	case 1264:
+		return ccp(0.0f, 18.0f);
+	case 1291:
+		return ccp(-7.5f, -5.0f);
+	case 1293:
+		return ccp(-7.5f, 0.0f);
 	default:
 		return CCPointZero;
 	}
 }
 
-// 0x23ab10
+// 0x2b7820
 CCMenuItemSpriteExtra* EditorUI::getSpriteButton(CCSprite* sprite, SEL_MenuHandler selector, CCMenu* menu, float scale, int buttonType, CCPoint offset)
 {
-	// binary: ButtonSprite::create(CCSprite*, int, int, float, float, bool, char const*); the repo's overload takes a trailing (unused) font
-	ButtonSprite* btnSprite = ButtonSprite::create(sprite, 32, 0, 32.0f, 1.0f, true, CCString::createWithFormat("GJ_button_%02i.png", buttonType)->getCString());
+	const char* bgFrame = "GJ_button_01.png";
+	switch (buttonType) {
+	case 2: bgFrame = "GJ_button_02.png"; break;
+	case 3: bgFrame = "GJ_button_03.png"; break;
+	case 4: bgFrame = "GJ_button_04.png"; break;
+	case 5: bgFrame = "GJ_button_05.png"; break;
+	case 6: bgFrame = "GJ_button_06.png"; break;
+	}
+	ButtonSprite* btnSprite = ButtonSprite::create(sprite, 32, 0, 32.0f, 1.0f, true, bgFrame, true);
 	CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(btnSprite, NULL, this, selector);
 	btn->setScale(scale);
 	btn->setOriginalScale(scale);
@@ -1787,10 +2167,10 @@ CCMenuItemSpriteExtra* EditorUI::getSpriteButton(char const* sprite, SEL_MenuHan
 {
 	return this->getSpriteButton(sprite, selector, menu, scale, 1, CCPointZero);
 }
-// 0x23aa70
+// 0x2b7780
 CCMenuItemSpriteExtra* EditorUI::getButton(char const* label, int width, SEL_MenuHandler selector, CCMenu* menu)
 {
-	ButtonSprite* sprite = ButtonSprite::create(label, width, 0, 1.0f, false);
+	ButtonSprite* sprite = ButtonSprite::create(label, width, 0, 1.0f, true);
 	CCMenuItemSpriteExtra* btn = CCMenuItemSpriteExtra::create(sprite, NULL, this, selector);
 	if (menu)
 		menu->addChild(btn);
@@ -1902,10 +2282,10 @@ void EditorUI::onUpdateDeleteFilter(CCObject* sender)
 	this->updateDeleteButtons();
 }
 
-// 0x23bcc0 (delete filter "0005": 0 none, 1 details, 2 static, 3 custom key "0006")
+// 0x2b97d0 (delete filter "0005": 0 none, 1 details, 2 static, 3 custom key "0006")
 bool EditorUI::shouldDeleteObject(GameObject* obj)
 {
-	if (!obj)
+	if (!obj || obj->getObjectKey() == 749) // teleport exits go with their entrance
 		return false;
 	switch (GameManager::sharedState()->getIntGameVariable("0005")) {
 	case 0:
@@ -1913,7 +2293,7 @@ bool EditorUI::shouldDeleteObject(GameObject* obj)
 	case 1:
 		return obj->getType() == Decoration;
 	case 2:
-		return obj->getType() == 0 || obj->getType() == unk26;
+		return obj->getType() == 0 || obj->getType() == Slope;
 	case 3:
 		return GameManager::sharedState()->getIntGameVariable("0006") == obj->getObjectKey();
 	default:
@@ -1930,7 +2310,7 @@ bool EditorUI::tryDeleteObject(GameObject* obj, bool noUndo)
 	return true;
 }
 
-// 0x23be30
+// 0x2b99c0
 void EditorUI::updateDeleteButtons()
 {
 	int filter = GameManager::sharedState()->getIntGameVariable("0005");
@@ -1946,7 +2326,7 @@ void EditorUI::updateDeleteButtons()
 	}
 	else {
 		((ButtonSprite*)m_deleteFilterCustom->getNormalImage())->updateBGImage("GJ_button_04.png");
-		if (m_selectedObject) {
+		if (m_selectedObject && !m_selectedObject->isSpecialObject()) {
 			m_deleteFilterIcon->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(m_selectedObject->getFrame().c_str()));
 			m_deleteFilterIcon->setVisible(true);
 		}
@@ -1958,7 +2338,7 @@ void EditorUI::updateDeleteButtons()
 	m_deleteFilterIcon->setScale(size.height > size.width ? 20.0f / size.height : 20.0f / size.width);
 	m_deleteFilterIcon->setScale(1.0f > m_deleteFilterIcon->getScale() ? m_deleteFilterIcon->getScale() : 1.0f);
 
-	if (m_selectedObject && m_selectedObjects->count() == 0) {
+	if (m_selectedObject && m_selectedObjects->count() == 0 && !m_selectedObject->isSpecialObject()) {
 		m_deleteTypeIcon->setDisplayFrame(CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(m_selectedObject->getFrame().c_str()));
 		m_deleteTypeIcon->setVisible(true);
 	}
@@ -2001,7 +2381,7 @@ void EditorUI::onDeleteSelectedType(CCObject* sender)
 	this->tryUpdateTimeMarkers();
 }
 
-// 0x23dd30
+// 0x2bc8c0
 void EditorUI::createMoveMenu()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
@@ -2009,20 +2389,18 @@ void EditorUI::createMoveMenu()
 	m_editButtonDict->retain();
 	CCArray* btns = CCArray::create();
 	CCMenuItemSpriteExtra* btn;
-	// 1.93: gv "0035" turns the small move buttons into one-unit moves (moveForCommand 13..16)
-	bool smallMove = GameManager::sharedState()->getGameVariable("0035");
 
 	btn = getSpriteButton("edit_upBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
-	btn->setTag(smallMove ? 15 : kEditCommandUp);
+	btn->setTag(kEditCommandUp);
 	btns->addObject(btn);
 	btn = getSpriteButton("edit_downBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
-	btn->setTag(smallMove ? 16 : kEditCommandDown);
+	btn->setTag(kEditCommandDown);
 	btns->addObject(btn);
 	btn = getSpriteButton("edit_leftBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
-	btn->setTag(smallMove ? 13 : kEditCommandLeft);
+	btn->setTag(kEditCommandLeft);
 	btns->addObject(btn);
 	btn = getSpriteButton("edit_rightBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
-	btn->setTag(smallMove ? 14 : kEditCommandRight);
+	btn->setTag(kEditCommandRight);
 	btns->addObject(btn);
 
 	btn = getSpriteButton("edit_upBtn2_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
@@ -2050,6 +2428,14 @@ void EditorUI::createMoveMenu()
 	btn = getSpriteButton("edit_ccwBtn_001.png", menu_selector(EditorUI::transformObjectCall), NULL, 0.9f);
 	btn->setTag(kEditCommandRotateCCW);
 	btns->addObject(btn);
+	btn = getSpriteButton("edit_rotate45rBtn_001.png", menu_selector(EditorUI::transformObjectCall), NULL, 0.9f);
+	btn->setTag(kEditCommandRotate45R);
+	btns->addObject(btn);
+	m_editButtonDict->setObject(btn, CCString::createWithFormat("%i", btn->getTag())->getCString());
+	btn = getSpriteButton("edit_rotate45lBtn_001.png", menu_selector(EditorUI::transformObjectCall), NULL, 0.9f);
+	btn->setTag(kEditCommandRotate45L);
+	btns->addObject(btn);
+	m_editButtonDict->setObject(btn, CCString::createWithFormat("%i", btn->getTag())->getCString());
 
 	btn = getSpriteButton("edit_upBtn3_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
 	btn->setTag(kEditCommandUp3);
@@ -2064,6 +2450,22 @@ void EditorUI::createMoveMenu()
 	btn->setTag(kEditCommandRight3);
 	btns->addObject(btn);
 
+	CCMenuItemSpriteExtra* smallUp = getSpriteButton("edit_upBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
+	smallUp->setTag(kEditCommandSmallUp);
+	btns->addObject(smallUp);
+	CCMenuItemSpriteExtra* smallDown = getSpriteButton("edit_downBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
+	smallDown->setTag(kEditCommandSmallDown);
+	btns->addObject(smallDown);
+	CCMenuItemSpriteExtra* smallLeft = getSpriteButton("edit_leftBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
+	smallLeft->setTag(kEditCommandSmallLeft);
+	btns->addObject(smallLeft);
+	CCMenuItemSpriteExtra* smallRight = getSpriteButton("edit_rightBtn_001.png", menu_selector(EditorUI::moveObjectCall), NULL, 0.9f);
+	smallRight->setTag(kEditCommandSmallRight);
+	btns->addObject(smallRight);
+	((ButtonSprite*)smallUp->getNormalImage())->getBtnSprite()->setScale(0.8f);
+	((ButtonSprite*)smallDown->getNormalImage())->getBtnSprite()->setScale(0.8f);
+	((ButtonSprite*)smallLeft->getNormalImage())->getBtnSprite()->setScale(0.8f);
+	((ButtonSprite*)smallRight->getNormalImage())->getBtnSprite()->setScale(0.8f);
 
 	btn = getSpriteButton("edit_freeRotateBtn_001.png", menu_selector(EditorUI::activateRotationControl), NULL, 0.9f);
 	btn->setTag(kEditCommandRotateFree);
@@ -2073,34 +2475,53 @@ void EditorUI::createMoveMenu()
 	btn->setTag(kEditCommandRotateSnap);
 	btns->addObject(btn);
 	m_editButtonDict->setObject(btn, CCString::createWithFormat("%i", btn->getTag())->getCString());
+	btn = getSpriteButton("edit_scaleBtn_001.png", menu_selector(EditorUI::activateScaleControl), NULL, 0.9f);
+	btn->setTag(kEditCommandScale);
+	btns->addObject(btn);
+	m_editButtonDict->setObject(btn, CCString::createWithFormat("%i", btn->getTag())->getCString());
 
+	int buttonsPerRow = GameManager::sharedState()->getIntGameVariable("0049");
+	int rows = GameManager::sharedState()->getIntGameVariable("0050");
 	CCPoint barPos = ccp(winSize.width * 0.5f - 5.0f, CCDirector::sharedDirector()->getScreenBottom() + m_toolbarHeight - 6.0f);
-	m_editButtonBar = EditButtonBar::create(btns, barPos, 0, false);
+	m_editButtonBar = EditButtonBar::create(btns, barPos, 0, false, buttonsPerRow, rows);
 	this->addChild(m_editButtonBar, 10);
 }
 
-// 0x2497c0
+// 0x2d0d70
 void EditorUI::onDelete(CCObject* sender)
 {
 	CCArray* objects = m_editorLayer->objectsAtPosition(m_clickPos);
 	if (m_swipeEnabled && !CCDirector::sharedDirector()->getKeyboardDispatcher()->getShiftKeyPressed()) {
 		// swipe: everything under the cursor
-		for (unsigned int i = 0; i < objects->count(); i++)
-			this->tryDeleteObject((GameObject*)objects->objectAtIndex(i), false);
+		bool portalsDeselected = false;
+		for (unsigned int i = 0; i < objects->count(); i++) {
+			GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+			if (!this->shouldDeleteObject(obj))
+				continue;
+			if (!portalsDeselected && obj->getObjectKey() == 747) {
+				this->deselectTargetPortals();
+				portalsDeselected = true;
+			}
+			this->deleteObject(obj, false);
+		}
 	}
 	else {
-		// cycle until one object could be deleted
+		// cycle until one object can be deleted
 		while (objects->count() != 0) {
 			GameObject* obj = this->getCycledObject(objects, true);
-			if (this->tryDeleteObject(obj, false))
+			if (this->shouldDeleteObject(obj)) {
+				if (obj->getObjectKey() == 747)
+					this->deselectTargetPortals();
+				this->deleteObject(obj, false);
 				break;
+			}
 			objects->removeObject(obj, true);
 		}
 	}
 	this->tryUpdateTimeMarkers();
 }
 
-// 0x24a1f0
+// 0x2d0bf0
 void EditorUI::onDeleteSelected(CCObject* sender)
 {
 	if (m_selectedObjects->count() == 0) {
@@ -2114,9 +2535,17 @@ void EditorUI::onDeleteSelected(CCObject* sender)
 			if (this->shouldDeleteObject(obj))
 				objects->addObject(obj);
 		}
-		for (unsigned int i = 0; i < objects->count(); i++)
-			this->deleteObject((GameObject*)objects->objectAtIndex(i), true);
+		bool deletedPortal = false;
+		for (unsigned int i = 0; i < objects->count(); i++) {
+			GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+			if (obj->getObjectKey() == 747)
+				deletedPortal = true;
+			this->deleteObject(obj, true);
+		}
 		m_editorLayer->addToUndoList(UndoObject::createWithArray(objects, kUndoCommandDeleteMulti), false);
+		// deleting a teleport portal (747) also drops its linked exit portals (749) from the selection
+		if (deletedPortal)
+			this->deselectTargetPortals();
 	}
 	this->updateButtons();
 	this->tryUpdateTimeMarkers();
@@ -2136,18 +2565,437 @@ void EditorUI::onDeleteAll(CCObject* sender)
 	m_editorLayer->removeAllObjects();
 }
 
-// 0x23ced0
+// 0x2bad80
 void EditorUI::showMaxError()
 {
-	FLAlertLayer::create(NULL, "Max Objects", CCString::createWithFormat("You cannot create more than <cy>%i</c> <cg>objects</c> in a single level.", 20000)->getCString(), "OK", NULL, 300.0f)->show();
+	if (m_errorAlertShown)
+		return;
+	m_errorAlertShown = true;
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Max Objects", CCString::createWithFormat("You cannot create more than <cy>%i</c> <cg>objects</c> in a single level.", 30000)->getCString(), "OK", NULL, 300.0f);
+	alert->setTag(122);
+	alert->show();
 }
 
-// 0x24e360
+// 0x2baea0
+void EditorUI::showMaxCoinError()
+{
+	if (m_errorAlertShown)
+		return;
+	m_errorAlertShown = true;
+	FLAlertLayer* alert = FLAlertLayer::create(this, "Max Coins", CCString::createWithFormat("You cannot add more than <cy>3</c> <cg>coins</c> in a single level.")->getCString(), "OK", NULL, 300.0f);
+	alert->setTag(122);
+	alert->show();
+}
+
+// 0x2ba450
+void EditorUI::showUI(bool show)
+{
+	if (!GameManager::sharedState()->getGameVariable("0046"))
+		show = true;
+	for (unsigned int i = 0; i < m_uiItems->count(); i++)
+		((CCNode*)m_uiItems->objectAtIndex(i))->setVisible(show);
+	if (m_buttonBar)
+		m_buttonBar->setVisible(show ? m_editMode == kEditModeCreate : false);
+	if (show)
+		m_editButtonBar->setVisible(m_editMode == kEditModeEdit);
+	else
+		m_editButtonBar->setVisible(false);
+	m_deleteMenu->setVisible(show ? m_editMode == kEditModeDelete : false);
+}
+
+// 0x2b8af0
+void EditorUI::toggleObjectInfoLabel()
+{
+	bool show = GameManager::sharedState()->getGameVariable("0041");
+	m_objectInfoLabel->setVisible(show);
+	if (show)
+		this->updateObjectInfoLabel();
+}
+
+// 0x2b6350 (qsort comparator for the CCInteger keys of updateObjectInfoLabel's group dictionary)
+static int groupIDCompare2(const void* a, const void* b)
+{
+	return (int)((float)(*(CCInteger**)a)->getValue() - (float)(*(CCInteger**)b)->getValue());
+}
+
+// 0x2b7ea0
+// -2: no color sprite yet / -1: not set yet / -9999: the selected objects differ
+void EditorUI::updateObjectInfoLabel()
+{
+	if (!GameManager::sharedState()->getGameVariable("0041"))
+		return;
+
+	int colorMode1 = -2;
+	int colorMode2 = -2;
+	int zLayer = -1;
+	int zOrder = -1;
+	int editorLayer = -1;
+	int editorLayer2 = -1;
+
+	if (m_selectedObjects && m_selectedObjects->count() != 0) {
+		for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+			GameObject* obj = (GameObject*)m_selectedObjects->objectAtIndex(i);
+			if (colorMode1 != -9999) {
+				GJSpriteColor* color = obj->getRelativeSpriteColor(1);
+				if (color) {
+					int mode = color->getColorMode();
+					if (colorMode1 == -2)
+						colorMode1 = mode;
+					else if (colorMode1 != mode)
+						colorMode1 = -9999;
+				}
+			}
+			if (colorMode2 != -9999) {
+				GJSpriteColor* color = obj->getRelativeSpriteColor(2);
+				if (color) {
+					int mode = color->getColorMode();
+					if (colorMode2 == -2)
+						colorMode2 = mode;
+					else if (colorMode2 != mode)
+						colorMode2 = -9999;
+				}
+			}
+			if (zLayer != -9999) {
+				if (zLayer == -1)
+					zLayer = obj->getObjectZLayer();
+				else if (zLayer != obj->getObjectZLayer())
+					zLayer = -9999;
+			}
+			if (zOrder != -9999) {
+				if (zOrder == -1)
+					zOrder = obj->getObjectZOrder();
+				else if (zOrder != obj->getObjectZOrder())
+					zOrder = -9999;
+			}
+			if (editorLayer != -9999) {
+				if (editorLayer == -1)
+					editorLayer = obj->getEditorLayerID();
+				else if (editorLayer != obj->getEditorLayerID())
+					editorLayer = -9999;
+			}
+			if (editorLayer2 != -9999) {
+				if (editorLayer2 == -1)
+					editorLayer2 = obj->getEditorLayerID2();
+				else if (editorLayer2 != obj->getEditorLayerID2())
+					editorLayer2 = -9999;
+			}
+		}
+	} else if (m_selectedObject) {
+		GJSpriteColor* color = m_selectedObject->getRelativeSpriteColor(1);
+		colorMode1 = color ? color->getColorMode() : -2;
+		color = m_selectedObject->getRelativeSpriteColor(2);
+		colorMode2 = color ? color->getColorMode() : -2;
+		zLayer = m_selectedObject->getObjectZLayer();
+		zOrder = m_selectedObject->getObjectZOrder();
+		editorLayer = m_selectedObject->getEditorLayerID();
+		editorLayer2 = m_selectedObject->getEditorLayerID2();
+	} else {
+		m_objectInfoLabel->setString(" ");
+		return;
+	}
+
+	// group ID -> CCNode whose tag counts the selected objects in that group
+	CCDictionary* groups = CCDictionary::create();
+	int groupCount = 0;
+	if (m_selectedObjects && m_selectedObjects->count() != 0) {
+		for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+			GameObject* obj = (GameObject*)m_selectedObjects->objectAtIndex(i);
+			int j;
+			for (j = 0; j < obj->getGroupCount(); j++) {
+				int groupID = obj->getGroupID(j);
+				CCNode* node = (CCNode*)groups->objectForKey(groupID);
+				if (!groups->objectForKey(groupID)) {
+					node = CCNode::create();
+					node->setTag(0);
+					groups->setObject(node, groupID);
+				}
+				node->setTag(node->getTag() + 1);
+			}
+			groupCount += j;
+		}
+	} else if (m_selectedObject) {
+		for (groupCount = 0; groupCount < m_selectedObject->getGroupCount(); groupCount++)
+			groups->setObject(CCNode::create(), m_selectedObject->getGroupID(groupCount));
+	}
+
+	CCArray* keys = NULL;
+	if (groupCount != 0) {
+		keys = groups->allKeys();
+		qsort(keys->data->arr, keys->data->num, sizeof(CCObject*), groupIDCompare2);
+	}
+
+	const char* color1Str;
+	if (colorMode1 == -9999)
+		color1Str = "?";
+	else if (colorMode1 > 999)
+		color1Str = GJSpecialColorSelect::textForColorIdx(colorMode1);
+	else
+		color1Str = CCString::createWithFormat("%i", colorMode1)->getCString();
+
+	const char* color2Str;
+	if (colorMode2 == -9999)
+		color2Str = "?";
+	else if (colorMode2 < 0)
+		color2Str = "-";
+	else if (colorMode2 > 999)
+		color2Str = GJSpecialColorSelect::textForColorIdx(colorMode2);
+	else
+		color2Str = CCString::createWithFormat("%i", colorMode2)->getCString();
+
+	if (colorMode1 == -2)
+		color1Str = "-";
+	if (colorMode2 == -2)
+		color2Str = "-";
+
+	const char* layerStr;
+	switch (zLayer) {
+	case 1:
+		layerStr = "bot";
+		break;
+	case 3:
+		layerStr = "mid";
+		break;
+	case 5:
+		layerStr = "top";
+		break;
+	case 7:
+		layerStr = "top+";
+		break;
+	default:
+		layerStr = "?";
+		break;
+	}
+
+	const char* zStr = zOrder == -9999 ? "?" : CCString::createWithFormat("%i", zOrder)->getCString();
+	// TODO: the binary also formats editorLayer here ("%i" unless -9999) but never uses the result
+	if (editorLayer != -9999)
+		CCString::createWithFormat("%i", editorLayer);
+
+	std::string text = "";
+	bool noColor2 = colorMode2 == -2;
+	if (colorMode1 == -2 || noColor2) {
+		text += "C: ";
+		text += noColor2 ? color1Str : color2Str;
+		text += "\n";
+	} else {
+		text += CCString::createWithFormat("C1: %s\nC2: %s\n", color1Str, color2Str)->getCString();
+	}
+
+	if (groupCount != 0) {
+		text += "G: ";
+		for (unsigned int i = 0; i < keys->count(); i++) {
+			if (i == 5)
+				break;
+			int groupID = ((CCInteger*)keys->objectAtIndex(i))->getValue();
+			CCNode* node = (CCNode*)groups->objectForKey(groupID);
+			// in a multi-selection, groups not every selected object has are shown in brackets
+			bool inAll = true;
+			if (!m_selectedObject)
+				inAll = (unsigned int)node->getTag() >= m_selectedObjects->count();
+			if (i != 0)
+				text += ",";
+			if (inAll)
+				text += CCString::createWithFormat("%i", groupID)->getCString();
+			else
+				text += CCString::createWithFormat("(%i)", groupID)->getCString();
+		}
+		if (keys->count() > 5)
+			text += "...";
+		text += "\n";
+	}
+
+	text += CCString::createWithFormat("Layer: %s\nZ: %s\n", layerStr, zStr)->getCString();
+
+	std::string editorLayerText = "";
+	if (editorLayer != 0)
+		editorLayerText += CCString::createWithFormat("%i", editorLayer)->getCString();
+	if (editorLayer2 != 0) {
+		if (editorLayerText.length() != 0)
+			editorLayerText += CCString::createWithFormat(", %i", editorLayer2)->getCString();
+		else
+			editorLayerText += CCString::createWithFormat("%i", editorLayer)->getCString(); // the binary formats editorLayer here, not editorLayer2
+	}
+	if (editorLayerText.length() != 0)
+		text += CCString::createWithFormat("EL: %s", editorLayerText.c_str())->getCString();
+
+	m_objectInfoLabel->setString(text.c_str());
+}
+
+// 0x2c2b30
+CCArray* EditorUI::createCustomItems()
+{
+	m_customObjectButtons->removeAllObjects();
+	CCArray* items = CCArray::create();
+	CCArray* keys = GameManager::sharedState()->getOrderedCustomObjectKeys();
+	int count = keys->count();
+	for (int i = 0; i < count; i++) {
+		int key = keys->stringAtIndex(i)->intValue();
+		std::string objectString = GameManager::sharedState()->stringForCustomObject(key);
+		if (objectString.length() != 0)
+			items->addObject(this->menuItemFromObjectString(objectString.c_str(), key));
+	}
+
+	if (!m_customItemButtons) {
+		m_customItemButtons = CCArray::create();
+		m_customItemButtons->retain();
+		m_customItemButtons->addObject(this->getCreateMenuItemButton(CCSprite::createWithSpriteFrameName("edit_upBtn_001.png"), menu_selector(EditorUI::orderUpCustomItem), NULL, 0.9f, 5, CCPointZero));
+		m_customItemButtons->addObject(this->getCreateMenuItemButton(CCSprite::createWithSpriteFrameName("edit_downBtn_001.png"), menu_selector(EditorUI::orderDownCustomItem), NULL, 0.9f, 5, CCPointZero));
+		m_customItemButtons->addObject(this->getCreateMenuItemButton(CCSprite::createWithSpriteFrameName("edit_addCBtn_001.png"), menu_selector(EditorUI::onNewCustomItem), NULL, 0.9f, 1, CCPointZero));
+		m_customItemButtons->addObject(this->getCreateMenuItemButton(CCSprite::createWithSpriteFrameName("edit_delCBtn_001.png"), menu_selector(EditorUI::onDeleteCustomItem), NULL, 0.9f, 6, CCPointZero));
+	}
+	items->addObjectsFromArray(m_customItemButtons);
+	return items;
+}
+
+// 0x2cde30
+void EditorUI::reloadCustomItems()
+{
+	int cols = GameManager::sharedState()->getIntGameVariable("0049");
+	int rows = GameManager::sharedState()->getIntGameVariable("0050");
+	m_customTabBar->loadFromItems(this->createCustomItems(), cols, rows, true);
+}
+
+// 0x2c23e0
+CreateMenuItem* EditorUI::menuItemFromObjectString(std::string str, int key)
+{
+	CCSprite* sprite = CCSprite::create();
+	CCArray* objects = m_editorLayer->createObjectsFromString(str, true);
+	CCPoint center = ccp(1000.0f, 1000.0f);
+	this->repositionObjectsToCenter(objects, center, true);
+
+	float minX = 0.0f;
+	float maxX = 0.0f;
+	float minY = 0.0f;
+	float maxY = 0.0f;
+	for (unsigned int i = 0; i < objects->count(); i++) {
+		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+		m_editorLayer->removeObject(obj, true);
+		obj->setPosition(obj->getPosition() - center);
+
+		int zOrder = obj->getObjectZOrder();
+		if (obj->getZLayer() == 3)
+			zOrder += 1000;
+		else if (obj->getZLayer() == 5)
+			zOrder += 10000;
+		sprite->addChild(obj, zOrder);
+		obj->setStartPos(obj->getPosition());
+
+		// TODO(GameObject::getObjectTextureRect): the 2.011 virtual returns a CCRect* (no hidden return slot)
+		CCRect rect = obj->getObjectTextureRect();
+		float rectMinX = rect.getMinX();
+		float rectMaxX = rect.getMaxX();
+		float rectMinY = rect.getMinY();
+		float rectMaxY = rect.getMaxY();
+		minX = minX == 0.0f ? rectMinX : MIN(rectMinX, minX);
+		maxX = maxX == 0.0f ? rectMaxX : MAX(rectMaxX, maxX);
+		minY = minY == 0.0f ? rectMinY : MIN(rectMinY, minY);
+		maxY = maxY == 0.0f ? rectMaxY : MAX(rectMaxY, maxY);
+	}
+
+	sprite->setContentSize(CCSize(maxX - minX, maxY - minY));
+	for (unsigned int i = 0; i < objects->count(); i++) {
+		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+		obj->setPosition(sprite->convertToNodeSpace(obj->getPosition()));
+	}
+
+	float size = sprite->getContentSize().width > sprite->getContentSize().height ? sprite->getContentSize().width : sprite->getContentSize().height;
+	sprite->setScale(40.0f / size);
+
+	ButtonSprite* buttonSprite = ButtonSprite::create(sprite, 32, 0, 32.0f, 1.0f, true, "GJ_button_04.png", false);
+	sprite->setPosition(sprite->getPosition() + ccp(0.0f, -1.0f));
+
+	CreateMenuItem* item = CreateMenuItem::create(buttonSprite, NULL, this, menu_selector(EditorUI::onCreateButton));
+	item->setObjectKey(key);
+	item->setScale(0.9f);
+	item->setOriginalScale(0.9f);
+	m_customObjectButtons->addObject(item);
+	return item;
+}
+
+// 0x2ce060
+void EditorUI::onNewCustomItem(CCObject* sender)
+{
+	if (m_selectedObjects && m_selectedObjects->count() > 100) {
+		FLAlertLayer::create(NULL, "Max limit", CCString::createWithFormat("A custom object can't contain more than <cy>%i</c> objects.", 100)->getCString(), "OK", NULL, 340.0f)->show();
+		return;
+	}
+	if (GameManager::sharedState()->getCustomObjectDict()->count() > 49) {
+		FLAlertLayer::create(NULL, "Max custom objects", CCString::createWithFormat("You can't create more than <cy>%i</c> custom objects.", 100)->getCString(), "OK", NULL, 340.0f)->show();
+		return;
+	}
+
+	if (!m_selectedObject && m_selectedObjects->count() == 0)
+		return;
+	if (m_selectedObject && m_selectedObject->getObjectKey() == 749)
+		return;
+
+	CCArray* objects = m_selectedObjects;
+	if (m_selectedObjects->count() == 0) {
+		objects = CCArray::create();
+		objects->addObject(m_selectedObject);
+	}
+
+	std::string objectString = this->copyObjects(objects);
+	if (objectString.length() != 0) {
+		GameManager::sharedState()->addNewCustomObject(objectString);
+		m_selectedObjectKey = 0;
+		this->reloadCustomItems();
+	}
+}
+
+// 0x2cdff0 (custom objects have negative keys)
+void EditorUI::onDeleteCustomItem(CCObject* sender)
+{
+	int key = m_selectedObjectKey;
+	if (key < 0) {
+		GameManager::sharedState()->removeCustomObject(key);
+		m_selectedObjectKey = 0;
+		this->reloadCustomItems();
+	}
+}
+
+// 0x2cdf60
+void EditorUI::orderUpCustomItem(CCObject* sender)
+{
+	if (m_selectedObjectKey < 0) {
+		int key = GameManager::sharedState()->reorderKey(m_selectedObjectKey, true);
+		if (key != m_selectedObjectKey) {
+			this->reloadCustomItems();
+			m_selectedObjectKey = key;
+			this->updateCreateMenu(false);
+		}
+	}
+}
+
+// 0x2cded0
+void EditorUI::orderDownCustomItem(CCObject* sender)
+{
+	if (m_selectedObjectKey < 0) {
+		int key = GameManager::sharedState()->reorderKey(m_selectedObjectKey, false);
+		if (key != m_selectedObjectKey) {
+			this->reloadCustomItems();
+			m_selectedObjectKey = key;
+			this->updateCreateMenu(false);
+		}
+	}
+}
+
+// 0x2b8b70
+void EditorUI::recreateButtonTabs()
+{
+	int cols = GameManager::sharedState()->getIntGameVariable("0049");
+	int rows = GameManager::sharedState()->getIntGameVariable("0050");
+	for (unsigned int i = 0; i < m_createButtonBars->count(); i++)
+		((EditButtonBar*)m_createButtonBars->objectAtIndex(i))->reloadItems(cols, rows);
+	m_editButtonBar->reloadItems(cols, rows);
+}
+
+// 0x2cfe50
 void EditorUI::onDuplicate(CCObject* sender)
 {
 	if (!m_selectedObject && m_selectedObjects->count() == 0)
 		return;
-	if (m_editorLayer->getObjectCount() > 19999) {
+	if (m_editorLayer->getObjectCount() > 29999) {
 		this->showMaxError();
 		return;
 	}
@@ -2157,16 +3005,23 @@ void EditorUI::onDuplicate(CCObject* sender)
 		objects = CCArray::create();
 		objects->addObject(m_selectedObject);
 	}
-	this->pasteObjects(this->copyObjects(objects));
+	std::string str = this->copyObjects(objects);
+	m_editorLayer->setDontApplyLayerFilter(true);
+	this->pasteObjects(str);
+	m_editorLayer->setDontApplyLayerFilter(false);
 	this->tryUpdateTimeMarkers();
 	this->updateButtons();
 }
 
-// 0x24e1d0
+// 0x2cfc40
 void EditorUI::onPaste(CCObject* sender)
 {
 	if (m_clipboard.length() == 0)
 		return;
+	if (m_editorLayer->getObjectCount() > 29999) {
+		this->showMaxError();
+		return;
+	}
 
 	CCArray* objects = this->pasteObjects(m_clipboard);
 	if (objects && objects->count() != 0) {
@@ -2174,7 +3029,8 @@ void EditorUI::onPaste(CCObject* sender)
 		CCLayer* gameLayer = m_editorLayer->getGameLayer();
 		// centre of the edit area above the toolbar, in game layer space
 		CCPoint center = gameLayer->convertToNodeSpace(ccp(winSize.width * 0.5f, winSize.height * 0.5f + m_toolbarHeight * 0.5f));
-		this->repositionObjectsToCenter(objects, center);
+		center = this->getGridSnappedPos(center);
+		this->repositionObjectsToCenter(objects, center, false);
 	}
 	this->updateButtons();
 }
@@ -2205,15 +3061,52 @@ CCArray* EditorUI::pasteObjects(std::string str)
 	return objects;
 }
 
-// 0x240070
-void EditorUI::repositionObjectsToCenter(CCArray* objects, CCPoint pos)
+// 0x2bf310
+void EditorUI::repositionObjectsToCenter(CCArray* objects, CCPoint pos, bool ignoreGroupParent)
 {
-	CCPoint offset = pos - this->getGroupCenter(objects);
+	CCPoint offset = pos - this->getGroupCenter(objects, ignoreGroupParent);
 	for (unsigned int i = 0; i < objects->count(); i++)
 		this->moveObject((GameObject*)objects->objectAtIndex(i), offset);
 }
 
-// 0x24a0f0
+// 0x2ba290
+void EditorUI::addSnapPosition(CCPoint pos)
+{
+	CCNode* node = CCNode::create();
+	node->setPosition(pos);
+	m_snapPositions->addObject(node);
+}
+
+// 0x2ba1f0
+bool EditorUI::positionIsInSnapped(CCPoint pos)
+{
+	for (unsigned int i = 0; i < m_snapPositions->count(); i++) {
+		CCNode* node = (CCNode*)m_snapPositions->objectAtIndex(i);
+		if (node->getPosition().x == pos.x && node->getPosition().y == pos.y)
+			return true;
+	}
+	return false;
+}
+
+// 0x2bc590
+void EditorUI::deselectTargetPortals()
+{
+	if (m_selectedObjects && m_selectedObjects->count() != 0) {
+		CCArray* portals = CCArray::create();
+		for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+			GameObject* obj = (GameObject*)m_selectedObjects->objectAtIndex(i);
+			if (obj->getObjectKey() == 749)
+				portals->addObject(obj);
+		}
+		for (unsigned int i = 0; i < portals->count(); i++)
+			this->deselectObject((GameObject*)portals->objectAtIndex(i));
+	}
+	else if (m_selectedObject && m_selectedObject->getObjectKey() == 749) {
+		this->deselectObject();
+	}
+}
+
+// 0x2d4da0
 void EditorUI::redoLastAction(CCObject* sender)
 {
 	m_editorLayer->redoLastAction();
@@ -2223,9 +3116,10 @@ void EditorUI::redoLastAction(CCObject* sender)
 		this->activateRotationControl(NULL);
 	}
 	this->tryUpdateTimeMarkers();
+	this->updateScaleControl();
 }
 
-// 0x24a170
+// 0x2d4e20
 void EditorUI::undoLastAction(CCObject* sender)
 {
 	m_editorLayer->undoLastAction();
@@ -2235,6 +3129,7 @@ void EditorUI::undoLastAction(CCObject* sender)
 		this->activateRotationControl(NULL);
 	}
 	this->tryUpdateTimeMarkers();
+	this->updateScaleControl();
 }
 
 // 0x23cca0
@@ -2259,52 +3154,119 @@ void EditorUI::onPause(CCObject* sender)
 	this->getParent()->addChild(pauseLayer, 100);
 }
 
-// 0x23d800
+// 0x2bbe00
 void EditorUI::editObject(CCObject* sender)
 {
 	if (!this->editButtonUsable())
 		return;
 
-	if (m_selectedObject) {
-		if (m_selectedObject->getType() == SecretCoin) {
-			SetIDLayer::create(m_selectedObject)->show();
-			return;
-		}
-		if (m_selectedObject->getObjectKey() == 31) {
-			LevelSettingsLayer::create(((StartPosObject*)m_selectedObject)->getSettings())->show();
-			return;
-		}
-		if (!m_selectedObject->canChangeCustomColor()) {
-			ColorSelectPopup::create(m_selectedObject)->show();
-			return;
+	// which trigger popup the whole selection shares
+	bool allMove = false;
+	bool allPulse = false;
+	bool allAlpha = false;
+	bool allSpawn = false;
+	bool allToggle = false;
+	bool allColor = false;
+	bool allSpawnable = false;
+	if (m_selectedObjects->count() != 0) {
+		allMove = allPulse = allAlpha = allSpawn = allToggle = allColor = allSpawnable = true;
+		for (unsigned int i = 0; i < m_selectedObjects->count(); i++) {
+			GameObject* obj = (GameObject*)m_selectedObjects->objectAtIndex(i);
+			if (allMove)
+				allMove = obj->getObjectKey() == 901;
+			if (allPulse)
+				allPulse = obj->getObjectKey() == 1006;
+			if (allAlpha)
+				allAlpha = obj->getObjectKey() == 1007;
+			if (allSpawn)
+				allSpawn = obj->getObjectKey() == 1268;
+			if (allToggle)
+				allToggle = obj->getObjectKey() == 1049;
+			if (allColor) {
+				switch (obj->getObjectKey()) {
+				case 29:
+				case 30:
+				case 105:
+				case 744:
+				case 899:
+				case 900:
+				case 915:
+					break;
+				default:
+					allColor = false;
+					break;
+				}
+			}
+			if (allSpawnable)
+				allSpawnable = obj->isSpawnableTrigger();
 		}
 	}
 
-	// 1.93: custom colour objects (one or a whole selection) open CustomizeObjectLayer
-	if (m_selectedObjects->count() == 0 && !(m_selectedObject && m_selectedObject->canChangeCustomColor()))
+	GameObject* obj = m_selectedObject;
+	if (obj && obj->getType() == SecretCoin) {
+		SetIDLayer::create(obj)->show();
 		return;
-	CustomizeObjectLayer::create(m_selectedObject, m_selectedObjects)->show();
+	}
+	if (obj && obj->getObjectKey() == 31) {
+		LevelSettingsLayer::create(((StartPosObject*)obj)->getSettings(), m_editorLayer)->show();
+		return;
+	}
+	if (allAlpha || (obj && obj->getObjectKey() == 1007)) {
+		SetupOpacityPopup::create((EffectGameObject*)obj, m_selectedObjects)->show();
+		return;
+	}
+	if (allSpawn || (obj && obj->getObjectKey() == 1268)) {
+		SetupSpawnPopup::create((EffectGameObject*)obj, m_selectedObjects)->show();
+		return;
+	}
+	if (allPulse || (obj && obj->getObjectKey() == 1006)) {
+		SetupPulsePopup::create((EffectGameObject*)obj, m_selectedObjects)->show();
+		return;
+	}
+	if (allToggle || (obj && obj->getObjectKey() == 1049)) {
+		SetupObjectTogglePopup::create((EffectGameObject*)obj, m_selectedObjects)->show();
+		return;
+	}
+	if (allMove || (obj && obj->getObjectKey() == 901)) {
+		GJMoveCommandLayer::create((EffectGameObject*)obj, m_selectedObjects)->show();
+		return;
+	}
+	if (allColor || (obj && !obj->canChangeCustomColor())) {
+		ColorSelectPopup::create((EffectGameObject*)obj, m_selectedObjects)->show();
+		return;
+	}
+	if (allSpawnable) {
+		EditTriggersPopup::create((EffectGameObject*)obj, m_selectedObjects)->show();
+		return;
+	}
+	if (m_selectedObjects->count() == 0 && !(obj && obj->canChangeCustomColor()))
+		return;
+	CustomizeObjectLayer::create(obj, m_selectedObjects)->show();
 }
 
-// 0x24ce30
+// 0x2d09b0
 bool EditorUI::onCreate()
 {
 	if (m_selectedObjectKey == 0)
 		return false;
 
-	if (m_editorLayer->getObjectCount() > 19999) {
+	// start positions (31) can still be placed at the object limit
+	if (m_editorLayer->getObjectCount() > 29999 && m_selectedObjectKey != 31) {
 		this->showMaxError();
+		return true;
 	}
-	else {
-		if (m_selectedObject || m_selectedObjects->count() != 0)
-			this->createUndoSelectObject(true);
-		this->onCreateObject(m_selectedObjectKey);
-		this->tryUpdateTimeMarkers();
+	if (m_selectedObjectKey == 1329 && m_editorLayer->getCoinCount() > 2) {
+		this->showMaxCoinError();
+		return true;
 	}
+	if (m_selectedObject || m_selectedObjects->count() != 0)
+		this->createUndoSelectObject(true);
+	this->onCreateObject(m_selectedObjectKey);
+	this->tryUpdateTimeMarkers();
 	return true;
 }
 
-// 0x24cef0
+// 0x2d0f00
 void EditorUI::clickOnPosition(CCPoint pos)
 {
 	if (m_toolbarHeight > pos.y)
@@ -2340,6 +3302,7 @@ void EditorUI::clickOnPosition(CCPoint pos)
 	}
 
 	this->updateButtons();
+	this->updateObjectInfoLabel();
 }
 
 // 0x23ece0
@@ -2443,7 +3406,7 @@ void EditorUI::updateZoom(float scale)
 	m_rotationControl->setScale(1.0f / scale);
 }
 
-// 0x23f4e0
+// 0x2be4f0
 void EditorUI::zoomGameLayer(bool zoomIn)
 {
 	float scale = m_editorLayer->getGameLayer()->getScale();
@@ -2451,8 +3414,9 @@ void EditorUI::zoomGameLayer(bool zoomIn)
 		scale += 0.1f;
 	else
 		scale -= 0.1f;
-	scale = scale > 1.2f ? 1.2f : MAX(0.3f, scale);
+	scale = scale > 1.5f ? 1.5f : MAX(0.3f, scale);
 	this->updateZoom(scale);
+	m_editorLayer->updateGroundWidth();
 }
 
 // 0x23ef80
@@ -2494,16 +3458,21 @@ CCPoint EditorUI::getTouchPoint(CCTouch* touch, CCEvent* event)
 
 // 0x1dd460
 
-// 0x24ec20
+// 0x2d1770
 bool EditorUI::ccTouchBegan(CCTouch* touch, CCEvent* event)
 {
 	if (m_rotationTouchID == -1 && m_rotationControl->isVisible() && m_rotationControl->ccTouchBegan(touch, event)) {
 		m_rotationTouchID = touch->getID();
 		return true;
 	}
+	if (m_scaleTouchID == -1 && m_scaleControl->isVisible() && m_scaleControl->ccTouchBegan(touch, event)) {
+		m_scaleTouchID = touch->getID();
+		return true;
+	}
 
 	m_touchStart = this->getTouchPoint(touch, event);
-	if (m_toolbarHeight > m_touchStart.y)
+	bool playbackVisible = m_playbackBtn->isVisible();
+	if (m_toolbarHeight > m_touchStart.y && (m_editorLayer->getPlayerState() != 1 || playbackVisible))
 		return false;
 
 	if (m_editorLayer->getPlayerState() == 1) {
@@ -2579,11 +3548,15 @@ bool EditorUI::ccTouchBegan(CCTouch* touch, CCEvent* event)
 	return true;
 }
 
-// 0x24d0b0
+// 0x2d10d0
 void EditorUI::ccTouchMoved(CCTouch* touch, CCEvent* event)
 {
 	if (touch->getID() == m_rotationTouchID) {
 		m_rotationControl->ccTouchMoved(touch, event);
+		return;
+	}
+	if (touch->getID() == m_scaleTouchID) {
+		m_scaleControl->ccTouchMoved(touch, event);
 		return;
 	}
 	if (m_editorLayer->getPlayerState() == 1)
@@ -2617,10 +3590,11 @@ void EditorUI::ccTouchMoved(CCTouch* touch, CCEvent* event)
 		}
 		m_lastTouchPos = touchPos;
 
-		if (m_rotationControl->isVisible()) {
+		m_pivotPoint = m_pivotPoint + offset;
+		if (m_rotationControl->isVisible())
 			m_rotationControl->setPosition(m_rotationControl->getPosition() + offset);
-			m_pivotPoint = m_pivotPoint + offset;
-		}
+		else if (m_scaleControl->isVisible())
+			m_scaleControl->setPosition(m_scaleControl->getPosition() + offset);
 		return;
 	}
 
@@ -2652,12 +3626,17 @@ void EditorUI::ccTouchMoved(CCTouch* touch, CCEvent* event)
 	this->updateSlider();
 }
 
-// 0x24d690
+// 0x2d5880
 void EditorUI::ccTouchEnded(CCTouch* touch, CCEvent* event)
 {
 	if (touch->getID() == m_rotationTouchID) {
 		m_rotationTouchID = -1;
 		m_rotationControl->ccTouchEnded(touch, event);
+		return;
+	}
+	if (touch->getID() == m_scaleTouchID) {
+		m_scaleTouchID = -1;
+		m_scaleControl->ccTouchEnded(touch, event);
 		return;
 	}
 	if (m_editorLayer->getPlayerState() == 1) {
@@ -2687,10 +3666,11 @@ void EditorUI::ccTouchEnded(CCTouch* touch, CCEvent* event)
 				if (obj->getM_ID() != m_dragObject->getM_ID())
 					this->moveObject(obj, snapOffset);
 			}
-			if (m_rotationControl->isVisible()) {
+			m_pivotPoint = m_pivotPoint + snapOffset;
+			if (m_rotationControl->isVisible())
 				m_rotationControl->setPosition(m_rotationControl->getPosition() + snapOffset);
-				m_pivotPoint = m_pivotPoint + snapOffset;
-			}
+			else if (m_scaleControl->isVisible())
+				m_scaleControl->setPosition(m_scaleControl->getPosition() + snapOffset);
 		}
 
 		if (m_dragObject->getPosition().equals(m_dragStartPos))
@@ -2707,7 +3687,7 @@ void EditorUI::ccTouchEnded(CCTouch* touch, CCEvent* event)
 		CCPoint start = gameLayer->convertToNodeSpace(m_touchStart);
 		CCPoint end = gameLayer->convertToNodeSpace(m_swipeEnd);
 		CCRect rect(MIN(end.x, start.x), MIN(end.y, start.y), fabsf(start.x - end.x), fabsf(start.y - end.y));
-		if (2.0f > ccpDistance(m_touchStart, this->getTouchPoint(touch, event))) {
+		if (8.0f > ccpDistance(m_touchStart, this->getTouchPoint(touch, event))) {
 			GameObject* obj = this->getCycledObject(m_editorLayer->objectsAtPosition(end), false);
 			if (obj) {
 				this->createUndoSelectObject(false);
@@ -2741,10 +3721,12 @@ void EditorUI::ccTouchEnded(CCTouch* touch, CCEvent* event)
 	}
 
 	if (m_dragObject) {
-		if (m_dragObject->getIsSelected())
-			m_dragObject->selectObject(ccc3(0, 255, 0));
-		else
-			m_dragObject->deselectObject();
+		if (m_dragging && m_movedOnTouch) {
+			if (m_dragObject->getIsSelected())
+				m_dragObject->selectObject(ccc3(0, 255, 0));
+			else
+				m_dragObject->deselectObject();
+		}
 		m_dragObject = NULL;
 	}
 	m_swipeOrShift = false;
@@ -2758,9 +3740,10 @@ void EditorUI::ccTouchEnded(CCTouch* touch, CCEvent* event)
 	m_isDragging = false;
 	this->updateButtons();
 	m_selectIndex++;
+	m_snapPositions->removeAllObjects();
 }
 
-// 0x2424a0
+// 0x2c2ef0
 void EditorUI::setupCreateMenu()
 {
 	m_selectedObjectKey = 0;
@@ -2770,6 +3753,8 @@ void EditorUI::setupCreateMenu()
 
 	m_createButtonArray = CCArray::create();
 	m_createButtonArray->retain();
+	m_customObjectButtons = CCArray::create();
+	m_customObjectButtons->retain();
 	m_createButtonBars = CCArray::create();
 	m_createButtonBars->retain();
 	m_tabsArray = CCArray::create();
@@ -2778,7 +3763,19 @@ void EditorUI::setupCreateMenu()
 	m_tabsMenu = CCMenu::create();
 	this->addChild(m_tabsMenu, 100);
 
-	// first frame of every tab, used as the tab icon
+	// buttons per row / rows of the create bars
+	int cols = GameManager::sharedState()->getIntGameVariable("0049");
+	int rows = GameManager::sharedState()->getIntGameVariable("0050");
+	if (cols <= 5) {
+		GameManager::sharedState()->setIntGameVariable("0049", 6);
+		cols = 6;
+	}
+	if (rows <= 1) {
+		GameManager::sharedState()->setIntGameVariable("0050", 2);
+		rows = 2;
+	}
+
+	// first frame of every tab, used as the tab icon ("custom" gets a "C" label glyph)
 	CCArray* tabIcons = CCArray::create();
 	CCArray* btns = CCArray::create();
 	CCPoint barPos = ccp(winSize.width * 0.5f - 5.0f, CCDirector::sharedDirector()->getScreenBottom() + m_toolbarHeight - 6.0f);
@@ -2786,714 +3783,1198 @@ void EditorUI::setupCreateMenu()
 	EditButtonBar* bar;
 	CCNode* spacer;
 
-
 	// tab 0
 	tabIcons->addObject(CCString::create("square_01_001.png"));
-	btns->addObject(getCreateBtn(1, 4));
-	btns->addObject(getCreateBtn(83, 4));
-	btns->addObject(getCreateBtn(2, 4));
-	btns->addObject(getCreateBtn(3, 4));
-	btns->addObject(getCreateBtn(4, 4));
-	btns->addObject(getCreateBtn(5, 4));
-	btns->addObject(getCreateBtn(502, 4));
-	btns->addObject(getCreateBtn(6, 4));
-	btns->addObject(getCreateBtn(7, 4));
-	btns->addObject(getCreateBtn(69, 4));
-	btns->addObject(getCreateBtn(70, 4));
-	btns->addObject(getCreateBtn(71, 4));
-	btns->addObject(getCreateBtn(72, 4));
-	btns->addObject(getCreateBtn(73, 4));
-	btns->addObject(getCreateBtn(74, 4));
-	btns->addObject(getCreateBtn(75, 4));
-	btns->addObject(getCreateBtn(76, 4));
-	btns->addObject(getCreateBtn(77, 4));
-	btns->addObject(getCreateBtn(78, 4));
-	btns->addObject(getCreateBtn(80, 4));
-	btns->addObject(getCreateBtn(81, 4));
-	btns->addObject(getCreateBtn(82, 4));
-	btns->addObject(getCreateBtn(90, 4));
-	btns->addObject(getCreateBtn(91, 4));
-	btns->addObject(getCreateBtn(92, 4));
-	btns->addObject(getCreateBtn(93, 4));
-	btns->addObject(getCreateBtn(94, 4));
-	btns->addObject(getCreateBtn(95, 4));
-	btns->addObject(getCreateBtn(96, 4));
-	btns->addObject(getCreateBtn(116, 4));
-	btns->addObject(getCreateBtn(117, 4));
-	btns->addObject(getCreateBtn(118, 4));
-	btns->addObject(getCreateBtn(119, 4));
-	btns->addObject(getCreateBtn(120, 4));
-	btns->addObject(getCreateBtn(121, 4));
-	btns->addObject(getCreateBtn(122, 4));
-	btns->addObject(getCreateBtn(160, 4));
-	btns->addObject(getCreateBtn(161, 4));
-	btns->addObject(getCreateBtn(162, 4));
-	btns->addObject(getCreateBtn(163, 4));
-	btns->addObject(getCreateBtn(164, 4));
-	btns->addObject(getCreateBtn(165, 4));
-	btns->addObject(getCreateBtn(166, 4));
-	btns->addObject(getCreateBtn(167, 4));
-	btns->addObject(getCreateBtn(737, 4));
-	btns->addObject(getCreateBtn(168, 4));
-	btns->addObject(getCreateBtn(169, 4));
-	btns->addObject(getCreateBtn(193, 4));
-	btns->addObject(getCreateBtn(207, 4, true));
-	btns->addObject(getCreateBtn(208, 4, true));
-	btns->addObject(getCreateBtn(209, 4, true));
-	btns->addObject(getCreateBtn(210, 4, true));
-	btns->addObject(getCreateBtn(211, 4, true));
-	btns->addObject(getCreateBtn(212, 4, true));
-	btns->addObject(getCreateBtn(213, 4, true));
-	btns->addObject(getCreateBtn(247, 4, true));
-	btns->addObject(getCreateBtn(248, 4, true));
-	btns->addObject(getCreateBtn(249, 4, true));
-	btns->addObject(getCreateBtn(250, 4, true));
-	btns->addObject(getCreateBtn(251, 4, true));
-	btns->addObject(getCreateBtn(252, 4, true));
-	btns->addObject(getCreateBtn(253, 4, true));
-	btns->addObject(getCreateBtn(254, 4, true));
-	btns->addObject(getCreateBtn(255, 4, true));
-	btns->addObject(getCreateBtn(256, 4, true));
-	btns->addObject(getCreateBtn(257, 4, true));
-	btns->addObject(getCreateBtn(258, 4, true));
-	btns->addObject(getCreateBtn(259, 4, true));
-	btns->addObject(getCreateBtn(260, 4, true));
-	btns->addObject(getCreateBtn(261, 4, true));
-	btns->addObject(getCreateBtn(263, 4, true));
-	btns->addObject(getCreateBtn(264, 4, true));
-	btns->addObject(getCreateBtn(265, 4, true));
-	btns->addObject(getCreateBtn(266, 4, true));
-	btns->addObject(getCreateBtn(267, 4, true));
-	btns->addObject(getCreateBtn(268, 4, true));
-	btns->addObject(getCreateBtn(269, 4, true));
-	btns->addObject(getCreateBtn(270, 4, true));
-	btns->addObject(getCreateBtn(271, 4, true));
-	btns->addObject(getCreateBtn(272, 4, true));
-	btns->addObject(getCreateBtn(273, 4, true));
-	btns->addObject(getCreateBtn(274, 4, true));
-	btns->addObject(getCreateBtn(275, 4, true));
-	btns->addObject(getCreateBtn(476, 4));
-	btns->addObject(getCreateBtn(477, 4, true));
-	btns->addObject(getCreateBtn(478, 4, true));
-	btns->addObject(getCreateBtn(479, 4, true));
-	btns->addObject(getCreateBtn(480, 4, true));
-	btns->addObject(getCreateBtn(481, 4, true));
-	btns->addObject(getCreateBtn(482, 4, true));
-	btns->addObject(getCreateBtn(485, 4, true));
-	btns->addObject(getCreateBtn(486, 4, true));
-	btns->addObject(getCreateBtn(487, 4, true));
-	btns->addObject(getCreateBtn(488, 4, true));
-	btns->addObject(getCreateBtn(489, 4, true));
-	btns->addObject(getCreateBtn(490, 4, true));
-	btns->addObject(getCreateBtn(491, 4, true));
-	btns->addObject(getCreateBtn(641, 4, true));
-	btns->addObject(getCreateBtn(642, 4, true));
-	btns->addObject(getCreateBtn(643, 4, true));
-	btns->addObject(getCreateBtn(644, 4, true));
-	btns->addObject(getCreateBtn(645, 4, true));
-	btns->addObject(getCreateBtn(646, 4, true));
-	btns->addObject(getCreateBtn(647, 4, true));
-	btns->addObject(getCreateBtn(648, 4, true));
-	btns->addObject(getCreateBtn(739, 4, true));
-	btns->addObject(getCreateBtn(649, 4, true));
-	btns->addObject(getCreateBtn(650, 4, true));
-	btns->addObject(getCreateBtn(658, 4));
-	btns->addObject(getCreateBtn(722, 4));
-	btns->addObject(getCreateBtn(659, 4));
-	btns->addObject(getCreateBtn(734, 4));
-	bar = EditButtonBar::create(btns, barPos, 0, true);
+	btns->addObject(this->getCreateBtn(1, 4));
+	btns->addObject(this->getCreateBtn(83, 4));
+	btns->addObject(this->getCreateBtn(2, 4));
+	btns->addObject(this->getCreateBtn(3, 4));
+	btns->addObject(this->getCreateBtn(4, 4));
+	btns->addObject(this->getCreateBtn(5, 4));
+	btns->addObject(this->getCreateBtn(502, 4));
+	btns->addObject(this->getCreateBtn(6, 4));
+	btns->addObject(this->getCreateBtn(7, 4));
+	btns->addObject(this->getCreateBtn(69, 4));
+	btns->addObject(this->getCreateBtn(70, 4));
+	btns->addObject(this->getCreateBtn(71, 4));
+	btns->addObject(this->getCreateBtn(72, 4));
+	btns->addObject(this->getCreateBtn(73, 4));
+	btns->addObject(this->getCreateBtn(74, 4));
+	btns->addObject(this->getCreateBtn(75, 4));
+	btns->addObject(this->getCreateBtn(76, 4));
+	btns->addObject(this->getCreateBtn(77, 4));
+	btns->addObject(this->getCreateBtn(78, 4));
+	btns->addObject(this->getCreateBtn(80, 4));
+	btns->addObject(this->getCreateBtn(81, 4));
+	btns->addObject(this->getCreateBtn(82, 4));
+	btns->addObject(this->getCreateBtn(90, 4));
+	btns->addObject(this->getCreateBtn(91, 4));
+	btns->addObject(this->getCreateBtn(92, 4));
+	btns->addObject(this->getCreateBtn(93, 4));
+	btns->addObject(this->getCreateBtn(94, 4));
+	btns->addObject(this->getCreateBtn(95, 4));
+	btns->addObject(this->getCreateBtn(96, 4));
+	btns->addObject(this->getCreateBtn(116, 4));
+	btns->addObject(this->getCreateBtn(117, 4));
+	btns->addObject(this->getCreateBtn(118, 4));
+	btns->addObject(this->getCreateBtn(119, 4));
+	btns->addObject(this->getCreateBtn(120, 4));
+	btns->addObject(this->getCreateBtn(121, 4));
+	btns->addObject(this->getCreateBtn(122, 4));
+	btns->addObject(this->getCreateBtn(207, 4));
+	btns->addObject(this->getCreateBtn(208, 4));
+	btns->addObject(this->getCreateBtn(209, 4));
+	btns->addObject(this->getCreateBtn(210, 4));
+	btns->addObject(this->getCreateBtn(211, 4));
+	btns->addObject(this->getCreateBtn(212, 4));
+	btns->addObject(this->getCreateBtn(213, 4));
+	btns->addObject(this->getCreateBtn(247, 4));
+	btns->addObject(this->getCreateBtn(248, 4));
+	btns->addObject(this->getCreateBtn(249, 4));
+	btns->addObject(this->getCreateBtn(250, 4));
+	btns->addObject(this->getCreateBtn(251, 4));
+	btns->addObject(this->getCreateBtn(252, 4));
+	btns->addObject(this->getCreateBtn(253, 4));
+	btns->addObject(this->getCreateBtn(254, 4));
+	btns->addObject(this->getCreateBtn(255, 4));
+	btns->addObject(this->getCreateBtn(256, 4));
+	btns->addObject(this->getCreateBtn(257, 4));
+	btns->addObject(this->getCreateBtn(258, 4));
+	btns->addObject(this->getCreateBtn(259, 4));
+	btns->addObject(this->getCreateBtn(260, 4));
+	btns->addObject(this->getCreateBtn(261, 4));
+	btns->addObject(this->getCreateBtn(263, 4));
+	btns->addObject(this->getCreateBtn(264, 4));
+	btns->addObject(this->getCreateBtn(265, 4));
+	btns->addObject(this->getCreateBtn(266, 4));
+	btns->addObject(this->getCreateBtn(267, 4));
+	btns->addObject(this->getCreateBtn(268, 4));
+	btns->addObject(this->getCreateBtn(269, 4));
+	btns->addObject(this->getCreateBtn(270, 4));
+	btns->addObject(this->getCreateBtn(271, 4));
+	btns->addObject(this->getCreateBtn(272, 4));
+	btns->addObject(this->getCreateBtn(273, 4));
+	btns->addObject(this->getCreateBtn(274, 4));
+	btns->addObject(this->getCreateBtn(275, 4));
+	btns->addObject(this->getCreateBtn(1142, 4));
+	btns->addObject(this->getCreateBtn(1140, 4));
+	btns->addObject(this->getCreateBtn(1141, 4));
+	btns->addObject(this->getCreateBtn(1143, 4));
+	btns->addObject(this->getCreateBtn(1144, 4));
+	btns->addObject(this->getCreateBtn(1149, 4));
+	btns->addObject(this->getCreateBtn(1145, 4));
+	btns->addObject(this->getCreateBtn(1146, 4));
+	btns->addObject(this->getCreateBtn(1147, 4));
+	btns->addObject(this->getCreateBtn(1153, 4));
+	btns->addObject(this->getCreateBtn(1148, 4));
+	btns->addObject(this->getCreateBtn(1150, 4));
+	btns->addObject(this->getCreateBtn(1151, 4));
+	btns->addObject(this->getCreateBtn(1152, 4));
+	btns->addObject(this->getCreateBtn(476, 4));
+	btns->addObject(this->getCreateBtn(477, 4));
+	btns->addObject(this->getCreateBtn(478, 4));
+	btns->addObject(this->getCreateBtn(479, 4));
+	btns->addObject(this->getCreateBtn(480, 4));
+	btns->addObject(this->getCreateBtn(481, 4));
+	btns->addObject(this->getCreateBtn(482, 4));
+	btns->addObject(this->getCreateBtn(485, 4));
+	btns->addObject(this->getCreateBtn(486, 4));
+	btns->addObject(this->getCreateBtn(487, 4));
+	btns->addObject(this->getCreateBtn(488, 4));
+	btns->addObject(this->getCreateBtn(489, 4));
+	btns->addObject(this->getCreateBtn(490, 4));
+	btns->addObject(this->getCreateBtn(491, 4));
+	btns->addObject(this->getCreateBtn(644, 4));
+	btns->addObject(this->getCreateBtn(650, 4));
+	btns->addObject(this->getCreateBtn(641, 4));
+	btns->addObject(this->getCreateBtn(1075, 4));
+	btns->addObject(this->getCreateBtn(646, 4));
+	btns->addObject(this->getCreateBtn(642, 4));
+	btns->addObject(this->getCreateBtn(739, 4));
+	btns->addObject(this->getCreateBtn(643, 4));
+	btns->addObject(this->getCreateBtn(645, 4));
+	btns->addObject(this->getCreateBtn(647, 4));
+	btns->addObject(this->getCreateBtn(648, 4));
+	btns->addObject(this->getCreateBtn(649, 4));
+	btns->addObject(this->getCreateBtn(1077, 4));
+	btns->addObject(this->getCreateBtn(1298, 4));
+	btns->addObject(this->getCreateBtn(1076, 4));
+	btns->addObject(this->getCreateBtn(658, 4));
+	btns->addObject(this->getCreateBtn(722, 4));
+	btns->addObject(this->getCreateBtn(659, 4));
+	btns->addObject(this->getCreateBtn(734, 4));
+	btns->addObject(this->getCreateBtn(752, 4));
+	btns->addObject(this->getCreateBtn(753, 4));
+	btns->addObject(this->getCreateBtn(754, 4));
+	btns->addObject(this->getCreateBtn(755, 4));
+	btns->addObject(this->getCreateBtn(756, 4));
+	btns->addObject(this->getCreateBtn(757, 4));
+	btns->addObject(this->getCreateBtn(758, 4));
+	btns->addObject(this->getCreateBtn(759, 4));
+	btns->addObject(this->getCreateBtn(903, 4));
+	btns->addObject(this->getCreateBtn(904, 4));
+	btns->addObject(this->getCreateBtn(905, 4));
+	btns->addObject(this->getCreateBtn(911, 4));
+	btns->addObject(this->getCreateBtn(1045, 4));
+	btns->addObject(this->getCreateBtn(1046, 4));
+	btns->addObject(this->getCreateBtn(1294, 4));
+	btns->addObject(this->getCreateBtn(1295, 4));
+	btns->addObject(this->getCreateBtn(952, 4));
+	btns->addObject(this->getCreateBtn(953, 4));
+	btns->addObject(this->getCreateBtn(954, 4));
+	btns->addObject(this->getCreateBtn(955, 4));
+	btns->addObject(this->getCreateBtn(956, 4));
+	btns->addObject(this->getCreateBtn(957, 4));
+	btns->addObject(this->getCreateBtn(958, 4));
+	btns->addObject(this->getCreateBtn(959, 4));
+	btns->addObject(this->getCreateBtn(974, 4));
+	btns->addObject(this->getCreateBtn(975, 4));
+	btns->addObject(this->getCreateBtn(976, 4));
+	btns->addObject(this->getCreateBtn(977, 4));
+	btns->addObject(this->getCreateBtn(1047, 4));
+	btns->addObject(this->getCreateBtn(1048, 4));
+	btns->addObject(this->getCreateBtn(1296, 4));
+	btns->addObject(this->getCreateBtn(1297, 4));
+	btns->addObject(this->getCreateBtn(1299, 4));
+	btns->addObject(this->getCreateBtn(1300, 4));
+	btns->addObject(this->getCreateBtn(1301, 4));
+	btns->addObject(this->getCreateBtn(1302, 4));
+	btns->addObject(this->getCreateBtn(1303, 4));
+	btns->addObject(this->getCreateBtn(1304, 4));
+	btns->addObject(this->getCreateBtn(1162, 4));
+	btns->addObject(this->getCreateBtn(1163, 4));
+	btns->addObject(this->getCreateBtn(1164, 4));
+	btns->addObject(this->getCreateBtn(1165, 4));
+	btns->addObject(this->getCreateBtn(1166, 4));
+	btns->addObject(this->getCreateBtn(1167, 4));
+	btns->addObject(this->getCreateBtn(1168, 4));
+	btns->addObject(this->getCreateBtn(1169, 4));
+	btns->addObject(this->getCreateBtn(1170, 4));
+	btns->addObject(this->getCreateBtn(1171, 4));
+	btns->addObject(this->getCreateBtn(1172, 4));
+	btns->addObject(this->getCreateBtn(1173, 4));
+	btns->addObject(this->getCreateBtn(1174, 4));
+	btns->addObject(this->getCreateBtn(1175, 4));
+	btns->addObject(this->getCreateBtn(1176, 4));
+	btns->addObject(this->getCreateBtn(1177, 4));
+	btns->addObject(this->getCreateBtn(1178, 4));
+	btns->addObject(this->getCreateBtn(1179, 4));
+	btns->addObject(this->getCreateBtn(1180, 4));
+	btns->addObject(this->getCreateBtn(1181, 4));
+	btns->addObject(this->getCreateBtn(1182, 4));
+	btns->addObject(this->getCreateBtn(1183, 4));
+	btns->addObject(this->getCreateBtn(1184, 4));
+	btns->addObject(this->getCreateBtn(1185, 4));
+	btns->addObject(this->getCreateBtn(1186, 4));
+	btns->addObject(this->getCreateBtn(1322, 4));
+	btns->addObject(this->getCreateBtn(1191, 4));
+	btns->addObject(this->getCreateBtn(1192, 4));
+	btns->addObject(this->getCreateBtn(1193, 4));
+	btns->addObject(this->getCreateBtn(1197, 4));
+	btns->addObject(this->getCreateBtn(1196, 4));
+	btns->addObject(this->getCreateBtn(1194, 4));
+	btns->addObject(this->getCreateBtn(1195, 4));
+	btns->addObject(this->getCreateBtn(807, 4));
+	btns->addObject(this->getCreateBtn(808, 4));
+	btns->addObject(this->getCreateBtn(809, 4));
+	btns->addObject(this->getCreateBtn(810, 4));
+	btns->addObject(this->getCreateBtn(811, 4));
+	btns->addObject(this->getCreateBtn(812, 4));
+	btns->addObject(this->getCreateBtn(813, 4));
+	btns->addObject(this->getCreateBtn(814, 4));
+	btns->addObject(this->getCreateBtn(815, 4));
+	btns->addObject(this->getCreateBtn(816, 4));
+	btns->addObject(this->getCreateBtn(817, 4));
+	btns->addObject(this->getCreateBtn(818, 4));
+	btns->addObject(this->getCreateBtn(819, 4));
+	btns->addObject(this->getCreateBtn(820, 4));
+	btns->addObject(this->getCreateBtn(821, 4));
+	btns->addObject(this->getCreateBtn(822, 4));
+	btns->addObject(this->getCreateBtn(823, 4));
+	btns->addObject(this->getCreateBtn(824, 4));
+	btns->addObject(this->getCreateBtn(825, 4));
+	btns->addObject(this->getCreateBtn(1082, 4));
+	btns->addObject(this->getCreateBtn(1100, 4));
+	btns->addObject(this->getCreateBtn(1083, 4));
+	btns->addObject(this->getCreateBtn(1101, 4));
+	btns->addObject(this->getCreateBtn(1084, 4));
+	btns->addObject(this->getCreateBtn(1102, 4));
+	btns->addObject(this->getCreateBtn(1085, 4));
+	btns->addObject(this->getCreateBtn(1103, 4));
+	btns->addObject(this->getCreateBtn(1086, 4));
+	btns->addObject(this->getCreateBtn(1104, 4));
+	btns->addObject(this->getCreateBtn(1088, 4));
+	btns->addObject(this->getCreateBtn(1105, 4));
+	btns->addObject(this->getCreateBtn(1089, 4));
+	btns->addObject(this->getCreateBtn(1106, 4));
+	btns->addObject(this->getCreateBtn(1087, 4));
+	btns->addObject(this->getCreateBtn(1090, 4));
+	btns->addObject(this->getCreateBtn(1099, 4));
+	btns->addObject(this->getCreateBtn(841, 4));
+	btns->addObject(this->getCreateBtn(1112, 4));
+	btns->addObject(this->getCreateBtn(842, 4));
+	btns->addObject(this->getCreateBtn(1113, 4));
+	btns->addObject(this->getCreateBtn(843, 4));
+	btns->addObject(this->getCreateBtn(844, 4));
+	btns->addObject(this->getCreateBtn(1114, 4));
+	btns->addObject(this->getCreateBtn(845, 4));
+	btns->addObject(this->getCreateBtn(1115, 4));
+	btns->addObject(this->getCreateBtn(846, 4));
+	btns->addObject(this->getCreateBtn(1116, 4));
+	btns->addObject(this->getCreateBtn(847, 4));
+	btns->addObject(this->getCreateBtn(1117, 4));
+	btns->addObject(this->getCreateBtn(848, 4));
+	btns->addObject(this->getCreateBtn(1118, 4));
+	btns->addObject(this->getCreateBtn(867, 4));
+	btns->addObject(this->getCreateBtn(868, 4));
+	btns->addObject(this->getCreateBtn(869, 4));
+	btns->addObject(this->getCreateBtn(870, 4));
+	btns->addObject(this->getCreateBtn(871, 4));
+	btns->addObject(this->getCreateBtn(872, 4));
+	btns->addObject(this->getCreateBtn(1266, 4));
+	btns->addObject(this->getCreateBtn(1267, 4));
+	btns->addObject(this->getCreateBtn(873, 4));
+	btns->addObject(this->getCreateBtn(874, 4));
+	btns->addObject(this->getCreateBtn(880, 4));
+	btns->addObject(this->getCreateBtn(881, 4));
+	btns->addObject(this->getCreateBtn(882, 4));
+	btns->addObject(this->getCreateBtn(883, 4));
+	btns->addObject(this->getCreateBtn(884, 4));
+	btns->addObject(this->getCreateBtn(885, 4));
+	btns->addObject(this->getCreateBtn(1062, 4));
+	btns->addObject(this->getCreateBtn(1159, 4));
+	btns->addObject(this->getCreateBtn(1160, 4));
+	btns->addObject(this->getCreateBtn(1161, 4));
+	btns->addObject(this->getCreateBtn(890, 4));
+	btns->addObject(this->getCreateBtn(1247, 4));
+	btns->addObject(this->getCreateBtn(1277, 4));
+	btns->addObject(this->getCreateBtn(1278, 4));
+	btns->addObject(this->getCreateBtn(1248, 4));
+	btns->addObject(this->getCreateBtn(1279, 4));
+	btns->addObject(this->getCreateBtn(1249, 4));
+	btns->addObject(this->getCreateBtn(1280, 4));
+	btns->addObject(this->getCreateBtn(1250, 4));
+	btns->addObject(this->getCreateBtn(1281, 4));
+	btns->addObject(this->getCreateBtn(1251, 4));
+	btns->addObject(this->getCreateBtn(1252, 4));
+	btns->addObject(this->getCreateBtn(1253, 4));
+	btns->addObject(this->getCreateBtn(1282, 4));
+	btns->addObject(this->getCreateBtn(1254, 4));
+	btns->addObject(this->getCreateBtn(1283, 4));
+	btns->addObject(this->getCreateBtn(1255, 4));
+	btns->addObject(this->getCreateBtn(1284, 4));
+	btns->addObject(this->getCreateBtn(1285, 4));
+	btns->addObject(this->getCreateBtn(1286, 4));
+	btns->addObject(this->getCreateBtn(1287, 4));
+	btns->addObject(this->getCreateBtn(1288, 4));
+	btns->addObject(this->getCreateBtn(1289, 4));
+	btns->addObject(this->getCreateBtn(1290, 4));
+	btns->addObject(this->getCreateBtn(927, 4));
+	btns->addObject(this->getCreateBtn(928, 4));
+	btns->addObject(this->getCreateBtn(929, 4));
+	btns->addObject(this->getCreateBtn(930, 4));
+	btns->addObject(this->getCreateBtn(931, 4));
+	btns->addObject(this->getCreateBtn(932, 4));
+	btns->addObject(this->getCreateBtn(933, 4));
+	btns->addObject(this->getCreateBtn(934, 4));
+	btns->addObject(this->getCreateBtn(935, 4));
+	btns->addObject(this->getCreateBtn(1229, 4));
+	btns->addObject(this->getCreateBtn(1230, 4));
+	btns->addObject(this->getCreateBtn(1238, 4));
+	btns->addObject(this->getCreateBtn(1231, 4));
+	btns->addObject(this->getCreateBtn(1232, 4));
+	btns->addObject(this->getCreateBtn(1233, 4));
+	btns->addObject(this->getCreateBtn(1234, 4));
+	btns->addObject(this->getCreateBtn(1237, 4));
+	btns->addObject(this->getCreateBtn(1235, 4));
+	btns->addObject(this->getCreateBtn(1236, 4));
+	btns->addObject(this->getCreateBtn(1239, 4));
+	btns->addObject(this->getCreateBtn(1240, 4));
+	bar = EditButtonBar::create(btns, barPos, 0, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 1
 	tabIcons->addObject(CCString::create("plank_01_001.png"));
-	btns->addObject(getCreateBtn(40, 4));
-	btns->addObject(getCreateBtn(369, 4));
-	btns->addObject(getCreateBtn(370, 4));
-	btns->addObject(getCreateBtn(195, 4));
-	btns->addObject(getCreateBtn(196, 4));
-	btns->addObject(getCreateBtn(215, 4, true));
-	btns->addObject(getCreateBtn(220, 4, true));
-	btns->addObject(getCreateBtn(219, 4, true));
-	btns->addObject(getCreateBtn(146, 5, false));
-	btns->addObject(getCreateBtn(147, 5, false));
-	btns->addObject(getCreateBtn(206, 5, false));
-	btns->addObject(getCreateBtn(204, 5, false));
-	btns->addObject(getCreateBtn(673, 5, false));
-	btns->addObject(getCreateBtn(674, 5, false));
-	btns->addObject(getCreateBtn(62, 4));
-	btns->addObject(getCreateBtn(66, 4));
-	btns->addObject(getCreateBtn(65, 4));
-	btns->addObject(getCreateBtn(68, 4));
-	btns->addObject(getCreateBtn(63, 4));
-	btns->addObject(getCreateBtn(64, 4));
-	btns->addObject(getCreateBtn(170, 4));
-	btns->addObject(getCreateBtn(171, 4));
-	btns->addObject(getCreateBtn(172, 4));
-	btns->addObject(getCreateBtn(192, 4));
-	btns->addObject(getCreateBtn(173, 4));
-	btns->addObject(getCreateBtn(194, 4));
-	btns->addObject(getCreateBtn(174, 4));
-	btns->addObject(getCreateBtn(175, 4));
-	btns->addObject(getCreateBtn(176, 4));
-	btns->addObject(getCreateBtn(197, 4));
-	btns->addObject(getCreateBtn(143, 4));
-	btns->addObject(getCreateBtn(653, 4));
-	btns->addObject(getCreateBtn(724, 4));
-	btns->addObject(getCreateBtn(654, 4));
-	btns->addObject(getCreateBtn(736, 4));
-	btns->addObject(getCreateBtn(657, 4));
-	btns->addObject(getCreateBtn(656, 4));
-	btns->addObject(getCreateBtn(723, 4));
-	btns->addObject(getCreateBtn(655, 4));
-	btns->addObject(getCreateBtn(735, 4));
-	bar = EditButtonBar::create(btns, barPos, 1, true);
+	btns->addObject(this->getCreateBtn(40, 4));
+	btns->addObject(this->getCreateBtn(369, 4));
+	btns->addObject(this->getCreateBtn(370, 4));
+	btns->addObject(this->getCreateBtn(195, 4));
+	btns->addObject(this->getCreateBtn(196, 4));
+	btns->addObject(this->getCreateBtn(215, 4));
+	btns->addObject(this->getCreateBtn(220, 4));
+	btns->addObject(this->getCreateBtn(219, 4));
+	btns->addObject(this->getCreateBtn(146, 5));
+	btns->addObject(this->getCreateBtn(147, 5));
+	btns->addObject(this->getCreateBtn(206, 5));
+	btns->addObject(this->getCreateBtn(204, 5));
+	btns->addObject(this->getCreateBtn(673, 5));
+	btns->addObject(this->getCreateBtn(674, 5));
+	btns->addObject(this->getCreateBtn(62, 4));
+	btns->addObject(this->getCreateBtn(66, 4));
+	btns->addObject(this->getCreateBtn(65, 4));
+	btns->addObject(this->getCreateBtn(68, 4));
+	btns->addObject(this->getCreateBtn(63, 4));
+	btns->addObject(this->getCreateBtn(64, 4));
+	btns->addObject(this->getCreateBtn(170, 4));
+	btns->addObject(this->getCreateBtn(171, 4));
+	btns->addObject(this->getCreateBtn(172, 4));
+	btns->addObject(this->getCreateBtn(192, 4));
+	btns->addObject(this->getCreateBtn(173, 4));
+	btns->addObject(this->getCreateBtn(194, 4));
+	btns->addObject(this->getCreateBtn(174, 4));
+	btns->addObject(this->getCreateBtn(175, 4));
+	btns->addObject(this->getCreateBtn(176, 4));
+	btns->addObject(this->getCreateBtn(197, 4));
+	btns->addObject(this->getCreateBtn(143, 4));
+	btns->addObject(this->getCreateBtn(653, 4));
+	btns->addObject(this->getCreateBtn(724, 4));
+	btns->addObject(this->getCreateBtn(654, 4));
+	btns->addObject(this->getCreateBtn(736, 4));
+	btns->addObject(this->getCreateBtn(657, 4));
+	btns->addObject(this->getCreateBtn(656, 4));
+	btns->addObject(this->getCreateBtn(723, 4));
+	btns->addObject(this->getCreateBtn(655, 4));
+	btns->addObject(this->getCreateBtn(735, 4));
+	btns->addObject(this->getCreateBtn(769, 4));
+	btns->addObject(this->getCreateBtn(770, 4));
+	btns->addObject(this->getCreateBtn(967, 4));
+	btns->addObject(this->getCreateBtn(968, 4));
+	btns->addObject(this->getCreateBtn(1078, 4));
+	btns->addObject(this->getCreateBtn(1079, 4));
+	btns->addObject(this->getCreateBtn(1080, 4));
+	btns->addObject(this->getCreateBtn(1081, 4));
+	btns->addObject(this->getCreateBtn(1095, 4));
+	btns->addObject(this->getCreateBtn(1110, 4));
+	btns->addObject(this->getCreateBtn(1096, 4));
+	btns->addObject(this->getCreateBtn(1097, 4));
+	btns->addObject(this->getCreateBtn(1098, 4));
+	btns->addObject(this->getCreateBtn(1111, 4));
+	btns->addObject(this->getCreateBtn(850, 4));
+	btns->addObject(this->getCreateBtn(853, 4));
+	btns->addObject(this->getCreateBtn(854, 4));
+	btns->addObject(this->getCreateBtn(855, 4));
+	btns->addObject(this->getCreateBtn(856, 4));
+	btns->addObject(this->getCreateBtn(857, 4));
+	btns->addObject(this->getCreateBtn(859, 4));
+	btns->addObject(this->getCreateBtn(861, 4));
+	btns->addObject(this->getCreateBtn(862, 4));
+	btns->addObject(this->getCreateBtn(863, 4));
+	btns->addObject(this->getCreateBtn(891, 4));
+	btns->addObject(this->getCreateBtn(893, 4));
+	btns->addObject(this->getCreateBtn(894, 4));
+	bar = EditButtonBar::create(btns, barPos, 1, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 2
 	tabIcons->addObject(CCString::create("blockOutline_01_001.png"));
-	btns->addObject(getCreateBtn(467, 4));
-	btns->addObject(getCreateBtn(468, 4));
-	btns->addObject(getCreateBtn(469, 4));
-	btns->addObject(getCreateBtn(470, 4));
-	btns->addObject(getCreateBtn(471, 4));
-	btns->addObject(getCreateBtn(472, 4));
-	btns->addObject(getCreateBtn(473, 4));
-	btns->addObject(getCreateBtn(474, 4));
-	btns->addObject(getCreateBtn(475, 4));
-	btns->addObject(getCreateBtn(661, 4));
-	btns->addObject(getCreateBtn(662, 4));
-	btns->addObject(getCreateBtn(663, 4));
-	btns->addObject(getCreateBtn(664, 4));
-	btns->addObject(getCreateBtn(665, 4));
-	btns->addObject(getCreateBtn(666, 4));
-	bar = EditButtonBar::create(btns, barPos, 2, true);
+	btns->addObject(this->getCreateBtn(467, 4));
+	btns->addObject(this->getCreateBtn(468, 4));
+	btns->addObject(this->getCreateBtn(469, 4));
+	btns->addObject(this->getCreateBtn(470, 4));
+	btns->addObject(this->getCreateBtn(471, 4));
+	btns->addObject(this->getCreateBtn(665, 4));
+	btns->addObject(this->getCreateBtn(666, 4));
+	btns->addObject(this->getCreateBtn(472, 4));
+	btns->addObject(this->getCreateBtn(473, 4));
+	btns->addObject(this->getCreateBtn(474, 4));
+	btns->addObject(this->getCreateBtn(661, 4));
+	btns->addObject(this->getCreateBtn(662, 4));
+	btns->addObject(this->getCreateBtn(663, 4));
+	btns->addObject(this->getCreateBtn(664, 4));
+	btns->addObject(this->getCreateBtn(1154, 4));
+	btns->addObject(this->getCreateBtn(1155, 4));
+	btns->addObject(this->getCreateBtn(1156, 4));
+	btns->addObject(this->getCreateBtn(1157, 4));
+	btns->addObject(this->getCreateBtn(1158, 4));
+	btns->addObject(this->getCreateBtn(475, 4));
+	btns->addObject(this->getCreateBtn(1210, 4));
+	btns->addObject(this->getCreateBtn(1202, 4));
+	btns->addObject(this->getCreateBtn(1203, 4));
+	btns->addObject(this->getCreateBtn(1204, 4));
+	btns->addObject(this->getCreateBtn(1209, 4));
+	btns->addObject(this->getCreateBtn(1205, 4));
+	btns->addObject(this->getCreateBtn(1206, 4));
+	btns->addObject(this->getCreateBtn(1207, 4));
+	btns->addObject(this->getCreateBtn(1208, 4));
+	btns->addObject(this->getCreateBtn(1227, 4));
+	btns->addObject(this->getCreateBtn(1220, 4));
+	btns->addObject(this->getCreateBtn(1221, 4));
+	btns->addObject(this->getCreateBtn(1222, 4));
+	btns->addObject(this->getCreateBtn(1226, 4));
+	btns->addObject(this->getCreateBtn(1223, 4));
+	btns->addObject(this->getCreateBtn(1224, 4));
+	btns->addObject(this->getCreateBtn(1225, 4));
+	btns->addObject(this->getCreateBtn(1260, 4));
+	btns->addObject(this->getCreateBtn(1261, 4));
+	btns->addObject(this->getCreateBtn(1262, 4));
+	btns->addObject(this->getCreateBtn(1263, 4));
+	btns->addObject(this->getCreateBtn(1264, 4));
+	btns->addObject(this->getCreateBtn(1265, 4));
+	bar = EditButtonBar::create(btns, barPos, 2, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 3
 	tabIcons->addObject(CCString::create("triangle_a_02_001.png"));
-	btns->addObject(getCreateBtn(289, 4));
-	btns->addObject(getCreateBtn(291, 4));
-	btns->addObject(getCreateBtn(299, 4));
-	btns->addObject(getCreateBtn(301, 4));
-	btns->addObject(getCreateBtn(305, 4));
-	btns->addObject(getCreateBtn(307, 4));
-	btns->addObject(getCreateBtn(309, 4));
-	btns->addObject(getCreateBtn(311, 4));
-	btns->addObject(getCreateBtn(315, 4));
-	btns->addObject(getCreateBtn(317, 4));
-	btns->addObject(getCreateBtn(321, 4));
-	btns->addObject(getCreateBtn(323, 4));
-	btns->addObject(getCreateBtn(324, 4));
-	btns->addObject(getCreateBtn(325, 4));
-	btns->addObject(getCreateBtn(358, 4));
-	btns->addObject(getCreateBtn(294, 4));
-	btns->addObject(getCreateBtn(295, 4));
-	btns->addObject(getCreateBtn(296, 4));
-	btns->addObject(getCreateBtn(297, 4));
-	btns->addObject(getCreateBtn(326, 4));
-	btns->addObject(getCreateBtn(327, 4));
-	btns->addObject(getCreateBtn(328, 4));
-	btns->addObject(getCreateBtn(329, 4));
-	btns->addObject(getCreateBtn(331, 4, true));
-	btns->addObject(getCreateBtn(333, 4, true));
-	btns->addObject(getCreateBtn(337, 4, true));
-	btns->addObject(getCreateBtn(339, 4, true));
-	btns->addObject(getCreateBtn(343, 4, true));
-	btns->addObject(getCreateBtn(345, 4, true));
-	btns->addObject(getCreateBtn(349, 4, true));
-	btns->addObject(getCreateBtn(351, 4, true));
-	btns->addObject(getCreateBtn(353, 4, true));
-	btns->addObject(getCreateBtn(355, 4, true));
-	btns->addObject(getCreateBtn(483, 4, true));
-	btns->addObject(getCreateBtn(484, 4, true));
-	btns->addObject(getCreateBtn(492, 4, true));
-	btns->addObject(getCreateBtn(493, 4, true));
-	btns->addObject(getCreateBtn(651, 4, true));
-	btns->addObject(getCreateBtn(652, 4, true));
-	btns->addObject(getCreateBtn(709, 4));
-	btns->addObject(getCreateBtn(710, 4));
-	btns->addObject(getCreateBtn(726, 4));
-	btns->addObject(getCreateBtn(727, 4));
-	btns->addObject(getCreateBtn(711, 4));
-	btns->addObject(getCreateBtn(712, 4));
-	btns->addObject(getCreateBtn(728, 4));
-	btns->addObject(getCreateBtn(729, 4));
+	btns->addObject(this->getCreateBtn(289, 4));
+	btns->addObject(this->getCreateBtn(291, 4));
+	btns->addObject(this->getCreateBtn(299, 4));
+	btns->addObject(this->getCreateBtn(301, 4));
+	btns->addObject(this->getCreateBtn(305, 4));
+	btns->addObject(this->getCreateBtn(307, 4));
+	btns->addObject(this->getCreateBtn(309, 4));
+	btns->addObject(this->getCreateBtn(311, 4));
+	btns->addObject(this->getCreateBtn(315, 4));
+	btns->addObject(this->getCreateBtn(317, 4));
+	btns->addObject(this->getCreateBtn(321, 4));
+	btns->addObject(this->getCreateBtn(323, 4));
+	btns->addObject(this->getCreateBtn(324, 4));
+	btns->addObject(this->getCreateBtn(325, 4));
+	btns->addObject(this->getCreateBtn(358, 4));
+	btns->addObject(this->getCreateBtn(294, 4));
+	btns->addObject(this->getCreateBtn(295, 4));
+	btns->addObject(this->getCreateBtn(296, 4));
+	btns->addObject(this->getCreateBtn(297, 4));
+	btns->addObject(this->getCreateBtn(326, 4));
+	btns->addObject(this->getCreateBtn(327, 4));
+	btns->addObject(this->getCreateBtn(328, 4));
+	btns->addObject(this->getCreateBtn(329, 4));
+	btns->addObject(this->getCreateBtn(331, 4));
+	btns->addObject(this->getCreateBtn(333, 4));
+	btns->addObject(this->getCreateBtn(337, 4));
+	btns->addObject(this->getCreateBtn(339, 4));
+	btns->addObject(this->getCreateBtn(343, 4));
+	btns->addObject(this->getCreateBtn(345, 4));
+	btns->addObject(this->getCreateBtn(349, 4));
+	btns->addObject(this->getCreateBtn(351, 4));
+	btns->addObject(this->getCreateBtn(353, 4));
+	btns->addObject(this->getCreateBtn(355, 4));
+	btns->addObject(this->getCreateBtn(483, 4));
+	btns->addObject(this->getCreateBtn(484, 4));
+	btns->addObject(this->getCreateBtn(492, 4));
+	btns->addObject(this->getCreateBtn(493, 4));
+	btns->addObject(this->getCreateBtn(651, 4));
+	btns->addObject(this->getCreateBtn(652, 4));
+	btns->addObject(this->getCreateBtn(709, 4));
+	btns->addObject(this->getCreateBtn(710, 4));
+	btns->addObject(this->getCreateBtn(726, 4));
+	btns->addObject(this->getCreateBtn(727, 4));
+	btns->addObject(this->getCreateBtn(711, 4));
+	btns->addObject(this->getCreateBtn(712, 4));
+	btns->addObject(this->getCreateBtn(728, 4));
+	btns->addObject(this->getCreateBtn(729, 4));
+	btns->addObject(this->getCreateBtn(762, 4));
+	btns->addObject(this->getCreateBtn(763, 4));
+	btns->addObject(this->getCreateBtn(764, 4));
+	btns->addObject(this->getCreateBtn(765, 4));
+	btns->addObject(this->getCreateBtn(766, 4));
+	btns->addObject(this->getCreateBtn(1033, 4));
+	btns->addObject(this->getCreateBtn(1034, 4));
+	btns->addObject(this->getCreateBtn(1035, 4));
+	btns->addObject(this->getCreateBtn(1036, 4));
+	btns->addObject(this->getCreateBtn(1041, 4));
+	btns->addObject(this->getCreateBtn(1042, 4));
+	btns->addObject(this->getCreateBtn(771, 4));
+	btns->addObject(this->getCreateBtn(772, 4));
+	btns->addObject(this->getCreateBtn(773, 4));
+	btns->addObject(this->getCreateBtn(774, 4));
+	btns->addObject(this->getCreateBtn(775, 4));
+	btns->addObject(this->getCreateBtn(960, 4));
+	btns->addObject(this->getCreateBtn(961, 4));
+	btns->addObject(this->getCreateBtn(964, 4));
+	btns->addObject(this->getCreateBtn(965, 4));
+	btns->addObject(this->getCreateBtn(966, 4));
+	btns->addObject(this->getCreateBtn(1037, 4));
+	btns->addObject(this->getCreateBtn(1038, 4));
+	btns->addObject(this->getCreateBtn(1039, 4));
+	btns->addObject(this->getCreateBtn(1040, 4));
+	btns->addObject(this->getCreateBtn(1043, 4));
+	btns->addObject(this->getCreateBtn(1044, 4));
+	btns->addObject(this->getCreateBtn(969, 4));
+	btns->addObject(this->getCreateBtn(970, 4));
+	btns->addObject(this->getCreateBtn(971, 4));
+	btns->addObject(this->getCreateBtn(972, 4));
+	btns->addObject(this->getCreateBtn(973, 4));
+	btns->addObject(this->getCreateBtn(1305, 4));
+	btns->addObject(this->getCreateBtn(1306, 4));
+	btns->addObject(this->getCreateBtn(1307, 4));
+	btns->addObject(this->getCreateBtn(1308, 4));
+	btns->addObject(this->getCreateBtn(1309, 4));
 	spacer = CCNode::create();
 	spacer->setTag(0);
 	btns->addObject(spacer);
-	btns->addObject(getCreateBtn(681, 4));
-	btns->addObject(getCreateBtn(682, 4));
-	btns->addObject(getCreateBtn(683, 4));
-	btns->addObject(getCreateBtn(684, 4));
-	btns->addObject(getCreateBtn(685, 4));
-	btns->addObject(getCreateBtn(686, 4));
-	btns->addObject(getCreateBtn(687, 4));
-	btns->addObject(getCreateBtn(688, 4));
-	btns->addObject(getCreateBtn(689, 4));
-	btns->addObject(getCreateBtn(690, 4));
-	btns->addObject(getCreateBtn(691, 4));
-	btns->addObject(getCreateBtn(692, 4));
-	btns->addObject(getCreateBtn(693, 4, true));
-	btns->addObject(getCreateBtn(694, 4, true));
-	btns->addObject(getCreateBtn(695, 4, true));
-	btns->addObject(getCreateBtn(696, 4, true));
-	btns->addObject(getCreateBtn(697, 4, true));
-	btns->addObject(getCreateBtn(698, 4, true));
-	btns->addObject(getCreateBtn(699, 4, true));
-	btns->addObject(getCreateBtn(700, 4, true));
-	btns->addObject(getCreateBtn(701, 4, true));
-	btns->addObject(getCreateBtn(702, 4, true));
-	btns->addObject(getCreateBtn(703, 4, true));
-	btns->addObject(getCreateBtn(704, 4, true));
-	btns->addObject(getCreateBtn(705, 4, true));
-	btns->addObject(getCreateBtn(706, 4, true));
-	btns->addObject(getCreateBtn(707, 4, true));
-	btns->addObject(getCreateBtn(708, 4, true));
-	btns->addObject(getCreateBtn(713, 4));
-	btns->addObject(getCreateBtn(714, 4));
-	btns->addObject(getCreateBtn(730, 4));
-	btns->addObject(getCreateBtn(731, 4));
-	btns->addObject(getCreateBtn(715, 4));
-	btns->addObject(getCreateBtn(716, 4));
-	btns->addObject(getCreateBtn(732, 4));
-	btns->addObject(getCreateBtn(733, 4));
-	bar = EditButtonBar::create(btns, barPos, 3, true);
+	btns->addObject(this->getCreateBtn(681, 4));
+	btns->addObject(this->getCreateBtn(682, 4));
+	btns->addObject(this->getCreateBtn(683, 4));
+	btns->addObject(this->getCreateBtn(684, 4));
+	btns->addObject(this->getCreateBtn(685, 4));
+	btns->addObject(this->getCreateBtn(686, 4));
+	btns->addObject(this->getCreateBtn(687, 4));
+	btns->addObject(this->getCreateBtn(688, 4));
+	btns->addObject(this->getCreateBtn(689, 4));
+	btns->addObject(this->getCreateBtn(690, 4));
+	btns->addObject(this->getCreateBtn(691, 4));
+	btns->addObject(this->getCreateBtn(692, 4));
+	btns->addObject(this->getCreateBtn(693, 4));
+	btns->addObject(this->getCreateBtn(694, 4));
+	btns->addObject(this->getCreateBtn(695, 4));
+	btns->addObject(this->getCreateBtn(696, 4));
+	btns->addObject(this->getCreateBtn(697, 4));
+	btns->addObject(this->getCreateBtn(698, 4));
+	btns->addObject(this->getCreateBtn(699, 4));
+	btns->addObject(this->getCreateBtn(700, 4));
+	btns->addObject(this->getCreateBtn(701, 4));
+	btns->addObject(this->getCreateBtn(702, 4));
+	btns->addObject(this->getCreateBtn(703, 4));
+	btns->addObject(this->getCreateBtn(704, 4));
+	btns->addObject(this->getCreateBtn(705, 4));
+	btns->addObject(this->getCreateBtn(706, 4));
+	btns->addObject(this->getCreateBtn(707, 4));
+	btns->addObject(this->getCreateBtn(708, 4));
+	btns->addObject(this->getCreateBtn(713, 4));
+	btns->addObject(this->getCreateBtn(714, 4));
+	btns->addObject(this->getCreateBtn(730, 4));
+	btns->addObject(this->getCreateBtn(731, 4));
+	btns->addObject(this->getCreateBtn(715, 4));
+	btns->addObject(this->getCreateBtn(716, 4));
+	btns->addObject(this->getCreateBtn(732, 4));
+	btns->addObject(this->getCreateBtn(733, 4));
+	btns->addObject(this->getCreateBtn(1187, 4));
+	btns->addObject(this->getCreateBtn(1188, 4));
+	btns->addObject(this->getCreateBtn(1189, 4));
+	btns->addObject(this->getCreateBtn(1190, 4));
+	btns->addObject(this->getCreateBtn(1325, 4));
+	btns->addObject(this->getCreateBtn(1326, 4));
+	btns->addObject(this->getCreateBtn(1198, 4));
+	btns->addObject(this->getCreateBtn(1199, 4));
+	btns->addObject(this->getCreateBtn(1200, 4));
+	btns->addObject(this->getCreateBtn(1201, 4));
+	btns->addObject(this->getCreateBtn(826, 4));
+	btns->addObject(this->getCreateBtn(827, 4));
+	btns->addObject(this->getCreateBtn(828, 4));
+	btns->addObject(this->getCreateBtn(829, 4));
+	btns->addObject(this->getCreateBtn(830, 4));
+	btns->addObject(this->getCreateBtn(831, 4));
+	btns->addObject(this->getCreateBtn(832, 4));
+	btns->addObject(this->getCreateBtn(833, 4));
+	btns->addObject(this->getCreateBtn(1091, 4));
+	btns->addObject(this->getCreateBtn(1107, 4));
+	btns->addObject(this->getCreateBtn(1092, 4));
+	btns->addObject(this->getCreateBtn(1108, 4));
+	btns->addObject(this->getCreateBtn(1093, 4));
+	btns->addObject(this->getCreateBtn(1094, 4));
+	btns->addObject(this->getCreateBtn(1109, 4));
+	btns->addObject(this->getCreateBtn(877, 4));
+	btns->addObject(this->getCreateBtn(878, 4));
+	btns->addObject(this->getCreateBtn(888, 4));
+	btns->addObject(this->getCreateBtn(889, 4));
+	btns->addObject(this->getCreateBtn(895, 4));
+	btns->addObject(this->getCreateBtn(896, 4));
+	btns->addObject(this->getCreateBtn(1256, 4));
+	btns->addObject(this->getCreateBtn(1257, 4));
+	btns->addObject(this->getCreateBtn(1258, 4));
+	btns->addObject(this->getCreateBtn(1259, 4));
+	btns->addObject(this->getCreateBtn(1014, 4));
+	btns->addObject(this->getCreateBtn(1015, 4));
+	btns->addObject(this->getCreateBtn(1016, 4));
+	btns->addObject(this->getCreateBtn(1017, 4));
+	btns->addObject(this->getCreateBtn(1018, 4));
+	bar = EditButtonBar::create(btns, barPos, 3, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 4
 	tabIcons->addObject(CCString::create("spike_01_001.png"));
-	btns->addObject(getCreateBtn(8, 4));
-	btns->addObject(getCreateBtn(39, 4));
-	btns->addObject(getCreateBtn(103, 4));
-	btns->addObject(getCreateBtn(392, 4));
-	btns->addObject(getCreateBtn(216, 4, true));
-	btns->addObject(getCreateBtn(217, 4, true));
-	btns->addObject(getCreateBtn(218, 4, true));
-	btns->addObject(getCreateBtn(458, 4, true));
-	btns->addObject(getCreateBtn(144, 5, false));
-	btns->addObject(getCreateBtn(205, 5, false));
-	btns->addObject(getCreateBtn(145, 5, false));
-	btns->addObject(getCreateBtn(459, 5, false));
-	btns->addObject(getCreateBtn(177, 4));
-	btns->addObject(getCreateBtn(178, 4));
-	btns->addObject(getCreateBtn(179, 4));
-	btns->addObject(getCreateBtn(191, 4));
-	btns->addObject(getCreateBtn(198, 4));
-	btns->addObject(getCreateBtn(199, 4));
-	btns->addObject(getCreateBtn(393, 4));
-	btns->addObject(getCreateBtn(9, 4));
-	btns->addObject(getCreateBtn(61, 4));
-	btns->addObject(getCreateBtn(243, 4));
-	btns->addObject(getCreateBtn(244, 4));
-	btns->addObject(getCreateBtn(135, 4));
-	btns->addObject(getCreateBtn(363, 4));
-	btns->addObject(getCreateBtn(364, 4));
-	btns->addObject(getCreateBtn(365, 4));
-	btns->addObject(getCreateBtn(366, 4));
-	btns->addObject(getCreateBtn(367, 4));
-	btns->addObject(getCreateBtn(368, 4));
-	btns->addObject(getCreateBtn(446, 4));
-	btns->addObject(getCreateBtn(447, 4));
-	btns->addObject(getCreateBtn(667, 4));
-	btns->addObject(getCreateBtn(720, 4));
-	bar = EditButtonBar::create(btns, barPos, 4, true);
+	btns->addObject(this->getCreateBtn(8, 4));
+	btns->addObject(this->getCreateBtn(39, 4));
+	btns->addObject(this->getCreateBtn(103, 4));
+	btns->addObject(this->getCreateBtn(392, 4));
+	btns->addObject(this->getCreateBtn(216, 4));
+	btns->addObject(this->getCreateBtn(217, 4));
+	btns->addObject(this->getCreateBtn(218, 4));
+	btns->addObject(this->getCreateBtn(458, 4));
+	btns->addObject(this->getCreateBtn(144, 5));
+	btns->addObject(this->getCreateBtn(205, 5));
+	btns->addObject(this->getCreateBtn(145, 5));
+	btns->addObject(this->getCreateBtn(459, 5));
+	btns->addObject(this->getCreateBtn(177, 4));
+	btns->addObject(this->getCreateBtn(178, 4));
+	btns->addObject(this->getCreateBtn(179, 4));
+	btns->addObject(this->getCreateBtn(191, 4));
+	btns->addObject(this->getCreateBtn(198, 4));
+	btns->addObject(this->getCreateBtn(199, 4));
+	btns->addObject(this->getCreateBtn(393, 4));
+	btns->addObject(this->getCreateBtn(9, 4));
+	btns->addObject(this->getCreateBtn(61, 4));
+	btns->addObject(this->getCreateBtn(243, 4));
+	btns->addObject(this->getCreateBtn(244, 4));
+	btns->addObject(this->getCreateBtn(135, 4));
+	btns->addObject(this->getCreateBtn(363, 4));
+	btns->addObject(this->getCreateBtn(364, 4));
+	btns->addObject(this->getCreateBtn(365, 4));
+	btns->addObject(this->getCreateBtn(366, 4));
+	btns->addObject(this->getCreateBtn(367, 4));
+	btns->addObject(this->getCreateBtn(368, 4));
+	btns->addObject(this->getCreateBtn(421, 4));
+	btns->addObject(this->getCreateBtn(422, 4));
+	btns->addObject(this->getCreateBtn(768, 4));
+	btns->addObject(this->getCreateBtn(446, 4));
+	btns->addObject(this->getCreateBtn(447, 4));
+	btns->addObject(this->getCreateBtn(667, 4));
+	btns->addObject(this->getCreateBtn(720, 4));
+	btns->addObject(this->getCreateBtn(989, 4));
+	btns->addObject(this->getCreateBtn(991, 4));
+	bar = EditButtonBar::create(btns, barPos, 4, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 5
 	tabIcons->addObject(CCString::create("persp_outline_01_001.png"));
-	btns->addObject(getCreateBtn(506, 4));
-	btns->addObject(getCreateBtn(507, 4));
-	btns->addObject(getCreateBtn(508, 4));
-	btns->addObject(getCreateBtn(509, 4));
-	btns->addObject(getCreateBtn(510, 4));
-	btns->addObject(getCreateBtn(511, 4));
-	btns->addObject(getCreateBtn(512, 4));
-	btns->addObject(getCreateBtn(513, 4));
-	btns->addObject(getCreateBtn(514, 4));
-	btns->addObject(getCreateBtn(515, 4));
-	btns->addObject(getCreateBtn(516, 4));
-	btns->addObject(getCreateBtn(517, 4));
-	btns->addObject(getCreateBtn(518, 4));
-	btns->addObject(getCreateBtn(519, 4));
-	btns->addObject(getCreateBtn(520, 4));
-	btns->addObject(getCreateBtn(521, 4));
-	btns->addObject(getCreateBtn(522, 4));
-	btns->addObject(getCreateBtn(523, 4));
-	btns->addObject(getCreateBtn(524, 4));
-	btns->addObject(getCreateBtn(525, 4));
-	btns->addObject(getCreateBtn(526, 4));
-	btns->addObject(getCreateBtn(527, 4));
-	btns->addObject(getCreateBtn(528, 4));
-	btns->addObject(getCreateBtn(529, 4));
-	btns->addObject(getCreateBtn(530, 4));
-	btns->addObject(getCreateBtn(531, 4));
-	btns->addObject(getCreateBtn(532, 4));
-	btns->addObject(getCreateBtn(533, 4));
-	btns->addObject(getCreateBtn(534, 4));
-	btns->addObject(getCreateBtn(535, 4));
-	btns->addObject(getCreateBtn(536, 4));
-	btns->addObject(getCreateBtn(537, 4));
-	btns->addObject(getCreateBtn(538, 4));
-	btns->addObject(getCreateBtn(539, 4));
-	btns->addObject(getCreateBtn(540, 4));
-	btns->addObject(getCreateBtn(541, 4));
-	btns->addObject(getCreateBtn(542, 4));
-	btns->addObject(getCreateBtn(543, 4));
-	btns->addObject(getCreateBtn(544, 4));
-	btns->addObject(getCreateBtn(545, 4));
-	btns->addObject(getCreateBtn(546, 4));
-	btns->addObject(getCreateBtn(547, 4));
-	btns->addObject(getCreateBtn(548, 4));
-	btns->addObject(getCreateBtn(549, 4));
-	btns->addObject(getCreateBtn(550, 4));
-	btns->addObject(getCreateBtn(551, 4));
-	btns->addObject(getCreateBtn(552, 4));
-	btns->addObject(getCreateBtn(553, 4));
-	btns->addObject(getCreateBtn(554, 4));
-	btns->addObject(getCreateBtn(555, 4));
-	btns->addObject(getCreateBtn(556, 4));
-	btns->addObject(getCreateBtn(557, 4));
-	btns->addObject(getCreateBtn(558, 4));
-	btns->addObject(getCreateBtn(559, 4));
-	btns->addObject(getCreateBtn(560, 4));
-	btns->addObject(getCreateBtn(561, 4));
-	btns->addObject(getCreateBtn(562, 4));
-	btns->addObject(getCreateBtn(563, 4));
-	btns->addObject(getCreateBtn(564, 4));
-	btns->addObject(getCreateBtn(565, 4));
-	btns->addObject(getCreateBtn(566, 4));
-	btns->addObject(getCreateBtn(567, 4));
-	btns->addObject(getCreateBtn(568, 4));
-	btns->addObject(getCreateBtn(569, 4));
-	btns->addObject(getCreateBtn(570, 4));
-	btns->addObject(getCreateBtn(571, 4));
-	btns->addObject(getCreateBtn(572, 4));
-	btns->addObject(getCreateBtn(573, 4));
-	btns->addObject(getCreateBtn(574, 4));
-	btns->addObject(getCreateBtn(575, 4));
-	btns->addObject(getCreateBtn(576, 4));
-	btns->addObject(getCreateBtn(577, 4));
-	btns->addObject(getCreateBtn(578, 4));
-	btns->addObject(getCreateBtn(579, 4));
-	btns->addObject(getCreateBtn(580, 4));
-	btns->addObject(getCreateBtn(581, 4));
-	btns->addObject(getCreateBtn(582, 4));
-	btns->addObject(getCreateBtn(583, 4));
-	btns->addObject(getCreateBtn(584, 4));
-	btns->addObject(getCreateBtn(585, 4));
-	btns->addObject(getCreateBtn(586, 4));
-	btns->addObject(getCreateBtn(587, 4));
-	btns->addObject(getCreateBtn(588, 4));
-	btns->addObject(getCreateBtn(589, 4));
-	btns->addObject(getCreateBtn(590, 4));
-	btns->addObject(getCreateBtn(591, 4));
-	btns->addObject(getCreateBtn(592, 4));
-	btns->addObject(getCreateBtn(593, 4));
-	btns->addObject(getCreateBtn(594, 4));
-	btns->addObject(getCreateBtn(595, 4));
-	btns->addObject(getCreateBtn(596, 4));
-	btns->addObject(getCreateBtn(597, 4));
-	btns->addObject(getCreateBtn(598, 4));
-	btns->addObject(getCreateBtn(599, 4));
-	btns->addObject(getCreateBtn(600, 4));
-	btns->addObject(getCreateBtn(601, 4));
-	btns->addObject(getCreateBtn(602, 4));
-	btns->addObject(getCreateBtn(603, 4));
-	btns->addObject(getCreateBtn(604, 4));
-	btns->addObject(getCreateBtn(605, 4));
-	btns->addObject(getCreateBtn(606, 4));
-	btns->addObject(getCreateBtn(607, 4));
-	btns->addObject(getCreateBtn(608, 4));
-	btns->addObject(getCreateBtn(609, 4));
-	btns->addObject(getCreateBtn(610, 4));
-	btns->addObject(getCreateBtn(611, 4));
-	btns->addObject(getCreateBtn(612, 4));
-	btns->addObject(getCreateBtn(613, 4));
-	btns->addObject(getCreateBtn(614, 4));
-	btns->addObject(getCreateBtn(615, 4));
-	btns->addObject(getCreateBtn(616, 4));
-	btns->addObject(getCreateBtn(617, 4));
-	btns->addObject(getCreateBtn(618, 4));
-	btns->addObject(getCreateBtn(619, 4));
-	btns->addObject(getCreateBtn(620, 4));
-	btns->addObject(getCreateBtn(621, 4));
-	btns->addObject(getCreateBtn(622, 4));
-	btns->addObject(getCreateBtn(623, 4));
-	btns->addObject(getCreateBtn(624, 4));
-	btns->addObject(getCreateBtn(625, 4));
-	btns->addObject(getCreateBtn(626, 4));
-	btns->addObject(getCreateBtn(627, 4));
-	btns->addObject(getCreateBtn(628, 4));
-	btns->addObject(getCreateBtn(629, 4));
-	btns->addObject(getCreateBtn(630, 4));
-	btns->addObject(getCreateBtn(631, 4));
-	btns->addObject(getCreateBtn(632, 4));
-	btns->addObject(getCreateBtn(633, 4));
-	btns->addObject(getCreateBtn(634, 4));
-	btns->addObject(getCreateBtn(635, 4));
-	btns->addObject(getCreateBtn(636, 4));
-	btns->addObject(getCreateBtn(637, 4));
-	btns->addObject(getCreateBtn(638, 4));
-	btns->addObject(getCreateBtn(639, 4));
-	btns->addObject(getCreateBtn(640, 4));
-	bar = EditButtonBar::create(btns, barPos, 5, true);
+	btns->addObject(this->getCreateBtn(506, 4));
+	btns->addObject(this->getCreateBtn(507, 4));
+	btns->addObject(this->getCreateBtn(508, 4));
+	btns->addObject(this->getCreateBtn(509, 4));
+	btns->addObject(this->getCreateBtn(510, 4));
+	btns->addObject(this->getCreateBtn(511, 4));
+	btns->addObject(this->getCreateBtn(512, 4));
+	btns->addObject(this->getCreateBtn(513, 4));
+	btns->addObject(this->getCreateBtn(514, 4));
+	btns->addObject(this->getCreateBtn(515, 4));
+	btns->addObject(this->getCreateBtn(516, 4));
+	btns->addObject(this->getCreateBtn(517, 4));
+	btns->addObject(this->getCreateBtn(518, 4));
+	btns->addObject(this->getCreateBtn(519, 4));
+	btns->addObject(this->getCreateBtn(520, 4));
+	btns->addObject(this->getCreateBtn(521, 4));
+	btns->addObject(this->getCreateBtn(522, 4));
+	btns->addObject(this->getCreateBtn(523, 4));
+	btns->addObject(this->getCreateBtn(524, 4));
+	btns->addObject(this->getCreateBtn(525, 4));
+	btns->addObject(this->getCreateBtn(526, 4));
+	btns->addObject(this->getCreateBtn(527, 4));
+	btns->addObject(this->getCreateBtn(528, 4));
+	btns->addObject(this->getCreateBtn(529, 4));
+	btns->addObject(this->getCreateBtn(530, 4));
+	btns->addObject(this->getCreateBtn(531, 4));
+	btns->addObject(this->getCreateBtn(532, 4));
+	btns->addObject(this->getCreateBtn(533, 4));
+	btns->addObject(this->getCreateBtn(534, 4));
+	btns->addObject(this->getCreateBtn(535, 4));
+	btns->addObject(this->getCreateBtn(536, 4));
+	btns->addObject(this->getCreateBtn(537, 4));
+	btns->addObject(this->getCreateBtn(538, 4));
+	btns->addObject(this->getCreateBtn(539, 4));
+	btns->addObject(this->getCreateBtn(540, 4));
+	btns->addObject(this->getCreateBtn(541, 4));
+	btns->addObject(this->getCreateBtn(542, 4));
+	btns->addObject(this->getCreateBtn(543, 4));
+	btns->addObject(this->getCreateBtn(544, 4));
+	btns->addObject(this->getCreateBtn(545, 4));
+	btns->addObject(this->getCreateBtn(546, 4));
+	btns->addObject(this->getCreateBtn(547, 4));
+	btns->addObject(this->getCreateBtn(548, 4));
+	btns->addObject(this->getCreateBtn(549, 4));
+	btns->addObject(this->getCreateBtn(550, 4));
+	btns->addObject(this->getCreateBtn(551, 4));
+	btns->addObject(this->getCreateBtn(552, 4));
+	btns->addObject(this->getCreateBtn(553, 4));
+	btns->addObject(this->getCreateBtn(554, 4));
+	btns->addObject(this->getCreateBtn(555, 4));
+	btns->addObject(this->getCreateBtn(556, 4));
+	btns->addObject(this->getCreateBtn(557, 4));
+	btns->addObject(this->getCreateBtn(558, 4));
+	btns->addObject(this->getCreateBtn(559, 4));
+	btns->addObject(this->getCreateBtn(560, 4));
+	btns->addObject(this->getCreateBtn(561, 4));
+	btns->addObject(this->getCreateBtn(562, 4));
+	btns->addObject(this->getCreateBtn(563, 4));
+	btns->addObject(this->getCreateBtn(564, 4));
+	btns->addObject(this->getCreateBtn(565, 4));
+	btns->addObject(this->getCreateBtn(566, 4));
+	btns->addObject(this->getCreateBtn(567, 4));
+	btns->addObject(this->getCreateBtn(568, 4));
+	btns->addObject(this->getCreateBtn(569, 4));
+	btns->addObject(this->getCreateBtn(570, 4));
+	btns->addObject(this->getCreateBtn(571, 4));
+	btns->addObject(this->getCreateBtn(572, 4));
+	btns->addObject(this->getCreateBtn(573, 4));
+	btns->addObject(this->getCreateBtn(574, 4));
+	btns->addObject(this->getCreateBtn(575, 4));
+	btns->addObject(this->getCreateBtn(576, 4));
+	btns->addObject(this->getCreateBtn(577, 4));
+	btns->addObject(this->getCreateBtn(578, 4));
+	btns->addObject(this->getCreateBtn(579, 4));
+	btns->addObject(this->getCreateBtn(580, 4));
+	btns->addObject(this->getCreateBtn(581, 4));
+	btns->addObject(this->getCreateBtn(582, 4));
+	btns->addObject(this->getCreateBtn(583, 4));
+	btns->addObject(this->getCreateBtn(584, 4));
+	btns->addObject(this->getCreateBtn(585, 4));
+	btns->addObject(this->getCreateBtn(586, 4));
+	btns->addObject(this->getCreateBtn(902, 4));
+	btns->addObject(this->getCreateBtn(587, 4));
+	btns->addObject(this->getCreateBtn(588, 4));
+	btns->addObject(this->getCreateBtn(589, 4));
+	btns->addObject(this->getCreateBtn(590, 4));
+	btns->addObject(this->getCreateBtn(591, 4));
+	btns->addObject(this->getCreateBtn(592, 4));
+	btns->addObject(this->getCreateBtn(593, 4));
+	btns->addObject(this->getCreateBtn(594, 4));
+	btns->addObject(this->getCreateBtn(595, 4));
+	btns->addObject(this->getCreateBtn(596, 4));
+	btns->addObject(this->getCreateBtn(597, 4));
+	btns->addObject(this->getCreateBtn(598, 4));
+	btns->addObject(this->getCreateBtn(599, 4));
+	btns->addObject(this->getCreateBtn(600, 4));
+	btns->addObject(this->getCreateBtn(601, 4));
+	btns->addObject(this->getCreateBtn(602, 4));
+	btns->addObject(this->getCreateBtn(603, 4));
+	btns->addObject(this->getCreateBtn(604, 4));
+	btns->addObject(this->getCreateBtn(605, 4));
+	btns->addObject(this->getCreateBtn(606, 4));
+	btns->addObject(this->getCreateBtn(607, 4));
+	btns->addObject(this->getCreateBtn(608, 4));
+	btns->addObject(this->getCreateBtn(609, 4));
+	btns->addObject(this->getCreateBtn(610, 4));
+	btns->addObject(this->getCreateBtn(611, 4));
+	btns->addObject(this->getCreateBtn(612, 4));
+	btns->addObject(this->getCreateBtn(613, 4));
+	btns->addObject(this->getCreateBtn(614, 4));
+	btns->addObject(this->getCreateBtn(615, 4));
+	btns->addObject(this->getCreateBtn(616, 4));
+	btns->addObject(this->getCreateBtn(617, 4));
+	btns->addObject(this->getCreateBtn(618, 4));
+	btns->addObject(this->getCreateBtn(619, 4));
+	btns->addObject(this->getCreateBtn(620, 4));
+	btns->addObject(this->getCreateBtn(621, 4));
+	btns->addObject(this->getCreateBtn(622, 4));
+	btns->addObject(this->getCreateBtn(623, 4));
+	btns->addObject(this->getCreateBtn(624, 4));
+	btns->addObject(this->getCreateBtn(625, 4));
+	btns->addObject(this->getCreateBtn(626, 4));
+	btns->addObject(this->getCreateBtn(627, 4));
+	btns->addObject(this->getCreateBtn(628, 4));
+	btns->addObject(this->getCreateBtn(629, 4));
+	btns->addObject(this->getCreateBtn(630, 4));
+	btns->addObject(this->getCreateBtn(631, 4));
+	btns->addObject(this->getCreateBtn(632, 4));
+	btns->addObject(this->getCreateBtn(633, 4));
+	btns->addObject(this->getCreateBtn(634, 4));
+	btns->addObject(this->getCreateBtn(635, 4));
+	btns->addObject(this->getCreateBtn(636, 4));
+	btns->addObject(this->getCreateBtn(637, 4));
+	btns->addObject(this->getCreateBtn(638, 4));
+	btns->addObject(this->getCreateBtn(639, 4));
+	btns->addObject(this->getCreateBtn(640, 4));
+	btns->addObject(this->getCreateBtn(943, 4));
+	btns->addObject(this->getCreateBtn(944, 4));
+	btns->addObject(this->getCreateBtn(945, 4));
+	btns->addObject(this->getCreateBtn(946, 4));
+	btns->addObject(this->getCreateBtn(947, 4));
+	btns->addObject(this->getCreateBtn(948, 4));
+	btns->addObject(this->getCreateBtn(949, 4));
+	btns->addObject(this->getCreateBtn(950, 4));
+	btns->addObject(this->getCreateBtn(951, 4));
+	btns->addObject(this->getCreateBtn(1024, 4));
+	btns->addObject(this->getCreateBtn(1025, 4));
+	btns->addObject(this->getCreateBtn(1026, 4));
+	btns->addObject(this->getCreateBtn(1027, 4));
+	btns->addObject(this->getCreateBtn(1028, 4));
+	btns->addObject(this->getCreateBtn(1029, 4));
+	btns->addObject(this->getCreateBtn(1030, 4));
+	btns->addObject(this->getCreateBtn(1031, 4));
+	btns->addObject(this->getCreateBtn(1032, 4));
+	btns->addObject(this->getCreateBtn(980, 4));
+	btns->addObject(this->getCreateBtn(981, 4));
+	btns->addObject(this->getCreateBtn(982, 4));
+	btns->addObject(this->getCreateBtn(983, 4));
+	btns->addObject(this->getCreateBtn(984, 4));
+	btns->addObject(this->getCreateBtn(985, 4));
+	btns->addObject(this->getCreateBtn(986, 4));
+	btns->addObject(this->getCreateBtn(987, 4));
+	btns->addObject(this->getCreateBtn(988, 4));
+	btns->addObject(this->getCreateBtn(1063, 4));
+	btns->addObject(this->getCreateBtn(1064, 4));
+	btns->addObject(this->getCreateBtn(1065, 4));
+	btns->addObject(this->getCreateBtn(1066, 4));
+	btns->addObject(this->getCreateBtn(1067, 4));
+	btns->addObject(this->getCreateBtn(1068, 4));
+	btns->addObject(this->getCreateBtn(1069, 4));
+	btns->addObject(this->getCreateBtn(1070, 4));
+	btns->addObject(this->getCreateBtn(1071, 4));
+	bar = EditButtonBar::create(btns, barPos, 5, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 6
 	tabIcons->addObject(CCString::create("ring_01_001.png"));
-	btns->addObject(getCreateBtn(35, 4));
-	btns->addObject(getCreateBtn(140, 4));
-	btns->addObject(getCreateBtn(67, 4));
-	btns->addObject(getCreateBtn(36, 4));
-	btns->addObject(getCreateBtn(141, 4));
-	btns->addObject(getCreateBtn(84, 4));
-	btns->addObject(getCreateBtn(10, 4));
-	btns->addObject(getCreateBtn(11, 4));
-	btns->addObject(getCreateBtn(12, 4));
-	btns->addObject(getCreateBtn(13, 4));
-	btns->addObject(getCreateBtn(47, 4));
-	btns->addObject(getCreateBtn(111, 4));
-	btns->addObject(getCreateBtn(660, 4));
-	btns->addObject(getCreateBtn(45, 4));
-	btns->addObject(getCreateBtn(46, 4));
-	btns->addObject(getCreateBtn(99, 4));
-	btns->addObject(getCreateBtn(101, 4));
-	btns->addObject(getCreateBtn(286, 4));
-	btns->addObject(getCreateBtn(287, 4));
-	btns->addObject(getCreateBtn(200, 4));
-	btns->addObject(getCreateBtn(201, 4));
-	btns->addObject(getCreateBtn(202, 4));
-	btns->addObject(getCreateBtn(203, 4));
-	bar = EditButtonBar::create(btns, barPos, 6, true);
+	btns->addObject(this->getCreateBtn(35, 4));
+	btns->addObject(this->getCreateBtn(140, 4));
+	btns->addObject(this->getCreateBtn(67, 4));
+	btns->addObject(this->getCreateBtn(36, 4));
+	btns->addObject(this->getCreateBtn(141, 4));
+	btns->addObject(this->getCreateBtn(84, 4));
+	btns->addObject(this->getCreateBtn(1022, 4));
+	btns->addObject(this->getCreateBtn(10, 4));
+	btns->addObject(this->getCreateBtn(11, 4));
+	btns->addObject(this->getCreateBtn(12, 4));
+	btns->addObject(this->getCreateBtn(13, 4));
+	btns->addObject(this->getCreateBtn(47, 4));
+	btns->addObject(this->getCreateBtn(111, 4));
+	btns->addObject(this->getCreateBtn(660, 4));
+	btns->addObject(this->getCreateBtn(745, 4));
+	btns->addObject(this->getCreateBtn(45, 4));
+	btns->addObject(this->getCreateBtn(46, 4));
+	btns->addObject(this->getCreateBtn(99, 4));
+	btns->addObject(this->getCreateBtn(101, 4));
+	btns->addObject(this->getCreateBtn(286, 4));
+	btns->addObject(this->getCreateBtn(287, 4));
+	btns->addObject(this->getCreateBtn(747, 4));
+	btns->addObject(this->getCreateBtn(200, 4));
+	btns->addObject(this->getCreateBtn(201, 4));
+	btns->addObject(this->getCreateBtn(202, 4));
+	btns->addObject(this->getCreateBtn(203, 4));
+	btns->addObject(this->getCreateBtn(1275, 4));
+	btns->addObject(this->getCreateBtn(1276, 4));
+	btns->addObject(this->getCreateBtn(1329, 4));
+	btns->addObject(this->getCreateBtn(914, 4));
+	btns->addObject(this->getCreateBtn(918, 4));
+	btns->addObject(this->getCreateBtn(1327, 4));
+	btns->addObject(this->getCreateBtn(1328, 4));
+	btns->addObject(this->getCreateBtn(919, 4));
+	btns->addObject(this->getCreateBtn(1050, 4));
+	btns->addObject(this->getCreateBtn(1051, 4));
+	btns->addObject(this->getCreateBtn(1052, 4));
+	btns->addObject(this->getCreateBtn(1228, 4));
+	btns->addObject(this->getCreateBtn(1053, 4));
+	btns->addObject(this->getCreateBtn(1054, 4));
+	btns->addObject(this->getCreateBtn(920, 4));
+	btns->addObject(this->getCreateBtn(923, 4));
+	btns->addObject(this->getCreateBtn(924, 4));
+	btns->addObject(this->getCreateBtn(921, 4));
+	bar = EditButtonBar::create(btns, barPos, 6, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 7
 	tabIcons->addObject(CCString::create("d_spikes_01_001.png"));
-	btns->addObject(getCreateBtn(18, 4));
-	btns->addObject(getCreateBtn(19, 4));
-	btns->addObject(getCreateBtn(20, 4));
-	btns->addObject(getCreateBtn(21, 4));
-	btns->addObject(getCreateBtn(48, 4));
-	btns->addObject(getCreateBtn(49, 4));
-	btns->addObject(getCreateBtn(113, 4));
-	btns->addObject(getCreateBtn(114, 4));
-	btns->addObject(getCreateBtn(115, 4));
-	btns->addObject(getCreateBtn(157, 4));
-	btns->addObject(getCreateBtn(158, 4));
-	btns->addObject(getCreateBtn(159, 4));
-	btns->addObject(getCreateBtn(227, 4));
-	btns->addObject(getCreateBtn(228, 4));
-	btns->addObject(getCreateBtn(242, 4));
-	btns->addObject(getCreateBtn(448, 4));
-	btns->addObject(getCreateBtn(449, 4));
-	btns->addObject(getCreateBtn(450, 4));
-	btns->addObject(getCreateBtn(451, 4));
-	btns->addObject(getCreateBtn(452, 4));
-	btns->addObject(getCreateBtn(503, 5, false));
-	btns->addObject(getCreateBtn(504, 5, false));
-	btns->addObject(getCreateBtn(505, 5, false));
-	bar = EditButtonBar::create(btns, barPos, 7, true);
+	btns->addObject(this->getCreateBtn(18, 4));
+	btns->addObject(this->getCreateBtn(19, 4));
+	btns->addObject(this->getCreateBtn(20, 4));
+	btns->addObject(this->getCreateBtn(21, 4));
+	btns->addObject(this->getCreateBtn(48, 4));
+	btns->addObject(this->getCreateBtn(49, 4));
+	btns->addObject(this->getCreateBtn(113, 4));
+	btns->addObject(this->getCreateBtn(114, 4));
+	btns->addObject(this->getCreateBtn(115, 4));
+	btns->addObject(this->getCreateBtn(157, 4));
+	btns->addObject(this->getCreateBtn(158, 4));
+	btns->addObject(this->getCreateBtn(159, 4));
+	btns->addObject(this->getCreateBtn(227, 4));
+	btns->addObject(this->getCreateBtn(228, 4));
+	btns->addObject(this->getCreateBtn(242, 4));
+	btns->addObject(this->getCreateBtn(419, 4));
+	btns->addObject(this->getCreateBtn(420, 4));
+	btns->addObject(this->getCreateBtn(767, 4));
+	btns->addObject(this->getCreateBtn(448, 4));
+	btns->addObject(this->getCreateBtn(449, 4));
+	btns->addObject(this->getCreateBtn(450, 4));
+	btns->addObject(this->getCreateBtn(451, 4));
+	btns->addObject(this->getCreateBtn(452, 4));
+	btns->addObject(this->getCreateBtn(1292, 5));
+	btns->addObject(this->getCreateBtn(1010, 5));
+	btns->addObject(this->getCreateBtn(1009, 5));
+	btns->addObject(this->getCreateBtn(1271, 5));
+	btns->addObject(this->getCreateBtn(1272, 5));
+	btns->addObject(this->getCreateBtn(503, 5));
+	btns->addObject(this->getCreateBtn(505, 5));
+	btns->addObject(this->getCreateBtn(504, 5));
+	btns->addObject(this->getCreateBtn(1273, 5));
+	btns->addObject(this->getCreateBtn(1274, 5));
+	btns->addObject(this->getCreateBtn(1291, 5));
+	btns->addObject(this->getCreateBtn(1011, 5));
+	btns->addObject(this->getCreateBtn(1013, 5));
+	btns->addObject(this->getCreateBtn(1012, 5));
+	btns->addObject(this->getCreateBtn(1269, 5));
+	btns->addObject(this->getCreateBtn(1270, 5));
+	btns->addObject(this->getCreateBtn(1293, 5));
+	bar = EditButtonBar::create(btns, barPos, 7, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 8
 	tabIcons->addObject(CCString::create("chain_01_001.png"));
-	btns->addObject(getCreateBtn(41, 4));
-	btns->addObject(getCreateBtn(110, 4));
-	btns->addObject(getCreateBtn(106, 4));
-	btns->addObject(getCreateBtn(107, 4));
-	btns->addObject(getCreateBtn(498, 5, false));
-	btns->addObject(getCreateBtn(499, 5, false));
-	btns->addObject(getCreateBtn(129, 4));
-	btns->addObject(getCreateBtn(130, 4));
-	btns->addObject(getCreateBtn(131, 4));
-	btns->addObject(getCreateBtn(128, 4));
-	btns->addObject(getCreateBtn(123, 4));
-	btns->addObject(getCreateBtn(124, 4));
-	btns->addObject(getCreateBtn(125, 4));
-	btns->addObject(getCreateBtn(126, 4));
-	btns->addObject(getCreateBtn(127, 4));
-	btns->addObject(getCreateBtn(134, 4));
-	btns->addObject(getCreateBtn(190, 4));
-	btns->addObject(getCreateBtn(151, 4));
-	btns->addObject(getCreateBtn(152, 4));
-	btns->addObject(getCreateBtn(153, 4));
-	btns->addObject(getCreateBtn(225, 4));
-	btns->addObject(getCreateBtn(226, 4));
-	btns->addObject(getCreateBtn(500, 5, false));
-	btns->addObject(getCreateBtn(501, 5, false));
-	btns->addObject(getCreateBtn(229, 4));
-	btns->addObject(getCreateBtn(230, 4));
-	btns->addObject(getCreateBtn(237, 4));
-	btns->addObject(getCreateBtn(238, 4));
-	btns->addObject(getCreateBtn(239, 4));
-	btns->addObject(getCreateBtn(240, 4));
-	btns->addObject(getCreateBtn(241, 4));
-	btns->addObject(getCreateBtn(231, 4));
-	btns->addObject(getCreateBtn(232, 4));
-	btns->addObject(getCreateBtn(283, 4));
-	btns->addObject(getCreateBtn(284, 4));
-	btns->addObject(getCreateBtn(285, 4));
-	btns->addObject(getCreateBtn(279, 4));
-	btns->addObject(getCreateBtn(280, 4));
-	btns->addObject(getCreateBtn(233, 4));
-	btns->addObject(getCreateBtn(281, 4));
-	btns->addObject(getCreateBtn(282, 4));
-	btns->addObject(getCreateBtn(234, 4));
-	btns->addObject(getCreateBtn(235, 4));
-	btns->addObject(getCreateBtn(277, 5, false));
-	btns->addObject(getCreateBtn(278, 5, false));
-	btns->addObject(getCreateBtn(245, 4));
-	btns->addObject(getCreateBtn(246, 4));
-	btns->addObject(getCreateBtn(409, 4));
-	btns->addObject(getCreateBtn(410, 4));
-	btns->addObject(getCreateBtn(411, 4));
-	btns->addObject(getCreateBtn(412, 4));
-	btns->addObject(getCreateBtn(413, 4));
-	btns->addObject(getCreateBtn(453, 4));
-	btns->addObject(getCreateBtn(454, 4));
-	btns->addObject(getCreateBtn(455, 4));
-	btns->addObject(getCreateBtn(456, 4));
-	btns->addObject(getCreateBtn(457, 4));
-	btns->addObject(getCreateBtn(668, 4));
-	btns->addObject(getCreateBtn(669, 4));
-	btns->addObject(getCreateBtn(670, 4));
-	btns->addObject(getCreateBtn(671, 4));
-	btns->addObject(getCreateBtn(672, 4));
-	btns->addObject(getCreateBtn(738, 4));
-	btns->addObject(getCreateBtn(719, 5, false));
-	btns->addObject(getCreateBtn(721, 5, false));
-	bar = EditButtonBar::create(btns, barPos, 8, true);
+	btns->addObject(this->getCreateBtn(41, 4));
+	btns->addObject(this->getCreateBtn(110, 4));
+	btns->addObject(this->getCreateBtn(106, 4));
+	btns->addObject(this->getCreateBtn(107, 4));
+	btns->addObject(this->getCreateBtn(498, 5));
+	btns->addObject(this->getCreateBtn(499, 5));
+	btns->addObject(this->getCreateBtn(129, 4));
+	btns->addObject(this->getCreateBtn(130, 4));
+	btns->addObject(this->getCreateBtn(131, 4));
+	btns->addObject(this->getCreateBtn(128, 4));
+	btns->addObject(this->getCreateBtn(123, 4));
+	btns->addObject(this->getCreateBtn(124, 4));
+	btns->addObject(this->getCreateBtn(125, 4));
+	btns->addObject(this->getCreateBtn(126, 4));
+	btns->addObject(this->getCreateBtn(127, 4));
+	btns->addObject(this->getCreateBtn(134, 4));
+	btns->addObject(this->getCreateBtn(190, 4));
+	btns->addObject(this->getCreateBtn(151, 4));
+	btns->addObject(this->getCreateBtn(152, 4));
+	btns->addObject(this->getCreateBtn(153, 4));
+	btns->addObject(this->getCreateBtn(225, 4));
+	btns->addObject(this->getCreateBtn(226, 4));
+	btns->addObject(this->getCreateBtn(500, 5));
+	btns->addObject(this->getCreateBtn(501, 5));
+	btns->addObject(this->getCreateBtn(229, 4));
+	btns->addObject(this->getCreateBtn(230, 4));
+	btns->addObject(this->getCreateBtn(237, 4));
+	btns->addObject(this->getCreateBtn(238, 4));
+	btns->addObject(this->getCreateBtn(239, 4));
+	btns->addObject(this->getCreateBtn(240, 4));
+	btns->addObject(this->getCreateBtn(241, 4));
+	btns->addObject(this->getCreateBtn(231, 4));
+	btns->addObject(this->getCreateBtn(232, 4));
+	btns->addObject(this->getCreateBtn(283, 4));
+	btns->addObject(this->getCreateBtn(284, 4));
+	btns->addObject(this->getCreateBtn(285, 4));
+	btns->addObject(this->getCreateBtn(279, 4));
+	btns->addObject(this->getCreateBtn(280, 4));
+	btns->addObject(this->getCreateBtn(233, 4));
+	btns->addObject(this->getCreateBtn(281, 4));
+	btns->addObject(this->getCreateBtn(282, 4));
+	btns->addObject(this->getCreateBtn(234, 4));
+	btns->addObject(this->getCreateBtn(235, 4));
+	btns->addObject(this->getCreateBtn(277, 5));
+	btns->addObject(this->getCreateBtn(278, 5));
+	btns->addObject(this->getCreateBtn(245, 4));
+	btns->addObject(this->getCreateBtn(246, 4));
+	btns->addObject(this->getCreateBtn(906, 4));
+	btns->addObject(this->getCreateBtn(414, 4));
+	btns->addObject(this->getCreateBtn(406, 4));
+	btns->addObject(this->getCreateBtn(407, 4));
+	btns->addObject(this->getCreateBtn(408, 4));
+	btns->addObject(this->getCreateBtn(907, 4));
+	btns->addObject(this->getCreateBtn(908, 4));
+	btns->addObject(this->getCreateBtn(909, 4));
+	btns->addObject(this->getCreateBtn(910, 4));
+	btns->addObject(this->getCreateBtn(940, 4));
+	btns->addObject(this->getCreateBtn(941, 4));
+	btns->addObject(this->getCreateBtn(942, 4));
+	btns->addObject(this->getCreateBtn(409, 4));
+	btns->addObject(this->getCreateBtn(410, 4));
+	btns->addObject(this->getCreateBtn(411, 4));
+	btns->addObject(this->getCreateBtn(412, 4));
+	btns->addObject(this->getCreateBtn(413, 4));
+	btns->addObject(this->getCreateBtn(453, 4));
+	btns->addObject(this->getCreateBtn(454, 4));
+	btns->addObject(this->getCreateBtn(455, 4));
+	btns->addObject(this->getCreateBtn(456, 4));
+	btns->addObject(this->getCreateBtn(457, 4));
+	btns->addObject(this->getCreateBtn(1001, 4));
+	btns->addObject(this->getCreateBtn(1002, 4));
+	btns->addObject(this->getCreateBtn(1003, 4));
+	btns->addObject(this->getCreateBtn(1004, 4));
+	btns->addObject(this->getCreateBtn(1005, 4));
+	btns->addObject(this->getCreateBtn(668, 4));
+	btns->addObject(this->getCreateBtn(669, 4));
+	btns->addObject(this->getCreateBtn(670, 4));
+	btns->addObject(this->getCreateBtn(671, 4));
+	btns->addObject(this->getCreateBtn(672, 4));
+	btns->addObject(this->getCreateBtn(738, 4));
+	btns->addObject(this->getCreateBtn(719, 5));
+	btns->addObject(this->getCreateBtn(721, 5));
+	btns->addObject(this->getCreateBtn(990, 5));
+	btns->addObject(this->getCreateBtn(992, 5));
+	btns->addObject(this->getCreateBtn(916, 4));
+	btns->addObject(this->getCreateBtn(917, 4));
+	btns->addObject(this->getCreateBtn(925, 4));
+	btns->addObject(this->getCreateBtn(926, 4));
+	btns->addObject(this->getCreateBtn(936, 4));
+	btns->addObject(this->getCreateBtn(937, 4));
+	btns->addObject(this->getCreateBtn(938, 4));
+	btns->addObject(this->getCreateBtn(939, 4));
+	btns->addObject(this->getCreateBtn(1120, 5));
+	btns->addObject(this->getCreateBtn(1122, 5));
+	btns->addObject(this->getCreateBtn(1123, 5));
+	btns->addObject(this->getCreateBtn(1124, 5));
+	btns->addObject(this->getCreateBtn(1125, 5));
+	btns->addObject(this->getCreateBtn(1126, 5));
+	btns->addObject(this->getCreateBtn(1127, 5));
+	btns->addObject(this->getCreateBtn(1132, 5));
+	btns->addObject(this->getCreateBtn(1133, 5));
+	btns->addObject(this->getCreateBtn(1134, 5));
+	btns->addObject(this->getCreateBtn(1135, 5));
+	btns->addObject(this->getCreateBtn(1136, 5));
+	btns->addObject(this->getCreateBtn(1137, 5));
+	btns->addObject(this->getCreateBtn(1241, 5));
+	btns->addObject(this->getCreateBtn(1242, 5));
+	btns->addObject(this->getCreateBtn(1243, 5));
+	btns->addObject(this->getCreateBtn(1244, 5));
+	btns->addObject(this->getCreateBtn(1245, 5));
+	btns->addObject(this->getCreateBtn(1246, 5));
+	btns->addObject(this->getCreateBtn(1138, 5));
+	btns->addObject(this->getCreateBtn(1139, 5));
+	btns->addObject(this->getCreateBtn(1310, 4));
+	btns->addObject(this->getCreateBtn(1311, 4));
+	btns->addObject(this->getCreateBtn(1312, 4));
+	btns->addObject(this->getCreateBtn(1313, 4));
+	btns->addObject(this->getCreateBtn(1314, 4));
+	btns->addObject(this->getCreateBtn(1315, 4));
+	btns->addObject(this->getCreateBtn(1316, 4));
+	btns->addObject(this->getCreateBtn(1317, 4));
+	btns->addObject(this->getCreateBtn(1318, 4));
+	btns->addObject(this->getCreateBtn(1319, 4));
+	btns->addObject(this->getCreateBtn(1320, 4));
+	bar = EditButtonBar::create(btns, barPos, 8, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 9
 	tabIcons->addObject(CCString::create("d_ball_01_001.png"));
-	btns->addObject(getCreateBtn(15, 4));
-	btns->addObject(getCreateBtn(16, 4));
-	btns->addObject(getCreateBtn(17, 4));
-	btns->addObject(getCreateBtn(50, 4));
-	btns->addObject(getCreateBtn(51, 4));
-	btns->addObject(getCreateBtn(52, 4));
-	btns->addObject(getCreateBtn(53, 4));
-	btns->addObject(getCreateBtn(54, 4));
-	btns->addObject(getCreateBtn(60, 4));
-	btns->addObject(getCreateBtn(148, 4));
-	btns->addObject(getCreateBtn(149, 4));
-	btns->addObject(getCreateBtn(405, 4));
-	btns->addObject(getCreateBtn(132, 4));
-	btns->addObject(getCreateBtn(460, 4));
-	btns->addObject(getCreateBtn(494, 4));
-	btns->addObject(getCreateBtn(133, 4));
-	btns->addObject(getCreateBtn(136, 4));
-	btns->addObject(getCreateBtn(150, 4));
-	btns->addObject(getCreateBtn(236, 4));
-	btns->addObject(getCreateBtn(497, 4));
-	btns->addObject(getCreateBtn(495, 4));
-	btns->addObject(getCreateBtn(496, 4));
-	bar = EditButtonBar::create(btns, barPos, 9, true);
+	btns->addObject(this->getCreateBtn(15, 4));
+	btns->addObject(this->getCreateBtn(16, 4));
+	btns->addObject(this->getCreateBtn(17, 4));
+	btns->addObject(this->getCreateBtn(50, 4));
+	btns->addObject(this->getCreateBtn(51, 4));
+	btns->addObject(this->getCreateBtn(52, 4));
+	btns->addObject(this->getCreateBtn(53, 4));
+	btns->addObject(this->getCreateBtn(54, 4));
+	btns->addObject(this->getCreateBtn(60, 4));
+	btns->addObject(this->getCreateBtn(148, 4));
+	btns->addObject(this->getCreateBtn(149, 4));
+	btns->addObject(this->getCreateBtn(405, 4));
+	btns->addObject(this->getCreateBtn(132, 4));
+	btns->addObject(this->getCreateBtn(460, 4));
+	btns->addObject(this->getCreateBtn(494, 4));
+	btns->addObject(this->getCreateBtn(133, 4));
+	btns->addObject(this->getCreateBtn(136, 4));
+	btns->addObject(this->getCreateBtn(150, 4));
+	btns->addObject(this->getCreateBtn(236, 4));
+	btns->addObject(this->getCreateBtn(497, 4));
+	btns->addObject(this->getCreateBtn(495, 4));
+	btns->addObject(this->getCreateBtn(496, 4));
+	bar = EditButtonBar::create(btns, barPos, 9, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 10
-	tabIcons->addObject(CCString::create("sawblade_01_001.png"));
-	btns->addObject(getCreateBtn(88, 4));
-	btns->addObject(getCreateBtn(89, 4));
-	btns->addObject(getCreateBtn(98, 4));
-	btns->addObject(getCreateBtn(397, 4));
-	btns->addObject(getCreateBtn(398, 4));
-	btns->addObject(getCreateBtn(399, 4));
-	btns->addObject(getCreateBtn(675, 4));
-	btns->addObject(getCreateBtn(676, 4));
-	btns->addObject(getCreateBtn(677, 4));
-	btns->addObject(getCreateBtn(186, 4));
-	btns->addObject(getCreateBtn(187, 4));
-	btns->addObject(getCreateBtn(188, 4));
-	btns->addObject(getCreateBtn(740, 5, false));
-	btns->addObject(getCreateBtn(741, 5, false));
-	btns->addObject(getCreateBtn(742, 5, false));
-	btns->addObject(getCreateBtn(678, 4, true));
-	btns->addObject(getCreateBtn(679, 4, true));
-	btns->addObject(getCreateBtn(680, 4, true));
-	btns->addObject(getCreateBtn(183, 4));
-	btns->addObject(getCreateBtn(184, 4));
-	btns->addObject(getCreateBtn(185, 4));
-	btns->addObject(getCreateBtn(85, 4));
-	btns->addObject(getCreateBtn(86, 4));
-	btns->addObject(getCreateBtn(87, 4));
-	btns->addObject(getCreateBtn(97, 4));
-	btns->addObject(getCreateBtn(137, 4));
-	btns->addObject(getCreateBtn(138, 4));
-	btns->addObject(getCreateBtn(139, 4));
-	btns->addObject(getCreateBtn(154, 4));
-	btns->addObject(getCreateBtn(155, 4));
-	btns->addObject(getCreateBtn(156, 4));
-	btns->addObject(getCreateBtn(180, 4));
-	btns->addObject(getCreateBtn(181, 4));
-	btns->addObject(getCreateBtn(182, 4));
-	btns->addObject(getCreateBtn(222, 4));
-	btns->addObject(getCreateBtn(223, 4));
-	btns->addObject(getCreateBtn(224, 4));
-	btns->addObject(getCreateBtn(375, 4));
-	btns->addObject(getCreateBtn(376, 4));
-	btns->addObject(getCreateBtn(377, 4));
-	btns->addObject(getCreateBtn(378, 4));
-	btns->addObject(getCreateBtn(394, 4));
-	btns->addObject(getCreateBtn(395, 4));
-	btns->addObject(getCreateBtn(396, 4));
-	bar = EditButtonBar::create(btns, barPos, 10, true);
+	tabIcons->addObject(CCString::create("sawblade_02_001.png"));
+	btns->addObject(this->getCreateBtn(88, 4));
+	btns->addObject(this->getCreateBtn(89, 4));
+	btns->addObject(this->getCreateBtn(98, 4));
+	btns->addObject(this->getCreateBtn(397, 4));
+	btns->addObject(this->getCreateBtn(398, 4));
+	btns->addObject(this->getCreateBtn(399, 4));
+	btns->addObject(this->getCreateBtn(675, 4));
+	btns->addObject(this->getCreateBtn(676, 4));
+	btns->addObject(this->getCreateBtn(677, 4));
+	btns->addObject(this->getCreateBtn(186, 4));
+	btns->addObject(this->getCreateBtn(187, 4));
+	btns->addObject(this->getCreateBtn(188, 4));
+	btns->addObject(this->getCreateBtn(740, 5));
+	btns->addObject(this->getCreateBtn(741, 5));
+	btns->addObject(this->getCreateBtn(742, 5));
+	btns->addObject(this->getCreateBtn(678, 4));
+	btns->addObject(this->getCreateBtn(679, 4));
+	btns->addObject(this->getCreateBtn(680, 4));
+	btns->addObject(this->getCreateBtn(183, 4));
+	btns->addObject(this->getCreateBtn(184, 4));
+	btns->addObject(this->getCreateBtn(185, 4));
+	btns->addObject(this->getCreateBtn(85, 4));
+	btns->addObject(this->getCreateBtn(86, 4));
+	btns->addObject(this->getCreateBtn(87, 4));
+	btns->addObject(this->getCreateBtn(97, 4));
+	btns->addObject(this->getCreateBtn(137, 4));
+	btns->addObject(this->getCreateBtn(138, 4));
+	btns->addObject(this->getCreateBtn(139, 4));
+	btns->addObject(this->getCreateBtn(154, 4));
+	btns->addObject(this->getCreateBtn(155, 4));
+	btns->addObject(this->getCreateBtn(156, 4));
+	btns->addObject(this->getCreateBtn(180, 4));
+	btns->addObject(this->getCreateBtn(181, 4));
+	btns->addObject(this->getCreateBtn(182, 4));
+	btns->addObject(this->getCreateBtn(222, 4));
+	btns->addObject(this->getCreateBtn(223, 4));
+	btns->addObject(this->getCreateBtn(224, 4));
+	btns->addObject(this->getCreateBtn(375, 4));
+	btns->addObject(this->getCreateBtn(376, 4));
+	btns->addObject(this->getCreateBtn(377, 4));
+	btns->addObject(this->getCreateBtn(378, 4));
+	btns->addObject(this->getCreateBtn(394, 4));
+	btns->addObject(this->getCreateBtn(395, 4));
+	btns->addObject(this->getCreateBtn(396, 4));
+	btns->addObject(this->getCreateBtn(997, 4));
+	btns->addObject(this->getCreateBtn(998, 4));
+	btns->addObject(this->getCreateBtn(999, 4));
+	btns->addObject(this->getCreateBtn(1000, 4));
+	btns->addObject(this->getCreateBtn(1019, 4));
+	btns->addObject(this->getCreateBtn(1020, 4));
+	btns->addObject(this->getCreateBtn(1021, 4));
+	btns->addObject(this->getCreateBtn(1055, 4));
+	btns->addObject(this->getCreateBtn(1056, 4));
+	btns->addObject(this->getCreateBtn(1057, 4));
+	btns->addObject(this->getCreateBtn(1058, 4));
+	btns->addObject(this->getCreateBtn(1059, 4));
+	btns->addObject(this->getCreateBtn(1060, 4));
+	btns->addObject(this->getCreateBtn(1061, 4));
+	bar = EditButtonBar::create(btns, barPos, 10, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
 	btns->removeAllObjects();
 
 	// tab 11
 	tabIcons->addObject(CCString::create("edit_eTintBGBtn_001.png"));
-	btns->addObject(getCreateBtn(29, 4));
-	btns->addObject(getCreateBtn(30, 4));
-	btns->addObject(getCreateBtn(104, 4));
-	btns->addObject(getCreateBtn(105, 4));
-	btns->addObject(getCreateBtn(744, 4));
-	btns->addObject(getCreateBtn(221, 4));
-	btns->addObject(getCreateBtn(717, 4));
-	btns->addObject(getCreateBtn(718, 4));
-	btns->addObject(getCreateBtn(743, 4));
-	btns->addObject(getCreateBtn(31, 4));
-	btns->addObject(getCreateBtn(33, 4));
-	btns->addObject(getCreateBtn(32, 4));
-	spacer = CCNode::create();
-	spacer->setTag(0);
-	btns->addObject(spacer);
-	btns->addObject(getCreateBtn(22, 4));
-	btns->addObject(getCreateBtn(24, 4));
-	btns->addObject(getCreateBtn(23, 4));
-	btns->addObject(getCreateBtn(25, 4));
-	btns->addObject(getCreateBtn(26, 4));
-	btns->addObject(getCreateBtn(27, 4));
-	btns->addObject(getCreateBtn(28, 4));
-	btns->addObject(getCreateBtn(56, 4));
-	btns->addObject(getCreateBtn(57, 4));
-	btns->addObject(getCreateBtn(58, 4));
-	btns->addObject(getCreateBtn(59, 4));
-	bar = EditButtonBar::create(btns, barPos, 11, true);
+	btns->addObject(this->getCreateBtn(29, 4));
+	btns->addObject(this->getCreateBtn(30, 4));
+	btns->addObject(this->getCreateBtn(900, 4));
+	btns->addObject(this->getCreateBtn(915, 4));
+	btns->addObject(this->getCreateBtn(105, 4));
+	btns->addObject(this->getCreateBtn(744, 4));
+	btns->addObject(this->getCreateBtn(899, 4));
+	btns->addObject(this->getCreateBtn(31, 4));
+	btns->addObject(this->getCreateBtn(33, 4));
+	btns->addObject(this->getCreateBtn(32, 4));
+	btns->addObject(this->getCreateBtn(901, 4));
+	btns->addObject(this->getCreateBtn(1006, 4));
+	btns->addObject(this->getCreateBtn(1007, 4));
+	btns->addObject(this->getCreateBtn(1049, 4));
+	btns->addObject(this->getCreateBtn(1268, 4));
+	btns->addObject(this->getCreateBtn(22, 4));
+	btns->addObject(this->getCreateBtn(24, 4));
+	btns->addObject(this->getCreateBtn(23, 4));
+	btns->addObject(this->getCreateBtn(25, 4));
+	btns->addObject(this->getCreateBtn(26, 4));
+	btns->addObject(this->getCreateBtn(27, 4));
+	btns->addObject(this->getCreateBtn(28, 4));
+	btns->addObject(this->getCreateBtn(56, 4));
+	btns->addObject(this->getCreateBtn(57, 4));
+	btns->addObject(this->getCreateBtn(58, 4));
+	btns->addObject(this->getCreateBtn(59, 4));
+	bar = EditButtonBar::create(btns, barPos, 11, true, cols, rows);
 	this->addChild(bar, 10);
 	m_createButtonBars->addObject(bar);
+	btns->removeAllObjects();
+
+	// tab 12: custom objects
+	tabIcons->addObject(CCString::create("custom"));
+	m_customTabBar = EditButtonBar::create(this->createCustomItems(), barPos, 12, true, cols, rows);
+	this->addChild(m_customTabBar, 10);
+	m_createButtonBars->addObject(m_customTabBar);
 	btns->removeAllObjects();
 
 	for (unsigned int i = 0; i < tabIcons->count(); i++) {
@@ -3501,14 +4982,23 @@ void EditorUI::setupCreateMenu()
 
 		CCSprite* offSprite = CCSprite::createWithSpriteFrameName("GJ_tabOff_001.png");
 		CCSprite* onSprite = CCSprite::createWithSpriteFrameName("GJ_tabOn_001.png");
-		offSprite->setScale(1.1f);
+		offSprite->setScale(1.0f);
 		onSprite->setScale(offSprite->getScale());
 
 		float maxHeight = offSprite->getContentSize().height - 4.0f;
 		float maxWidth = offSprite->getContentSize().width - 8.0f;
 
-		CCSprite* offIcon = CCSprite::createWithSpriteFrameName(icon);
-		CCSprite* onIcon = CCSprite::createWithSpriteFrameName(icon);
+		CCSprite* offIcon;
+		CCSprite* onIcon;
+		if (std::string(icon) == std::string("custom")) {
+			CCLabelBMFont* label = CCLabelBMFont::create("C", "bigFont.fnt");
+			CCSprite* glyph = (CCSprite*)label->getChildren()->objectAtIndex(0);
+			offIcon = CCSprite::createWithTexture(glyph->getTexture(), glyph->getTextureRect());
+			onIcon = CCSprite::createWithTexture(glyph->getTexture(), glyph->getTextureRect());
+		} else {
+			offIcon = CCSprite::createWithSpriteFrameName(icon);
+			onIcon = CCSprite::createWithSpriteFrameName(icon);
+		}
 		offSprite->addChild(offIcon);
 		onSprite->addChild(onIcon);
 
@@ -3546,39 +5036,79 @@ void EditorUI::setupCreateMenu()
 }
 
 
-// 0x242460
+// 0x2c1eb0
 CreateMenuItem* EditorUI::getCreateBtn(int key, int bgType)
 {
-	return this->getCreateBtn(key, bgType, false);
-}
+	const char* bgFrame = "GJ_button_01.png";
+	switch (bgType) {
+	case 2: bgFrame = "GJ_button_02.png"; break;
+	case 3: bgFrame = "GJ_button_03.png"; break;
+	case 4: bgFrame = "GJ_button_04.png"; break;
+	case 5: bgFrame = "GJ_button_05.png"; break;
+	case 6: bgFrame = "GJ_button_06.png"; break;
+	}
 
-// 0x2421a0
-CreateMenuItem* EditorUI::getCreateBtn(int key, int bgType, bool unk)
-{
-	// 1.93: the button shows a real GameObject (with its colour sprite) instead of the bare frame;
-	// the bool is not read by the binary
-	const char* bgFrame = CCString::createWithFormat("GJ_button_%02d.png", bgType)->getCString();
-	const char* frame = ObjectToolbox::sharedState()->intKeyToFrame(key);
-	GameObject* obj = GameObject::create(frame);
-	obj->setObjectKey(key);
+	GameObject* obj;
+	if (key == 914)
+		obj = GameObject::createWithTexture(CCTextureCache::sharedTextureCache()->addImage("bigFont.png", false));
+	else
+		obj = GameObject::createWithKey(key);
 	obj->customSetup();
 	obj->addColorSprite();
-	if (obj->getHasColor()) {
-		obj->addChild(obj->getColorSprite(), -1);
-		obj->getColorSprite()->setPosition(obj->convertToNodeSpace(CCPointZero));
-		obj->getColorSprite()->setColor(ccc3(200, 200, 255));
-		obj->removeColorSprite();
+	obj->setupCustomSprites();
+	switch (key) {
+	case 211:
+	case 251:
+	case 259:
+	case 266:
+	case 273:
+		obj->setEditorSelected(true);
+		break;
+	case 914:
+		obj->updateTextObject("A", true);
+		break;
+	case 1049:
+		((EffectGameObject*)obj)->updateSpecialColor();
+		break;
 	}
-	if (obj->getIsColorObject())
+	if (obj->isColorObject() && obj->getEditorSelected())
 		obj->setColor(ccc3(200, 200, 255));
 
-	ButtonSprite* btnSprite = ButtonSprite::create(obj, 32, 0, 32.0f, 1.0f, true, bgFrame);
+	ButtonSprite* btnSprite = ButtonSprite::create(obj, 32, 0, 32.0f, 1.0f, true, bgFrame, true);
 	CreateMenuItem* btn = CreateMenuItem::create(btnSprite, NULL, this, menu_selector(EditorUI::onCreateButton));
-	btn->setObjectFrame(frame);
+	btn->setObjectFrame(obj->getFrame());
 	btn->setObjectKey(key);
 	btn->setScale(0.9f);
 	btn->setOriginalScale(0.9f);
 	m_createButtonArray->addObject(btn);
+
+	if (obj->getColorSprite() && !obj->getLockColorAsChild()) {
+		obj->addChild(obj->getColorSprite(), obj->getColorOnTop() ? 1 : -1);
+		obj->getColorSprite()->setPosition(ccp(obj->getContentSize().width * 0.5f, obj->getContentSize().height * 0.5f));
+		obj->getColorSprite()->setColor(ccc3(200, 200, 255));
+		obj->getColorSprite()->setScale(1.0f);
+	}
+	return btn;
+}
+
+// 0x2c29a0
+CreateMenuItem* EditorUI::getCreateMenuItemButton(CCSprite* sprite, SEL_MenuHandler selector, CCMenu* menu, float scale, int buttonType, CCPoint offset)
+{
+	const char* bgFrame = "GJ_button_01.png";
+	switch (buttonType) {
+	case 2: bgFrame = "GJ_button_02.png"; break;
+	case 3: bgFrame = "GJ_button_03.png"; break;
+	case 4: bgFrame = "GJ_button_04.png"; break;
+	case 5: bgFrame = "GJ_button_05.png"; break;
+	case 6: bgFrame = "GJ_button_06.png"; break;
+	}
+	ButtonSprite* btnSprite = ButtonSprite::create(sprite, 32, 0, 32.0f, 1.0f, true, bgFrame, true);
+	CreateMenuItem* btn = CreateMenuItem::create(btnSprite, NULL, this, selector);
+	btn->setScale(scale);
+	btn->setOriginalScale(scale);
+	if (menu)
+		menu->addChild(btn);
+	btnSprite->updateSpriteOffset(offset);
 	return btn;
 }
 
@@ -3624,7 +5154,7 @@ void EditorUI::onSelectBuildTab(CCObject* sender)
 	this->selectBuildTab(((CCNode*)sender)->getTag());
 }
 
-// 0x23d200
+// 0x2bb280
 void EditorUI::updateCreateMenu(bool goToSelected)
 {
 	if (m_editMode != kEditModeCreate) {
@@ -3636,18 +5166,24 @@ void EditorUI::updateCreateMenu(bool goToSelected)
 	m_buttonBar->setVisible(true);
 	m_tabsMenu->setVisible(true);
 
-	for (unsigned int i = 0; i < m_createButtonArray->count(); i++)
-		this->enableButton((CCMenuItemSpriteExtra*)m_createButtonArray->objectAtIndex(i));
+	for (int a = 0; a < 2; a++) {
+		CCArray* buttons = a == 0 ? m_createButtonArray : m_customObjectButtons;
+		for (unsigned int i = 0; i < buttons->count(); i++)
+			this->enableButton((CreateMenuItem*)buttons->objectAtIndex(i));
+	}
 
-	for (unsigned int i = 0; i < m_createButtonArray->count(); i++) {
-		CreateMenuItem* btn = (CreateMenuItem*)m_createButtonArray->objectAtIndex(i);
-		if (btn->getObjectKey() == m_selectedObjectKey) {
-			this->disableButton(btn);
-			if (goToSelected) {
-				this->selectBuildTab(btn->getTab());
-				m_buttonBar->goToPage(btn->getPage());
+	for (int a = 0; a < 2; a++) {
+		CCArray* buttons = a == 0 ? m_createButtonArray : m_customObjectButtons;
+		for (unsigned int i = 0; i < buttons->count(); i++) {
+			CreateMenuItem* btn = (CreateMenuItem*)buttons->objectAtIndex(i);
+			if (btn->getObjectKey() == m_selectedObjectKey) {
+				this->disableButton(btn);
+				if (goToSelected) {
+					this->selectBuildTab(btn->getTab());
+					m_buttonBar->goToPage(btn->getPage());
+				}
+				return;
 			}
-			return;
 		}
 	}
 }
@@ -3661,16 +5197,49 @@ void EditorUI::onCreateButton(CCObject* sender)
 	this->updateGridNodeSize();
 }
 
-// 0x23a9d0
-void EditorUI::enableButton(CCMenuItemSpriteExtra* btn)
+// 0x2b74e0
+void EditorUI::enableButton(CreateMenuItem* btn)
 {
-	((ButtonSprite*)btn->getNormalImage())->setColor(ccc3(255, 255, 255));
+	ButtonSprite* sprite = (ButtonSprite*)btn->getNormalImage();
+	if (sprite->getBGSprite())
+		sprite->getBGSprite()->setColor(ccc3(255, 255, 255));
+	else if (sprite->getBGImage())
+		sprite->getBGImage()->setColor(ccc3(255, 255, 255));
+
+	if (btn->getObjectKey() < 0)
+		return;
+	GameObject* obj = (GameObject*)sprite->getBtnSprite();
+	ccColor3B color = ccc3(255, 255, 255);
+	if (obj->isColorObject() && obj->getEditorSelected()) {
+		color = ccc3(200, 200, 255);
+	}
+	else {
+		int key = obj->getObjectKey();
+		if (key >= 918 && (key <= 919 || (unsigned int)(key - 1327) <= 1))
+			color = ccc3(0, 0, 0);
+	}
+	obj->setObjectColor(color);
+	obj->setChildColor(ccc3(200, 200, 255));
 }
 
-// 0x23aa20
-void EditorUI::disableButton(CCMenuItemSpriteExtra* btn)
+// 0x2b7630
+void EditorUI::disableButton(CreateMenuItem* btn)
 {
-	((ButtonSprite*)btn->getNormalImage())->setColor(ccc3(166, 166, 166));
+	ButtonSprite* sprite = (ButtonSprite*)btn->getNormalImage();
+	if (sprite->getBGSprite())
+		sprite->getBGSprite()->setColor(ccc3(127, 127, 127));
+	else if (sprite->getBGImage())
+		sprite->getBGImage()->setColor(ccc3(127, 127, 127));
+
+	if (btn->getObjectKey() < 0)
+		return;
+	GameObject* obj = (GameObject*)sprite->getBtnSprite();
+	ccColor3B color = ccc3(127, 127, 127);
+	ccColor3B childColor = ccc3(100, 100, 127);
+	if (obj->isColorObject() && obj->getEditorSelected())
+		color = childColor;
+	obj->setObjectColor(color);
+	obj->setChildColor(childColor);
 }
 
 // 0x23d5f0
@@ -3746,11 +5315,10 @@ void EditorUI::keyBackClicked()
 	this->onPause(NULL);
 }
 
-// 0x239de0
+// 0x2b6780
 void EditorUI::onSettings(CCObject* sender)
 {
-	LevelSettingsLayer* layer = LevelSettingsLayer::create(m_editorLayer->getLevelSettings());
-	layer->setEditorLayer(m_editorLayer);
+	LevelSettingsLayer* layer = LevelSettingsLayer::create(m_editorLayer->getLevelSettings(), m_editorLayer);
 	layer->setDelegate(m_editorLayer);
 	layer->show();
 }
@@ -3764,11 +5332,9 @@ void EditorUI::draw()
 	}
 }
 
-// 0x1d9b60
-// 0x23e860
+// 0x2bd7f0 (empty in 2.011)
 void EditorUI::colorSelectClosed(ccColor3B color)
 {
-	m_selectedObject->setTintColor(color);
 }
 
 // 0x1da8d0
@@ -3778,9 +5344,13 @@ void EditorUI::showDeleteConfirmation()
 	FLAlertLayer::create(this, "Delete All", "Are you sure you want to <cr>Delete</c> all objects? (<cy>This action cannot be undone</c>)", "Cancel", "Yes", 300.0f)->show();
 }
 
-// 0x24f260
+// 0x2cf980
 void EditorUI::FLAlert_Clicked(FLAlertLayer* layer, bool btn2)
 {
+	if (layer->getTag() == 122) {
+		m_errorAlertShown = false;
+		return;
+	}
 	if (btn2)
 		this->onDeleteAll(NULL);
 }
@@ -3798,7 +5368,7 @@ void EditorUI::ccTouchCancelled(CCTouch* touch, CCEvent* event)
 	this->ccTouchEnded(touch, event);
 }
 
-// 0x23a350
+// 0x2bb5c0
 void EditorUI::onToggleGuide(CCObject* sender)
 {
 	if (!m_selectedObject)
@@ -3819,13 +5389,17 @@ void EditorUI::onToggleGuide(CCObject* sender)
 			m_editorLayer->getGridLayer()->addToSpeedObjects(m_selectedObject);
 		else
 			m_editorLayer->getGridLayer()->removeFromSpeedObjects(m_selectedObject);
+		m_updateTimeMarkers = true;
+		this->tryUpdateTimeMarkers();
 	}
 }
 
-// 0x249fe0
+// 0x2cf0d0
 void EditorUI::onCopy(CCObject* sender)
 {
 	if (!m_selectedObject && m_selectedObjects->count() == 0)
+		return;
+	if (m_selectedObject && m_selectedObject->getObjectKey() == 749)
 		return;
 
 	CCArray* objects;
@@ -3840,23 +5414,28 @@ void EditorUI::onCopy(CCObject* sender)
 	this->updateButtons();
 }
 
-// 0x23cf50
+// 0x2bafb0 (teleport exits (749) are left out)
 std::string EditorUI::copyObjects(CCArray* objects)
 {
 	std::string str = "";
 	for (unsigned int i = 0; i < objects->count(); i++) {
-		str += ((GameObject*)objects->objectAtIndex(i))->getSaveString();
+		GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+		if (obj->getObjectKey() == 749)
+			continue;
+		str += obj->getSaveString();
 		str += ";";
 	}
 	return str;
 }
 
-// 0x23a2e0
+// 0x2b6d90
 void EditorUI::editGroup(CCObject* sender)
 {
 	if (!m_selectedObject && m_selectedObjects->count() == 0)
 		return;
-	SetGroupIDLayer::create(m_selectedObject, m_selectedObjects)->show();
+	SetGroupIDLayer* layer = SetGroupIDLayer::create(m_selectedObject, m_selectedObjects);
+	layer->setNextFreeGroupID(m_editorLayer->getNextFreeGroupID());
+	layer->show();
 }
 
 // 0x23e710
@@ -3923,11 +5502,11 @@ void EditorUI::updateGridNodeSize()
 	}
 }
 
-// 0x23eb90 (object positions stay inside x 301..60000, y 91..1590)
+// 0x2bdad0 (object positions stay inside x 1..90000, y -90..1890)
 CCPoint EditorUI::getLimitedPosition(CCPoint pos)
 {
-	pos.x = pos.x > 301.0f ? MIN(pos.x, 60000.0f) : 301.0f;
-	pos.y = pos.y > 91.0f ? MIN(pos.y, 1590.0f) : 91.0f;
+	pos.x = pos.x > 1.0f ? MIN(pos.x, 90000.0f) : 1.0f;
+	pos.y = pos.y > -90.0f ? MIN(pos.y, 1890.0f) : -90.0f;
 	return pos;
 }
 
@@ -3937,15 +5516,15 @@ void EditorUI::songStateChanged()
 	this->updatePlaybackBtn();
 }
 
-// 0x1db4f0
-// 0x24c940
-void EditorUI::onCreateObject(int key)
+// 0x2d0020
+GameObject* EditorUI::onCreateObject(int key)
 {
 	CCPoint pos = this->getGridSnappedPos(m_clickPos);
-	// 1.93: keep the whole grid cell inside the level area
+	CCPoint snappedPos = pos;
+	// keep the whole grid cell inside the level area
 	float half = m_gridSize * 0.5f;
-	pos.x = MIN(MAX(300.0f + half, pos.x), 60000.0f - half);
-	pos.y = MIN(MAX(90.0f + half, pos.y), 1590.0f - half);
+	pos.x = MIN(MAX(0.0f + half, pos.x), 90000.0f - half);
+	pos.y = MIN(MAX(-90.0f, pos.y), 1890.0f - half);
 
 	CCPoint offset = this->offsetForKey(key);
 	CCPoint checkPos;
@@ -3965,33 +5544,91 @@ void EditorUI::onCreateObject(int key)
 	}
 	pos = pos + offset;
 
-	if (m_editorLayer->typeExistsAtPosition(key, checkPos, flipX, flipY, rotation)) {
+	if (m_editorLayer->typeExistsAtPosition(key, checkPos, flipX, flipY, rotation)
+		|| (key < 0 && this->positionIsInSnapped(snappedPos))) {
 		m_lastSwipeGridPos = CCPointZero;
-		return;
+		return NULL;
 	}
+	this->addSnapPosition(snappedPos);
 
-	GameObject* obj = m_editorLayer->createObject(key, pos);
-	if (m_selectedObject && obj->getFrame() == m_selectedObject->getFrame()) {
-		this->removeOffset(obj);
-		obj->setRotation(rotation);
-		obj->setFlipX(flipX);
-		obj->setFlipY(flipY);
-		if (m_selectedObject->getCustomColorMode() != 0)
-			obj->updateCustomColorMode(m_selectedObject->getCustomColorMode(), true);
-		this->applyOffset(obj);
-	}
+	if (key > 0) {
+		GameObject* obj = m_editorLayer->createObject(key, pos, false);
+		if (m_selectedObject && obj->getObjectKey() == m_selectedObject->getObjectKey()) {
+			this->removeOffset(obj);
+			obj->duplicateValues(m_selectedObject);
+			this->applyOffset(obj);
+		}
+		if (key == 914)
+			obj->updateTextObject("A", false);
 
-	this->selectObject(obj);
+		this->selectObject(obj);
 
-	if (obj) {
-		int objKey = obj->getObjectKey();
-		if (objKey >= 200 && objKey <= 203) {
+		if (obj && (unsigned int)(obj->getObjectKey() - 200) <= 3) {
 			obj->setEditorSelected(true);
 			m_editorLayer->getGridLayer()->addToSpeedObjects(m_selectedObject);
 		}
+
+		this->updateSlider();
+		return obj;
 	}
 
-	this->updateSlider();
+	// custom object (key <= 0): paste its saved string and line it up with the current selection
+	CCArray* oldSelection = CCArray::create();
+	if (m_selectedObject)
+		oldSelection->addObject(m_selectedObject);
+	else
+		oldSelection->addObjectsFromArray(m_selectedObjects);
+
+	CCArray* objects = this->pasteObjects(GameManager::sharedState()->stringForCustomObject(key));
+	if (objects && objects->count() != 0) {
+		GameObject* parent = NULL;
+		for (unsigned int i = 0; i < objects->count(); i++) {
+			GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+			if (obj->getIsGroupParent()) {
+				parent = obj;
+				break;
+			}
+		}
+		CCPoint center = snappedPos;
+		if (parent)
+			center = center + (this->getGroupCenter(objects, false) - parent->getPosition());
+		this->repositionObjectsToCenter(objects, center, false);
+
+		if (objects->count() == oldSelection->count()) {
+			GameObject* oldParent = NULL;
+			for (unsigned int i = 0; i < oldSelection->count(); i++) {
+				GameObject* obj = (GameObject*)oldSelection->objectAtIndex(i);
+				if (obj->getIsGroupParent()) {
+					oldParent = obj;
+					break;
+				}
+			}
+			GameObject* newParent = NULL;
+			for (unsigned int i = 0; i < objects->count(); i++) {
+				GameObject* obj = (GameObject*)objects->objectAtIndex(i);
+				if (obj->getIsGroupParent()) {
+					newParent = obj;
+					break;
+				}
+			}
+			if (newParent && oldParent && oldParent->getObjectKey() == newParent->getObjectKey()
+				&& oldParent->getRotation() != newParent->getRotation()) {
+				int angle = (int)(oldParent->getRotation() - newParent->getRotation());
+				bool canRotate = true;
+				if (angle % 90 != 0) {
+					for (unsigned int i = 0; i < objects->count(); i++) {
+						if (!((GameObject*)objects->objectAtIndex(i))->canRotateFree()) {
+							canRotate = false;
+							break;
+						}
+					}
+				}
+				if (canRotate)
+					this->rotateObjects(objects, (float)angle, CCPointZero);
+			}
+		}
+	}
+	return NULL;
 }
 
 // 0x1de5d0

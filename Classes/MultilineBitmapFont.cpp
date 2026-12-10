@@ -15,6 +15,7 @@ MultilineBitmapFont::MultilineBitmapFont()
 	m_textHeight = 0;
 	m_textWidth = 0;
 	m_sizeWidth = 0.0f;
+	m_ignoreColorCode = false;
 }
 
 MultilineBitmapFont::~MultilineBitmapFont()
@@ -22,10 +23,11 @@ MultilineBitmapFont::~MultilineBitmapFont()
 	CC_SAFE_RELEASE(m_unkArray);
 }
 
-MultilineBitmapFont* MultilineBitmapFont::createWithFont(const char* fontFile, std::string text, float scale, float width, CCPoint align, int lineSpace)
+// 2.011 @0x1f06f0
+MultilineBitmapFont* MultilineBitmapFont::createWithFont(const char* fontFile, std::string text, float scale, float width, CCPoint align, int lineSpace, bool ignoreColorCode)
 {
 	MultilineBitmapFont* pRet = new MultilineBitmapFont();
-	if (pRet->initWithFont(fontFile, text, scale, width, align, lineSpace))
+	if (pRet->initWithFont(fontFile, text, scale, width, align, lineSpace, ignoreColorCode))
 	{
 		pRet->autorelease();
 		return pRet;
@@ -34,11 +36,13 @@ MultilineBitmapFont* MultilineBitmapFont::createWithFont(const char* fontFile, s
 	return NULL;
 }
 
-bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, float scale, float width, CCPoint align, int lineSpace)
+// 2.011 @0x1efdf0
+bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, float scale, float width, CCPoint align, int lineSpace, bool ignoreColorCode)
 {
 	if (!init())
 		return false;
 
+	m_ignoreColorCode = ignoreColorCode;
 	float maxWidth = CCDirector::sharedDirector()->getContentScaleFactor() * width;
 
 	m_colorSections = CCArray::create();
@@ -55,7 +59,8 @@ bool MultilineBitmapFont::initWithFont(const char* fontFile, std::string text, f
 		m_fontWidths[i] = font->getFontWidth(i);
 	}
 
-	text = readColorInfo(text);
+	if (!m_ignoreColorCode)
+		text = readColorInfo(text);
 
 	int posY = 0;
 	int charIndex = 0;

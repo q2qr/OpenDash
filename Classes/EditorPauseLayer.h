@@ -8,7 +8,7 @@
 class LevelEditorLayer;
 class CCMenuItemSpriteExtra;
 
-// 1.93: size 0x1bc (operator new in EditorPauseLayer::create @0x28cc10); FLAlertLayerProtocol vptr at 0x198
+// 2.011: size 0x1bc (operator new in EditorPauseLayer::create @0x3347a0); FLAlertLayerProtocol vptr at 0x198
 class EditorPauseLayer : public CCBlockLayer, public FLAlertLayerProtocol {
 public:
 	EditorPauseLayer();
@@ -37,6 +37,17 @@ public:
 	void toggleFollowPlayer(cocos2d::CCObject* sender);
 	void togglePlaytestMusic(cocos2d::CCObject* sender);
 	void toggleIgnoreDamage(cocos2d::CCObject* sender);
+	void onResetUnusedColors(cocos2d::CCObject* sender);
+	void doResetUnused();
+	void onSave(cocos2d::CCObject* sender);
+	void onOptions(cocos2d::CCObject* sender);
+	void toggleDebugDraw(cocos2d::CCObject* sender);
+	void toggleEditorColorMode(cocos2d::CCObject* sender);
+	void toggleEditorGrid(cocos2d::CCObject* sender);
+	void toggleEditorGround(cocos2d::CCObject* sender);
+	void toggleEffectLines(cocos2d::CCObject* sender);
+	void toggleGridOnTop(cocos2d::CCObject* sender);
+	void toggleShowObjectInfo(cocos2d::CCObject* sender);
 
 	bool m_saved; // 0x19c (set once a save button was pressed; blocks further saves)
 	CCMenuItemSpriteExtra* m_songOnBtn; // 0x1a0

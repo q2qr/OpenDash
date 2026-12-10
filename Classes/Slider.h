@@ -56,6 +56,8 @@ public:
 	void setBarVisibility(bool visible);
 	bool getLiveDragging();
 	void setLiveDragging(bool liveDragging);
+	void disableTouch();
+
 
 	SliderTouchLogic* m_touchLogic; // 0x118
 	cocos2d::CCSprite* m_sliderBar; // 0x11c

@@ -19,7 +19,7 @@ RateLevelLayer::RateLevelLayer()
 // 0x21f5e0
 RateLevelLayer::~RateLevelLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	CC_SAFE_RELEASE(m_difficultySprites);
 }
 
@@ -46,7 +46,7 @@ bool RateLevelLayer::init(int levelID)
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 
 	m_levelID = levelID;
 	setTouchEnabled(true);
@@ -131,8 +131,7 @@ void RateLevelLayer::onRate(CCObject* sender)
 {
 	if (m_selectedRating == -1)
 		return;
-	GameLevelManager::sharedState()->rateLevel(m_levelID, m_selectedRating);
-	onClose(nullptr);
+	onClose(nullptr); // 2.011 no longer calls GameLevelManager::rateLevel (removed)
 }
 
 // 0x21f7d0

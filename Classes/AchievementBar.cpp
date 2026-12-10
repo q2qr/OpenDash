@@ -72,6 +72,12 @@ bool AchievementBar::init(char const* title, char const* description, char const
 				iconNode = colorSprite;
 				desc = "Unlocked new Color!";
 			}
+			else if (std::string(type) == "special")
+			{
+				// 2.011
+				iconNode = CCSprite::createWithSpriteFrameName(CCString::createWithFormat("player_special_%02d_001.png", idx)->getCString());
+				desc = "Unlocked new Trail!";
+			}
 			else
 			{
 				char const* typeName;
@@ -88,6 +94,15 @@ bool AchievementBar::init(char const* title, char const* description, char const
 					typeName = "UFO";
 					iconType = IconType::UFO;
 				}
+				else if (std::string(type).compare("dart") == 0) {
+					typeName = "Wave";
+					iconType = IconType::Dart;
+				}
+				else if (std::string(type).compare("robot") == 0) {
+					typeName = "Robot";
+					iconType = IconType::Robot;
+				}
+
 				else {
 					typeName = "Icon";
 					iconType = IconType::Cube;
@@ -128,7 +143,7 @@ bool AchievementBar::init(char const* title, char const* description, char const
 	if (!desc)
 		desc = description;
 
-	TextArea* textArea = TextArea::create(desc, 200.0f, 0, ccp(0.0f, 1.0f), "chatFont.fnt");
+	TextArea* textArea = TextArea::create(desc, "chatFont.fnt", 1.0f, 200.0f, ccp(0.0f, 1.0f), 20.0f, false);
 	textNode->addChild(textArea);
 	textArea->setAnchorPoint(ccp(0.0f, 0.5f));
 	textArea->setPosition(ccp(0.0f, 5.0f));
@@ -163,7 +178,8 @@ void AchievementBar::show()
 	CCNode* scene = m_targetScene;
 	if (!scene)
 		scene = director->getRunningScene();
-	scene->addChild(this, 105);
+	scene->addChild(this, 1000);
+
 
 	CCEaseInOut* moveIn = CCEaseInOut::create(CCMoveBy::create(1.0f, ccp(0.0f, -m_screenOffset)), 2.0f);
 	CCDelayTime* delay = CCDelayTime::create(1.5f);

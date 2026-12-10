@@ -18,7 +18,7 @@ AccountLoginLayer::AccountLoginLayer()
 
 AccountLoginLayer::~AccountLoginLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	if (GJAccountManager::sharedState()->getLoginDelegate() == this)
 		GJAccountManager::sharedState()->setLoginDelegate(nullptr);
 	CC_SAFE_RELEASE(m_loadingCircle);
@@ -40,7 +40,7 @@ bool AccountLoginLayer::init(std::string userName)
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
 

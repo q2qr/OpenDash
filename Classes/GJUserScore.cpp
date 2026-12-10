@@ -31,7 +31,7 @@ GJUserScore::GJUserScore()
 	m_streak = 1;
 	m_glow = false;
 	m_globalRank = 0;
-	m_friendStatus = (GJFriendStatus)0;
+	m_friendStatus = GJFriendStatus::None;
 	m_newMessages = 0;
 	m_newRequests = 0;
 	m_newFriends = 0;

@@ -33,6 +33,8 @@ GJGarageLayer::GJGarageLayer()
 	m_shipTab = NULL;
 	m_ballTab = NULL;
 	m_birdTab = NULL;
+	m_dartTab = NULL;
+	m_robotTab = NULL;
 	m_rateSprite = NULL;
 	m_doSelect = false;
 }
@@ -95,13 +97,13 @@ bool GJGarageLayer::init()
     sideArtRight->setFlipX(true);
     addChild(sideArtRight, -1);
 
+	// 2.011: no profanity filter, limit 15
 	m_nameInput = CCTextInputNode::create(200.0f, 50.0f, "Player", "Thonburi", 24, "bigFont.fnt");
-	m_nameInput->setProfanityFilter(true);
 	addChild(m_nameInput, 20);
 	m_nameInput->setDelegate(this);
 	m_nameInput->setPosition(ccp(winSize.width * 0.5f, director->getScreenTop() - 34.0f));
 	m_nameInput->getTextField()->setVisible(false);
-	m_nameInput->setCharLimit(20);
+	m_nameInput->setCharLimit(15);
 	m_nameInput->setLabelPlaceholderColor(ccc3(120, 170, 240));
 	m_nameInput->setLabelPlaceholderScale(0.7f);
 	m_nameInput->setAllowedChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
@@ -160,6 +162,12 @@ bool GJGarageLayer::init()
 	case IconType::UFO:
 		m_playerObject->updatePlayerFrame(GM->getPlayerBird(), IconType::UFO);
 		break;
+	case IconType::Dart:
+		m_playerObject->updatePlayerFrame(GM->getPlayerDart(), IconType::Dart);
+		break;
+	case IconType::Robot:
+		m_playerObject->updatePlayerFrame(GM->getPlayerRobot(), IconType::Robot);
+		break;
 	default:
 		break;
 	}
@@ -176,7 +184,7 @@ bool GJGarageLayer::init()
 
     CCSprite* starIcon = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
     addChild(starIcon);
-	starIcon->setPosition(ccp(director->getScreenRight() - 40.0f, director->getScreenTop() - 40.0f));
+	starIcon->setPosition(ccp(director->getScreenRight() - 40.0f, director->getScreenTop() - 38.0f));
 
     CCLabelBMFont* starsLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", GameStatsManager::sharedState()->getStat("6"))->getCString(), "bigFont.fnt");
     addChild(starsLabel);
@@ -186,13 +194,27 @@ bool GJGarageLayer::init()
 
     CCSprite* coinIcon = CCSprite::createWithSpriteFrameName("GJ_coinsIcon_001.png");
     addChild(coinIcon);
-    coinIcon->setPosition(starIcon->getPosition() + ccp(0.0f, -28.0f));
+    coinIcon->setPosition(starIcon->getPosition() + ccp(0.0f, -26.0f));
+    coinIcon->setScale(0.85f);
 
     CCLabelBMFont* coinsLabel = CCLabelBMFont::create(CCString::createWithFormat("%i", GameStatsManager::sharedState()->getStat("8"))->getCString(), "bigFont.fnt");
     addChild(coinsLabel);
     coinsLabel->setAnchorPoint(ccp(1.0f, 0.5f));
     coinsLabel->setPosition(coinIcon->getPosition() + ccp(-18.0f, 0.0f));
     coinsLabel->setScale(0.5f);
+
+    // 2.011: user coins
+    CCSprite* coinIcon2 = CCSprite::createWithSpriteFrameName("GJ_coinsIcon2_001.png");
+    addChild(coinIcon2);
+    coinIcon2->setPosition(coinIcon->getPosition() + ccp(0.0f, -26.0f));
+    coinIcon2->setScale(0.85f);
+
+    CCLabelBMFont* coins2Label = CCLabelBMFont::create(CCString::createWithFormat("%i", GameStatsManager::sharedState()->getStat("12"))->getCString(), "bigFont.fnt");
+    addChild(coins2Label);
+    coins2Label->setAnchorPoint(ccp(1.0f, 0.5f));
+    coins2Label->setPosition(coinIcon2->getPosition() + ccp(-18.0f, 0.0f));
+    coins2Label->setScale(0.5f);
+
 
 	if (GM->getPlayerUserID() != 0) {
 		CCSprite* infoSprite = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
@@ -222,7 +244,7 @@ void GJGarageLayer::setupIconSelect()
 
 	CCScale9Sprite* base = CCScale9Sprite::create("square02_001.png", CCRect(0, 0, 80, 80));
 	base->setOpacity(75);
-	CCSize baseSize(440.0f, 100.0f);
+	CCSize baseSize(385.0f, 100.0f);
 	base->setContentSize(baseSize);
 	addChild(base, -1);
 	base->setPosition(ccp(winSize.width * 0.5f, baseYPos - 31.0f));
@@ -259,6 +281,18 @@ void GJGarageLayer::setupIconSelect()
 	tabMenu->addChild(m_birdTab);
 	m_birdTab->setTag((int)IconType::UFO);
 
+	onSprite = CCSprite::createWithSpriteFrameName("gj_dartBtn_on_001.png");
+	m_dartTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_dartBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
+	m_dartTab->setSizeMult(1.2f);
+	tabMenu->addChild(m_dartTab);
+	m_dartTab->setTag((int)IconType::Dart);
+
+	onSprite = CCSprite::createWithSpriteFrameName("gj_robotBtn_on_001.png");
+	m_robotTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_robotBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
+	m_robotTab->setSizeMult(1.2f);
+	tabMenu->addChild(m_robotTab);
+	m_robotTab->setTag((int)IconType::Robot);
+
 	onSprite = CCSprite::createWithSpriteFrameName("gj_streakBtn_on_001.png");
 	m_specialTab = CCMenuItemToggler::create(CCSprite::createWithSpriteFrameName("gj_streakBtn_off_001.png"), onSprite, this, menu_selector(GJGarageLayer::onSelectTab));
 	m_specialTab->setSizeMult(1.2f);
@@ -266,7 +300,7 @@ void GJGarageLayer::setupIconSelect()
 	m_specialTab->setTag((int)IconType::Special);
 
 	tabMenu->alignItemsHorizontallyWithPadding(0.0f);
-	tabMenu->setPosition(base->getPosition() + ccp(-125.0f, baseSize.height * 0.5f + 18.0f));
+	tabMenu->setPosition(base->getPosition() + ccp(-90.0f, baseSize.height * 0.5f + 18.0f));
 
 	m_pages = CCArray::create();
 	m_pages->retain();
@@ -286,6 +320,15 @@ void GJGarageLayer::setupIconSelect()
 	page = GaragePage::create(IconType::UFO, this, menu_selector(GJGarageLayer::onBirdIcon));
 	addChild(page, 100);
 	m_pages->addObject(page);
+
+	page = GaragePage::create(IconType::Dart, this, menu_selector(GJGarageLayer::onDartIcon));
+	addChild(page, 100);
+	m_pages->addObject(page);
+
+	page = GaragePage::create(IconType::Robot, this, menu_selector(GJGarageLayer::onRobotIcon));
+	addChild(page, 100);
+	m_pages->addObject(page);
+
 
 	page = GaragePage::create(IconType::Special, this, menu_selector(GJGarageLayer::onSpecialIcon));
 	addChild(page, 100);
@@ -313,8 +356,8 @@ void GJGarageLayer::setupColorSelect()
 	int selectedPos = 0;
 	float itemSize;
 
-	// 1.93: both colour rows go into one two-row ListButtonBar, 12 colours per row and page
-	for (int pos = 0; pos != 24; pos++) {
+	// both colour rows go into one two-row ListButtonBar, 12 colours per row and page (2.011: 28 colours)
+	for (int pos = 0; pos != 28; pos++) {
 		int col = GM->colorForPos(pos);
 		for (int j = 0; j != 2; j++) {
 			bool first = j == 0;
@@ -362,7 +405,14 @@ void GJGarageLayer::setupColorSelect()
 			items1->removeObjectAtIndex(0, true);
 		}
 		for (int i = 12; i != 0 && items2->count() != 0; i--) {
+			// 2.011: an empty tag -2 node before the last 4 second-row colours
+			if (items2->count() == 4) {
+				CCNode* spacer = CCNode::create();
+				spacer->setTag(-2);
+				items->addObject(spacer);
+			}
 			items->addObject(items2->objectAtIndex(0));
+
 			items2->removeObjectAtIndex(0, true);
 		}
 	}
@@ -506,7 +556,9 @@ void GJGarageLayer::selectPage(IconType type)
 	case IconType::Ship: index = 1; break;
 	case IconType::Ball: index = 2; break;
 	case IconType::UFO: index = 3; break;
-	case IconType::Special: index = 4; break;
+	case IconType::Dart: index = 4; break;
+	case IconType::Robot: index = 5; break;
+	case IconType::Special: index = 6; break;
 	default: return;
 	}
 
@@ -517,13 +569,18 @@ void GJGarageLayer::selectPage(IconType type)
 	m_shipTab->toggle(type == IconType::Ship);
 	m_ballTab->toggle(type == IconType::Ball);
 	m_birdTab->toggle(type == IconType::UFO);
+	m_dartTab->toggle(type == IconType::Dart);
+	m_robotTab->toggle(type == IconType::Robot);
 	m_specialTab->toggle(type == IconType::Special);
 
 	m_cubeTab->setEnabled(type != IconType::Cube);
 	m_shipTab->setEnabled(type != IconType::Ship);
 	m_ballTab->setEnabled(type != IconType::Ball);
 	m_birdTab->setEnabled(type != IconType::UFO);
+	m_dartTab->setEnabled(type != IconType::Dart);
+	m_robotTab->setEnabled(type != IconType::Robot);
 	m_specialTab->setEnabled(type != IconType::Special);
+
 }
 
 void GJGarageLayer::onSelectTab(CCObject* sender)
@@ -583,6 +640,41 @@ void GJGarageLayer::onBirdIcon(CCObject* sender)
 	GM->setPlayerIconType(IconType::UFO);
 }
 
+void GJGarageLayer::onDartIcon(CCObject* sender)
+{
+	int id = ((CCNode*)sender)->getTag();
+	m_doSelect = checkDart(id);
+	if (!m_doSelect)
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerDart(id);
+	m_playerObject->updatePlayerFrame(id, IconType::Dart);
+	GM->setPlayerIconType(IconType::Dart);
+}
+
+void GJGarageLayer::onRobotIcon(CCObject* sender)
+{
+	int id = ((CCNode*)sender)->getTag();
+	m_doSelect = checkRobot(id);
+	if (!m_doSelect)
+		return;
+
+	GM->setPlayerScoreValid(false);
+	GM->setPlayerRobot(id);
+	m_playerObject->updatePlayerFrame(id, IconType::Robot);
+	GM->setPlayerIconType(IconType::Robot);
+}
+
+void GJGarageLayer::toggleGlow()
+{
+	GM->setPlayerGlow(!GM->getPlayerGlow());
+	m_playerObject->setUseGlow(GM->getPlayerGlow());
+	m_playerObject->updateColors();
+	if (GM->getPlayerGlow())
+		playRainbowEffect();
+}
+
 void GJGarageLayer::onSpecialIcon(CCObject* sender)
 {
 	int id = ((CCNode*)sender)->getTag();
@@ -594,10 +686,7 @@ void GJGarageLayer::onSpecialIcon(CCObject* sender)
 
 	GM->setPlayerScoreValid(false);
 	GM->setPlayerStreak(id);
-	m_playerObject->setSpecial(id);
 	m_playerObject->updateColors();
-	if (id == 2)
-		playRainbowEffect();
 }
 
 void GJGarageLayer::onPlayerColor1(CCObject* sender)
@@ -670,6 +759,22 @@ bool GJGarageLayer::checkSpecial(int id)
 	return false;
 }
 
+bool GJGarageLayer::checkDart(int id)
+{
+	if (GM->isIconUnlocked(id, IconType::Dart))
+		return true;
+	showUnlockPopup(id, UnlockType::Dart);
+	return false;
+}
+
+bool GJGarageLayer::checkRobot(int id)
+{
+	if (GM->isIconUnlocked(id, IconType::Robot))
+		return true;
+	showUnlockPopup(id, UnlockType::Robot);
+	return false;
+}
+
 bool GJGarageLayer::checkColor(int col, bool first)
 {
 	if (GM->isColorUnlocked(col, first))
@@ -691,6 +796,8 @@ std::string GJGarageLayer::descriptionForUnlock(int id, UnlockType type)
 	case UnlockType::Ship: prefix = "ship"; break;
 	case UnlockType::Ball: prefix = "ball"; break;
 	case UnlockType::Bird: prefix = "bird"; break;
+	case UnlockType::Dart: prefix = "dart"; break;
+	case UnlockType::Robot: prefix = "robot"; break;
 	case UnlockType::Special: prefix = "special"; break;
 	default: prefix = " "; break;
 	}
@@ -754,7 +861,10 @@ void GJGarageLayer::showUnlockPopup(int id, UnlockType type)
 	case UnlockType::Ship: typeName = "ship"; break;
 	case UnlockType::Ball: typeName = "ball"; break;
 	case UnlockType::Bird: typeName = "ufo"; break;
-	case UnlockType::Special: typeName = "secret"; break;
+	case UnlockType::Dart: typeName = "wave"; break;
+	case UnlockType::Robot: typeName = "robot"; break;
+	case UnlockType::Special: typeName = "trail"; break;
+
 	default: typeName = " "; break;
 	}
 

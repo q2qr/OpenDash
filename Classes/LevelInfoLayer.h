@@ -12,7 +12,7 @@
 class CCMenuItemSpriteExtra;
 class LoadingCircle;
 
-// size 0x180
+// size 0x188
 class LevelInfoLayer : public cocos2d::CCLayer, public LevelDownloadDelegate, public LevelUpdateDelegate, public RateLevelDelegate, public LikeItemDelegate, public FLAlertLayerProtocol, public LevelDeleteDelegate, public NumberInputDelegate {
 public:
 	LevelInfoLayer();
@@ -56,6 +56,8 @@ public:
 	void onLike(cocos2d::CCObject* sender);
 	void onRate(cocos2d::CCObject* sender);
 	void onRateStars(cocos2d::CCObject* sender);
+	void onRateStarsMod(cocos2d::CCObject* sender);
+	void onViewProfile(cocos2d::CCObject* sender);
 	void onFeatured(cocos2d::CCObject* sender);
 	void onClone(cocos2d::CCObject* sender);
 	void onDelete(cocos2d::CCObject* sender);
@@ -68,22 +70,25 @@ public:
 	bool m_isBusy; // 0x134
 	cocos2d::CCMenu* m_playMenu; // 0x138
 	GJGameLevel* m_level; // 0x13c
-	CCMenuItemSpriteExtra* m_rateBtn; // 0x140
-	CCMenuItemSpriteExtra* m_likeBtn; // 0x144
-	CCMenuItemSpriteExtra* m_starRateBtn; // 0x148
-	void* unk_0x14c; // 0x14c (zeroed in the ctor, otherwise unused)
-	cocos2d::CCLabelBMFont* m_lengthLabel; // 0x150
-	cocos2d::CCLabelBMFont* m_downloadsLabel; // 0x154
-	cocos2d::CCLabelBMFont* m_likesLabel; // 0x158
-	void* unk_0x15c; // 0x15c (zeroed in the ctor, otherwise unused)
-	cocos2d::CCSprite* m_likesIcon; // 0x160
-	int m_levelType; // 0x164
-	bool m_isUpdating; // 0x168
-	LoadingCircle* m_loadingCircle; // 0x16c
-	cocos2d::CCSprite* m_difficultySprite; // 0x170
-	cocos2d::CCSprite* m_starsIcon; // 0x174
-	cocos2d::CCLabelBMFont* m_starsLabel; // 0x178
-	cocos2d::CCSprite* m_featuredSprite; // 0x17c
+	cocos2d::CCArray* m_coinSprites; // 0x140 (retained; user coin sprites)
+
+	CCMenuItemSpriteExtra* m_rateBtn; // 0x144 (never assigned in 2.011, read in updateSideButtons)
+	CCMenuItemSpriteExtra* m_likeBtn; // 0x148
+	CCMenuItemSpriteExtra* m_starRateBtn; // 0x14c
+	void* unk_0x150; // 0x150 (zeroed in the ctor, otherwise unused)
+	cocos2d::CCLabelBMFont* m_lengthLabel; // 0x154
+	cocos2d::CCLabelBMFont* m_downloadsLabel; // 0x158
+	cocos2d::CCLabelBMFont* m_likesLabel; // 0x15c
+	CCMenuItemSpriteExtra* m_cloneBtn; // 0x160
+	void* unk_0x164; // 0x164 (zeroed in the ctor, otherwise unused)
+	cocos2d::CCSprite* m_likesIcon; // 0x168
+	int m_levelType; // 0x16c
+	bool m_isUpdating; // 0x170
+	LoadingCircle* m_loadingCircle; // 0x174
+	cocos2d::CCSprite* m_difficultySprite; // 0x178
+	cocos2d::CCSprite* m_starsIcon; // 0x17c
+	cocos2d::CCLabelBMFont* m_starsLabel; // 0x180
+	cocos2d::CCSprite* m_featuredSprite; // 0x184
 };
 
 #endif /* defined(_LEVEL_INFO_LAYER_H) */

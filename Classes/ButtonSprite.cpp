@@ -15,6 +15,7 @@ ButtonSprite::ButtonSprite() {
 	m_label = nullptr;
 	m_subSprite = nullptr;
 	m_bgSprite = nullptr;
+	m_bgSpriteNormal = nullptr;
 	m_textPositionOffset = cocos2d::CCPoint(0.0f, 0.0f);
 }
 
@@ -45,14 +46,24 @@ void ButtonSprite::updateSpriteBGSize() {
 		finalHeight = (m_subSprite->getContentSize().height * m_subSprite->getScale()) + 8.0f;
 	}
 
-	m_bgSprite->setContentSize(CCSize(finalWidthOffset, finalHeight));
-	this->setContentSize(CCSize(m_bgSprite->getContentSize().width, m_bgSprite->getContentSize().height));
+	CCSize size;
+	if (m_bgSprite) {
+		m_bgSprite->setContentSize(CCSize(finalWidthOffset, finalHeight));
+		size = CCSize(m_bgSprite->getContentSize().width, m_bgSprite->getContentSize().height);
+	}
+	else if (m_bgSpriteNormal) {
+		size = m_bgSpriteNormal->getContentSize();
+	}
+	this->setContentSize(size);
 
 	float halfWidth = this->getContentSize().width * 0.5f;
 	float halfHeight = this->getContentSize().height * 0.5f;
 
 	m_subSprite->setPosition(ccp(halfWidth + 0.0f + m_spriteOffset.x, halfHeight + 2.0f + m_spriteOffset.y));
-	m_bgSprite->setPosition(ccp(halfWidth, halfHeight));
+	if (m_bgSprite)
+		m_bgSprite->setPosition(ccp(halfWidth, halfHeight));
+	else if (m_bgSpriteNormal)
+		m_bgSpriteNormal->setPosition(ccp(halfWidth, halfHeight));
 
 	if (this->getParent()) {
 		CCMenuItemSpriteExtra* parentNode = dynamic_cast<CCMenuItemSpriteExtra*>(this->getParent());
@@ -72,7 +83,7 @@ void ButtonSprite::updateSpriteOffset(cocos2d::CCPoint offset) {
 	updateSpriteBGSize();
 }
 
-bool ButtonSprite::init(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage) {
+bool ButtonSprite::init(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage, bool useNormalSprite) {
 	if (!cocos2d::CCSprite::init()) {
 		return false;
 	}
@@ -86,9 +97,15 @@ bool ButtonSprite::init(cocos2d::CCSprite* sprite, int width, int height, float 
 
 	this->addChild(sprite, 1);
 
-	m_bgSprite = CCScale9Sprite::create(bgImage, CCRect(0.0f, 0.0f, 40.0f, 40.0f));
-	m_bgSprite->setContentSize(CCSize(16.0f, 16.0f));
-	this->addChild(m_bgSprite, 0);
+	if (useNormalSprite) {
+		m_bgSpriteNormal = CCSprite::create(bgImage);
+		this->addChild(m_bgSpriteNormal, 0);
+	}
+	else {
+		m_bgSprite = CCScale9Sprite::create(bgImage, CCRect(0.0f, 0.0f, 40.0f, 40.0f));
+		m_bgSprite->setContentSize(CCSize(16.0f, 16.0f));
+		this->addChild(m_bgSprite, 0);
+	}
 
 	if (m_width > 0.0f) {
 		if (m_subSprite->getContentSize().width > m_width) {
@@ -114,9 +131,9 @@ bool ButtonSprite::init(cocos2d::CCSprite* sprite, int width, int height, float 
 	return true;
 }
 
-ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage) {
+ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth, const char* bgImage, bool useNormalSprite) {
 	ButtonSprite* pRet = new ButtonSprite();
-	if (pRet && pRet->init(sprite, width, height, scale, customScale, absoluteWidth, bgImage)) {
+	if (pRet && pRet->init(sprite, width, height, scale, customScale, absoluteWidth, bgImage, useNormalSprite)) {
 		pRet->autorelease();
 		return pRet;
 	}
@@ -125,7 +142,7 @@ ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int hei
 }
 
 ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite, int width, int height, float scale, float customScale, bool absoluteWidth) {
-	return ButtonSprite::create(sprite, width, height, scale, customScale, absoluteWidth, "GJ_button_01.png");
+	return ButtonSprite::create(sprite, width, height, scale, customScale, absoluteWidth, "GJ_button_01.png", false);
 }
 
 ButtonSprite* ButtonSprite::create(cocos2d::CCSprite* sprite) {
@@ -194,7 +211,15 @@ void ButtonSprite::setString(const char* text) {
 }
 
 void ButtonSprite::updateBGImage(const char* bgImage) {
+	if (!m_bgSprite) {
+		// 2.011: plain sprite background, swap its texture
+		if (m_bgSpriteNormal)
+			m_bgSpriteNormal->setTexture(CCTextureCache::sharedTextureCache()->addImage(bgImage, false));
+		return;
+	}
+
 	m_bgSprite->removeMeAndCleanup();
+
 	m_bgSprite = CCScale9Sprite::create(bgImage, CCRect(0.0f, 0.0f, 40.0f, 40.0f));
 	m_bgSprite->setContentSize(CCSize(16.0f, 16.0f));
 	this->addChild(m_bgSprite, 0);

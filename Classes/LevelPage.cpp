@@ -309,7 +309,7 @@ void LevelPage::addSecretCoin()
 {
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-	m_secretCoin = GameObject::create("secretCoin_01_001.png");
+	m_secretCoin = GameObject::createWithFrame("secretCoin_01_001.png");
 	this->addChild(m_secretCoin, 1);
 	m_secretCoin->setPosition(ccp(winSize.width * 0.5f, winSize.height * 0.5f));
 

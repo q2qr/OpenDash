@@ -8,15 +8,13 @@
 #include <cmath>
 USING_NS_CC;
 
-MenuGameLayer::MenuGameLayer() 
+MenuGameLayer::MenuGameLayer()
 {
 	m_playerDestroyed = false;
 	m_colorIdx = 0;
 	m_playerObject = nullptr;
 	m_bgSprite = nullptr;
-	m_groundSprite = nullptr;
 	m_groundLayer = nullptr;
-	m_groundSpeed = 0.0f;
 	m_bgSpeed = 0.0f;
 }
 
@@ -35,106 +33,67 @@ MenuGameLayer* MenuGameLayer::create()
 
 bool MenuGameLayer::init()
 {
-    if ( !CCLayer::init() )
-        return false;
-    
-	this->setTouchEnabled(true);
-    
+	if (!CCLayer::init())
+		return false;
+
+	setTouchEnabled(true);
+
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
-    // ground
-    m_groundLayer = CCLayer::create();
-    this->addChild(m_groundLayer, 3);
-
 	m_bgSprite = CCSprite::create(GameManager::sharedState()->getBGTexture(GameManager::sharedState()->getLoadedBGIdx()));
-    ccTexParams bgTexParams = {GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT};
-    m_bgSprite->getTexture()->setTexParameters(&bgTexParams);
-    this->addChild(m_bgSprite, -1);
-    m_bgSprite->setAnchorPoint(ccp(0, 0));
+	ccTexParams bgTexParams = { GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT };
+	m_bgSprite->getTexture()->setTexParameters(&bgTexParams);
+	addChild(m_bgSprite, -1);
+	m_bgSprite->setAnchorPoint(ccp(0, 0));
 	m_bgSprite->setScale(AppDelegate::get()->bgScale());
 
 	ccColor3B color1 = ccc3(0, 102, 255);
-	color1 = this->getBGColor(0);
+	color1 = getBGColor(0);
 	m_colorIdx++;
 	m_bgSprite->setColor(color1);
-    
+
 	CCRect bgTexRect = m_bgSprite->getTextureRect();
 	m_bgSpeed = bgTexRect.size.width * m_bgSprite->getScale();
 	bgTexRect.size.width = bgTexRect.size.width * 2.0f;
 	m_bgSprite->setTextureRect(bgTexRect);
-    
-#pragma region Ground
-	char const* gIdx = GameManager::sharedState()->getGTexture(GameManager::sharedState()->getLoadedGIdx());
-	m_groundSprite = CCSprite::create(gIdx);
-	ccTexParams gTexParams = { GL_LINEAR, GL_LINEAR, GL_REPEAT, GL_REPEAT };
-    m_groundSprite->getTexture()->setTexParameters(&gTexParams);
-    m_groundLayer->addChild(m_groundSprite, 2);
-    m_groundSprite->setAnchorPoint(ccp(0, 1));
-	m_groundSprite->setScale(CCDirector::sharedDirector()->getScreenScaleFactorMax());
-	m_groundSprite->setColor(ccc3(color1.r * 0.8f, color1.g * 0.8f, color1.b * 0.8f));
 
-	CCRect gTexRect = m_groundSprite->getTextureRect();
-	m_groundSpeed = gTexRect.size.width * m_groundSprite->getScale();
-	int gBalancer = ceil(winSize.width / gTexRect.size.width) + 1.0;
-	gTexRect.size.width = gBalancer * gTexRect.size.width;
-	m_groundSprite->setTextureRect(gTexRect);
-	m_groundSprite->setPosition(ccp(0.0f, CCDirector::sharedDirector()->getScreenBottom() + 90.0f));
-    
-    CCSprite* lineSprite = CCSprite::createWithSpriteFrameName("floorLine_001.png");
-    m_groundLayer->addChild(lineSprite, 3);
-	lineSprite->setPosition(ccp(winSize.width * 0.5f, CCDirector::sharedDirector()->getScreenBottom() + 90.0f));
-	ccBlendFunc lineBlendFunc = { GL_SRC_ALPHA, GL_ONE };
-	lineSprite->setBlendFunc(lineBlendFunc);
-	lineSprite->setOpacity(200);
+	m_groundLayer = GJGroundLayer::create(GameManager::sharedState()->getLoadedGIdx(), 1);
+	addChild(m_groundLayer, 2);
 
-    CCSprite* leftShadow = CCSprite::createWithSpriteFrameName("groundSquareShadow_001.png");
-    leftShadow->setAnchorPoint(ccp(0.0f, 1.0f));
-	leftShadow->setPosition(ccp(CCDirector::sharedDirector()->getScreenLeft() - 1.0f, CCDirector::sharedDirector()->getScreenBottom() + 90.0f));
-    m_groundLayer->addChild(leftShadow, 3);
-    
-    CCSprite* rightShadow = CCSprite::createWithSpriteFrameName("groundSquareShadow_001.png");
-    rightShadow->setAnchorPoint(ccp(1.0f, 1.0f));
-	rightShadow->setPosition(ccp(CCDirector::sharedDirector()->getScreenRight() + 1.0f, CCDirector::sharedDirector()->getScreenBottom() + 90.0f));
-    m_groundLayer->addChild(rightShadow, 3);
-    rightShadow->setFlipX(true);
-
-    leftShadow->setOpacity(100);
-    rightShadow->setOpacity(100);
-
-	leftShadow->setScaleX(0.7f);
-	rightShadow->setScaleX(0.7f);
-	
-	ccBlendFunc sBlendFunc = { GL_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA };
-	leftShadow->setBlendFunc(sBlendFunc);
-    rightShadow->setBlendFunc(sBlendFunc);
-#pragma endregion
-
-#pragma region Player
-	float cube = ceilf(CCRANDOM_0_1() * 47.0f);
-	float ship = ceilf(CCRANDOM_0_1() * 17.0f);
+	float cube = ceilf(CCRANDOM_0_1() * 63.0f);
+	float ship = ceilf(CCRANDOM_0_1() * 24.0f);
 
 	int tmpStreak = GameManager::sharedState()->getPlayerStreak();
+	bool tmpGlow = GameManager::sharedState()->getPlayerGlow();
 	GameManager::sharedState()->setPlayerStreak(1);
+	GameManager::sharedState()->setPlayerGlow(false);
 	m_playerObject = PlayerObject::create((int)(cube + 1.0f), (int)(ship + 1.0f), this);
-	this->addChild(m_playerObject, 0);
+	addChild(m_playerObject, 1);
 	m_playerObject->addAllParticles();
 
 	m_playerObject->setPosition(ccp(0.0f, 105.0f));
 
-	m_playerObject->setColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 24.0f));
-	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 24.0f));
+	m_playerObject->setColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 28.0f));
+	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx(CCRANDOM_0_1() * 28.0f));
 	m_playerObject->updateGlowColor();
 	m_playerObject->setAudioScale(0.5f);
 
 	GameManager::sharedState()->setPlayerStreak(tmpStreak);
-#pragma endregion
+	GameManager::sharedState()->setPlayerGlow(tmpGlow);
 
-    scheduleUpdate();
-	this->schedule(schedule_selector(MenuGameLayer::tryJump), 0.25f);
-	this->schedule(schedule_selector(MenuGameLayer::updateColor), 5.0f);
-	this->updateColor(0.0f);
-    
-    return true;
+	scheduleUpdate();
+	schedule(schedule_selector(MenuGameLayer::tryJump), 0.25f);
+	schedule(schedule_selector(MenuGameLayer::updateColor), 5.0f);
+	updateColor(0.0f);
+
+	return true;
+}
+
+void MenuGameLayer::updateColors()
+{
+	m_groundLayer->updateGround01Color(m_groundLayer->getGroundSprite3()->getColor());
+	if (m_groundLayer->getGroundSprite4())
+		m_groundLayer->updateGround02Color(m_groundLayer->getGroundSprite4()->getColor());
 }
 
 ccColor3B MenuGameLayer::getBGColor(int idx)
@@ -155,14 +114,20 @@ ccColor3B MenuGameLayer::getBGColor(int idx)
 
 void MenuGameLayer::updateColor(float dt)
 {
-	ccColor3B color = this->getBGColor(m_colorIdx);
+	ccColor3B color = getBGColor(m_colorIdx);
 	m_colorIdx++;
 
 	m_bgSprite->stopAllActions();
 	m_bgSprite->runAction(CCTintTo::create(4.0f, color.r, color.g, color.b));
 
-	m_groundSprite->stopAllActions();
-	m_groundSprite->runAction(CCTintTo::create(4.0f, color.r * 0.8f, color.g * 0.8f, color.b * 0.8f));
+	m_groundLayer->getGroundSprite3()->stopAllActions();
+	m_groundLayer->getGroundSprite3()->runAction(CCTintTo::create(4.0f, color.r * 0.8f, color.g * 0.8f, color.b * 0.8f));
+
+	if (m_groundLayer->getGroundSprite4())
+	{
+		m_groundLayer->getGroundSprite4()->stopAllActions();
+		m_groundLayer->getGroundSprite4()->runAction(CCTintTo::create(4.0f, color.r * 0.9f, color.g * 0.9f, color.b * 0.9f));
+	}
 }
 
 void MenuGameLayer::update(float delta)
@@ -170,6 +135,8 @@ void MenuGameLayer::update(float delta)
 	CCSize winSize = CCDirector::sharedDirector()->getWinSize();
 
 	float step = delta * 60.0f;
+
+	updateColors();
 
 	m_playerObject->setLastP(m_playerObject->getPosition());
 	m_playerObject->update(step);
@@ -190,7 +157,7 @@ void MenuGameLayer::update(float delta)
 	}
 
 	if (m_playerObject->getPosition().x > winSize.width + 100.0f)
-		this->resetPlayer();
+		resetPlayer();
 
 	m_backgroundPosition = ccp(m_backgroundPosition.x + (step * 5.77f) * 0.9f, 0.0f);
 	CCPoint newBGPos = ccp(-m_backgroundPosition.x * 0.1f, -m_backgroundPosition.y * 0.1f);
@@ -198,10 +165,10 @@ void MenuGameLayer::update(float delta)
 		newBGPos.x += m_bgSpeed;
 	m_bgSprite->setPosition(newBGPos);
 
-	CCPoint groundPos = ccp(-m_backgroundPosition.x, CCDirector::sharedDirector()->getScreenBottom() + 90.0f);
-	while (groundPos.x < -m_groundSpeed)
-		groundPos.x += m_groundSpeed;
-	m_groundSprite->setPosition(groundPos);
+	CCPoint groundPos = ccp(-m_backgroundPosition.x, m_groundLayer->getGroundSprite3()->getPosition().y);
+	while (groundPos.x < -m_groundLayer->getGroundWidth())
+		groundPos.x += m_groundLayer->getGroundWidth();
+	m_groundLayer->updateGroundPos(groundPos);
 }
 
 void MenuGameLayer::resetPlayer()
@@ -209,39 +176,45 @@ void MenuGameLayer::resetPlayer()
 	m_playerObject->deactivateStreak();
 	m_playerObject->deactivateParticle();
 
-	m_playerObject->setPosition(ccp(-100.0f - (CCRANDOM_0_1() * 5.0f * 100.0f), m_playerObject->getPosition().y));
+	m_playerObject->setPosition(ccp(-100.0f - CCRANDOM_0_1() * 5.0f * 100.0f, m_playerObject->getPosition().y));
 	m_playerObject->resetAllParticles();
 	m_playerObject->togglePlayerScale(false);
 
-	m_playerObject->setColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 24.0f)));
-	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 24.0f)));
+	m_playerObject->setColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 28.0f)));
+	m_playerObject->setSecondColor(GameManager::sharedState()->colorForIdx((int)(CCRANDOM_0_1() * 28.0f)));
 
-	m_playerObject->updatePlayerFrame((int)roundf(CCRANDOM_0_1() * 48.0f));
 	m_playerObject->update(0);
+	// MAX evaluates its second argument (and so draws a new random number) again when it wins, as in the binary
+	m_playerObject->updatePlayerFrame(MAX(1, (int)roundf(CCRANDOM_0_1() * 64.0f)));
 
 	// one random value for the whole chain
 	float mode = CCRANDOM_0_1();
-	if (mode < 0.2f && !m_playerObject->getFlyMode())
+	if (mode < 0.15f && !m_playerObject->getFlyMode())
 	{
 		m_playerObject->toggleFlyMode(true);
-		m_playerObject->updatePlayerShipFrame((int)roundf(CCRANDOM_0_1() * 18.0f));
+		m_playerObject->updatePlayerShipFrame((int)roundf(CCRANDOM_0_1() * 25.0f));
 	}
-	else if (mode < 0.4f && !m_playerObject->getRollMode())
+	else if (mode < 0.3f && !m_playerObject->getRollMode())
 	{
 		m_playerObject->releaseButton(PlayerButton::Jump);
 		m_playerObject->toggleRollMode(true);
 		if (m_playerObject->getScale() == 1.0f)
-			m_playerObject->updatePlayerRollFrame((int)roundf(CCRANDOM_0_1() * 10.0f));
+			m_playerObject->updatePlayerRollFrame(MAX(1, (int)roundf(CCRANDOM_0_1() * 18.0f)));
 	}
-	else if (mode < 0.6f && !m_playerObject->getBirdMode())
+	else if (mode < 0.45f && !m_playerObject->getBirdMode())
 	{
 		m_playerObject->toggleBirdMode(true);
-		m_playerObject->updatePlayerBirdFrame((int)roundf(CCRANDOM_0_1() * 10.0f));
+		m_playerObject->updatePlayerBirdFrame((int)roundf(CCRANDOM_0_1() * 18.0f));
 	}
-	else if (mode < 0.7f && !m_playerObject->getDartMode())
+	else if (mode < 0.6f && !m_playerObject->getDartMode())
 	{
 		m_playerObject->toggleDartMode(true);
-		m_playerObject->updatePlayerDartFrame((int)roundf(CCRANDOM_0_1() * 10.0f));
+		m_playerObject->updatePlayerDartFrame((int)roundf(CCRANDOM_0_1() * 13.0f));
+	}
+	else if (mode < 0.75f && !m_playerObject->getRobotMode())
+	{
+		m_playerObject->toggleRobotMode(true);
+		m_playerObject->updatePlayerRobotFrame((int)roundf(CCRANDOM_0_1() * 6.0f));
 	}
 	else
 	{
@@ -249,6 +222,8 @@ void MenuGameLayer::resetPlayer()
 		m_playerObject->toggleRollMode(false);
 		m_playerObject->toggleBirdMode(false);
 		m_playerObject->toggleDartMode(false);
+		m_playerObject->toggleRobotMode(false);
+		m_playerObject->updatePlayerFrame(MAX(1, (int)roundf(CCRANDOM_0_1() * 64.0f)));
 	}
 
 	m_playerObject->togglePlayerScale(CCRANDOM_0_1() <= 0.1f);
@@ -263,6 +238,12 @@ void MenuGameLayer::resetPlayer()
 		m_playerObject->updateTimeMod(0.7f);
 	else
 		m_playerObject->updateTimeMod(0.9f);
+
+	if (m_playerObject->getDartMode())
+	{
+		m_playerObject->resetStreak();
+		m_playerObject->placeStreakPoint();
+	}
 }
 
 void MenuGameLayer::destroyPlayer()
@@ -292,10 +273,19 @@ void MenuGameLayer::destroyPlayer()
 bool MenuGameLayer::ccTouchBegan(CCTouch* pTouch, CCEvent* pEvent)
 {
 	CCPoint location = pTouch->getLocation();
-	location = this->convertToNodeSpace(location);
+	location = convertToNodeSpace(location);
 
 	if (location.x > 50.0f && ccpDistance(m_playerObject->getPosition(), location) <= 30.0f)
-		this->destroyPlayer();
+	{
+		if (!m_playerObject->isFlying() && !m_playerObject->getRollMode() && !m_playerObject->getRobotMode() && m_playerObject->getPlayerScale() == 1.0f)
+		{
+			if (m_playerObject->getCurrentIcon() == 55)
+				GameManager::sharedState()->reportAchievementWithID("geometry.ach.secret11", 100, false);
+			else if (m_playerObject->getCurrentIcon() == 50)
+				GameManager::sharedState()->reportAchievementWithID("geometry.ach.secret12", 100, false);
+		}
+		destroyPlayer();
+	}
 
 	return true;
 }

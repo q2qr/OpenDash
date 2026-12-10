@@ -38,8 +38,8 @@ public:
 	MultilineBitmapFont();
 	virtual ~MultilineBitmapFont();
 
-	static MultilineBitmapFont* createWithFont(const char* fontFile, std::string text, float scale, float width, cocos2d::CCPoint align, int lineSpace);
-	bool initWithFont(const char* fontFile, std::string text, float scale, float width, cocos2d::CCPoint align, int lineSpace);
+	static MultilineBitmapFont* createWithFont(const char* fontFile, std::string text, float scale, float width, cocos2d::CCPoint align, int lineSpace, bool ignoreColorCode);
+	bool initWithFont(const char* fontFile, std::string text, float scale, float width, cocos2d::CCPoint align, int lineSpace, bool ignoreColorCode);
 
 	std::string readColorInfo(std::string text);
 	std::string stringWithMaxWidth(std::string text, float maxWidth, float scale);
@@ -58,6 +58,8 @@ public:
 	CC_SYNTHESIZE_READONLY(int, m_textWidth, TextWidth); // 0x684
 	CC_SYNTHESIZE_READONLY(cocos2d::CCPoint, m_textPos, TextPos); // 0x688
 	CC_SYNTHESIZE_READONLY(float, m_sizeWidth, SizeWidth); // 0x690
+	CC_SYNTHESIZE(bool, m_ignoreColorCode, IgnoreColorCode); // 0x694, 2.011: skips readColorInfo
+	// size 0x698 (2.011 createWithFont)
 };
 
 #endif

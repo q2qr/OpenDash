@@ -53,7 +53,7 @@ AccountRegisterLayer::AccountRegisterLayer()
 
 AccountRegisterLayer::~AccountRegisterLayer()
 {
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 	if (GJAccountManager::sharedState()->getRegisterDelegate() == this)
 		GJAccountManager::sharedState()->setRegisterDelegate(nullptr);
 	CC_SAFE_RELEASE(m_loadingCircle);
@@ -75,7 +75,7 @@ bool AccountRegisterLayer::init()
 	if (!initWithColor(ccc4(0, 0, 0, 150)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	setTouchEnabled(true);
 	setKeypadEnabled(true);
 

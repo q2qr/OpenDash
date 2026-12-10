@@ -7,7 +7,7 @@
 
 class CCMenuItemSpriteExtra;
 
-// size 0x1e4
+// size 0x1f0 (2.011)
 class MoreSearchLayer : public FLAlertLayer, public TextInputDelegate {
 public:
 	virtual ~MoreSearchLayer();
@@ -26,6 +26,9 @@ public:
 	void onTwoPlayer(cocos2d::CCObject* sender);
 	void onUncompleted(cocos2d::CCObject* sender);
 	void onNoStar(cocos2d::CCObject* sender);
+	void onCoins(cocos2d::CCObject* sender);
+	void onFollowed(cocos2d::CCObject* sender);
+	void onFriends(cocos2d::CCObject* sender);
 	void onSongFilter(cocos2d::CCObject* sender);
 	void onSongMode(cocos2d::CCObject* sender);
 	void toggleSongNodes(bool custom, bool hideAll);
@@ -35,15 +38,15 @@ public:
 	void updateAudioLabel();
 
 	// not zeroed in the binary (no ctor), init sets them all
-	cocos2d::CCLabelBMFont* m_audioLabel = nullptr; // 0x1c0
-	CCMenuItemSpriteExtra* m_leftBtn = nullptr; // 0x1c4
-	CCMenuItemSpriteExtra* m_rightBtn = nullptr; // 0x1c8
-	CCMenuItemSpriteExtra* m_normalBtn = nullptr; // 0x1cc
-	CCMenuItemSpriteExtra* m_customBtn = nullptr; // 0x1d0
-	CCTextInputNode* m_songIDInput = nullptr; // 0x1d4
-	cocos2d::CCArray* m_songNodes = nullptr; // 0x1d8, shown while the song filter is on
-	cocos2d::CCArray* m_normalSongNodes = nullptr; // 0x1dc
-	cocos2d::CCArray* m_customSongNodes = nullptr; // 0x1e0
+	cocos2d::CCLabelBMFont* m_audioLabel = nullptr; // 0x1cc
+	CCMenuItemSpriteExtra* m_leftBtn = nullptr; // 0x1d0
+	CCMenuItemSpriteExtra* m_rightBtn = nullptr; // 0x1d4
+	CCMenuItemSpriteExtra* m_normalBtn = nullptr; // 0x1d8
+	CCMenuItemSpriteExtra* m_customBtn = nullptr; // 0x1dc
+	CCTextInputNode* m_songIDInput = nullptr; // 0x1e0
+	cocos2d::CCArray* m_songNodes = nullptr; // 0x1e4, shown while the song filter is on
+	cocos2d::CCArray* m_normalSongNodes = nullptr; // 0x1e8
+	cocos2d::CCArray* m_customSongNodes = nullptr; // 0x1ec
 };
 
 #endif

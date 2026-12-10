@@ -10,6 +10,7 @@ class GJEffectManager;
 class CCMoveCNode : public cocos2d::CCNode {
 	friend class GJEffectManager; // prepareMoveActions adds to 0xe8/0xec directly
 	friend class PlayLayer; // processMoveActionsStep reads 0xe8/0xec directly
+	friend class LevelEditorLayer; // processMoveActionsStep reads 0xe8/0xec directly
 public:
 	CCMoveCNode();
 	static CCMoveCNode* create();

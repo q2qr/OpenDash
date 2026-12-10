@@ -18,7 +18,7 @@ SongOptionsLayer::SongOptionsLayer()
 SongOptionsLayer::~SongOptionsLayer()
 {
 	CC_SAFE_RELEASE(m_levelSettings);
-	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->decrementForcePrio(2);
 }
 
 // 0x2f1450
@@ -39,7 +39,7 @@ bool SongOptionsLayer::init(LevelSettingsObject* levelSettings)
 	if (!initWithColor(ccc4(0, 0, 0, 75)))
 		return false;
 
-	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio();
+	CCDirector::sharedDirector()->getTouchDispatcher()->incrementForcePrio(2);
 	m_levelSettings = levelSettings;
 	CC_SAFE_RETAIN(m_levelSettings);
 	setTouchEnabled(true);
@@ -64,8 +64,8 @@ bool SongOptionsLayer::init(LevelSettingsObject* levelSettings)
 
 	CCPoint fadeInPos = CCPoint(winSize.width * 0.5f - 140, winSize.height * 0.5f - 40);
 	CCPoint fadeOutPos = CCPoint(winSize.width * 0.5f + 30, fadeInPos.y);
-	GameToolbox::createToggleButton("Fade in", menu_selector(SongOptionsLayer::onFadeIn), m_levelSettings->getFadeIn(), m_buttonMenu, fadeInPos, this, m_internalLayer, 0.8f, 0.6f, 150.0f, CCPoint(8, 0), "bigFont.fnt", false);
-	GameToolbox::createToggleButton("Fade out", menu_selector(SongOptionsLayer::onFadeOut), m_levelSettings->getFadeOut(), m_buttonMenu, fadeOutPos + CCPoint(0, 0), this, m_internalLayer, 0.8f, 0.6f, 150.0f, CCPoint(8, 0), "bigFont.fnt", false);
+	GameToolbox::createToggleButton("Fade in", menu_selector(SongOptionsLayer::onFadeIn), m_levelSettings->getFadeIn(), m_buttonMenu, fadeInPos, this, m_internalLayer, 0.8f, 0.6f, 150.0f, CCPoint(8, 0), "bigFont.fnt", false, 0);
+	GameToolbox::createToggleButton("Fade out", menu_selector(SongOptionsLayer::onFadeOut), m_levelSettings->getFadeOut(), m_buttonMenu, fadeOutPos + CCPoint(0, 0), this, m_internalLayer, 0.8f, 0.6f, 150.0f, CCPoint(8, 0), "bigFont.fnt", false, 0);
 
 	CCMenuItemSpriteExtra* closeBtn = CCMenuItemSpriteExtra::create(CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png"), nullptr, this, menu_selector(SongOptionsLayer::onClose));
 	closeBtn->setSizeMult(1.5f);
