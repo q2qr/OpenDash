@@ -157,11 +157,30 @@ void MusicDownloadManager::songStateChanged()
 
 // ---- active downloads ----
 
-// 0x2eab40; the binary inlines the same split helper as splitToCCArray
+// unnamed local helper in the binary (0x2ea300): like GameLevelManager's splitToCCArray, but the
+// delimiter is a std::string and the search resumes after all of it (the "~|~" song separators)
+static CCArray* splitToCCArray(std::string const& str, std::string const& delim)
+{
+	CCArray* arr = CCArray::create();
+	size_t start = 0;
+	size_t pos = str.find(delim, 0);
+	while (true) {
+		std::string part = str.substr(start, pos - start);
+		if (part.size() != 0 || str.size() != start)
+			arr->addObject(CCString::create(part));
+		if (pos == std::string::npos)
+			break;
+		start = pos + delim.size();
+		pos = str.find(delim, start);
+	}
+	return arr;
+}
+
+// 0x2eab40
 CCDictionary* MusicDownloadManager::responseToDict(std::string response, char const* separator)
 {
 	CCDictionary* dict = CCDictionary::create();
-	CCArray* parts = splitToCCArray(response, separator);
+	CCArray* parts = splitToCCArray(response, std::string(separator));
 	for (unsigned int i = 0; i + 1 < parts->count(); i += 2) {
 		char const* key = static_cast<CCString*>(parts->objectAtIndex(i))->getCString();
 		dict->setObject(parts->objectAtIndex(i + 1), key);
@@ -346,7 +365,7 @@ SongInfoObject* MusicDownloadManager::addSongObjectFromString(std::string str)
 // 0x2ecc30; "~:~"-separated list of song entries (getGJLevels response)
 void MusicDownloadManager::createSongsInfo(std::string str)
 {
-	CCArray* songs = splitToCCArray(str, "~:~");
+	CCArray* songs = splitToCCArray(str, std::string("~:~"));
 	for (unsigned int i = 0; i < songs->count(); i++)
 		addSongObjectFromString(songs->stringAtIndex(i)->getCString());
 }
