@@ -2780,7 +2780,362 @@ void GameObject::setupCustomSprites() {
 		sprite->setScaleY(-1.0f);
 		break;
 	}
-	// TODO(2.011): cases from key 1247 on not ported yet (1247-1259, 1275, 1277-1290, 1294-1308, 1322, 1325, 1326)
+	case 1247: case 1277: case 1278:
+		if (m_objectKey != 1278) {
+			addCustomChild("block009c_line_01_001.png", CCPointZero, 1)->setTag(997);
+			addCustomColorChild("block009c_color_02_001.png");
+			setDefaultSecondaryColorMode(1012);
+		}
+		if (m_objectKey != 1277) {
+			CCSprite* line = addCustomChild("block009c_line_01_001.png", CCPointZero, 1);
+			line->setTag(997);
+			line->setScaleY(-1.0f);
+			CCSprite* bg = addCustomChild("block009c_color_02_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			unk_0x1e4 = 0.3f;
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setScaleY(-1.0f);
+			unk_0x1e0 = true;
+		}
+		break;
+	case 1248: case 1279: {
+		addCustomChild("block009c_line_03_001.png", CCPointZero, 1)->setTag(997);
+		CCSprite* line = addCustomChild("block009c_line_03_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleX(-1.0f);
+		line->setRotation(-90.0f);
+		if (m_objectKey == 1248) {
+			line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+			line->setTag(997);
+			line->setScaleX(-1.0f);
+			line->setScaleY(-1.0f);
+			CCSprite* bg = addCustomChild("block009c_color_04_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			unk_0x1e4 = 0.3f;
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setScaleY(-1.0f);
+			bg->setScaleX(-1.0f);
+			unk_0x1e0 = true;
+		}
+		addCustomColorChild("block009c_color_03_001.png");
+		CCSprite* color = addInternalCustomColorChild("block009c_color_03_001.png", CCPointZero);
+		setDefaultSecondaryColorMode(1012);
+		color->setScaleY(-1.0f);
+		color->setRotation(90.0f);
+		break;
+	}
+	case 1249: case 1280: {
+		unk_0x1e4 = 0.3f;
+		CCSprite* line = addCustomChild("block009c_line_03_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleX(-1.0f);
+		line->setScaleY(-1.0f);
+		line = addCustomChild("block009c_line_03_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleX(-1.0f);
+		line->setRotation(90.0f);
+		CCSprite* bg = addCustomChild("block009c_color_03_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		bg->setScaleX(-1.0f);
+		bg->setRotation(90.0f);
+		bg = addCustomChild("block009c_color_03_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		bg->setScaleX(-1.0f);
+		bg->setScaleY(-1.0f);
+		unk_0x1e0 = true;
+		if (m_objectKey != 1280) {
+			addCustomChild("block009c_line_02_001.png", CCPointZero, 1)->setTag(997);
+			addCustomColorChild("block009c_color_04_001.png");
+			setDefaultSecondaryColorMode(1012);
+		}
+		break;
+	}
+	case 1250: case 1281: {
+		unk_0x1e4 = 0.3f;
+		CCSprite* line = addCustomChild("block009c_line_03_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleX(-1.0f);
+		line = addCustomChild("block009c_line_03_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setRotation(90.0f);
+		CCSprite* bg = addCustomChild("block009c_color_03_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		bg->setRotation(90.0f);
+		unk_0x1e0 = true;
+		CCSprite* color = addCustomColorChild("block009c_color_05_001.png");
+		if (m_objectKey == 1281) {
+			color->setDontDraw(true);
+		} else {
+			line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+			line->setTag(997);
+			line->setScaleY(-1.0f);
+		}
+		addInternalCustomColorChild("block009c_color_03_001.png", CCPointZero)->setScaleX(-1.0f);
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1251: {
+		addCustomColorChild("block009c_color_01_001.png");
+		CCSprite* color = addInternalCustomColorChild("block009c_color_03_001.png", CCPointZero);
+		color->setScaleY(-1.0f);
+		color->setRotation(90.0f);
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1252:
+		addCustomColorChild("block009c_color_05_001.png")->setDontDraw(true);
+		addInternalCustomColorChild("block009c_color_03_001.png", CCPointZero)->setRotation(-90.0f);
+		setDefaultSecondaryColorMode(1012);
+		break;
+	case 1253: case 1282: {
+		unk_0x1e4 = 0.3f;
+		addCustomChild("block009c_line_02_001.png", CCPointZero, 1)->setTag(997);
+		CCSprite* line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleX(-1.0f);
+		CCSprite* bg = addCustomChild("block009c_color_05_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		bg->setScaleX(-1.0f);
+		bg->setScaleY(-1.0f);
+		unk_0x1e0 = true;
+		if (m_objectKey == 1253) {
+			line = addCustomChild("block009c_line_01_001.png", CCPointZero, 1);
+			line->setTag(997);
+			line->setScaleY(-1.0f);
+			bg = addCustomChild("block009c_color_02_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setScaleY(-1.0f);
+		}
+		addCustomColorChild("block009c_color_04_001.png");
+		CCSprite* color = addInternalCustomColorChild("block009c_color_05_001.png", CCPointZero);
+		color->setScaleX(-1.0f);
+		color->setRotation(-90.0f);
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1254: case 1283: {
+		unk_0x1e4 = 0.3f;
+		CCSprite* line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleY(-1.0f);
+		line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleX(-1.0f);
+		line->setScaleY(-1.0f);
+		CCSprite* bg = addCustomChild("block009c_color_04_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		bg->setScaleX(-1.0f);
+		bg->setScaleY(-1.0f);
+		bg = addCustomChild("block009c_color_05_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		bg->setScaleY(-1.0f);
+		bg->setRotation(-90.0f);
+		unk_0x1e0 = true;
+		addCustomColorChild("block009c_color_05_001.png");
+		if (m_objectKey == 1254) {
+			addCustomChild("block009c_line_01_001.png", CCPointZero, 1)->setTag(997);
+			addInternalCustomColorChild("block009c_color_02_001.png", CCPointZero);
+		}
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1255: case 1284: case 1285: case 1286: {
+		unk_0x1e4 = 0.3f;
+		if (m_objectKey != 1285) {
+			addCustomChild("block009c_line_02_001.png", CCPointZero, 1)->setTag(997);
+			CCSprite* line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+			line->setTag(997);
+			line->setScaleX(-1.0f);
+			line->setScaleY(-1.0f);
+			CCSprite* bg = addCustomChild("block009c_color_04_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setScaleX(-1.0f);
+			bg->setScaleY(-1.0f);
+		}
+		if (m_objectKey != 1284) {
+			CCSprite* line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+			line->setTag(997);
+			line->setScaleX(-1.0f);
+			if (m_objectKey != 1286) {
+				line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+				line->setTag(997);
+				line->setScaleY(-1.0f);
+				CCSprite* bg = addCustomChild("block009c_color_05_001.png", CCPointZero, 1);
+				bg->setColor(ccBLACK);
+				bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+				bg->setScaleX(-1.0f);
+				bg->setRotation(90.0f);
+			}
+			CCSprite* bg = addCustomChild("block009c_color_05_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setScaleX(-1.0f);
+			bg->setScaleY(-1.0f);
+		}
+		unk_0x1e0 = true;
+		if (m_objectKey == 1285)
+			addCustomColorChild("block009c_color_05_001.png");
+		else
+			addCustomColorChild("block009c_color_04_001.png");
+		if (m_objectKey == 1255)
+			addInternalCustomColorChild("block009c_color_05_001.png", CCPointZero);
+		if (m_objectKey != 1284) {
+			CCSprite* color = addInternalCustomColorChild("block009c_color_05_001.png", CCPointZero);
+			color->setScaleX(-1.0f);
+			color->setRotation(-90.0f);
+		}
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1256: {
+		CCSprite* bg = addCustomChild("block009c_color_08_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		unk_0x1e4 = 0.3f;
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		unk_0x1e0 = true;
+		addCustomColorChild("block009c_color_06_001.png")->setDontDraw(true);
+		addInternalCustomColorChild("block009c_color_06_001.png", CCPointZero)->setRotation(-45.0f);
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1257: {
+		CCSprite* bg = addCustomChild("block009c_color_09_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		unk_0x1e4 = 0.3f;
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		unk_0x1e0 = true;
+		addCustomColorChild("block009c_color_07_001.png")->setDontDraw(true);
+		addInternalCustomColorChild("block009c_color_07_001.png", CCPointZero)->setRotation(-30.0f);
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1258: {
+		CCSprite* bg = addCustomChild("block009c_color_06_001.png", CCPointZero, 1);
+		bg->setRotation(-45.0f);
+		bg->setColor(ccBLACK);
+		unk_0x1e4 = 0.3f;
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		unk_0x1e0 = true;
+		addCustomColorChild("block009c_color_08_001.png");
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1259: {
+		CCSprite* bg = addCustomChild("block009c_color_07_001.png", CCPointZero, 1);
+		bg->setRotation(-30.0f);
+		bg->setColor(ccBLACK);
+		unk_0x1e4 = 0.3f;
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		unk_0x1e0 = true;
+		addCustomColorChild("block009c_color_09_001.png");
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1275: {
+		m_bDontDraw = true;
+		CCSprite* sprite = addCustomChild(m_frame, CCPointZero, -1);
+		sprite->setTag(1);
+		addCustomColorChild(getColorFrame(m_frame));
+		setDefaultSecondaryColorMode(1011);
+		sprite->addChild(m_colorSprite, 1);
+		m_colorSprite->setPosition(sprite->convertToNodeSpace(CCPointZero));
+		break;
+	}
+	case 1287: case 1288: {
+		unk_0x1e4 = 0.3f;
+		unk_0x1e0 = true;
+		addCustomChild("block009c_line_01_001.png", CCPointZero, 1)->setTag(997);
+		CCSprite* line = addCustomChild("block009c_line_02_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleX(-1.0f);
+		line->setScaleY(-1.0f);
+		addCustomColorChild("block009c_color_02_001.png");
+		setDefaultSecondaryColorMode(1012);
+		if (m_objectKey == 1287) {
+			CCSprite* bg = addCustomChild("block009c_color_04_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			unk_0x1e4 = 0.3f;
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setScaleY(-1.0f);
+			bg->setScaleX(-1.0f);
+		} else {
+			CCSprite* bg = addCustomChild("block009c_color_05_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			unk_0x1e4 = 0.3f;
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setRotation(270.0f);
+			addInternalCustomColorChild("block009c_color_05_001.png", CCPointZero)->setScaleX(-1.0f);
+		}
+		break;
+	}
+	case 1289: case 1290: {
+		unk_0x1e4 = 0.3f;
+		unk_0x1e0 = true;
+		CCSprite* line = addCustomChild("block009c_line_01_001.png", CCPointZero, 1);
+		line->setTag(997);
+		line->setScaleY(-1.0f);
+		addCustomChild("block009c_line_02_001.png", CCPointZero, 1)->setTag(997);
+		CCSprite* bg = addCustomChild("block009c_color_02_001.png", CCPointZero, 1);
+		bg->setColor(ccBLACK);
+		bg->setScaleY(-1.0f);
+		unk_0x1e4 = 0.3f;
+		bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+		if (m_objectKey == 1289) {
+			addCustomColorChild("block009c_color_04_001.png");
+		} else {
+			addCustomColorChild("block009c_color_05_001.png")->setDontDraw(true);
+			addInternalCustomColorChild("block009c_color_05_001.png", CCPointZero)->setRotation(90.0f);
+			bg = addCustomChild("block009c_color_05_001.png", CCPointZero, 1);
+			bg->setColor(ccBLACK);
+			unk_0x1e4 = 0.3f;
+			bg->setOpacity((GLubyte)(255.0f * unk_0x1e4));
+			bg->setScaleX(-1.0f);
+			bg->setRotation(-180.0f);
+		}
+		setDefaultSecondaryColorMode(1012);
+		break;
+	}
+	case 1294: case 1296:
+		addCustomColorChild("block005_07_color_001.png");
+		break;
+	case 1295: case 1297:
+		addCustomColorChild("block005_04_color_001.png");
+		break;
+	case 1298: {
+		addCustomChild("block003_part01_001.png", CCPointZero, -1)->setScaleX(-1.0f);
+		addCustomChild("block003_part01_001.png", CCPointZero, -1)->setScaleY(-1.0f);
+		CCSprite* sprite = addCustomChild("block003_part02_001.png", CCPointZero, -1);
+		sprite->setScaleX(-1.0f);
+		sprite->setScaleY(-1.0f);
+		addCustomColorChild("block003_color_01_001.png");
+		break;
+	}
+	case 1299: addCustomColorChild("block005_02_color_001.png"); break;
+	case 1300: addCustomColorChild("block005_03_color_001.png"); break;
+	case 1301: addCustomColorChild("block005_04_color_001.png"); break;
+	case 1302: addCustomColorChild("block005_10_color_001.png"); break;
+	case 1303: addCustomColorChild("block005_11_color_001.png"); break;
+	case 1304:
+		addCustomColorChild("block005_06_color_001.png");
+		unk_0x230 = 30.0f;
+		unk_0x234 = 30.0f;
+		m_useCustomContentSize = true;
+		break;
+	case 1305: addCustomColorChild("block005_slope_01_color_001.png"); break;
+	case 1306: addCustomColorChild("block005_slope_02_color_001.png"); break;
+	case 1307: addCustomColorChild("block005_slope_square_01_color_001.png"); break;
+	case 1308: addCustomColorChild("block005_slope_square_02_color_001.png"); break;
+	case 1322: addCustomColorChild("block006_color_02_001.png"); break;
+	case 1325: addCustomColorChild("block006_slope_square_01_color_001.png"); break;
+	case 1326: addCustomColorChild("block006_slope_square_02_color_001.png"); break;
 	}
 	m_isDetailColorObject = !getRelativeSpriteColor(1);
 	return;
