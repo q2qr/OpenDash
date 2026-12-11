@@ -2880,7 +2880,6 @@ CreateMenuItem* EditorUI::menuItemFromObjectString(std::string str, int key)
 		sprite->addChild(obj, zOrder);
 		obj->setStartPos(obj->getPosition());
 
-		// TODO(GameObject::getObjectTextureRect): the 2.011 virtual returns a CCRect* (no hidden return slot)
 		CCRect rect = obj->getObjectTextureRect();
 		float rectMinX = rect.getMinX();
 		float rectMaxX = rect.getMaxX();

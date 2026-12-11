@@ -4462,7 +4462,7 @@ void GameObject::update(float dt) {
 }
 
 // @0x26a300
-CCRect GameObject::getObjectRect() {
+CCRect& GameObject::getObjectRect() {
 	return getObjectRect2(m_scaleModX, m_scaleModY);
 }
 
@@ -4481,7 +4481,7 @@ CCRect GameObject::getObjectRect(float scaleModX, float scaleModY) {
 }
 
 // @0x271a00
-CCRect GameObject::getObjectRect2(float scaleModX, float scaleModY) {
+CCRect& GameObject::getObjectRect2(float scaleModX, float scaleModY) {
 	if (m_objectRectDirty) {
 		m_objectRectDirty = false;
 		if (m_isOriented)
@@ -4493,7 +4493,7 @@ CCRect GameObject::getObjectRect2(float scaleModX, float scaleModY) {
 }
 
 // @0x26ad30
-CCRect GameObject::getObjectTextureRect() {
+CCRect& GameObject::getObjectTextureRect() {
 	if (unk_0x260) {
 		unk_0x260 = false;
 		if (m_useCustomContentSize) {
