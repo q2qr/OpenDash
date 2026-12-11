@@ -3,7 +3,8 @@
 ![1.3](https://img.shields.io/badge/1.3-99.9%25-brightgreen)
 ![1.71](https://img.shields.io/badge/1.71-99.9%25-brightgreen)
 ![1.8](https://img.shields.io/badge/1.8-99.9%25-brightgreen)
-![1.93](https://img.shields.io/badge/1.93-99.9%25-yellow)
+![1.93](https://img.shields.io/badge/1.93-99.9%25-brightgreen)
+![2.0](https://img.shields.io/badge/2.0-99.2%25-yellow)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 
 ![Issues](https://img.shields.io/github/issues/q2qr/OpenDash)
@@ -18,8 +19,8 @@ original game's code. Where something can't be determined from the binary, the c
 rather than guessing.
 
 > [!NOTE]
-> You're on the **`1.93`** branch: Geometry Dash **1.93**. The other versions are on the `1.3`, `1.7`, `1.8` and
-> `1.93` branches.
+> You're on the **`2.0`** branch: Geometry Dash **2.0** (2.011). The other versions are on the `1.3`, `1.7`, `1.8`,
+> `1.93` and `2.0` branches.
 
 > [!IMPORTANT]
 > OpenDash is a fan project. It is **not affiliated with or endorsed by RobTop Games**. Geometry Dash and all of its
@@ -28,15 +29,16 @@ rather than guessing.
 
 ## Progress
 
-Each version has its own branch: `1.3`, `1.7` (1.71), `1.8` and `1.93`. From 1.71 on, versions are
+Each version has its own branch: `1.3`, `1.7` (1.71), `1.8`, `1.93` and `2.0` (2.011). From 1.71 on, versions are
 climbed one at a time: each branch starts as a copy of the previous one and is updated to match the next binary.
-1.3, 1.71 and 1.8 are playable; 1.93 is playable and needs a full playtest.
+1.3, 1.71, 1.8 and 1.93 are playable; 2.0 is playable and being playtested.
 
-<p align="center"><img src="docs/status/1.93.svg" alt="1.93 status: one square per game function, grouped by class" width="800"></p>
+<p align="center"><img src="docs/status/2.0.svg" alt="2.0 status: one square per game function, grouped by class" width="800"></p>
 
 <details>
 <summary>The other versions</summary>
 
+<p align="center"><img src="docs/status/1.93.svg" alt="1.93 status" width="800"></p>
 <p align="center"><img src="docs/status/1.8.svg" alt="1.8 status" width="800"></p>
 <p align="center"><img src="docs/status/1.71.svg" alt="1.71 status" width="800"></p>
 <p align="center"><img src="docs/status/1.3.svg" alt="1.3 status" width="800"></p>
@@ -46,6 +48,14 @@ climbed one at a time: each branch starts as a copy of the previous one and is u
 Each square is one function of the original game, grouped by class: green is decompiled, amber is decompiled but
 still has a `// TODO:` in it, grey is missing. The images are generated from the source with
 `python tools/statusimg.py <version> <signature list> <branch>`.
+
+**2.0**: robot mode, triggers and groups (move, pulse, opacity, toggle, spawn), teleport portals, user coins,
+profiles, messages and friends, new editor tools
+
+- [x] Every changed and new class decompiled
+- [x] Builds and runs on the 2.011 assets
+- [x] Audit against the binary: every missing direct and virtual call checked
+- [ ] Playtest: editor, triggers, robot, profiles, messages, friends
 
 **1.93**: wave mode, accounts, custom songs, FMOD audio, new editor tools
 
@@ -69,9 +79,9 @@ still has a `// TODO:` in it, grey is missing. The images are generated from the
 
 - **Visual Studio 2022 or newer** with the "Desktop development with C++" workload
 - **Git**
-- **Your own copy of Geometry Dash 1.93**:
-  - the Android **APK** (for the game's assets)
-  - **`fmod.dll`** from the 1.9 PC (Steam) build: 1.9 switched audio to FMOD, and FMOD isn't redistributable
+- **Your own copy of Geometry Dash 2.0**:
+  - the Android 2.011 **APK** (for the game's assets)
+  - **`fmod.dll`** from the 2.0 PC (Steam) build: the game uses FMOD for audio, and FMOD isn't redistributable
 
 ### 1. Get the source
 
@@ -79,7 +89,7 @@ OpenDash builds inside aloaf812's cocos2d-x fork. Clone the engine, then this br
 
 ```
 git clone https://github.com/aloaf812/cocos2d-x
-git clone -b 1.93 https://github.com/q2qr/OpenDash cocos2d-x/projects/GD
+git clone -b 2.0 https://github.com/q2qr/OpenDash cocos2d-x/projects/GD
 ```
 
 ### 2. Build
@@ -103,7 +113,7 @@ patch from the engine root: `git apply projects/GD/engine-robtop.patch`.
 ## Online features
 
 On Windows, OpenDash never talks to RobTop's servers. Online features (level search, uploads, comments,
-leaderboards) use a small local server in `server/`. It needs the [.NET SDK](https://dotnet.microsoft.com/download)
+leaderboards, and from 2.0 profiles, messages, friends and profile comments) use a small local server in `server/`. It needs the [.NET SDK](https://dotnet.microsoft.com/download)
 9 or newer:
 
 ```
@@ -113,6 +123,13 @@ dotnet run --project server
 The local server listens on `http://127.0.0.1:7171` and keeps its data in `server/data.json`. 1.9 accounts work
 too (backups go to `server/saves/`). For custom songs, put the mp3 in `server/songs/` named after its song ID (for
 example `server/songs/467339.mp3`); the game then finds and downloads it by that ID.
+
+Nothing in the game makes an account a moderator or verifies a level's user coins, so set those by hand in
+`server/data.json`: `"Mod": true` on an account, `"CoinsVerified": true` on a level.
+
+For testing, `dotnet run --project server -- --dev` adds a **TestBot** account that accepts friend requests and
+answers messages (it also sends each account a request and a message once per run), and a live view of the server's
+data at `http://127.0.0.1:7171/dev`.
 
 ## Saves
 
@@ -177,3 +194,6 @@ on Windows):
 | 1.93 | APK (version code 26) | `683a3d7f8f9344096d35e611a0728eef18b50475` |
 | 1.93 | `lib/x86/libcocos2dcpp.so` | `da2a22d172002390427aa4cbefa36bc7a2bb9c99` |
 | 1.9 PC | `fmod.dll` (FMOD 1.5.10) | `f41805674b002aebdb74ff0f89f433bb99e4cba1` |
+| 2.011 | APK (version code 30) | `fe5ce48fb612d15f612fa208301502b4c6d66535` |
+| 2.011 | `lib/x86/libcocos2dcpp.so` | `9e839dbbfdc5ef278ee72b0f5aa0baa57afeca3b` |
+| 2.0 PC | `fmod.dll` | `db2d30b7dc0af6900c871706bfcae479e43085ce` |
