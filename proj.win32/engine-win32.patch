@@ -433,18 +433,18 @@ index 8487dd0..942772d 100644
  void
  cpInitChipmunk(void)
 diff --git a/cocos2dx/platform/win32/CCEGLView.cpp b/cocos2dx/platform/win32/CCEGLView.cpp
-index 90e46b2..02b52bd 100644
+index 90e46b2..ce2d8b5 100644
 --- a/cocos2dx/platform/win32/CCEGLView.cpp
 +++ b/cocos2dx/platform/win32/CCEGLView.cpp
-@@ -49,6 +49,8 @@ typedef WINUSERAPI BOOL (WINAPI *CloseTouchInputHandleFn)(_In_ HTOUCHINPUT hTouc
+@@ -35,6 +35,8 @@ THE SOFTWARE.
  
- static RegisterTouchWindowFn s_pfRegisterTouchWindowFunction = NULL;
- static UnregisterTouchWindowFn s_pfUnregisterTouchWindowFunction = NULL;
-+// Win32 port: set while WM_SIZE rescales the game, so setFrameSize leaves the window where it is
-+static bool s_bInSizeMessage = false;
- static GetMessageExtraInfoFn s_pfGetMessageExtraInfoFunction = NULL;
- static GetTouchInputInfoFn s_pfGetTouchInputInfoFunction = NULL;
- static CloseTouchInputHandleFn s_pfCloseTouchInputHandleFunction = NULL;
+ NS_CC_BEGIN
+ 
++// Win32 port: GLFW's iconified state (PC 2.0 is GLFW), so WM_SIZE only reports minimize/restore when it changes
++static bool s_bMinimized = false;
+ #if(_MSC_VER >= 1600) // Visual Studio 2010 or higher version.
+ // Windows Touch define
+ #define MOUSEEVENTF_FROMTOUCH 0xFF515700
 @@ -300,7 +302,7 @@ bool CCEGLView::Create()
              WS_EX_APPWINDOW | WS_EX_WINDOWEDGE,    // Extended Style For The Window
              kWindowClassName,                                    // Class Name
@@ -454,37 +454,38 @@ index 90e46b2..02b52bd 100644
              0, 0,                                                // Window Position
              //TODO: Initializing width with a large value to avoid getting a wrong client area by 'GetClientRect' function.
              1000,                                               // Window Width
-@@ -438,6 +440,21 @@ LRESULT CCEGLView::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
+@@ -438,14 +440,24 @@ LRESULT CCEGLView::WindowProc(UINT message, WPARAM wParam, LPARAM lParam)
        break;
  #endif /* #if(_MSC_VER >= 1600) */
      case WM_SIZE:
-+        // Win32 port: a resized window rescales the game through CCDirector::updateScreenScale
-+        // (1.93's version keeps the design size from setupScreenScale and no longer sets the frame size itself;
-+        // screens laid out earlier keep their layout)
-+        if ((wParam == SIZE_RESTORED || wParam == SIZE_MAXIMIZED) && CCDirector::sharedDirector()->getOpenGLView())
-+        {
-+            CCSize design = getDesignResolutionSize();
-+            int width = LOWORD(lParam), height = HIWORD(lParam);
-+            if (width > 0 && height > 0 && design.width > 0 && (width != m_obScreenSize.width || height != m_obScreenSize.height))
-+            {
-+                s_bInSizeMessage = true;
-+                setFrameSize(width, height);
-+                CCDirector::sharedDirector()->updateScreenScale(CCSizeMake(width, height));
-+                s_bInSizeMessage = false;
-+            }
-+        }
-         switch (wParam)
+-        switch (wParam)
++        // Win32 port: PC 2.0 is GLFW. Its iconify callback (0x100c2a20) only fires when the minimized state changes;
++        // its window-size callback (0x100c2aa0) skips an unknown policy or a zero size, then updateWindow (0x100c33a0)
++        // sets the frame size, updateScreenScale, setViewport and setProjection(2D)
++        if ((wParam == SIZE_MINIMIZED) != s_bMinimized)
          {
-         case SIZE_RESTORED:
-@@ -669,6 +686,8 @@ float CCEGLView::getFrameZoomFactor()
- void CCEGLView::setFrameSize(float width, float height)
- {
-     CCEGLViewProtocol::setFrameSize(width, height);
-+    if (s_bInSizeMessage)
-+        return; // Win32 port: the user is resizing the window; don't resize or re-centre it
- 
-     resize(width, height); // adjust window size for menubar
-     centerWindow();
+-        case SIZE_RESTORED:
+-            CCApplication::sharedApplication()->applicationWillEnterForeground();
+-            break;
+-        case SIZE_MINIMIZED:
+-            CCApplication::sharedApplication()->applicationDidEnterBackground();
+-            break;
++            s_bMinimized = wParam == SIZE_MINIMIZED;
++            if (s_bMinimized)
++                CCApplication::sharedApplication()->applicationDidEnterBackground();
++            else
++                CCApplication::sharedApplication()->applicationWillEnterForeground();
++        }
++        if (m_eResolutionPolicy != kResolutionUnKnown && LOWORD(lParam) > 0 && HIWORD(lParam) > 0)
++        {
++            CCEGLViewProtocol::setFrameSize(LOWORD(lParam), HIWORD(lParam));
++            CCDirector* pDirector = CCDirector::sharedDirector();
++            pDirector->updateScreenScale(CCSizeMake(LOWORD(lParam), HIWORD(lParam)));
++            pDirector->setViewport();
++            pDirector->setProjection(kCCDirectorProjection2D);
+         }
+         break;
+     case WM_KEYDOWN:
 diff --git a/cocos2dx/sprite_nodes/CCAnimation.cpp b/cocos2dx/sprite_nodes/CCAnimation.cpp
 index 96076ea..2215d53 100644
 --- a/cocos2dx/sprite_nodes/CCAnimation.cpp
