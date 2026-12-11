@@ -22,6 +22,10 @@ var songsDir = Path.Combine(serverDir, "songs");
 var db = Db.Load(dataPath);
 var gate = new object(); // ponytail: one global lock + full JSON rewrite per write; fine for a local server, move to SQLite if it ever gets real traffic
 var gjpOk = new Dictionary<int, string>(); // last gjp that passed the (slow) password check, per account
+// --dev (testing only): a TestBot account that accepts friend requests and answers messages, and a live view at /dev
+var dev = args.Contains("--dev");
+var botGreeted = new HashSet<int>(); // accounts the bot has sent its friend request and message to this run
+if (dev) lock (gate) EnsureBot();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -41,6 +45,12 @@ app.MapGet("/database/accounts/accountManagement.php", () =>
 // 1.9 adds the 19 suffix to most names and moves accounts under /accounts; 2.0 uses 20 and 21
 app.MapPost("/database/{name}.php", (string name, HttpRequest req) => Serve(name, req));
 app.MapPost("/database/accounts/{name}.php", (string name, HttpRequest req) => Serve(name, req));
+
+app.MapGet("/dev", () =>
+{
+    if (!dev) return Results.NotFound();
+    lock (gate) return Results.Content(DevPage(), "text/html");
+});
 
 app.Run();
 
@@ -65,11 +75,93 @@ async Task<IResult> Serve(string name, HttpRequest req)
     string result;
     lock (gate)
     {
-        try { result = Handle(name, p, ver); }
+        try { result = Handle(name, p, ver); if (dev) RunBot(); }
         catch (Exception e) { Console.WriteLine($"{name}: {e.Message}"); result = "-1"; }
     }
     Console.WriteLine($"{name}{(ver > 0 ? ver : "")} -> {(result.Length > 80 ? result[..80] + "..." : result)}");
     return Results.Bytes(Encoding.Latin1.GetBytes(result), "text/html");
+}
+
+Account Bot() => db.Accounts.First(a => a.Name == "TestBot");
+
+void EnsureBot()
+{
+    if (db.Accounts.Any(a => a.Name == "TestBot")) return;
+    // nobody logs in as the bot, so its password is random and never shown
+    var bot = Account.Create(db.Accounts.Count + 1, "TestBot", "", Convert.ToHexString(RandomNumberGenerator.GetBytes(12)));
+    db.Accounts.Add(bot);
+    db.Users.Add(new User { Id = db.Users.Count + 1, AccountId = bot.Id, Name = "TestBot", Icon = 1, Color2 = 3 });
+    db.Save();
+}
+
+void BotSend(Account bot, int to, string subject, string body) =>
+    db.Messages.Add(new Message { Id = ++db.LastMessageId, From = bot.Id, To = to, Sent = DateTime.Now,
+        Subject = Db.B64(subject), Body = Db.B64(Db.Xor(body, "14251")) });
+
+// after every request: accept requests sent to the bot, answer its unread messages, greet accounts once per run
+void RunBot()
+{
+    var bot = Bot();
+    var changed = false;
+    foreach (var r in db.FriendRequests.Where(r => r.To == bot.Id).ToList())
+    {
+        db.FriendRequests.Remove(r);
+        changed = true;
+        if (db.Accounts.FirstOrDefault(a => a.Id == r.From) is not { } other) continue;
+        foreach (var (a, b) in new[] { (bot, other), (other, bot) })
+        {
+            if (!a.Friends.Contains(b.Id)) a.Friends.Add(b.Id);
+            if (!a.NewFriends.Contains(b.Id)) a.NewFriends.Add(b.Id);
+        }
+    }
+    foreach (var m in db.Messages.Where(m => m.To == bot.Id && !m.Read).ToList())
+    {
+        m.Read = true;
+        BotSend(bot, m.From, "Re: " + Db.UnB64(m.Subject), "TestBot got your message: " + Db.Xor(Db.UnB64(m.Body), "14251"));
+        changed = true;
+    }
+    foreach (var a in db.Accounts.Where(a => a != bot && botGreeted.Add(a.Id)).ToList())
+    {
+        if (!a.Friends.Contains(bot.Id) && !db.FriendRequests.Any(r => (r.From == bot.Id && r.To == a.Id) || (r.From == a.Id && r.To == bot.Id)))
+            db.FriendRequests.Add(new FriendRequest { Id = ++db.LastRequestId, From = bot.Id, To = a.Id, Comment = Db.B64("hi from TestBot"), Sent = DateTime.Now });
+        BotSend(bot, a.Id, "Hello", "This is TestBot. Send me a message and I'll answer.");
+        changed = true;
+    }
+    if (changed) db.Save();
+}
+
+string DevPage()
+{
+    string H(object o) => System.Net.WebUtility.HtmlEncode(o?.ToString() ?? "");
+    string N(int accountId) => db.Accounts.FirstOrDefault(a => a.Id == accountId)?.Name ?? (accountId == 0 ? "" : $"#{accountId}");
+    string Ns(IEnumerable<int> ids) => string.Join(", ", ids.Select(N));
+    var sb = new StringBuilder("<html><head><meta charset='utf-8'><meta http-equiv='refresh' content='2'><title>OpenDash dev</title><style>"
+        + "body{font:13px system-ui;margin:16px;background:#1b1b1f;color:#ddd}h2{margin:18px 0 6px;font-size:15px}"
+        + "table{border-collapse:collapse}td,th{border:1px solid #444;padding:3px 8px;text-align:left;vertical-align:top}th{background:#2a2a30}"
+        + "</style></head><body><b>OpenDash local server</b> &middot; refreshes every 2 s");
+    void Table(string title, string[] cols, IEnumerable<object[]> rows)
+    {
+        var list = rows.ToList();
+        sb.Append($"<h2>{H(title)} ({list.Count})</h2><table><tr>{string.Concat(cols.Select(c => $"<th>{H(c)}</th>"))}</tr>");
+        foreach (var r in list) sb.Append($"<tr>{string.Concat(r.Select(c => $"<td>{H(c)}</td>"))}</tr>");
+        sb.Append("</table>");
+    }
+    Table("Accounts", new[] { "id", "name", "mod", "messages", "friend req.", "friends", "unseen friends", "blocked" },
+        db.Accounts.Select(a => new object[] { a.Id, a.Name, a.Mod, a.MessageSetting, a.FriendSetting, Ns(a.Friends), Ns(a.NewFriends), Ns(a.Blocked) }));
+    Table("Friend requests", new[] { "id", "from", "to", "comment", "sent", "read" },
+        db.FriendRequests.OrderByDescending(r => r.Id).Select(r => new object[] { r.Id, N(r.From), N(r.To), Db.UnB64(r.Comment), Db.Ago(r.Sent) + " ago", r.Read }));
+    Table("Messages", new[] { "id", "from", "to", "subject", "body", "sent", "read", "deleted (sender/recipient)" },
+        db.Messages.OrderByDescending(m => m.Id).Select(m => new object[] { m.Id, N(m.From), N(m.To), Db.UnB64(m.Subject),
+            Db.Xor(Db.UnB64(m.Body), "14251"), Db.Ago(m.Sent) + " ago", m.Read, $"{m.FromDeleted}/{m.ToDeleted}" }));
+    Table("Comments", new[] { "id", "on", "by user", "text", "likes", "posted" },
+        db.Comments.OrderByDescending(c => c.Id).Select(c => new object[] { c.Id, c.LevelId != 0 ? $"level {c.LevelId}" : $"profile of {N(c.AccountId)}",
+            db.Users.FirstOrDefault(u => u.Id == c.UserId)?.Name ?? $"#{c.UserId}", Db.UnB64(c.Text), c.Likes - c.Dislikes, Db.Ago(c.Posted) + " ago" }));
+    Table("Users (scores)", new[] { "id", "name", "account", "stars", "demons", "coins", "user coins" },
+        db.Users.Select(u => new object[] { u.Id, u.Name, N(u.AccountId), u.Stars, u.Demons, u.Coins, u.UserCoins }));
+    Table("Levels", new[] { "id", "name", "by user", "version", "stars", "featured", "coins", "coins verified", "downloads", "likes" },
+        db.Levels.OrderByDescending(l => l.Id).Select(l => new object[] { l.Id, l.Name, db.Users.FirstOrDefault(u => u.Id == l.UserId)?.Name ?? $"#{l.UserId}",
+            l.Version, l.Stars, l.Featured, l.Coins, l.CoinsVerified, l.Downloads, l.Likes - l.Dislikes }));
+    return sb.Append("</body></html>").ToString();
 }
 
 string Handle(string name, Dictionary<string, string> p, int ver)
